@@ -8,7 +8,7 @@
     <h1><spring:message code="devtools.titulo"/></h1>
 
     <c:if test="${not empty mensaje}">
-        <t:alert tipo="${tipo}" mensaje="${mensaje}" />
+        <t:alert tipo="${tipo}" mensaje="${mensaje}" toast="true"/>
     </c:if>
 
     <form method="post" action="<c:url value='/dev-tools/reset'/>">

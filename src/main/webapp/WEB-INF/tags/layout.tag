@@ -26,5 +26,6 @@
     <footer class="site-footer">
         <div class="container">IPS2026-PL41</div>
     </footer>
+    <script src="<c:url value='/resources/scripts/toast.js'/>"></script>
 </body>
 </html>

@@ -37,7 +37,6 @@ public class DevToolsController {
 
     @PostMapping("/load")
     public String load(RedirectAttributes redirectAttributes, Locale locale) {
-        devToolsService.resetSchema();
         devToolsService.loadInitialData();
         redirectAttributes.addFlashAttribute("mensaje", messageSource.getMessage("devtools.load.ok", null, locale));
         redirectAttributes.addFlashAttribute("tipo", "ok");

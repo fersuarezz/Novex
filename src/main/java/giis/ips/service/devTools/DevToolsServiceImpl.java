@@ -24,6 +24,7 @@ public class DevToolsServiceImpl implements DevToolsService {
 
     @Override
     public void loadInitialData() {
+        resetSchema();
         runScript(DATA_PATH);
     }
 
