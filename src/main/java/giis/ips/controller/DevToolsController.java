@@ -1,5 +1,6 @@
 package giis.ips.controller;
 
+import giis.ips.model.exceptions.DevToolsException;
 import giis.ips.service.devTools.DevToolsService;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Controller;
@@ -28,7 +29,7 @@ public class DevToolsController {
     }
 
     @PostMapping("/reset")
-    public String reset(RedirectAttributes redirectAttributes, Locale locale) {
+    public String reset(RedirectAttributes redirectAttributes, Locale locale) throws DevToolsException {
         devToolsService.resetSchema();
         redirectAttributes.addFlashAttribute("mensaje", messageSource.getMessage("devtools.reset.ok", null, locale));
         redirectAttributes.addFlashAttribute("tipo", "ok");
@@ -36,7 +37,7 @@ public class DevToolsController {
     }
 
     @PostMapping("/load")
-    public String load(RedirectAttributes redirectAttributes, Locale locale) {
+    public String load(RedirectAttributes redirectAttributes, Locale locale) throws DevToolsException {
         devToolsService.loadInitialData();
         redirectAttributes.addFlashAttribute("mensaje", messageSource.getMessage("devtools.load.ok", null, locale));
         redirectAttributes.addFlashAttribute("tipo", "ok");

@@ -2,6 +2,7 @@ package giis.ips.controller;
 
 import java.util.Locale;
 
+import giis.ips.model.exceptions.DevToolsException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
@@ -41,6 +42,12 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
 	public ModelAndView handleTypeMismatch(MethodArgumentTypeMismatchException e, Locale locale) {
 		return errorView(HttpStatus.BAD_REQUEST, errorMessages.of("typeMismatch", locale, e.getName(), e.getValue()));
+	}
+
+	@ExceptionHandler(DevToolsException.class)
+	public ModelAndView handleDevTools(DevToolsException e, Locale locale) {
+		log.warn("Error en herramientas de desarrollo: {}", e.getKey());
+		return errorView(HttpStatus.INTERNAL_SERVER_ERROR, errorMessages.of(e, locale));
 	}
 
 	@ExceptionHandler(Exception.class)
