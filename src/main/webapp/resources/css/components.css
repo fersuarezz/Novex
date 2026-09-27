@@ -24,6 +24,24 @@
     background: var(--color-primary-hover);
 }
 
+.actions {
+    display: flex;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+}
+
+.actions form {
+    margin: 0;
+}
+
+.actions--between {
+    justify-content: space-between;
+}
+
+.actions--right {
+    justify-content: flex-end;
+}
+
 
 .alert {
     padding: var(--space-3) var(--space-4);

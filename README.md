@@ -102,6 +102,11 @@ GRANT ALL ON ips_test.* TO 'ips'@'localhost';
 Las tablas se crean automáticamente al arrancar la aplicación a partir de `schema.sql` y se cargan los datos de `data.sql`.
 Para conservar los datos entre arranques, cambiar `spring.sql.init.mode=always` por `never` en `application.properties`.
 
+#### Herramientras de desarrollador de bases de datos
+Se proporcionan en `/dev-tools` dos opciones para gestionar la base de datos desde un entorno gráfico:
+- Inicializar base de datos: crea la estructura de la base de datos sin ningún dato inicial.
+- Cargar datos de ejemplo: carga los datos de ejemplo en la base de datos.
+
 ## Ejecución del proyecto sin Docker
 
 - Desde línea de comandos con [Apache Maven](https://maven.apache.org/download.cgi):
