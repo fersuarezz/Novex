@@ -10,15 +10,21 @@
 <head>
     <meta charset="UTF-8">
     <title><spring:message code="${titleKey}"/></title>
+    <link rel="stylesheet" href="<c:url value='/resources/css/variables.css'/>">
     <link rel="stylesheet" href="<c:url value='/resources/css/estilos.css'/>">
+    <link rel="stylesheet" href="<c:url value='/resources/css/components.css'/>">
 </head>
 <body>
-    <nav>
-        <a href="<c:url value='/'/>"><spring:message code="nav.inicio"/></a>
-    </nav>
-    <main>
+    <header class="site-header">
+        <nav class="container">
+            <a href="<c:url value='/'/>"><spring:message code="nav.inicio"/></a>
+        </nav>
+    </header>
+    <main class="container">
         <jsp:doBody/>
     </main>
-    <footer>IPS2026-PL41</footer>
+    <footer class="site-footer">
+        <div class="container">IPS2026-PL41</div>
+    </footer>
 </body>
 </html>
