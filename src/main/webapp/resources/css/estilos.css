@@ -1,0 +1,7 @@
+body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 60rem; }
+table { border-collapse: collapse; width: 100%; margin-bottom: 1.5rem; }
+th, td { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; }
+th { background: #f0f0f0; }
+label { display: inline-block; min-width: 7rem; }
+.error { color: #b00020; }
+.ok { color: #1b5e20; }
