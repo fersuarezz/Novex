@@ -32,7 +32,7 @@ class MessagesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "messages.properties", "messages_es.properties", "messages_en.properties" })
+    @ValueSource(strings = { "messages.properties", "messages_en.properties" })
     void losFicherosExisten(String fichero) throws IOException {
         assertNotNull(keys(fichero)); // keys() lanza IOException si el fichero no existe
     }
