@@ -1,5 +1,5 @@
-[![Build Status](https://github.com/OWNER/IPS2026-PL41/actions/workflows/test.yml/badge.svg)](https://github.com/OWNER/IPS2026-PL41/actions/workflows/test.yml)
-[![Javadoc](https://img.shields.io/badge/%20-javadoc-blue)](https://OWNER.github.io/IPS2026-PL41/)
+[![Build Status](https://github.com/fersuarezz/IPS2026-PL41/actions/workflows/test.yml/badge.svg)](https://github.com/fersuarezz/IPS2026-PL41/actions/workflows/test.yml)
+[![Javadoc](https://img.shields.io/badge/%20-javadoc-blue)](https://fersuarezz.github.io/IPS2026-PL41/)
 
 # IPS2026-PL41
 
@@ -55,17 +55,16 @@ Arquitectura MVC organizada por capas en el paquete `giis.ips`:
 - `giis.ips.service`: lógica de negocio y validaciones (`@Service`)
 - `giis.ips.repository`: acceso a base de datos con SQL mediante `JdbcTemplate` (`@Repository`)
 - `giis.ips.model`: entidades que representan las tablas de la base de datos
-- `giis.ips.dto`: objetos para los datos de los formularios, con sus validaciones
-- `giis.ips.util`: excepciones y utilidades
+- `giis.ips.util`: utilidades
 
 Estructura de carpetas (estándar de Maven):
 
 - `src/main/java`: código fuente de la aplicación
 - `src/main/resources`: configuración (`application.properties`) y scripts de base de datos (`schema.sql`, `data.sql`)
 - `src/main/webapp/WEB-INF/jsp`: vistas JSP (no accesibles directamente desde el navegador, solo a través de los controladores)
-- `src/main/webapp/css`: ficheros estáticos (estilos, imágenes, scripts)
+- `src/main/webapp/resources`: ficheros estáticos (estilos, imágenes, scripts)
 - `src/test/java`: pruebas unitarias
-- `src/test/resources`: configuración para las pruebas (base de datos `ips_test`)
+- `src/test/resources`: configuración para las pruebas
 - `Dockerfile` y `docker-compose.yml`: construcción y arranque con Docker
 - `target`: generado con el código objeto, el war y los reports
 
