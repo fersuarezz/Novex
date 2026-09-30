@@ -1,0 +1,31 @@
+<%@ tag pageEncoding="UTF-8" trimDirectiveWhitespaces="true" %>
+
+<%@ attribute name="titleKey" required="true" %>
+
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
+
+<!DOCTYPE html>
+<html lang="${pageContext.response.locale.language}">
+<head>
+    <meta charset="UTF-8">
+    <title><spring:message code="${titleKey}"/></title>
+    <link rel="stylesheet" href="<c:url value='/resources/css/variables.css'/>">
+    <link rel="stylesheet" href="<c:url value='/resources/css/estilos.css'/>">
+    <link rel="stylesheet" href="<c:url value='/resources/css/components.css'/>">
+</head>
+<body>
+    <header class="site-header">
+        <nav class="container">
+            <a href="<c:url value='/'/>"><spring:message code="nav.inicio"/></a>
+        </nav>
+    </header>
+    <main class="container">
+        <jsp:doBody/>
+    </main>
+    <footer class="site-footer">
+        <div class="container">IPS2026-PL41</div>
+    </footer>
+    <script src="<c:url value='/resources/scripts/toast.js'/>"></script>
+</body>
+</html>

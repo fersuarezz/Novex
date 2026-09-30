@@ -1,87 +1,150 @@
-[![Build Status](https://github.com/javiertuya/samples-test-dev/actions/workflows/test.yml/badge.svg)](https://github.com/javiertuya/samples-test-dev/actions/workflows/test.yml)
-[![Javadoc](https://img.shields.io/badge/%20-javadoc-blue)](https://javiertuya.github.io/samples-test-dev/)
+[![Build Status](https://github.com/fersuarezz/IPS2026-PL41/actions/workflows/test.yml/badge.svg)](https://github.com/fersuarezz/IPS2026-PL41/actions/workflows/test.yml)
+[![Javadoc](https://img.shields.io/badge/%20-javadoc-blue)](https://fersuarezz.github.io/IPS2026-PL41/)
 
-# samples-test-dev
+# IPS2026-PL41
 
-Este proyecto es utilizado como proyecto base o plantilla para el desarrollo y a modo de ejemplo para ilustrar algunos aspectos del desarrollo y automatización de pruebas para las asignaturas relacionadas con ingenieria del software, sistemas de información y pruebas de software.
+Aplicación web desarrollada con **Spring Boot** (Spring MVC) y vistas **JSP**, que utiliza **MariaDB** como base de datos.
+El proyecto se puede levantar completo (aplicación + base de datos) con **Docker** mediante un solo comando.
 
-[Descargar la última versión](https://github.com/javiertuya/samples-test-dev/releases) - 
-[Ver más detalles en el javadoc](https://javiertuya.github.io/samples-test-dev/)
+## Tecnologías
 
-## Contenido
+- **Java 17**
+- **Spring Boot 4** con Spring MVC: controladores, inyección de dependencias y configuración
+- **JSP + JSTL** para las vistas, servidas por el Tomcat embebido de Spring Boot
+- **Spring JDBC** (`JdbcTemplate`) para el acceso a base de datos
+- **MariaDB** como base de datos
+- **SLF4J** (con Logback) para los logs
+- **Lombok** para generar getters, setters y constructores
+- **JUnit 6** y **Mockito** para las pruebas
+- **Maven** para la compilación, pruebas y reports
+- **Docker / Docker Compose** para el despliegue
 
-Permite ilustrar, entre otros:
-- Repaso del uso de JDBC para acceder a bases de datos
-- Acceso a bases de datos con Apache Commons DbUtils
-- Un conjunto de utilidades para simplificar el acceso a base de datos y el uso de tablas en Swing
-- Implementación de MVC con Swing
-- Automatización de pruebas unitarias con varias versiones de JUnit
-- Estructura y configuración de un proyecto Maven y diferentes reports
+## Arranque rápido con Docker (un solo comando)
 
-Contiene los siguientes paquetes principales:
-- `giis.demo.jdbc`: Repaso de acceso a base de datos con jdbc
-- `giis.demo.tkrun`: Ilustra estructura de proyecto MVC con Swing (TicketRun)
-- `giis.demo.tkrun.ut`: Ilustra pruebas con JUnit para TicketRun
-- `giis.demo.util`: Diferentes utilidades de uso por parte de los anteriores
+Requisito: tener instalado [Docker](https://docs.docker.com/get-docker/) (Docker Desktop en Windows/Mac).
+No es necesario tener instalado Java, Maven ni MariaDB.
 
-La estructura es la estándar de maven:
-- `src/main/java`: Codigo fuente de aplicación
-- `src/test/java`: Pruebas unitarias
-- `target`: Generado con el codigo objeto y reports
+Desde la carpeta raíz del proyecto:
 
-## Requisitos e Instalación
+```
+docker compose up --build
+```
 
-Este proyecto requiere un mínimo de Java 17 JDK.
+Cuando en la consola aparezca `Started Application`, abrir **http://localhost:8080**
 
-Preparación del repositorio y del proyecto:
-- Desde GitHub: Crear un **nuevo repositorio** usando este proyecto como plantilla
-  (opción `Use this template` en este repositorio)
-- Desde el entorno de desarrollo local o desde linea de comandos:
-  **Clonar** el repositorio recién creado indicando su url para crear el proyecto en el entorno de desarrollo local
-  (si se hace desde linea de comandos: `git clone <url>`)
-- Cambiar el **nombre del proyecto**: Modificar estos ficheros:
-  - `.project`: cambiar `<name>samples-test-dev</name>` para incluir el nombre del proyecto
-  - `pom.xml`: cambiar `<artifactId>samples-test-dev</artifactId>` para incluir el nombre del proyecto
-  - Recordar hacer push a main tras estos cambios
+- La primera vez tarda unos minutos, ya que descarga las imágenes y compila el proyecto.
+- Para parar la aplicación: `Ctrl+C` o `docker compose down`
+- Para parar y borrar también los datos de la base de datos: `docker compose down -v`
 
-## Ejecución del proyecto:
+Este comando levanta dos contenedores:
+- `db`: MariaDB, que crea automáticamente la base de datos `ips` y el usuario `ips` (contraseña `ips`)
+- `app`: la aplicación Spring Boot, que se compila con el `Dockerfile` y espera a que la base de datos esté lista antes de arrancar
+
+En cada arranque se ejecutan `schema.sql` y `data.sql`, por lo que la base de datos se recrea con los datos iniciales.
+
+Si los puertos 8080 o 3306 ya están ocupados en el equipo, se pueden cambiar en la sección `ports` de `docker-compose.yml`
+(el puerto 3306 solo es necesario para conectarse a la base de datos desde fuera de Docker, por ejemplo con DBeaver o HeidiSQL).
+
+## Estructura del proyecto
+
+Arquitectura MVC organizada por capas en el paquete `giis.ips`:
+
+- `giis.ips.Application`: punto de entrada de la aplicación
+- `giis.ips.controller`: controladores (`@Controller`) que atienden las peticiones y eligen la vista JSP;
+  incluye el manejo global de errores
+- `giis.ips.service`: lógica de negocio y validaciones (`@Service`)
+- `giis.ips.repository`: acceso a base de datos con SQL mediante `JdbcTemplate` (`@Repository`)
+- `giis.ips.model`: entidades que representan las tablas de la base de datos
+- `giis.ips.util`: utilidades
+
+Estructura de carpetas (estándar de Maven):
+
+- `src/main/java`: código fuente de la aplicación
+- `src/main/resources`: configuración (`application.properties`) y scripts de base de datos (`schema.sql`, `data.sql`)
+- `src/main/webapp/WEB-INF/jsp`: vistas JSP (no accesibles directamente desde el navegador, solo a través de los controladores)
+- `src/main/webapp/resources`: ficheros estáticos (estilos, imágenes, scripts)
+- `src/test/java`: pruebas unitarias
+- `src/test/resources`: configuración para las pruebas
+- `Dockerfile` y `docker-compose.yml`: construcción y arranque con Docker
+- `target`: generado con el código objeto, el war y los reports
+
+Para añadir una pantalla nueva basta con crear un método en un controlador que devuelva el nombre de la vista
+(por ejemplo `"ejemplos/lista"`) y la JSP correspondiente en `src/main/webapp/WEB-INF/jsp/ejemplos/lista.jsp`.
+
+## Requisitos para el desarrollo
+
+- Java 17 JDK
+- Maven (o un IDE con soporte de Maven)
+- Docker, para levantar la base de datos MariaDB (o bien una instalación local de MariaDB)
+
+### Base de datos
+
+La configuración de la conexión está en `src/main/resources/application.properties`
+(`spring.datasource.url`, `spring.datasource.username`, `spring.datasource.password`).
+
+La forma más sencilla de disponer de MariaDB durante el desarrollo es levantar solo el contenedor de la base de datos:
+
+```
+docker compose up db
+```
+
+Si se usa una instalación local de MariaDB, crear las bases de datos y el usuario:
+
+```sql
+CREATE DATABASE ips CHARACTER SET utf8mb4;
+CREATE DATABASE ips_test CHARACTER SET utf8mb4;
+CREATE USER 'ips'@'localhost' IDENTIFIED BY 'ips';
+GRANT ALL ON ips.* TO 'ips'@'localhost';
+GRANT ALL ON ips_test.* TO 'ips'@'localhost';
+```
+
+Las tablas se crean automáticamente al arrancar la aplicación a partir de `schema.sql` y se cargan los datos de `data.sql`.
+Para conservar los datos entre arranques, cambiar `spring.sql.init.mode=always` por `never` en `application.properties`.
+
+#### Herramientras de desarrollador de bases de datos
+Se proporcionan en `/dev-tools` dos opciones para gestionar la base de datos desde un entorno gráfico:
+- Inicializar base de datos: crea la estructura de la base de datos sin ningún dato inicial.
+- Cargar datos de ejemplo: carga los datos de ejemplo en la base de datos.
+
+## Ejecución del proyecto sin Docker
 
 - Desde línea de comandos con [Apache Maven](https://maven.apache.org/download.cgi):
   - Asegurarse de que JAVA_HOME apunta a un JDK y no JRE
-  - Ejecución completa: `mvn install`, incluye generación del Javadoc
+  - Arrancar la aplicación: `mvn spring-boot:run` y abrir http://localhost:8080
   - Solo pruebas unitarias: `mvn test`, todas las pruebas: `mvn verify`
-  - Ejecución sin tests: `mvn install -DskipTests=true`, genera todos los jar incluyendo javadoc
+  - Ejecución completa: `mvn install`, incluye generación del Javadoc
+  - Generar el war sin ejecutar pruebas: `mvn package -DskipTests`; se puede ejecutar con `java -jar target/IPS2026-PL41-*.war`
 
-- Desde Eclipse con M2Eclipse instalado (las distribuciones recientes ya lo incluyen).
-  - Asegurarse de que esta configurado JDK: Desde build path, editar JRE System Library y en Environment
-	comprobar que JavaSE-17 apunta a un JDK en vez de un JRE
-  - *Maven->Update Project*: Actualiza todas las dependencias y permite usar el proyecto como 
-    si hubiera sido creado desde el propio Eclipse
-  - *Run As->Maven install*: Ejecuta este (o otros) comandos maven desde Eclipse
-  - Ejecutar los tests en `src/main/test` o el programa principal (aplicación swing)
-    en la clase `giis.demo.util.SwingMain`
+- Desde Eclipse con M2Eclipse instalado (las distribuciones recientes ya lo incluyen):
+  - Asegurarse de que está configurado un JDK: desde build path, editar JRE System Library y en Environment
+    comprobar que JavaSE-17 apunta a un JDK en vez de un JRE
+  - *Maven->Update Project*: actualiza todas las dependencias
+  - *Run As->Maven install*: ejecuta este (u otros) comandos Maven desde Eclipse
+  - Ejecutar la aplicación con *Run As->Java Application* sobre la clase `giis.ips.Application`
+  - Ejecutar los tests en `src/test/java` con *Run As->JUnit Test*
+
+## Pruebas
+
+- Las pruebas de los servicios con Mockito (por ejemplo `EjemploServiceUnitTest`) no necesitan base de datos.
+- Las pruebas con `@SpringBootTest` (por ejemplo `TestEjemploService`) usan la base de datos `ips_test`,
+  configurada en `src/test/resources/application.properties`, por lo que necesitan MariaDB en ejecución.
+  Cada prueba parte de un estado conocido que se carga antes de ejecutarla.
 
 ## Reports
 
-La instalacion anterior compilará, ejecutará pruebas y dispondrá de los reports en carpetas dentro de `target`:
+La ejecución con Maven compilará, ejecutará las pruebas y dispondrá de los reports en carpetas dentro de `target`:
 - `reports/testapidocs/index.html`: javadoc del proyecto
-- `reports/surefire.html`: report estandar de las pruebas unitarias (ut)
+- `reports/surefire.html`: report estándar de las pruebas unitarias (ut)
 - `site/junit*`: report de todas las pruebas con el formato que genera junit
 - `site/jacoco-ut`: reports de cobertura de código
 
-## Personalización de GitHub Actions y Dependabot
+## GitHub Actions y Dependabot
 
-Este proyecto está configurado con los correspondientes scripts de Dependabot (para actualización de versiones de dependencias)
-y GitHub actions (para realizar acciones automáticas cuando se realiza un pull request hacia main o un push de una rama).
-A continuación se describen y se indican las posibles personalizaciones a realizar:
-
-- `.github/workflows/test.yml`: Ejecuta automáticamente un build y todas las pruebas unitarias.
-  Si se mantiene,
-  en el caso de que no se tengan pruebas unitarias, modificarlo para que solamente compile la aplicación:
-  - cambiar `verify` por `compile` en la acción `run: mvn verify ...`
-  - eliminar el código a partir de `- name: Publish surefire test report`
-- `.github/workflows/pages.yml`: Exporta el javadoc de la aplicación a GitHub pages cuando se actualiza la rama main.
-  La ejecución del workflow indicará fallo
-  si no se ha configurado el repositorio para ello, por lo que se puede eliminar.
-- `.github/dependabot.yml`: Permite que Dependabot cree una pull request cuando hay alguna dependencia
-  que precisa actualización. Se recomienda mantenerlo y hacer merge de las pull requests que se creen.
+- `.github/workflows/test.yml`: en cada push o pull request hacia main compila la aplicación y ejecuta todas las pruebas.
+  Levanta un contenedor de MariaDB con la base de datos `ips_test`, por lo que las pruebas que acceden a la base de datos
+  también se ejecutan. Si se cambian el nombre, usuario o contraseña de la base de datos de pruebas,
+  hay que cambiarlos tanto en este fichero como en `src/test/resources/application.properties`.
+- `.github/workflows/pages.yml`: exporta el javadoc de la aplicación a GitHub Pages cuando se actualiza la rama main.
+  La ejecución del workflow indicará fallo si no se ha configurado el repositorio para ello, por lo que se puede eliminar.
+- `.github/dependabot.yml`: Dependabot crea una pull request cuando hay alguna dependencia que precisa actualización.
+  Se recomienda mantenerlo y hacer merge de las pull requests que se creen.

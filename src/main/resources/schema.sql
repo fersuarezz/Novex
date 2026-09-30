@@ -1,7 +1,7 @@
---Primero se deben borrar todas las tablas (de detalle a maestro) y lugo anyadirlas (de maestro a detalle)
---(en este caso en cada aplicacion se usa solo una tabla, por lo que no hace falta)
+drop table if exists ejemplo;
 
---Para giis.demo.tkrun:
-drop table Carreras;
-create table Carreras (id int primary key not null, inicio date not null, fin date not null, fecha date not null, descr varchar(32), check(inicio<=fin), check(fin<fecha));
-
+create table ejemplo (
+    id int not null auto_increment primary key,
+    nombre varchar(64) not null,
+    descripcion varchar(255)
+) engine=InnoDB default charset=utf8mb4;
