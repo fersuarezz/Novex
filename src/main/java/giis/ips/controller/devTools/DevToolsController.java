@@ -1,4 +1,4 @@
-package giis.ips.controller;
+package giis.ips.controller.devTools;
 
 import giis.ips.model.exceptions.DevToolsException;
 import giis.ips.service.devTools.DevToolsService;
