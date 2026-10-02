@@ -1,7 +1,195 @@
-drop table if exists ejemplo;
+-- =====================================================================
+--  * Las multiplicidades mínimas "2..*" (miembros de un equipo) y
+--    "1..*" (eventos / reportes de un ticket) no se pueden imponer con
+--    restricciones declarativas; deben validarse en la aplicación.
+-- =====================================================================
 
-create table ejemplo (
-    id int not null auto_increment primary key,
-    nombre varchar(64) not null,
-    descripcion varchar(255)
-) engine=InnoDB default charset=utf8mb4;
+CREATE DATABASE IF NOT EXISTS ips
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE ips;
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+DROP TABLE IF EXISTS workday;
+DROP TABLE IF EXISTS absence_request;
+DROP TABLE IF EXISTS ticket_report;
+DROP TABLE IF EXISTS pool_measurement;
+DROP TABLE IF EXISTS ticket_event;
+DROP TABLE IF EXISTS ticket;
+DROP TABLE IF EXISTS facility;
+DROP TABLE IF EXISTS `user`;
+DROP TABLE IF EXISTS team;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+CREATE TABLE team (
+                      id    BIGINT        NOT NULL AUTO_INCREMENT,
+                      name  VARCHAR(100)  NOT NULL,
+                      PRIMARY KEY (id),
+                      CONSTRAINT uq_team_name UNIQUE (name)
+) ENGINE = InnoDB;
+
+CREATE TABLE `user` (
+                        id       BIGINT        NOT NULL AUTO_INCREMENT,
+                        nif      VARCHAR(16)   NOT NULL,
+                        name     VARCHAR(100)  NOT NULL,
+                        surname  VARCHAR(150)  NOT NULL,
+                        email    VARCHAR(255)  NOT NULL,
+                        role     ENUM('ADMIN', 'USER', 'EMPLOYEE') NOT NULL,
+                        active   BOOLEAN       NOT NULL DEFAULT TRUE,
+                        team_id  BIGINT        NULL,
+                        PRIMARY KEY (id),
+                        CONSTRAINT uq_user_nif   UNIQUE (nif),
+                        CONSTRAINT uq_user_email UNIQUE (email),
+                        CONSTRAINT fk_user_team
+                            FOREIGN KEY (team_id) REFERENCES team (id)
+                                ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE facility (
+                          id       BIGINT        NOT NULL AUTO_INCREMENT,
+                          name     VARCHAR(150)  NOT NULL,
+                          type     ENUM('POOL', 'OTHER') NOT NULL,
+                          team_id  BIGINT        NULL,
+                          PRIMARY KEY (id),
+                          CONSTRAINT uq_facility_name UNIQUE (name),
+                          CONSTRAINT fk_facility_team
+                              FOREIGN KEY (team_id) REFERENCES team (id)
+                                  ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+
+CREATE TABLE ticket (
+                        id           BIGINT     NOT NULL AUTO_INCREMENT,
+                        type         ENUM('INCIDENT', 'MAINTENANCE', 'WATER_QUALITY') NOT NULL,
+                        status       ENUM('OPEN', 'ASSIGNED', 'PENDING_RESPONSE', 'CLOSED') NOT NULL DEFAULT 'OPEN',
+                        opened_on    DATE       NOT NULL,
+                        closed_at    TIMESTAMP  NULL DEFAULT NULL,
+                        facility_id  BIGINT     NOT NULL,
+                        assignee_id  BIGINT     NULL,
+                        is_open      TINYINT AS (IF(status <> 'CLOSED', 1, NULL)) PERSISTENT,
+                        PRIMARY KEY (id),
+                        CONSTRAINT fk_ticket_facility
+                            FOREIGN KEY (facility_id) REFERENCES facility (id)
+                                ON DELETE RESTRICT ON UPDATE CASCADE,
+                        CONSTRAINT fk_ticket_assignee
+                            FOREIGN KEY (assignee_id) REFERENCES `user` (id)
+                                ON DELETE SET NULL ON UPDATE CASCADE,
+                        CONSTRAINT uq_ticket_open_per_facility_type_day
+                            UNIQUE (facility_id, type, opened_on, is_open)
+) ENGINE = InnoDB;
+
+CREATE TABLE ticket_event (
+                              id                    BIGINT     NOT NULL AUTO_INCREMENT,
+                              type                  ENUM('CREATED', 'STATUS_CHANGED', 'ASSIGNED', 'COMMENTED', 'REPORTED') NOT NULL,
+                              from_status           ENUM('OPEN', 'ASSIGNED', 'PENDING_RESPONSE', 'CLOSED') NULL,
+                              to_status             ENUM('OPEN', 'ASSIGNED', 'PENDING_RESPONSE', 'CLOSED') NULL,
+                              comment               TEXT       NULL,
+                              created_at            TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                              ticket_id             BIGINT     NOT NULL,
+                              actor_id              BIGINT     NULL,
+                              previous_assignee_id  BIGINT     NULL,
+                              new_assignee_id       BIGINT     NULL,
+                              PRIMARY KEY (id),
+                              CONSTRAINT fk_ticket_event_ticket
+                                  FOREIGN KEY (ticket_id) REFERENCES ticket (id)
+                                      ON DELETE CASCADE ON UPDATE CASCADE,
+                              CONSTRAINT fk_ticket_event_actor
+                                  FOREIGN KEY (actor_id) REFERENCES `user` (id)
+                                      ON DELETE SET NULL ON UPDATE CASCADE,
+                              CONSTRAINT fk_ticket_event_previous_assignee
+                                  FOREIGN KEY (previous_assignee_id) REFERENCES `user` (id)
+                                      ON DELETE SET NULL ON UPDATE CASCADE,
+                              CONSTRAINT fk_ticket_event_new_assignee
+                                  FOREIGN KEY (new_assignee_id) REFERENCES `user` (id)
+                                      ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE pool_measurement (
+                                  id                BIGINT         NOT NULL AUTO_INCREMENT,
+                                  ph                DECIMAL(4, 2)  NOT NULL,
+                                  free_chlorine     DECIMAL(5, 2)  NOT NULL,
+                                  alcalinity        DECIMAL(6, 2)  NOT NULL,
+                                  cyanuric_acid     DECIMAL(6, 2)  NOT NULL,
+                                  calcium_hardness  DECIMAL(6, 2)  NOT NULL,
+                                  measured_at       TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                  facility_id       BIGINT         NOT NULL,
+                                  user_id           BIGINT         NOT NULL,
+                                  PRIMARY KEY (id),
+                                  CONSTRAINT fk_pool_measurement_facility
+                                      FOREIGN KEY (facility_id) REFERENCES facility (id)
+                                          ON DELETE RESTRICT ON UPDATE CASCADE,
+                                  CONSTRAINT fk_pool_measurement_user
+                                      FOREIGN KEY (user_id) REFERENCES `user` (id)
+                                          ON DELETE RESTRICT ON UPDATE CASCADE,
+                                  CONSTRAINT chk_pool_measurement_ph CHECK (ph BETWEEN 0 AND 14),
+                                  CONSTRAINT chk_pool_measurement_non_negative CHECK (
+                                      free_chlorine >= 0 AND alcalinity >= 0
+                                          AND cyanuric_acid >= 0 AND calcium_hardness >= 0
+                                      )
+) ENGINE = InnoDB;
+
+CREATE TABLE ticket_report (
+                               id                   BIGINT     NOT NULL AUTO_INCREMENT,
+                               description          TEXT       NOT NULL,
+                               created_at           TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                               ticket_id            BIGINT     NOT NULL,
+                               reporter_id          BIGINT     NOT NULL,
+                               ticket_event_id      BIGINT     NOT NULL,
+                               pool_measurement_id  BIGINT     NULL,
+                               PRIMARY KEY (id),
+                               CONSTRAINT uq_ticket_report_event       UNIQUE (ticket_event_id),
+                               CONSTRAINT uq_ticket_report_measurement UNIQUE (pool_measurement_id),
+                               CONSTRAINT fk_ticket_report_ticket
+                                   FOREIGN KEY (ticket_id) REFERENCES ticket (id)
+                                       ON DELETE CASCADE ON UPDATE CASCADE,
+                               CONSTRAINT fk_ticket_report_reporter
+                                   FOREIGN KEY (reporter_id) REFERENCES `user` (id)
+                                       ON DELETE RESTRICT ON UPDATE CASCADE,
+                               CONSTRAINT fk_ticket_report_event
+                                   FOREIGN KEY (ticket_event_id) REFERENCES ticket_event (id)
+                                       ON DELETE CASCADE ON UPDATE CASCADE,
+                               CONSTRAINT fk_ticket_report_measurement
+                                   FOREIGN KEY (pool_measurement_id) REFERENCES pool_measurement (id)
+                                       ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE absence_request (
+                                 id            BIGINT   NOT NULL AUTO_INCREMENT,
+                                 type          ENUM('VACATION', 'PERSONAL') NOT NULL,
+                                 startDate     DATE     NOT NULL,
+                                 days          INTEGER  NOT NULL,
+                                 status        ENUM('PENDING', 'APPROVED', 'REJECTED', 'CANCELLED') NOT NULL
+                DEFAULT 'PENDING',
+                                 requester_id  BIGINT   NOT NULL,
+                                 approver_id   BIGINT   NULL,
+                                 PRIMARY KEY (id),
+                                 CONSTRAINT fk_absence_request_requester
+                                     FOREIGN KEY (requester_id) REFERENCES `user` (id)
+                                         ON DELETE RESTRICT ON UPDATE CASCADE,
+                                 CONSTRAINT fk_absence_request_approver
+                                     FOREIGN KEY (approver_id) REFERENCES `user` (id)
+                                         ON DELETE SET NULL ON UPDATE CASCADE,
+                                 CONSTRAINT chk_absence_request_days CHECK (days > 0)
+) ENGINE = InnoDB;
+
+CREATE TABLE workday (
+                         id                 BIGINT            NOT NULL AUTO_INCREMENT,
+                         type               ENUM('FULL_TIME', 'PART_TIME') NOT NULL,
+                         contractStartDate  DATE              NOT NULL,
+                         contractEndDate    DATE              NULL,
+                         startHour          TIME              NOT NULL,
+                         activeDays         TINYINT UNSIGNED  NOT NULL
+                     COMMENT 'Mapa de bits de dias activos. Lunes a viernes: 01111100 = 124',
+                         user_id            BIGINT            NOT NULL,
+                         PRIMARY KEY (id),
+                         CONSTRAINT fk_workday_user
+                             FOREIGN KEY (user_id) REFERENCES `user` (id)
+                                 ON DELETE CASCADE ON UPDATE CASCADE,
+                         CONSTRAINT chk_workday_active_days CHECK (activeDays <= 127),
+                         CONSTRAINT chk_workday_contract_dates CHECK (
+                             contractEndDate IS NULL OR contractEndDate >= contractStartDate
+                             )
+) ENGINE = InnoDB;
