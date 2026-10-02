@@ -21,5 +21,5 @@
         </form>
     </div>
 
-    <script src="<c:url value='/resources/scripts/devtools.js'/>"></script>
+    <script src="<c:url value='/resources/scripts/devTools/devtools.js'/>"></script>
 </t:layout>
