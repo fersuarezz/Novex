@@ -7,6 +7,8 @@ import giis.ips.service.user.UserService;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.annotation.SessionScope;
 
+import java.util.Optional;
+
 @Component
 @SessionScope
 public class ProfileSession {
@@ -24,11 +26,10 @@ public class ProfileSession {
         this.userId = id;
     }
 
-    //Esto no es lo más elegante, valorar si sacarlo al service...
-    public UserDto getCurrentUser() {
+    public Optional<UserDto> getCurrentUser() {
         if (userId != null) {
             try {
-                return userService.changeToUser(userId);
+                return Optional.of(userService.changeToUser(userId));
             } catch (NotFoundException e) {
                 userId = null;
             }
@@ -36,7 +37,6 @@ public class ProfileSession {
 
         return userService.listActiveUsers().stream()
                 .filter(u -> u.role() == Role.ADMIN)
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("No hay ningún ADMIN activo"));
+                .findFirst();
     }
 }

@@ -2,6 +2,7 @@ package giis.ips.security;
 
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.model.user.Role;
+import giis.ips.domain.model.user.UserDto;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.NonNull;
@@ -32,8 +33,8 @@ public class RoleInterceptor implements HandlerInterceptor {
         if (requirement == null) {
             return true;
         }
-        Role role = profileSession.getCurrentUser().role();
-        if (Arrays.asList(requirement.value()).contains(role)) {
+        Role role = profileSession.getCurrentUser().map(UserDto::role).orElse(null);
+        if (role != null && Arrays.asList(requirement.value()).contains(role)) {
             return true;
         }
         throw new ForbiddenException("forbidden");

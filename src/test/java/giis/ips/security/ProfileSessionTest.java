@@ -11,9 +11,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -36,7 +38,7 @@ class ProfileSessionTest {
     void sinSeleccionDevuelveElPrimerAdmin() {
         when(userService.listActiveUsers()).thenReturn(List.of(empleado, admin));
 
-        assertEquals(admin, profileSession.getCurrentUser());
+        assertEquals(Optional.of(admin), profileSession.getCurrentUser());
     }
 
     @Test
@@ -45,7 +47,7 @@ class ProfileSessionTest {
 
         profileSession.changeProfileSession(2);
 
-        assertEquals(empleado, profileSession.getCurrentUser());
+        assertEquals(Optional.of(empleado), profileSession.getCurrentUser());
     }
 
     @Test
@@ -57,7 +59,7 @@ class ProfileSessionTest {
 
         profileSession.changeProfileSession(2);
 
-        assertEquals(admin, profileSession.getCurrentUser());
+        assertEquals(Optional.of(admin), profileSession.getCurrentUser());
     }
 
     @Test
@@ -66,13 +68,13 @@ class ProfileSessionTest {
         when(userService.listActiveUsers()).thenReturn(List.of(admin));
 
         assertThrows(NotFoundException.class, () -> profileSession.changeProfileSession(99));
-        assertEquals(admin, profileSession.getCurrentUser());
+        assertEquals(Optional.of(admin), profileSession.getCurrentUser());
     }
 
     @Test
-    void sinNingunAdminActivoLanzaIllegalStateException() {
+    void sinNingunAdminActivoDevuelveVacio() {
         when(userService.listActiveUsers()).thenReturn(List.of(empleado));
 
-        assertThrows(IllegalStateException.class, () -> profileSession.getCurrentUser());
+        assertTrue(profileSession.getCurrentUser().isEmpty());
     }
 }

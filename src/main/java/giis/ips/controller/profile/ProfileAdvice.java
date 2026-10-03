@@ -27,6 +27,6 @@ public class ProfileAdvice {
 
     @ModelAttribute("currentProfile")
     public UserDto currentProfile() {
-        return profileSession.getCurrentUser();
+        return profileSession.getCurrentUser().orElse(null);
     }
 }
