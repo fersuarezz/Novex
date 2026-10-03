@@ -1,8 +1,6 @@
 package giis.ips.controller.devTools;
 
-import giis.ips.security.RequiresRole;
 import giis.ips.domain.exception.DevToolsException;
-import giis.ips.domain.model.user.Role;
 import giis.ips.service.devTools.DevToolsService;
 import org.springframework.context.MessageSource;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,7 +12,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/dev-tools")
-@RequiresRole(Role.ADMIN)
 public class DevToolsRestController {
 
     private final MessageSource messageSource;
