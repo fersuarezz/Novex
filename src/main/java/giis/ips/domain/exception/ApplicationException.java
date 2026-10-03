@@ -1,4 +1,4 @@
-package giis.ips.model.exceptions;
+package giis.ips.domain.exception;
 
 public class ApplicationException extends Exception {
 	private static final long serialVersionUID = 1L;

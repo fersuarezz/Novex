@@ -2,7 +2,8 @@ package giis.ips.controller;
 
 import java.util.Locale;
 
-import giis.ips.model.exceptions.DevToolsException;
+import giis.ips.domain.exception.DevToolsException;
+import giis.ips.domain.exception.ForbiddenException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
@@ -14,8 +15,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.ModelAndView;
 
-import giis.ips.model.exceptions.ApplicationException;
-import giis.ips.model.exceptions.NotFoundException;
+import giis.ips.domain.exception.ApplicationException;
+import giis.ips.domain.exception.NotFoundException;
 
 @ControllerAdvice
 public class GlobalExceptionHandler {
@@ -48,6 +49,12 @@ public class GlobalExceptionHandler {
 	public ModelAndView handleDevTools(DevToolsException e, Locale locale) {
 		log.warn("Error en herramientas de desarrollo: {}", e.getKey());
 		return errorView(HttpStatus.INTERNAL_SERVER_ERROR, errorMessages.of(e, locale));
+	}
+
+	@ExceptionHandler(ForbiddenException.class)
+	public ModelAndView handleForbidden(ForbiddenException e, Locale locale) {
+		log.warn("Acceso prohibido: {}", e.getKey());
+		return errorView(HttpStatus.FORBIDDEN, errorMessages.of(e, locale));
 	}
 
 	@ExceptionHandler(Exception.class)

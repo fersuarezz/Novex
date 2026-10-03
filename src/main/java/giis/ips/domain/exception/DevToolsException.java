@@ -1,4 +1,4 @@
-package giis.ips.model.exceptions;
+package giis.ips.domain.exception;
 
 import java.io.Serial;
 

@@ -4,7 +4,7 @@ import java.util.Locale;
 
 import org.springframework.context.MessageSource;
 
-import giis.ips.model.exceptions.ApplicationException;
+import giis.ips.domain.exception.ApplicationException;
 
 
 class ErrorMessages {

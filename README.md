@@ -50,13 +50,26 @@ Si los puertos 8080 o 3306 ya están ocupados en el equipo, se pueden cambiar en
 Arquitectura MVC organizada por capas en el paquete `giis.ips`:
 
 - `giis.ips.Application`: punto de entrada de la aplicación
-- `giis.ips.controller`: controladores (`@Controller`) que atienden las peticiones y eligen la vista JSP;
-  incluye el manejo global de errores
-- `giis.ips.service`: lógica de negocio y validaciones (`@Service`)
-- `giis.ips.repository`: acceso a base de datos con SQL mediante `JdbcTemplate` (`@Repository`)
-- `giis.ips.model`: entidades que representan las tablas de la base de datos
-- `giis.ips.util`: utilidades
+- `giis.ips.controller`: controladores web y de API (`@Controller` y `@RestController`) con el manejador global de errores. Trabajan con DTOs y servicios.
+- `giis.ips.service`: lógica de negocio y validaciones (`@Service`). Define interfaces que necesita la capa de datos.
+- `giis.ips.repository`: implementa las interfaces de acceso a datos de la capa de servicios (`@Repository`) con JDBC. Contiene las entidades.
+- `giis.ips.domain`: lo que maneja la aplicación. `model` contiene los DTOs y enums, `exception` las excepciones de negocio. No depende de ninguna capa.
+`giis.ips.security`: perfil activo en sesión e anotaciones de rol.
+- `giis.ips.config`: configuración Spring
 
+### Inversión de dependencias
+
+El servicio necesita acceso a datos, pero no depende de cómo se implementan. La interfaz (`UserDao`) está en `service`, y `repository` la implementa. De esta forma, el repositorio depende del servicio, pero nunca al revés. Esto permite:
+- Testear la capa de servicios con un mock del repositorio (Mockito)
+- Cambiar la implementación del repositorio (por ejemplo, usar JPA en vez de JDBC) sin tocar la capa de servicios
+- Las entidades son del paquete `repository`, por lo que no se exponen a la capa de servicios ni a los controladores. La capa de servicios trabaja con DTOs.
+
+### Entidades y DTOs
+Se ha separado entre:
+- Entidades (`repository`): representan una fila en la base de datos. No salen del repositorio.
+- DTOs (`model`): representan los datos que se envían a la vista o a la API.
+
+### Estructura de capertas
 Estructura de carpetas (estándar de Maven):
 
 - `src/main/java`: código fuente de la aplicación

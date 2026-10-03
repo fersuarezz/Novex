@@ -3,9 +3,10 @@ package giis.ips.controller;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
-import giis.ips.model.exceptions.ApplicationException;
-import giis.ips.model.exceptions.DevToolsException;
-import giis.ips.model.exceptions.NotFoundException;
+import giis.ips.domain.exception.ApplicationException;
+import giis.ips.domain.exception.DevToolsException;
+import giis.ips.domain.exception.ForbiddenException;
+import giis.ips.domain.exception.NotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
@@ -63,6 +64,12 @@ public class RestExceptionHandler {
     public ProblemDetail handleDevTools(DevToolsException e, Locale locale) {
         log.warn("Error en herramientas de desarrollo (API): {}", e.getKey());
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, errorMessages.of(e, locale));
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ProblemDetail handleForbidden(ForbiddenException e, Locale locale) {
+        log.warn("Acceso prohibido (API): {}", e.getKey());
+        return problem(HttpStatus.FORBIDDEN, errorMessages.of(e, locale));
     }
 
     @ExceptionHandler(Exception.class)

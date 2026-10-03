@@ -1,6 +1,6 @@
 package giis.ips.controller.devTools;
 
-import giis.ips.model.exceptions.DevToolsException;
+import giis.ips.domain.exception.DevToolsException;
 import giis.ips.service.devTools.DevToolsService;
 import org.springframework.context.MessageSource;
 import org.springframework.web.bind.annotation.PostMapping;
