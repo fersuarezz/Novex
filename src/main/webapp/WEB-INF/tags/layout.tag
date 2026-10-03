@@ -18,6 +18,19 @@
     <header class="site-header">
         <nav class="container">
             <a href="<c:url value='/'/>"><spring:message code="nav.inicio"/></a>
+
+            <form method="post" action="<c:url value='/profile/change'/>" class="profile-selector">
+                <label for="profile-select"><spring:message code="profile.selector.label"/></label>
+                <select id="profile-select" name="userId">
+                    <c:forEach var="p" items="${activeProfiles}">
+                        <option value="${p.id()}" ${p.id() == currentProfile.id() ? 'selected' : ''}>
+                            <c:out value="${p.name()} ${p.surname()}"/>
+                            (<spring:message code="role.${p.role()}"/>)
+                        </option>
+                    </c:forEach>
+                </select>
+                <button type="submit"><spring:message code="profile.selector.submit"/></button>
+            </form>
         </nav>
     </header>
     <main class="container">

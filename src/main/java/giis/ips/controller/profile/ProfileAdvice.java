@@ -19,7 +19,7 @@ public class ProfileAdvice {
         this.profileSession = profileSession;
     }
 
-    @ModelAttribute("activeProfile")
+    @ModelAttribute("activeProfiles")
     public List<UserDto> activeProfiles() {
         return userService.listActiveUsers();
     }

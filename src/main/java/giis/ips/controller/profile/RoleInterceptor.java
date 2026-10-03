@@ -36,6 +36,6 @@ public class RoleInterceptor implements HandlerInterceptor {
         if (Arrays.asList(requirement.value()).contains(role)) {
             return true;
         }
-        throw new ForbiddenException("error.forbidden");
+        throw new ForbiddenException("forbidden");
     }
 }

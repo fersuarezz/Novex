@@ -1,9 +1,7 @@
 -- =====================================================================
 -- Datos de ejemplo para la base de datos ips
--- Pensado para ejecutarse sobre las tablas recién creadas (vacías).
+-- Pensado para ejecutarse sobre las tablas reciÃ©n creadas (vacas).
 -- =====================================================================
-
-USE ips;
 
 START TRANSACTION;
 
@@ -19,11 +17,11 @@ INSERT INTO team (id, name) VALUES
 -- user
 -- ---------------------------------------------------------------------
 INSERT INTO `user` (id, nif, name, surname, email, role, active, team_id) VALUES
-                                                                              (1, '12345678Z', 'Laura',  'García López',    'laura.garcia@example.com',    'ADMIN',    TRUE,  NULL),
-                                                                              (2, '11111111H', 'Carlos', 'Martínez Ruiz',   'carlos.martinez@example.com', 'EMPLOYEE', TRUE,  1),
-                                                                              (3, '22222222J', 'Marta',  'Sánchez Díaz',    'marta.sanchez@example.com',   'EMPLOYEE', TRUE,  1),
-                                                                              (4, '33333333P', 'Javier', 'Fernández Gil',   'javier.fernandez@example.com','EMPLOYEE', TRUE,  2),
-                                                                              (5, '44444444A', 'Lucía',  'Romero Vega',     'lucia.romero@example.com',    'EMPLOYEE', TRUE,  2),
+                                                                              (1, '12345678Z', 'Laura',  'GarcÃ­a LÃ³pez',    'laura.garcia@example.com',    'ADMIN',    TRUE,  NULL),
+                                                                              (2, '11111111H', 'Carlos', 'MartÃ­nez Ruiz',   'carlos.martinez@example.com', 'EMPLOYEE', TRUE,  1),
+                                                                              (3, '22222222J', 'Marta',  'SÃ¡nchez DÃ­az',    'marta.sanchez@example.com',   'EMPLOYEE', TRUE,  1),
+                                                                              (4, '33333333P', 'Javier', 'FernÃ¡ndez Gil',   'javier.fernandez@example.com','EMPLOYEE', TRUE,  2),
+                                                                              (5, '44444444A', 'LucÃ­a',  'Romero Vega',     'lucia.romero@example.com',    'EMPLOYEE', TRUE,  2),
                                                                               (6, '55555555K', 'Pablo',  'Navarro Ortiz',   'pablo.navarro@example.com',   'EMPLOYEE', TRUE,  3),
                                                                               (7, '66666666Q', 'Elena',  'Torres Molina',   'elena.torres@example.com',    'EMPLOYEE', TRUE,  3),
                                                                               (8, '77777777B', 'Sergio', 'Ramos Iglesias',  'sergio.ramos@example.com',    'USER',     FALSE, NULL);
@@ -35,13 +33,13 @@ INSERT INTO facility (id, name, type, team_id) VALUES
                                                    (1, 'Piscina Municipal Centro', 'POOL',  1),
                                                    (2, 'Piscina Cubierta Norte',   'POOL',  1),
                                                    (3, 'Piscina de Verano Sur',    'POOL',  2),
-                                                   (4, 'Pabellón Polideportivo',   'OTHER', 2),
+                                                   (4, 'PabellÃ³n Polideportivo',   'OTHER', 2),
                                                    (5, 'Gimnasio Municipal',       'OTHER', NULL);
 
 -- ---------------------------------------------------------------------
 -- workday
 --   activeDays: L=64 M=32 X=16 J=8 V=4 S=2 (domingo = 1, no permitido)
---   124 = lunes a viernes | 62 = martes a sábado | 84 = L, X, V | 2 = sábado
+--   124 = lunes a viernes | 62 = martes a sÃ¡bado | 84 = L, X, V | 2 = sÃ¡bado
 -- ---------------------------------------------------------------------
 INSERT INTO workday (id, type, contractStartDate, contractEndDate, startHour, activeDays, user_id) VALUES
                                                                                                        (1, 'FULL_TIME', '2023-01-09', NULL,         '08:00:00', 124, 1),
@@ -87,7 +85,7 @@ INSERT INTO ticket (id, type, status, opened_on, closed_at, facility_id, assigne
 
 -- ---------------------------------------------------------------------
 -- ticket_event
---   actor_id NULL = acción automática del sistema (asignación)
+--   actor_id NULL = acciÃ³n automÃ¡tica del sistema (asignaciÃ³n)
 -- ---------------------------------------------------------------------
 INSERT INTO ticket_event
 (id, type, from_status, to_status, comment, created_at, ticket_id, actor_id, previous_assignee_id, new_assignee_id) VALUES
@@ -95,18 +93,18 @@ INSERT INTO ticket_event
                                                                                                                         ( 1, 'CREATED',        NULL,       'OPEN',             NULL, '2026-09-21 09:15:00', 1, 6,    NULL, NULL),
                                                                                                                         ( 2, 'ASSIGNED',       'OPEN',     'ASSIGNED',         NULL, '2026-09-21 09:15:01', 1, NULL, NULL, 2),
                                                                                                                         ( 3, 'COMMENTED',      NULL,       NULL,
-                                                                                                                          'Añadido reductor de pH y cloro de choque. Mañana repito la medición.',
+                                                                                                                          'AÃ±adido reductor de pH y cloro de choque. MaÃ±ana repito la mediciÃ³n.',
                                                                                                                           '2026-09-21 12:40:00', 1, 2,    NULL, NULL),
                                                                                                                         ( 4, 'STATUS_CHANGED', 'ASSIGNED', 'CLOSED',
-                                                                                                                          'Valores dentro de rango en la medición de hoy.',       '2026-09-22 10:30:00', 1, 2,    NULL, NULL),
-                                                                                                                        -- Ticket 2: incidencia en el Pabellón Polideportivo
+                                                                                                                          'Valores dentro de rango en la mediciÃ³n de hoy.',       '2026-09-22 10:30:00', 1, 2,    NULL, NULL),
+                                                                                                                        -- Ticket 2: incidencia en el PabellÃ³n Polideportivo
                                                                                                                         ( 5, 'CREATED',        NULL,       'OPEN',             NULL, '2026-09-28 17:05:00', 2, 7,    NULL, NULL),
                                                                                                                         ( 6, 'ASSIGNED',       'OPEN',     'ASSIGNED',         NULL, '2026-09-28 17:05:01', 2, NULL, NULL, 4),
                                                                                                                         -- Ticket 3: mantenimiento en Piscina de Verano Sur (pendiente de respuesta)
                                                                                                                         ( 7, 'CREATED',        NULL,       'OPEN',             NULL, '2026-09-29 08:20:00', 3, 4,    NULL, NULL),
                                                                                                                         ( 8, 'ASSIGNED',       'OPEN',     'ASSIGNED',         NULL, '2026-09-29 08:20:01', 3, NULL, NULL, 5),
                                                                                                                         ( 9, 'STATUS_CHANGED', 'ASSIGNED', 'PENDING_RESPONSE',
-                                                                                                                          '¿El ruido es en la bomba principal o en la de la depuradora?',
+                                                                                                                          'Â¿El ruido es en la bomba principal o en la de la depuradora?',
                                                                                                                           '2026-09-30 11:00:00', 3, 5,    NULL, NULL),
                                                                                                                         -- Ticket 4: calidad del agua en Piscina Cubierta Norte (con un segundo reporte fusionado)
                                                                                                                         (10, 'CREATED',        NULL,       'OPEN',             NULL, '2026-10-01 08:45:00', 4, 2,    NULL, NULL),
@@ -124,13 +122,13 @@ INSERT INTO ticket_report
                                                                                                  '2026-09-21 09:15:00', 1, 6,  1, 1),
                                                                                                 (2, 'Una de las canastas de la pista central tiene el aro suelto.',
                                                                                                  '2026-09-28 17:05:00', 2, 7,  5, NULL),
-                                                                                                (3, 'La bomba hace un ruido metálico al arrancar y pierde algo de agua.',
+                                                                                                (3, 'La bomba hace un ruido metÃ¡lico al arrancar y pierde algo de agua.',
                                                                                                  '2026-09-29 08:20:00', 3, 4,  7, NULL),
-                                                                                                (4, 'Cloro libre en 3,8 mg/l, por encima del máximo permitido.',
+                                                                                                (4, 'Cloro libre en 3,8 mg/l, por encima del mÃ¡ximo permitido.',
                                                                                                  '2026-10-01 08:45:00', 4, 2, 10, 4),
                                                                                                 (5, 'Varios usuarios se quejan de picor de ojos y fuerte olor a cloro.',
                                                                                                  '2026-10-01 13:10:00', 4, 6, 12, NULL),
-                                                                                                (6, 'La cinta de correr número 3 se para sola a los pocos minutos.',
+                                                                                                (6, 'La cinta de correr nÃºmero 3 se para sola a los pocos minutos.',
                                                                                                  '2026-10-02 09:00:00', 5, 6, 13, NULL);
 
 COMMIT;

@@ -23,7 +23,7 @@ public class UserServiceImpl implements UserService {
     public UserDto changeToUser(long id) throws NotFoundException {
         return userDao.getById(id)
                 .filter(UserDto::active)
-                .orElseThrow(() -> new NotFoundException("error.user.notFound"));
+                .orElseThrow(() -> new NotFoundException("user.notFound"));
     }
 
 }
