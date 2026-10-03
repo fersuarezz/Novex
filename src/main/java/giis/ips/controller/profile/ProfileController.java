@@ -1,6 +1,7 @@
 package giis.ips.controller.profile;
 
 import giis.ips.domain.exception.NotFoundException;
+import giis.ips.security.ProfileSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;

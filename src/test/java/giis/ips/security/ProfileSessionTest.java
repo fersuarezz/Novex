@@ -1,4 +1,4 @@
-package giis.ips.controller.profile;
+package giis.ips.security;
 
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.user.Role;

@@ -1,6 +1,7 @@
 package giis.ips.controller.profile;
 
 import giis.ips.domain.model.user.UserDto;
+import giis.ips.security.ProfileSession;
 import giis.ips.service.user.UserService;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.ControllerAdvice;

@@ -1,7 +1,8 @@
-package giis.ips.controller.profile;
+package giis.ips.security;
 
 import giis.ips.config.WebConfig;
 import giis.ips.controller.devTools.DevToolsController;
+import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
