@@ -16,12 +16,11 @@
 </head>
 <body>
     <header class="site-header">
-        <nav class="container">
+        <nav class="container nav-bar">
             <a href="<c:url value='/'/>"><spring:message code="nav.inicio"/></a>
 
             <form method="post" action="<c:url value='/profile/change'/>" class="profile-selector">
-                <label for="profile-select"><spring:message code="profile.selector.label"/></label>
-                <select id="profile-select" name="userId">
+                <select id="profile-select" name="userId" aria-label="<spring:message code='profile.selector.label'/>" onchange="this.form.submit()">
                     <c:forEach var="p" items="${activeProfiles}">
                         <option value="${p.id()}" ${p.id() == currentProfile.id() ? 'selected' : ''}>
                             <c:out value="${p.name()} ${p.surname()}"/>
@@ -29,7 +28,9 @@
                         </option>
                     </c:forEach>
                 </select>
-                <button type="submit"><spring:message code="profile.selector.submit"/></button>
+                <noscript>
+                    <button type="submit"><spring:message code="profile.selector.submit"/></button>
+                </noscript>
             </form>
         </nav>
     </header>

@@ -40,7 +40,7 @@ Este comando levanta dos contenedores:
 - `db`: MariaDB, que crea automáticamente la base de datos `ips` y el usuario `ips` (contraseña `ips`)
 - `app`: la aplicación Spring Boot, que se compila con el `Dockerfile` y espera a que la base de datos esté lista antes de arrancar
 
-En cada arranque se ejecutan `schema.sql` y `data.sql`, por lo que la base de datos se recrea con los datos iniciales.
+En cada arranque se ejecutan `schema.sql` y `data.sql`, por lo que la base de datos se recrea con los datos iniciales si el valor de `spring.sql.init.mode` es `always` (por defecto). Para conservar los datos entre arranques, cambiarlo a `never` en `application.properties`.
 
 Si los puertos 8080 o 3306 ya están ocupados en el equipo, se pueden cambiar en la sección `ports` de `docker-compose.yml`
 (el puerto 3306 solo es necesario para conectarse a la base de datos desde fuera de Docker, por ejemplo con DBeaver o HeidiSQL).
@@ -138,8 +138,8 @@ Se proporcionan en `/dev-tools` dos opciones para gestionar la base de datos des
 
 ## Pruebas
 
-- Las pruebas de los servicios con Mockito (por ejemplo `EjemploServiceUnitTest`) no necesitan base de datos.
-- Las pruebas con `@SpringBootTest` (por ejemplo `TestEjemploService`) usan la base de datos `ips_test`,
+- Las pruebas de los servicios con Mockito no necesitan base de datos.
+- Las pruebas con `@SpringBootTest` usan la base de datos `ips_test`,
   configurada en `src/test/resources/application.properties`, por lo que necesitan MariaDB en ejecución.
   Cada prueba parte de un estado conocido que se carga antes de ejecutarla.
 

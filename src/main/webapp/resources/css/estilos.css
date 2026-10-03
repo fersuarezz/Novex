@@ -44,6 +44,23 @@ a {
     font-weight: 600;
 }
 
+.nav-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.nav-bar a {
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.profile-selector {
+    margin-left: auto;
+    margin-block: 0;
+}
+
+
 main {
     flex: 1;
     padding-block: var(--space-6);
