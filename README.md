@@ -40,7 +40,7 @@ Este comando levanta dos contenedores:
 - `db`: MariaDB, que crea automáticamente la base de datos `ips` y el usuario `ips` (contraseña `ips`)
 - `app`: la aplicación Spring Boot, que se compila con el `Dockerfile` y espera a que la base de datos esté lista antes de arrancar
 
-En cada arranque se ejecutan `schema.sql` y `data.sql`, por lo que la base de datos se recrea con los datos iniciales.
+En cada arranque se ejecutan `schema.sql` y `data.sql`, por lo que la base de datos se recrea con los datos iniciales si el valor de `spring.sql.init.mode` es `always` (por defecto). Para conservar los datos entre arranques, cambiarlo a `never` en `application.properties`.
 
 Si los puertos 8080 o 3306 ya están ocupados en el equipo, se pueden cambiar en la sección `ports` de `docker-compose.yml`
 (el puerto 3306 solo es necesario para conectarse a la base de datos desde fuera de Docker, por ejemplo con DBeaver o HeidiSQL).
@@ -50,13 +50,26 @@ Si los puertos 8080 o 3306 ya están ocupados en el equipo, se pueden cambiar en
 Arquitectura MVC organizada por capas en el paquete `giis.ips`:
 
 - `giis.ips.Application`: punto de entrada de la aplicación
-- `giis.ips.controller`: controladores (`@Controller`) que atienden las peticiones y eligen la vista JSP;
-  incluye el manejo global de errores
-- `giis.ips.service`: lógica de negocio y validaciones (`@Service`)
-- `giis.ips.repository`: acceso a base de datos con SQL mediante `JdbcTemplate` (`@Repository`)
-- `giis.ips.model`: entidades que representan las tablas de la base de datos
-- `giis.ips.util`: utilidades
+- `giis.ips.controller`: controladores web y de API (`@Controller` y `@RestController`) con el manejador global de errores. Trabajan con DTOs y servicios.
+- `giis.ips.service`: lógica de negocio y validaciones (`@Service`). Define interfaces que necesita la capa de datos.
+- `giis.ips.repository`: implementa las interfaces de acceso a datos de la capa de servicios (`@Repository`) con JDBC. Contiene las entidades.
+- `giis.ips.domain`: lo que maneja la aplicación. `model` contiene los DTOs y enums, `exception` las excepciones de negocio. No depende de ninguna capa.
+`giis.ips.security`: perfil activo en sesión e anotaciones de rol.
+- `giis.ips.config`: configuración Spring
 
+### Inversión de dependencias
+
+El servicio necesita acceso a datos, pero no depende de cómo se implementan. La interfaz (`UserDao`) está en `service`, y `repository` la implementa. De esta forma, el repositorio depende del servicio, pero nunca al revés. Esto permite:
+- Testear la capa de servicios con un mock del repositorio (Mockito)
+- Cambiar la implementación del repositorio (por ejemplo, usar JPA en vez de JDBC) sin tocar la capa de servicios
+- Las entidades son del paquete `repository`, por lo que no se exponen a la capa de servicios ni a los controladores. La capa de servicios trabaja con DTOs.
+
+### Entidades y DTOs
+Se ha separado entre:
+- Entidades (`repository`): representan una fila en la base de datos. No salen del repositorio.
+- DTOs (`model`): representan los datos que se envían a la vista o a la API.
+
+### Estructura de capertas
 Estructura de carpetas (estándar de Maven):
 
 - `src/main/java`: código fuente de la aplicación
@@ -125,8 +138,8 @@ Se proporcionan en `/dev-tools` dos opciones para gestionar la base de datos des
 
 ## Pruebas
 
-- Las pruebas de los servicios con Mockito (por ejemplo `EjemploServiceUnitTest`) no necesitan base de datos.
-- Las pruebas con `@SpringBootTest` (por ejemplo `TestEjemploService`) usan la base de datos `ips_test`,
+- Las pruebas de los servicios con Mockito no necesitan base de datos.
+- Las pruebas con `@SpringBootTest` usan la base de datos `ips_test`,
   configurada en `src/test/resources/application.properties`, por lo que necesitan MariaDB en ejecución.
   Cada prueba parte de un estado conocido que se carga antes de ejecutarla.
 

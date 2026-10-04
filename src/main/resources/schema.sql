@@ -1,14 +1,8 @@
 -- =====================================================================
---  * Las multiplicidades mínimas "2..*" (miembros de un equipo) y
+--  * Las multiplicidades mÃ­nimas "2..*" (miembros de un equipo) y
 --    "1..*" (eventos / reportes de un ticket) no se pueden imponer con
---    restricciones declarativas; deben validarse en la aplicación.
+--    restricciones declarativas; deben validarse en la aplicacion.
 -- =====================================================================
-
-CREATE DATABASE IF NOT EXISTS ips
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-
-USE ips;
 
 SET FOREIGN_KEY_CHECKS = 0;
 

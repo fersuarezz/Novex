@@ -1,6 +1,6 @@
 package giis.ips.service.devTools;
 
-import giis.ips.model.exceptions.DevToolsException;
+import giis.ips.domain.exception.DevToolsException;
 
 public interface DevToolsService {
 

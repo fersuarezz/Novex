@@ -1,6 +1,6 @@
 package giis.ips.service.devTools;
 
-import giis.ips.model.exceptions.DevToolsException;
+import giis.ips.domain.exception.DevToolsException;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
