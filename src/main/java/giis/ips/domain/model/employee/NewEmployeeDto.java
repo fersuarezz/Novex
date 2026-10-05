@@ -1,0 +1,46 @@
+package giis.ips.domain.model.employee;
+
+import giis.ips.domain.model.workday.WorkdayType;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Set;
+
+public record NewEmployeeDto(
+
+        @NotNull
+        @NotBlank
+        String nif,
+
+        @NotNull
+        @NotBlank
+        String name,
+
+        @NotNull
+        @NotBlank
+        String surname,
+
+        @NotNull
+        @NotBlank
+        @Email
+        String email,
+
+        @NotNull
+        LocalTime startTime,
+
+        @NotNull
+        Set<DayOfWeek> activeDays,
+
+        @NotNull
+        LocalDate contractStartDate,
+
+        LocalDate contractEndDate,
+
+        @NotNull
+        WorkdayType workdayType
+) {
+}
