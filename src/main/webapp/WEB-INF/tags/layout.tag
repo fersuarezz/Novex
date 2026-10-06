@@ -18,6 +18,9 @@
     <header class="site-header">
         <nav class="container nav-bar">
             <a href="<c:url value='/'/>"><spring:message code="nav.inicio"/></a>
+            <c:if test="${currentProfile.role() == 'ADMIN'}">
+                <a href="<c:url value='/teams'/>"><spring:message code="nav.teams"/></a>
+            </c:if>
 
             <form method="post" action="<c:url value='/profile/change'/>" class="profile-selector">
                 <select id="profile-select" name="userId" aria-label="<spring:message code='profile.selector.label'/>" onchange="this.form.submit()">

@@ -55,6 +55,11 @@ class JdbcUserDaoTest {
     }
 
     @Test
+    void getActiveEmployeesWithoutTeamSoloDevuelveEmpleadosActivos() {
+        assertEquals(List.of(2L), dao.getActiveEmployeesWithoutTeam().stream().map(UserDto::id).toList());
+    }
+
+    @Test
     void getByIdInexistenteDevuelveVacio() {
         assertTrue(dao.getById(999).isEmpty());
     }

@@ -1,0 +1,22 @@
+package giis.ips.service.team;
+
+import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.team.CoverageDto;
+import giis.ips.domain.model.team.EmployeeScheduleDto;
+import giis.ips.domain.model.team.NewTeamDto;
+import giis.ips.domain.model.team.TeamDto;
+import giis.ips.domain.model.team.TimeRangeDto;
+
+import java.time.DayOfWeek;
+import java.util.List;
+
+public interface TeamService {
+    List<TeamDto> listTeams();
+    List<EmployeeScheduleDto> listAvailableEmployees();
+    List<FacilityDto> listAvailableFacilities();
+    List<DayOfWeek> openingDays();
+    TimeRangeDto openingHours();
+    CoverageDto calculateCoverage(List<Long> employeeIds);
+    long createTeam(NewTeamDto team) throws ValidationException;
+}
