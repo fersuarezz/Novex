@@ -130,18 +130,18 @@ INSERT INTO ticket_event
 -- ticket_report
 -- ---------------------------------------------------------------------
 INSERT INTO ticket_report
-(id, description, created_at, ticket_id, reporter_id, ticket_event_id, pool_measurement_id) VALUES
+(id, description, created_at, ticket_event_id, pool_measurement_id) VALUES
                                                                                                 (1, 'pH en 8,1 y cloro libre en 0,3 mg/l en el vaso principal. Agua algo turbia.',
-                                                                                                 '2026-09-21 09:15:00', 1, 6,  1, 1),
+                                                                                                 '2026-09-21 09:15:00',  1, 1),
                                                                                                 (2, 'Una de las canastas de la pista central tiene el aro suelto.',
-                                                                                                 '2026-09-28 17:05:00', 2, 7,  5, NULL),
+                                                                                                 '2026-09-28 17:05:00',  5, NULL),
                                                                                                 (3, 'La bomba hace un ruido metálico al arrancar y pierde algo de agua.',
-                                                                                                 '2026-09-29 08:20:00', 3, 4,  7, NULL),
+                                                                                                 '2026-09-29 08:20:00',  7, NULL),
                                                                                                 (4, 'Cloro libre en 3,8 mg/l, por encima del máximo permitido.',
-                                                                                                 '2026-10-01 08:45:00', 4, 2, 10, 4),
+                                                                                                 '2026-10-01 08:45:00', 10, 4),
                                                                                                 (5, 'Varios usuarios se quejan de picor de ojos y fuerte olor a cloro.',
-                                                                                                 '2026-10-01 13:10:00', 4, 6, 12, NULL),
+                                                                                                 '2026-10-01 13:10:00', 12, NULL),
                                                                                                 (6, 'La cinta de correr número 3 se para sola a los pocos minutos.',
-                                                                                                 '2026-10-02 09:00:00', 5, 6, 13, NULL);
+                                                                                                 '2026-10-02 09:00:00', 13, NULL);
 
 COMMIT;

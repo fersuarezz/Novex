@@ -59,7 +59,7 @@ CREATE TABLE ticket (
                         id           BIGINT     NOT NULL AUTO_INCREMENT,
                         type         ENUM('INCIDENT', 'MAINTENANCE', 'WATER_QUALITY') NOT NULL,
                         status       ENUM('OPEN', 'ASSIGNED', 'PENDING_RESPONSE', 'CLOSED') NOT NULL DEFAULT 'OPEN',
-                        opened_on    DATE       NOT NULL,
+                        opened_on    DATE       NOT NULL DEFAULT (CURDATE()),
                         closed_at    TIMESTAMP  NULL DEFAULT NULL,
                         facility_id  BIGINT     NOT NULL,
                         assignee_id  BIGINT     NULL,
@@ -129,19 +129,11 @@ CREATE TABLE ticket_report (
                                id                   BIGINT     NOT NULL AUTO_INCREMENT,
                                description          TEXT       NOT NULL,
                                created_at           TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                               ticket_id            BIGINT     NOT NULL,
-                               reporter_id          BIGINT     NOT NULL,
                                ticket_event_id      BIGINT     NOT NULL,
                                pool_measurement_id  BIGINT     NULL,
                                PRIMARY KEY (id),
                                CONSTRAINT uq_ticket_report_event       UNIQUE (ticket_event_id),
                                CONSTRAINT uq_ticket_report_measurement UNIQUE (pool_measurement_id),
-                               CONSTRAINT fk_ticket_report_ticket
-                                   FOREIGN KEY (ticket_id) REFERENCES ticket (id)
-                                       ON DELETE CASCADE ON UPDATE CASCADE,
-                               CONSTRAINT fk_ticket_report_reporter
-                                   FOREIGN KEY (reporter_id) REFERENCES `user` (id)
-                                       ON DELETE RESTRICT ON UPDATE CASCADE,
                                CONSTRAINT fk_ticket_report_event
                                    FOREIGN KEY (ticket_event_id) REFERENCES ticket_event (id)
                                        ON DELETE CASCADE ON UPDATE CASCADE,
