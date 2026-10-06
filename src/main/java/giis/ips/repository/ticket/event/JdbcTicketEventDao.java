@@ -1,0 +1,98 @@
+package giis.ips.repository.ticket.event;
+
+import giis.ips.domain.model.ticket.TicketStatus;
+import giis.ips.domain.model.ticket.event.TicketEventDto;
+import giis.ips.domain.model.ticket.event.TicketEventType;
+import giis.ips.service.ticket.TicketEventDao;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
+
+import java.sql.ResultSet;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Objects;
+
+@Repository
+@RequiredArgsConstructor
+public class JdbcTicketEventDao implements TicketEventDao {
+
+    private static final String SELECT_EVENTS =
+            "SELECT id, type, from_status, to_status, comment, created_at, ticket_id, actor_id,"
+                    + " previous_assignee_id, new_assignee_id, pool_measurement_id FROM ticket_event";
+
+    private static final RowMapper<TicketEventEntity> ENTITY_MAPPER = (ResultSet rs, int rowNum) -> new TicketEventEntity(
+            rs.getLong("id"),
+            rs.getString("type"),
+            rs.getString("from_status"),
+            rs.getString("to_status"),
+            rs.getString("comment"),
+            rs.getObject("created_at", LocalDateTime.class),
+            rs.getLong("ticket_id"),
+            rs.getObject("actor_id", Long.class),
+            rs.getObject("previous_assignee_id", Long.class),
+            rs.getObject("new_assignee_id", Long.class),
+            rs.getObject("pool_measurement_id", Long.class)
+    );
+
+    private final JdbcTemplate jdbc;
+
+    @Override
+    public long newCreated(long ticketId, long actorId, String comment, Long poolMeasurementId) {
+        return insert(TicketEventType.CREATED, null, TicketStatus.OPEN, comment,
+                ticketId, actorId, null, null, poolMeasurementId);
+    }
+
+    @Override
+    public long newReported(long ticketId, long actorId, TicketStatus status, String comment, Long poolMeasurementId) {
+        return insert(TicketEventType.REPORTED, status, status, comment,
+                ticketId, actorId, null, null, poolMeasurementId);
+    }
+
+    @Override
+    public List<TicketEventDto> getLinkedTo(long ticketId) {
+        return jdbc.query(SELECT_EVENTS + " WHERE ticket_id = ?", ENTITY_MAPPER, ticketId)
+                .stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    private long insert(TicketEventType type, TicketStatus from, TicketStatus to, String comment,
+                        long ticketId, long actorId, Long previousAssigneeId, Long newAssigneeId,
+                        Long poolMeasurementId) {
+        Long id = jdbc.queryForObject("""
+                        INSERT INTO ticket_event (type, from_status, to_status, comment, ticket_id, actor_id,
+                                                  previous_assignee_id, new_assignee_id, pool_measurement_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""",
+                Long.class,
+                type.name(), nameOf(from), nameOf(to), comment,
+                ticketId, actorId,
+                previousAssigneeId, newAssigneeId, poolMeasurementId);
+        return Objects.requireNonNull(id, "INSERT into ticket_event returned a null id");
+    }
+
+    private TicketEventDto toDto(TicketEventEntity entity) {
+        return new TicketEventDto(
+                entity.id(),
+                TicketEventType.valueOf(entity.type()),
+                statusOf(entity.fromStatus()),
+                statusOf(entity.toStatus()),
+                entity.comment(),
+                entity.createdAt(),
+                entity.ticketId(),
+                entity.actorId(),
+                entity.previousAssigneeId(),
+                entity.newAssigneeId(),
+                entity.poolMeasurementId()
+        );
+    }
+
+    private static String nameOf(TicketStatus status) {
+        return status == null ? null : status.name();
+    }
+
+    private static TicketStatus statusOf(String name) {
+        return name == null ? null : TicketStatus.valueOf(name);
+    }
+}

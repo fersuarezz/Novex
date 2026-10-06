@@ -1,15 +1,19 @@
 package giis.ips.domain.model.ticket.event;
 
-import giis.ips.domain.model.ticket.TicketType;
+import giis.ips.domain.model.ticket.TicketStatus;
+
+import java.time.LocalDateTime;
 
 public record TicketEventDto(
-        TicketType type,
-        long facilityId,
-        long employeeId,
-        String description,
+        long id,
+        TicketEventType type,
+        TicketStatus from,
+        TicketStatus to,
+        String comment,
+        LocalDateTime createdAt,
+        long ticketId,
+        Long actorId,
+        Long previousAssigneeId,
+        Long newAssigneeId,
         Long poolMeasurementId
-) {
-    public TicketEventDto {
-        description = description == null ? "" : description.trim();
-    }
-}
+) {}
