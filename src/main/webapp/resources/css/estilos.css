@@ -105,3 +105,15 @@ label {
 .ok {
     color: var(--color-success);
 }
+
+.display-flex {
+    display: flex;
+}
+
+.align-center {
+    align-items: center;
+}
+
+.justify-center {
+    justify-content: center;
+}

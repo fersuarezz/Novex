@@ -24,7 +24,12 @@ INSERT INTO `user` (id, nif, name, surname, email, role, active, team_id) VALUES
                                                                               (5, '44444444A', 'Lucía',  'Romero Vega',     'lucia.romero@example.com',    'EMPLOYEE', TRUE,  2),
                                                                               (6, '55555555K', 'Pablo',  'Navarro Ortiz',   'pablo.navarro@example.com',   'EMPLOYEE', TRUE,  3),
                                                                               (7, '66666666Q', 'Elena',  'Torres Molina',   'elena.torres@example.com',    'EMPLOYEE', TRUE,  3),
-                                                                              (8, '77777777B', 'Sergio', 'Ramos Iglesias',  'sergio.ramos@example.com',    'USER',     FALSE, NULL);
+                                                                              (8, '77777777B', 'Sergio', 'Ramos Iglesias',  'sergio.ramos@example.com',    'USER',     FALSE, NULL),
+                                                                              (9,  '88888888Y', 'Ana',    'Ruiz Pérez',      'ana.ruiz@example.com',        'EMPLOYEE', TRUE,  NULL),
+                                                                              (10, '99999999R', 'Diego',  'López Sanz',      'diego.lopez@example.com',     'EMPLOYEE', TRUE,  NULL),
+                                                                              (11, '10101010P', 'Raúl',   'Gómez Prieto',    'raul.gomez@example.com',      'EMPLOYEE', TRUE,  NULL),
+                                                                              (12, '20202020K', 'Sofía',  'Díaz Herrero',    'sofia.diaz@example.com',      'EMPLOYEE', TRUE,  NULL),
+                                                                              (13, '30303030V', 'Irene',  'Castro Muñoz',    'irene.castro@example.com',    'EMPLOYEE', TRUE,  NULL);
 
 -- ---------------------------------------------------------------------
 -- facility
@@ -34,12 +39,15 @@ INSERT INTO facility (id, name, type, team_id) VALUES
                                                    (2, 'Piscina Cubierta Norte',   'POOL',  1),
                                                    (3, 'Piscina de Verano Sur',    'POOL',  2),
                                                    (4, 'Pabellón Polideportivo',   'OTHER', 2),
-                                                   (5, 'Gimnasio Municipal',       'OTHER', NULL);
+                                                   (5, 'Gimnasio Municipal',       'OTHER', NULL),
+                                                   (6, 'Pistas de Pádel',          'OTHER', NULL);
 
 -- ---------------------------------------------------------------------
 -- workday
 --   activeDays: L=64 M=32 X=16 J=8 V=4 S=2 (domingo = 1, no permitido)
---   124 = lunes a viernes | 62 = martes a sábado | 84 = L, X, V | 2 = sábado
+--   124 = lunes a viernes | 62 = martes a sábado | 84 = L, X, V | 30 = X a S | 2 = sábado
+--   Los empleados 9 a 12 no tienen equipo: juntos cubren de lunes a sábado de 07:00 a 22:00
+--   (jornada completa = 8 h, media jornada = 4 h)
 -- ---------------------------------------------------------------------
 INSERT INTO workday (id, type, contractStartDate, contractEndDate, startHour, activeDays, user_id) VALUES
                                                                                                        (1, 'FULL_TIME', '2023-01-09', NULL,         '08:00:00', 124, 1),
@@ -49,7 +57,12 @@ INSERT INTO workday (id, type, contractStartDate, contractEndDate, startHour, ac
                                                                                                        (5, 'FULL_TIME', '2024-09-16', NULL,         '08:00:00',  62, 4),
                                                                                                        (6, 'FULL_TIME', '2025-02-03', NULL,         '14:00:00', 124, 5),
                                                                                                        (7, 'FULL_TIME', '2026-05-15', '2026-10-31', '10:00:00',  62, 6),
-                                                                                                       (8, 'PART_TIME', '2026-05-15', '2026-10-31', '10:00:00',   2, 7);
+                                                                                                       (8, 'PART_TIME', '2026-05-15', '2026-10-31', '10:00:00',   2, 7),
+                                                                                                       ( 9, 'FULL_TIME', '2025-01-07', NULL,         '07:00:00', 124, 9),
+                                                                                                       (10, 'FULL_TIME', '2025-01-07', NULL,         '14:00:00', 124, 10),
+                                                                                                       (11, 'FULL_TIME', '2025-04-01', NULL,         '07:00:00',  30, 11),
+                                                                                                       (12, 'FULL_TIME', '2025-04-01', NULL,         '14:00:00',  30, 12),
+                                                                                                       (13, 'PART_TIME', '2026-02-01', NULL,         '09:00:00', 124, 13);
 
 -- ---------------------------------------------------------------------
 -- absence_request

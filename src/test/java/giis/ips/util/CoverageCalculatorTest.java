@@ -1,0 +1,126 @@
+package giis.ips.util;
+
+import giis.ips.domain.model.team.CoverageDto;
+import giis.ips.domain.model.team.DayCoverageDto;
+import giis.ips.domain.model.team.TimeRangeDto;
+import giis.ips.domain.model.workday.WorkdayDto;
+import giis.ips.domain.model.workday.WorkdayType;
+import org.junit.jupiter.api.Test;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class CoverageCalculatorTest {
+
+    private static final Set<DayOfWeek> LUNES_A_VIERNES = EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY);
+    private static final Set<DayOfWeek> LUNES_A_SABADO = EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.SATURDAY);
+
+    private final CoverageCalculator calculator =
+            new CoverageCalculator(LocalTime.of(7, 0), LocalTime.of(22, 0), 8, 4);
+
+    private static WorkdayDto jornada(WorkdayType tipo, int hora, Set<DayOfWeek> dias) {
+        return new WorkdayDto(1, 1, tipo, LocalDate.of(2025, 1, 1), null, LocalTime.of(hora, 0), dias);
+    }
+
+    private static TimeRangeDto hueco(int desde, int hasta) {
+        return new TimeRangeDto(LocalTime.of(desde, 0), LocalTime.of(hasta, 0));
+    }
+
+    private static DayCoverageDto dia(CoverageDto cobertura, DayOfWeek dia) {
+        return cobertura.days().stream().filter(d -> d.day() == dia).findFirst().orElseThrow();
+    }
+
+    @Test
+    void losDiasDeAperturaSonDeLunesASabado() {
+        assertEquals(List.copyOf(LUNES_A_SABADO), calculator.openingDays());
+        assertEquals(List.copyOf(LUNES_A_SABADO),
+                calculator.calculate(List.of()).days().stream().map(DayCoverageDto::day).toList());
+    }
+
+    @Test
+    void sinJornadasTodoElHorarioEsUnHueco() {
+        CoverageDto cobertura = calculator.calculate(List.of());
+
+        assertFalse(cobertura.fullyCovered());
+        assertTrue(cobertura.days().stream().allMatch(d -> d.gaps().equals(List.of(hueco(7, 22)))));
+    }
+
+    @Test
+    void dosTurnosSolapadosCubrenTodoElDia() {
+        CoverageDto cobertura = calculator.calculate(List.of(
+                jornada(WorkdayType.FULL_TIME, 7, LUNES_A_SABADO),
+                jornada(WorkdayType.FULL_TIME, 14, LUNES_A_SABADO)));
+
+        assertTrue(cobertura.fullyCovered());
+    }
+
+    @Test
+    void turnosContiguosNoDejanHueco() {
+        CoverageDto cobertura = calculator.calculate(List.of(
+                jornada(WorkdayType.FULL_TIME, 7, LUNES_A_SABADO),
+                jornada(WorkdayType.FULL_TIME, 15, LUNES_A_SABADO)));
+
+        assertTrue(cobertura.fullyCovered());
+    }
+
+    @Test
+    void detectaHuecoEntreTurnosYAlFinal() {
+        CoverageDto cobertura = calculator.calculate(List.of(
+                jornada(WorkdayType.PART_TIME, 7, LUNES_A_SABADO),
+                jornada(WorkdayType.FULL_TIME, 12, LUNES_A_SABADO)));
+
+        assertEquals(List.of(hueco(11, 12), hueco(20, 22)), dia(cobertura, DayOfWeek.MONDAY).gaps());
+    }
+
+    @Test
+    void detectaHuecoAlPrincipio() {
+        CoverageDto cobertura = calculator.calculate(List.of(
+                jornada(WorkdayType.FULL_TIME, 14, LUNES_A_SABADO)));
+
+        assertEquals(List.of(hueco(7, 14)), dia(cobertura, DayOfWeek.TUESDAY).gaps());
+    }
+
+    @Test
+    void elSabadoSinEmpleadosNoEstaCubierto() {
+        CoverageDto cobertura = calculator.calculate(List.of(
+                jornada(WorkdayType.FULL_TIME, 7, LUNES_A_VIERNES),
+                jornada(WorkdayType.FULL_TIME, 14, LUNES_A_VIERNES)));
+
+        assertFalse(cobertura.fullyCovered());
+        assertTrue(dia(cobertura, DayOfWeek.FRIDAY).covered());
+        assertEquals(List.of(hueco(7, 22)), dia(cobertura, DayOfWeek.SATURDAY).gaps());
+    }
+
+    @Test
+    void turnosFueraDelHorarioDeAperturaSeRecortan() {
+        CoverageDto cobertura = calculator.calculate(List.of(
+                jornada(WorkdayType.FULL_TIME, 0, LUNES_A_SABADO),
+                jornada(WorkdayType.FULL_TIME, 8, LUNES_A_SABADO),
+                jornada(WorkdayType.FULL_TIME, 16, LUNES_A_SABADO)));
+
+        assertTrue(cobertura.fullyCovered());
+    }
+
+    @Test
+    void elDomingoNoSeTieneEnCuenta() {
+        CoverageDto cobertura = calculator.calculate(List.of(
+                jornada(WorkdayType.FULL_TIME, 7, EnumSet.of(DayOfWeek.SUNDAY))));
+
+        assertTrue(cobertura.days().stream().noneMatch(d -> d.day() == DayOfWeek.SUNDAY));
+    }
+
+    @Test
+    void seConfiguraDesdeTexto() {
+        CoverageCalculator desdeTexto = new CoverageCalculator("08:30", "20:00", 8, 4);
+
+        assertEquals(new TimeRangeDto(LocalTime.of(8, 30), LocalTime.of(20, 0)), desdeTexto.openingHours());
+    }
+}

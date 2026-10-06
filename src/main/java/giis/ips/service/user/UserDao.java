@@ -8,4 +8,5 @@ import java.util.Optional;
 public interface UserDao {
     List<UserDto> getAllActive();
     Optional<UserDto> getById(long id);
+    List<UserDto> getActiveEmployeesWithoutTeam();
 }

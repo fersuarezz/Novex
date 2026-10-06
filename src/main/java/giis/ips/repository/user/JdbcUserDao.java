@@ -49,6 +49,15 @@ public class JdbcUserDao implements UserDao {
                 .findFirst();
     }
 
+    @Override
+    public List<UserDto> getActiveEmployeesWithoutTeam() {
+        return jdbc.query(SELECT_USERS + " WHERE active = true AND role = 'EMPLOYEE' AND team_id IS NULL"
+                        + " ORDER BY surname, name", ENTITY_MAPPER)
+                .stream()
+                .map(this::toDto)
+                .toList();
+    }
+
     private UserDto toDto(UserEntity entity) {
         return new UserDto(
                 entity.id(),
