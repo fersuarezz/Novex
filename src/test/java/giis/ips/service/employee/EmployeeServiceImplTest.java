@@ -1,0 +1,181 @@
+package giis.ips.service.employee;
+
+import giis.ips.config.ClubHours;
+import giis.ips.domain.exception.ApplicationException;
+import giis.ips.domain.model.employee.NewEmployeeDto;
+import giis.ips.domain.model.user.NewUserDto;
+import giis.ips.domain.model.user.Role;
+import giis.ips.domain.model.workday.WorkdayDto;
+import giis.ips.domain.model.workday.WorkdayType;
+import giis.ips.service.user.UserDao;
+import giis.ips.service.workday.WorkdayDao;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class EmployeeServiceImplTest {
+
+    private static final Set<DayOfWeek> LUNES_A_VIERNES = Set.of(
+            DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY);
+
+    private static final Set<DayOfWeek> MARTES_A_SABADO = Set.of(
+            DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY);
+
+    @Mock
+    private UserDao userDao;
+
+    @Mock
+    private WorkdayDao workdayDao;
+
+    private EmployeeServiceImpl service;
+
+    @BeforeEach
+    void setUp() {
+        ClubHours club = new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0));
+        service = new EmployeeServiceImpl(userDao, club, workdayDao);
+    }
+
+    @Test
+    void altaValidaCreaUsuarioYJornadaConElMismoId() throws ApplicationException {
+        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
+
+        long id = service.createEmployee(empleadoValido());
+
+        assertEquals(7L, id);
+        ArgumentCaptor<WorkdayDto> captor = ArgumentCaptor.forClass(WorkdayDto.class);
+        verify(workdayDao).create(captor.capture());
+        WorkdayDto jornada = captor.getValue();
+        assertEquals(7L, jornada.userId());
+        assertEquals(WorkdayType.FULL_TIME, jornada.type());
+        assertEquals(LocalTime.of(8, 0), jornada.startHour());
+        assertEquals(LUNES_A_VIERNES, jornada.activeDays());
+    }
+
+    @Test
+    void usuarioSeCreaComoEmpleadoActivo() throws ApplicationException {
+        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
+
+        service.createEmployee(empleadoValido());
+
+        ArgumentCaptor<NewUserDto> captor = ArgumentCaptor.forClass(NewUserDto.class);
+        verify(userDao).create(captor.capture());
+        assertEquals(Role.EMPLOYEE, captor.getValue().role());
+        assertTrue(captor.getValue().active());
+    }
+
+    @Test
+    void martesASabadoEsUnaJornadaValida() throws ApplicationException {
+        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
+        NewEmployeeDto dto = conCambios(empleadoValido(), MARTES_A_SABADO, LocalTime.of(8, 0), WorkdayType.FULL_TIME, null);
+
+        assertEquals(7L, service.createEmployee(dto));
+    }
+
+    @Test
+    void diasQueNoSonLunesAViernesNiMartesASabadoSonInvalidos() {
+        Set<DayOfWeek> lunesASabado = Set.of(
+                DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY,
+                DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY);
+        NewEmployeeDto dto = conCambios(empleadoValido(), lunesASabado, LocalTime.of(8, 0), WorkdayType.FULL_TIME, null);
+
+        assertErrorSinInteracciones("employee.invalidActiveDaysPeriod", dto);
+    }
+
+    @Test
+    void nifConFormatoInvalidoEsInvalido() {
+        NewEmployeeDto dto = new NewEmployeeDto(
+                "1234", "Ana", "López", "ana@example.com",
+                LocalTime.of(8, 0), LUNES_A_VIERNES, LocalDate.of(2026, 1, 5), null, WorkdayType.FULL_TIME);
+
+        assertErrorSinInteracciones("employee.invalidNif", dto);
+    }
+
+    @Test
+    void entradaAntesDeAperturaEsInvalida() {
+        NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(7, 0), WorkdayType.FULL_TIME, null);
+
+        assertErrorSinInteracciones("employee.invalidStartTime", dto);
+    }
+
+    @Test
+    void salidaDespuesDeCierreEsInvalida() {
+        NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(15, 0), WorkdayType.FULL_TIME, null);
+
+        assertErrorSinInteracciones("employee.invalidEndTime", dto);
+    }
+
+    @Test
+    void jornadaQueCruzaMedianocheEsInvalida() {
+        NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(20, 0), WorkdayType.FULL_TIME, null);
+
+        assertErrorSinInteracciones("employee.invalidEndTime", dto);
+    }
+
+    @Test
+    void finDeContratoAnteriorAlInicioEsInvalido() {
+        NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(8, 0), WorkdayType.FULL_TIME,
+                LocalDate.of(2025, 12, 31));
+
+        assertErrorSinInteracciones("employee.invalidContractEndDate", dto);
+    }
+
+    @Test
+    void sinFechaDeFinDeContratoEsValido() throws ApplicationException {
+        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
+
+        assertEquals(7L, service.createEmployee(empleadoValido()));
+    }
+
+    @Test
+    void nifRepetidoNoInsertaNada() {
+        when(userDao.existsByNif("12345678Z")).thenReturn(true);
+
+        assertErrorSinInteracciones("employee.duplicateNif", empleadoValido());
+        verify(userDao).existsByNif("12345678Z");
+    }
+
+    @Test
+    void emailRepetidoNoInsertaNada() {
+        when(userDao.existsByEmail("ana@example.com")).thenReturn(true);
+
+        assertErrorSinInteracciones("employee.duplicateEmail", empleadoValido());
+    }
+
+    private NewEmployeeDto empleadoValido() {
+        return new NewEmployeeDto(
+                "12345678Z", "Ana", "López", "ana@example.com",
+                LocalTime.of(8, 0), LUNES_A_VIERNES, LocalDate.of(2026, 1, 5), null, WorkdayType.FULL_TIME);
+    }
+
+    private NewEmployeeDto conCambios(NewEmployeeDto base, Set<DayOfWeek> dias, LocalTime entrada,
+                                      WorkdayType tipo, LocalDate fechaFin) {
+        return new NewEmployeeDto(
+                base.nif(), base.name(), base.surname(), base.email(),
+                entrada, dias, base.contractStartDate(), fechaFin, tipo);
+    }
+
+    private void assertErrorSinInteracciones(String clave, NewEmployeeDto dto) {
+        ApplicationException error = assertThrows(ApplicationException.class, () -> service.createEmployee(dto));
+        assertEquals(clave, error.getKey());
+        verify(userDao, never()).create(any(NewUserDto.class));
+        verifyNoInteractions(workdayDao);
+    }
+}

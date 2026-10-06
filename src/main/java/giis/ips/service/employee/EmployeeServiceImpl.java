@@ -6,7 +6,6 @@ import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.workday.WorkdayDto;
-import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
 import org.slf4j.Logger;
@@ -15,7 +14,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
-import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.EnumSet;
 import java.util.List;
@@ -27,8 +25,8 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final static Logger logger = LoggerFactory.getLogger(EmployeeServiceImpl.class);
 
     private final static List<Set<DayOfWeek>> VALID_DAYS = List.of(
-            EnumSet.of(DayOfWeek.MONDAY, DayOfWeek.FRIDAY),
-            EnumSet.of(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY)
+            EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY),
+            EnumSet.range(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY)
     );
 
     private final UserDao userDao;
