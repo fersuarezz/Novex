@@ -137,7 +137,7 @@ public class TeamServiceImpl implements TeamService {
         if (facilityIds.isEmpty()) {
             throw new ValidationException("team.minFacilities");
         }
-        Set<Long> available = facilityDao.getAll().stream()
+        Set<Long> available = facilityDao.getAvailableFacilities().stream()
                 .map(FacilityDto::id)
                 .collect(Collectors.toSet());
         if (!available.containsAll(facilityIds)) {

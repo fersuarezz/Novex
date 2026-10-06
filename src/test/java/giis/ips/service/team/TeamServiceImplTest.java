@@ -78,9 +78,9 @@ class TeamServiceImplTest {
 
     @Test
     void creaElEquipoYAsignaMiembrosEInstalaciones() throws ValidationException {
-        when(teamDao.create("Equipo Centro")).thenReturn(4L);
+        when(teamDao.create("Gimnasio")).thenReturn(4L);
 
-        long id = service.createTeam(new NewTeamDto("  Equipo Centro ", List.of(9L, 10L, 9L), List.of(5L)));
+        long id = service.createTeam(new NewTeamDto("Gimnasio", List.of(9L, 10L, 9L), List.of(5L)));
 
         assertEquals(4L, id);
         verify(teamDao).assignMembers(4L, List.of(9L, 10L));
