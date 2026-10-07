@@ -60,8 +60,8 @@ class TeamServiceImplTest {
     private final FacilityDto gimnasio = new FacilityDto(5, "Gimnasio", FacilityType.OTHER);
 
     private static WorkdayDto jornada(long userId, int hora) {
-        return new WorkdayDto(userId, userId, WorkdayType.FULL_TIME, LocalDate.of(2025, 1, 1), null,
-                LocalTime.of(hora, 0), EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.SATURDAY));
+        return new WorkdayDto(userId, WorkdayType.FULL_TIME, LocalDate.of(2025, 1, 1), null,
+                LocalTime.of(hora, 0), EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.SATURDAY), userId);
     }
 
     @BeforeEach

@@ -66,7 +66,7 @@
         </label>
         <label class="form-field">
             <spring:message code="employee.form.contractEndDate"/>
-            <input type="date" name="contractEndDate" value="${employee.contractEndDate()}"/>
+            <input type="date" name="contractEndDate" value="${employee.contractEndDate()}" required/>
         </label>
 
         <div class="actions actions--right">

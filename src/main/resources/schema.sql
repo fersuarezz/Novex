@@ -173,7 +173,7 @@ CREATE TABLE workday (
                          id                 BIGINT            NOT NULL AUTO_INCREMENT,
                          type               ENUM('FULL_TIME', 'PART_TIME') NOT NULL,
                          contractStartDate  DATE              NOT NULL,
-                         contractEndDate    DATE              NULL,
+                         contractEndDate    DATE              NOT NULL,
                          startHour          TIME              NOT NULL,
                          activeDays         TINYINT UNSIGNED  NOT NULL
                      COMMENT 'Mapa de bits de dias activos. Lunes a viernes: 01111100 = 124',

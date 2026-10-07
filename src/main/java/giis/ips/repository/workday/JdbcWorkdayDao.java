@@ -1,8 +1,12 @@
 package giis.ips.repository.workday;
 
 import giis.ips.domain.model.workday.WorkdayDto;
+import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.workday.WorkdayDao;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
@@ -11,8 +15,8 @@ import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.sql.Types;
 import java.time.DayOfWeek;
-import java.util.Objects;
-import java.util.Set;
+import java.time.LocalDate;
+import java.util.*;
 
 @Repository
 public class JdbcWorkdayDao implements WorkdayDao {
@@ -21,9 +25,24 @@ public class JdbcWorkdayDao implements WorkdayDao {
             "INSERT INTO workday (type, contractStartDate, contractEndDate, startHour, activeDays, user_id) " +
             "VALUES (?, ?, ?, ?, ?, ?)";
 
-    private final JdbcTemplate jdbc;
+    private static final String SELECT_WORKDAYS =
+            "SELECT id, type, contractStartDate, contractEndDate, startHour, activeDays, user_id FROM workday";
 
-    public JdbcWorkdayDao(JdbcTemplate jdbc) {
+    private static final RowMapper<WorkdayEntity> ENTITY_MAPPER = (rs, rowNum) -> new WorkdayEntity(
+            rs.getLong("id"),
+            rs.getString("type"),
+            rs.getObject("contractStartDate", LocalDate.class),
+            rs.getObject("contractEndDate", LocalDate.class),
+            rs.getTime("startHour").toLocalTime(),
+            rs.getInt("activeDays"),
+            rs.getLong("user_id")
+    );
+
+    private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate namedJdbc;
+
+    public JdbcWorkdayDao(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc) {
+        this.namedJdbc = namedJdbc;
         this.jdbc = jdbc;
     }
 
@@ -34,11 +53,7 @@ public class JdbcWorkdayDao implements WorkdayDao {
             PreparedStatement ps = connection.prepareStatement(INSERT_WORKDAY, Statement.RETURN_GENERATED_KEYS);
             ps.setString(1, workday.type().name());
             ps.setObject(2, workday.contractStartDate());
-            if (workday.contractEndDate() != null) {
-                ps.setObject(3, workday.contractEndDate());
-            } else {
-                ps.setNull(3, Types.DATE);
-            }
+            ps.setObject(3, workday.contractEndDate());
             ps.setObject(4, workday.startHour());
             ps.setInt(5, toMask(workday.activeDays()));
             ps.setLong(6, workday.userId());
@@ -47,6 +62,35 @@ public class JdbcWorkdayDao implements WorkdayDao {
         return Objects.requireNonNull(keyHolder.getKey()).longValue();
     }
 
+    @Override
+    public List<WorkdayDto> getActiveOn(Collection<Long> userIds, LocalDate date) {
+        if (userIds.isEmpty()) {
+            return List.of();
+        }
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("userIds", userIds)
+                .addValue("date", date);
+        return namedJdbc.query(SELECT_WORKDAYS
+                        + " WHERE user_id IN (:userIds)"
+                        + " AND contractStartDate <= :date"
+                        + " AND (contractEndDate IS NULL OR contractEndDate >= :date)"
+                        + " ORDER BY user_id, startHour", params, ENTITY_MAPPER)
+                .stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    private WorkdayDto toDto(WorkdayEntity entity) {
+        return new WorkdayDto(
+                entity.id(),
+                WorkdayType.valueOf(entity.type()),
+                entity.contractStartDate(),
+                entity.contractEndDate(),
+                entity.startHour(),
+                toDays(entity.activeDays()),
+                entity.userId()
+        );
+    }
 
     private static int toMask(Set<DayOfWeek> days) {
         int mask = 0;
@@ -54,5 +98,19 @@ public class JdbcWorkdayDao implements WorkdayDao {
             mask |= 1 << (7 - day.getValue());
         }
         return mask;
+    }
+
+    /**
+     * Convierte el mapa de bits de dias activos: lunes = 64, martes = 32 ... sabado = 2, domingo = 1.
+     */
+    static Set<DayOfWeek> toDays(int activeDays) {
+        Set<DayOfWeek> days = EnumSet.noneOf(DayOfWeek.class);
+        for (DayOfWeek day : DayOfWeek.values()) {
+            int bit = 1 << (DayOfWeek.SUNDAY.getValue() - day.getValue());
+            if ((activeDays & bit) != 0) {
+                days.add(day);
+            }
+        }
+        return days;
     }
 }

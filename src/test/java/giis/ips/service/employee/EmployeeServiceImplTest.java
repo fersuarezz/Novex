@@ -39,6 +39,8 @@ class EmployeeServiceImplTest {
     private static final Set<DayOfWeek> MARTES_A_SABADO = Set.of(
             DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY);
 
+    private static final LocalDate FIN_CONTRATO = LocalDate.of(2026, 12, 31);
+
     @Mock
     private UserDao userDao;
 
@@ -84,7 +86,7 @@ class EmployeeServiceImplTest {
     @Test
     void martesASabadoEsUnaJornadaValida() throws ApplicationException {
         when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
-        NewEmployeeDto dto = conCambios(empleadoValido(), MARTES_A_SABADO, LocalTime.of(8, 0), WorkdayType.FULL_TIME, null);
+        NewEmployeeDto dto = conCambios(empleadoValido(), MARTES_A_SABADO, LocalTime.of(8, 0), WorkdayType.FULL_TIME, FIN_CONTRATO);
 
         assertEquals(7L, service.createEmployee(dto));
     }
@@ -94,7 +96,7 @@ class EmployeeServiceImplTest {
         Set<DayOfWeek> lunesASabado = Set.of(
                 DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY,
                 DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY);
-        NewEmployeeDto dto = conCambios(empleadoValido(), lunesASabado, LocalTime.of(8, 0), WorkdayType.FULL_TIME, null);
+        NewEmployeeDto dto = conCambios(empleadoValido(), lunesASabado, LocalTime.of(8, 0), WorkdayType.FULL_TIME, FIN_CONTRATO);
 
         assertErrorSinInteracciones("employee.invalidActiveDaysPeriod", dto);
     }
@@ -103,28 +105,28 @@ class EmployeeServiceImplTest {
     void nifConFormatoInvalidoEsInvalido() {
         NewEmployeeDto dto = new NewEmployeeDto(
                 "1234", "Ana", "López", "ana@example.com",
-                LocalTime.of(8, 0), LUNES_A_VIERNES, LocalDate.of(2026, 1, 5), null, WorkdayType.FULL_TIME);
+                LocalTime.of(8, 0), LUNES_A_VIERNES, LocalDate.of(2026, 1, 5), FIN_CONTRATO, WorkdayType.FULL_TIME);
 
         assertErrorSinInteracciones("employee.invalidNif", dto);
     }
 
     @Test
     void entradaAntesDeAperturaEsInvalida() {
-        NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(7, 0), WorkdayType.FULL_TIME, null);
+        NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(7, 0), WorkdayType.FULL_TIME, FIN_CONTRATO);
 
         assertErrorSinInteracciones("employee.invalidStartTime", dto);
     }
 
     @Test
     void salidaDespuesDeCierreEsInvalida() {
-        NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(15, 0), WorkdayType.FULL_TIME, null);
+        NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(15, 0), WorkdayType.FULL_TIME, FIN_CONTRATO);
 
         assertErrorSinInteracciones("employee.invalidEndTime", dto);
     }
 
     @Test
     void jornadaQueCruzaMedianocheEsInvalida() {
-        NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(20, 0), WorkdayType.FULL_TIME, null);
+        NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(20, 0), WorkdayType.FULL_TIME, FIN_CONTRATO);
 
         assertErrorSinInteracciones("employee.invalidEndTime", dto);
     }
@@ -135,13 +137,6 @@ class EmployeeServiceImplTest {
                 LocalDate.of(2025, 12, 31));
 
         assertErrorSinInteracciones("employee.invalidContractEndDate", dto);
-    }
-
-    @Test
-    void sinFechaDeFinDeContratoEsValido() throws ApplicationException {
-        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
-
-        assertEquals(7L, service.createEmployee(empleadoValido()));
     }
 
     @Test
@@ -162,7 +157,7 @@ class EmployeeServiceImplTest {
     private NewEmployeeDto empleadoValido() {
         return new NewEmployeeDto(
                 "12345678Z", "Ana", "López", "ana@example.com",
-                LocalTime.of(8, 0), LUNES_A_VIERNES, LocalDate.of(2026, 1, 5), null, WorkdayType.FULL_TIME);
+                LocalTime.of(8, 0), LUNES_A_VIERNES, LocalDate.of(2026, 1, 5), FIN_CONTRATO, WorkdayType.FULL_TIME);
     }
 
     private NewEmployeeDto conCambios(NewEmployeeDto base, Set<DayOfWeek> dias, LocalTime entrada,

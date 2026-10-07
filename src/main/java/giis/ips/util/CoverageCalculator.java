@@ -32,10 +32,9 @@ public class CoverageCalculator {
     @Autowired
     public CoverageCalculator(
             @Value("${club.schedule.opening-time:07:00}") String openingTime,
-            @Value("${club.schedule.closing-time:22:00}") String closingTime,
-            @Value("${club.schedule.full-time-hours:8}") int fullTimeHours,
-            @Value("${club.schedule.part-time-hours:4}") int partTimeHours) {
-        this(LocalTime.parse(openingTime), LocalTime.parse(closingTime), fullTimeHours, partTimeHours);
+            @Value("${club.schedule.closing-time:22:00}") String closingTime
+    ) {
+        this(LocalTime.parse(openingTime), LocalTime.parse(closingTime), WorkdayType.FULL_TIME.getDailyHours(), WorkdayType.PART_TIME.getDailyHours());
     }
 
     public CoverageCalculator(LocalTime openingTime, LocalTime closingTime, int fullTimeHours, int partTimeHours) {

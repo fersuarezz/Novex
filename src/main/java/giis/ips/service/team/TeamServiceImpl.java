@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
+@Transactional
 public class TeamServiceImpl implements TeamService {
 
     static final int MIN_MEMBERS = 2;
@@ -55,6 +56,7 @@ public class TeamServiceImpl implements TeamService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<EmployeeScheduleDto> listAvailableEmployees() {
         List<UserDto> employees = userDao.getActiveEmployeesWithoutTeam();
         Map<Long, List<WorkdayDto>> workdaysByUser = activeWorkdays(employees.stream().map(UserDto::id).toList())
@@ -66,6 +68,7 @@ public class TeamServiceImpl implements TeamService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<FacilityDto> listAvailableFacilities() {
         return facilityDao.getAvailableFacilities();
     }

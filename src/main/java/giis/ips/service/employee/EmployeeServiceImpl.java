@@ -74,8 +74,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         if (end.isBefore(newEmployee.startTime()) || end.isAfter(clubHours.closing()))
             throw new ApplicationException("employee.invalidEndTime");
 
-        if (newEmployee.contractEndDate() != null &&
-                newEmployee.contractEndDate().isBefore(newEmployee.contractStartDate()))
+        if (newEmployee.contractEndDate().isBefore(newEmployee.contractStartDate()))
             throw new ApplicationException("employee.invalidContractEndDate");
     }
 

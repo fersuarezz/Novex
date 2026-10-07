@@ -38,6 +38,7 @@ public record NewEmployeeDto(
         @NotNull
         LocalDate contractStartDate,
 
+        @NotNull
         LocalDate contractEndDate,
 
         @NotNull
