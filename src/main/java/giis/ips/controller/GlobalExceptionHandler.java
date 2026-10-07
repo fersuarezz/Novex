@@ -6,6 +6,8 @@ import giis.ips.domain.exception.DevToolsException;
 import giis.ips.domain.exception.ForbiddenException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.validation.BindException;
+
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -70,6 +72,12 @@ public class GlobalExceptionHandler {
 		log.error("Error inesperado", e);
 		return errorView(HttpStatus.INTERNAL_SERVER_ERROR, errorMessages.of("unexpected", locale));
 	}
+
+	@ExceptionHandler(BindException.class)
+	public ModelAndView handleBind(BindException e, Locale locale) {
+		return errorView(HttpStatus.BAD_REQUEST, errorMessages.of(e.getAllErrors().get(0), locale));
+	}
+
 
 	private ModelAndView errorView(HttpStatusCode status, String mensaje) {
 		ModelAndView mav = new ModelAndView(VISTA_ERROR, status);

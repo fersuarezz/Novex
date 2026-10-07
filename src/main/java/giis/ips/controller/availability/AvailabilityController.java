@@ -4,6 +4,7 @@ import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.RequiresRole;
 import giis.ips.service.availability.AvailabilityService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -21,7 +22,7 @@ public class AvailabilityController {
 
     @RequiresRole(Role.ADMIN)
     @GetMapping("/facilities")
-    public String facilities(AvailabilityQuery query, Model model) {
+    public String facilities(@Valid AvailabilityQuery query, Model model) {
         if (query.isComplete()) {
             model.addAttribute("instant", query.instant());
             model.addAttribute("facilities", availabilityService.getAvailabilityByFacilities(query.instant()));

@@ -36,7 +36,7 @@ final class EmployeeAvailabilityRules {
 
     private static boolean isContractValidOn(WorkdayDto workday, LocalDate date) {
         return !date.isBefore(workday.contractStartDate())
-                &&  !date.isAfter(workday.contractEndDate());
+                && (workday.contractEndDate() == null || !date.isAfter(workday.contractEndDate()));
     }
 
 
