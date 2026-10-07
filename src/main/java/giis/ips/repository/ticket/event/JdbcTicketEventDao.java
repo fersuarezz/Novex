@@ -51,6 +51,18 @@ public class JdbcTicketEventDao implements TicketEventDao {
     }
 
     @Override
+    public long newCommented(long ticketId, long actorId, TicketStatus from, TicketStatus to, String comment) {
+        return insert(TicketEventType.COMMENTED, from, to, comment,
+                ticketId, actorId, null, null, null);
+    }
+
+    @Override
+    public long newAssigned(long ticketId, long actorId, TicketStatus from, long previousAssignee, long newAssignee) {
+        return insert(TicketEventType.ASSIGNED, from, TicketStatus.ASSIGNED, null,
+                ticketId, actorId, previousAssignee, newAssignee, null);
+    }
+
+    @Override
     public List<TicketEventDto> getLinkedTo(long ticketId) {
         return jdbc.query(SELECT_EVENTS + " WHERE ticket_id = ?", ENTITY_MAPPER, ticketId)
                 .stream()

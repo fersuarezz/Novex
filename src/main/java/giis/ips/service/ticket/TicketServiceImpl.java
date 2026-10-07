@@ -1,6 +1,8 @@
 package giis.ips.service.ticket;
 
+import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.ticket.TicketDto;
+import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import lombok.RequiredArgsConstructor;
@@ -19,19 +21,25 @@ public class TicketServiceImpl implements TicketService{
     @Override
     @Transactional
     public long report(long employeeId, TicketType type, long facilityId, String description, Long poolMeasurementId) {
-        Optional<TicketDto> ticket = ticketDao.findIfAlreadyReported(type, facilityId);
+        Optional<TicketDto> existingTicket = ticketDao.findIfAlreadyReported(type, facilityId);
         long ticketId;
+        TicketDto ticket;
 
-        if (ticket.isEmpty()) {
+        if (existingTicket.isEmpty()) {
             ticketId = ticketDao.create(type, facilityId);
             ticketEventDao.newCreated(ticketId, employeeId, description, poolMeasurementId);
+            ticket = ticketDao.fetchTicket(ticketId).get();
+
         } else {
-            ticketId = ticket.get().id();
-            ticketEventDao.newReported(ticketId, employeeId, ticket.get().status(), description, poolMeasurementId);
+            ticket = existingTicket.get();
+            ticketId = ticket.id();
+            ticketEventDao.newReported(ticketId, employeeId, existingTicket.get().status(), description, poolMeasurementId);
         }
 
         //TODO asignar empleado. Depende del DAO de Mateo
-
+        //long newAssignee;
+        //ticketDao.assignTo(ticketId, newAssignee);
+        //ticketEventDao.newAssigned(ticketId, employeeId, ticket.status(), ticket.assigneeId(), newAssignee);
         return ticketId;
     }
 
@@ -46,7 +54,15 @@ public class TicketServiceImpl implements TicketService{
     }
 
     @Override
-    public void comment(long ticketId, long employeeId, String comment) {
+    public void comment(long ticketId, long employeeId, String comment) throws NotFoundException {
+        Optional<TicketDto> ticket = ticketDao.fetchTicket(ticketId);
+        if (ticket.isEmpty()){
+            throw new NotFoundException("ticket not found");
+        }
 
+        TicketDto dto = ticket.get();
+        TicketStatus status = dto.status().equals(TicketStatus.PENDING_RESPONSE) ? TicketStatus.ASSIGNED : TicketStatus.PENDING_RESPONSE;
+
+        ticketEventDao.newCommented(ticketId, employeeId, dto.status(), status, comment);
     }
 }
