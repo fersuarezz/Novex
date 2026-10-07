@@ -9,7 +9,8 @@ record WorkdayEntity(
         LocalDate contractStartDate,
         LocalDate contractEndDate,
         LocalTime startHour,
-        byte activeDays,
+        //TODO: Revisar si son nullable
+        Integer activeDays,
         long userId
 ) {
 }
