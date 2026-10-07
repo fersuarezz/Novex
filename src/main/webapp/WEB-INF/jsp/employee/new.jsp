@@ -31,7 +31,11 @@
         </label>
         <label class="form-field">
             <spring:message code="employee.form.startTime"/>
-            <input type="time" name="startTime" value="${employee.startTime()}" required/>
+            <select name="startTime" required>
+                <c:forEach var="hora" items="${horas}">
+                    <option value="${hora}" ${employee.startTime() == hora ? 'selected' : ''}>${hora}</option>
+                </c:forEach>
+            </select>
         </label>
 
         <fieldset class="form-field">

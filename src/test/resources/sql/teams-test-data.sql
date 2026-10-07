@@ -17,7 +17,7 @@ INSERT INTO facility (id, name, type, team_id) VALUES
 
 -- activeDays: L=64 M=32 X=16 J=8 V=4 S=2 D=1
 INSERT INTO workday (id, type, contractStartDate, contractEndDate, startHour, activeDays, user_id) VALUES
-                                                                                                       (1, 'FULL_TIME', '2025-01-07', NULL,         '07:00:00', 124, 9),
+                                                                                                       (1, 'FULL_TIME', '2025-01-07', '2025-12-31',         '07:00:00', 124, 9),
                                                                                                        (2, 'PART_TIME', '2025-06-01', '2025-12-31', '09:00:00',  84, 10),
-                                                                                                       (3, 'FULL_TIME', '2026-01-01', NULL,         '14:00:00',  30, 10),
-                                                                                                       (4, 'FULL_TIME', '2027-01-01', NULL,         '08:00:00', 124, 9);
+                                                                                                       (3, 'FULL_TIME', '2026-01-01', '2026-12-31',         '14:00:00',  30, 10),
+                                                                                                       (4, 'FULL_TIME', '2027-01-01', '2027-12-31',         '08:00:00', 124, 9);

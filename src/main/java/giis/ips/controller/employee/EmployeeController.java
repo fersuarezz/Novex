@@ -16,6 +16,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import java.time.DayOfWeek;
+import java.time.LocalTime;
+import java.util.EnumSet;
+import java.util.stream.IntStream;
 
 @Controller
 @RequestMapping("/employees")
@@ -55,7 +58,8 @@ public class EmployeeController {
 
     @ModelAttribute
     public void addOptions(Model model) {
-        model.addAttribute("dias", DayOfWeek.values());
+        model.addAttribute("dias", EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.SATURDAY));
         model.addAttribute("tipos", WorkdayType.values());
+        model.addAttribute("horas", IntStream.range(0, 24).mapToObj(h -> LocalTime.of(h, 0)).toList());
     }
 }

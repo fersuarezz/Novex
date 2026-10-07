@@ -73,7 +73,7 @@ public class JdbcWorkdayDao implements WorkdayDao {
         return namedJdbc.query(SELECT_WORKDAYS
                         + " WHERE user_id IN (:userIds)"
                         + " AND contractStartDate <= :date"
-                        + " AND (contractEndDate IS NULL OR contractEndDate >= :date)"
+                        + " AND contractEndDate >= :date"
                         + " ORDER BY user_id, startHour", params, ENTITY_MAPPER)
                 .stream()
                 .map(this::toDto)

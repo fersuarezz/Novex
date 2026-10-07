@@ -111,6 +111,13 @@ class EmployeeServiceImplTest {
     }
 
     @Test
+    void horaDeEntradaConMinutosEsInvalida() {
+        NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(9, 30), WorkdayType.FULL_TIME, FIN_CONTRATO);
+
+        assertErrorSinInteracciones("employee.invalidStartTimeMinutes", dto);
+    }
+
+    @Test
     void entradaAntesDeAperturaEsInvalida() {
         NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(7, 0), WorkdayType.FULL_TIME, FIN_CONTRATO);
 

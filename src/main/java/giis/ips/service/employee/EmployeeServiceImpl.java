@@ -67,6 +67,9 @@ public class EmployeeServiceImpl implements EmployeeService {
         if (!VALID_DAYS.contains(newEmployee.activeDays()))
             throw new ApplicationException("employee.invalidActiveDaysPeriod");
 
+        if (newEmployee.startTime().getMinute() != 0 || newEmployee.startTime().getSecond() != 0)
+            throw new ApplicationException("employee.invalidStartTimeMinutes");
+
         if (newEmployee.startTime().isBefore(clubHours.opening()))
             throw new ApplicationException("employee.invalidStartTime");
 

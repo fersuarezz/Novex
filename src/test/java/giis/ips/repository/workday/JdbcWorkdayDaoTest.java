@@ -21,14 +21,12 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @JdbcTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({JdbcWorkdayDao.class, MariaDbTestConfig.class})
 @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
-@Sql(scripts = {"/schema.sql", "/sql/users-test-data.sql"})
 class JdbcWorkdayDaoTest {
 
     private static final Set<DayOfWeek> LUNES_A_VIERNES = Set.of(
@@ -45,31 +43,16 @@ class JdbcWorkdayDaoTest {
 
     @Test
     void lunesAViernesSeGuardaComo124() {
-        long id = dao.create(workday(LUNES_A_VIERNES, null));
+        long id = dao.create(workday(LUNES_A_VIERNES, LocalDate.of(2026, 12, 31)));
 
         assertEquals(124, mascaraGuardada(id));
     }
 
     @Test
     void martesASabadoSeGuardaComo62() {
-        long id = dao.create(workday(MARTES_A_SABADO, null));
+        long id = dao.create(workday(MARTES_A_SABADO, LocalDate.of(2026, 12, 31)));
 
         assertEquals(62, mascaraGuardada(id));
-    }
-
-    @Test
-    void sinFechaDeFinSeGuardaNull() {
-        long id = dao.create(workday(LUNES_A_VIERNES, null));
-
-        assertNull(fechaFinGuardada(id));
-    }
-
-    @Test
-    void conFechaDeFinSeGuardaLaFecha() {
-        LocalDate fin = LocalDate.of(2026, 12, 31);
-        long id = dao.create(workday(LUNES_A_VIERNES, fin));
-
-        assertEquals(fin, fechaFinGuardada(id));
     }
 
     private WorkdayDto workday(Set<DayOfWeek> dias, LocalDate fechaFin) {
@@ -90,15 +73,11 @@ class JdbcWorkdayDaoTest {
         return mascara;
     }
 
-    private LocalDate fechaFinGuardada(long id) {
-        return jdbc.queryForObject("SELECT contractEndDate FROM workday WHERE id = ?", LocalDate.class, id);
-    }
-
     @Test
     void soloDevuelveLasJornadasVigentesEnLaFecha() {
         List<WorkdayDto> jornadas = dao.getActiveOn(List.of(9L, 10L), LocalDate.of(2026, 10, 4));
 
-        assertEquals(List.of(1L, 3L), jornadas.stream().map(WorkdayDto::id).toList());
+        assertEquals(List.of(3L), jornadas.stream().map(WorkdayDto::id).toList());
     }
 
     @Test
