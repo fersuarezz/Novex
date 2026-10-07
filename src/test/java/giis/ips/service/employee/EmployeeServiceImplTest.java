@@ -39,7 +39,9 @@ class EmployeeServiceImplTest {
     private static final Set<DayOfWeek> MARTES_A_SABADO = Set.of(
             DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY);
 
-    private static final LocalDate FIN_CONTRATO = LocalDate.of(2026, 12, 31);
+    private static final LocalDate INICIO_CONTRATO = LocalDate.now().plusDays(30);
+
+    private static final LocalDate FIN_CONTRATO = INICIO_CONTRATO.plusYears(2);
 
     @Mock
     private UserDao userDao;
@@ -105,7 +107,7 @@ class EmployeeServiceImplTest {
     void nifConFormatoInvalidoEsInvalido() {
         NewEmployeeDto dto = new NewEmployeeDto(
                 "1234", "Ana", "López", "ana@example.com",
-                LocalTime.of(8, 0), LUNES_A_VIERNES, LocalDate.of(2026, 1, 5), FIN_CONTRATO, WorkdayType.FULL_TIME);
+                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME);
 
         assertErrorSinInteracciones("employee.invalidNif", dto);
     }
@@ -139,9 +141,28 @@ class EmployeeServiceImplTest {
     }
 
     @Test
+    void fechaDeInicioAnteriorAHoyEsInvalida() {
+        NewEmployeeDto dto = new NewEmployeeDto(
+                "12345678Z", "Ana", "López", "ana@example.com", LocalTime.of(8, 0), LUNES_A_VIERNES,
+                LocalDate.now().minusDays(1), FIN_CONTRATO, WorkdayType.FULL_TIME);
+
+        assertErrorSinInteracciones("employee.invalidContractStartDate", dto);
+    }
+
+    @Test
+    void fechaDeInicioFuturaEsValida() throws ApplicationException {
+        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
+        NewEmployeeDto dto = new NewEmployeeDto(
+                "12345678Z", "Ana", "López", "ana@example.com", LocalTime.of(8, 0), LUNES_A_VIERNES,
+                LocalDate.now().plusMonths(6), FIN_CONTRATO.plusMonths(6), WorkdayType.FULL_TIME);
+
+        assertEquals(7L, service.createEmployee(dto));
+    }
+
+    @Test
     void finDeContratoAnteriorAlInicioEsInvalido() {
         NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(8, 0), WorkdayType.FULL_TIME,
-                LocalDate.of(2025, 12, 31));
+                INICIO_CONTRATO.minusDays(1));
 
         assertErrorSinInteracciones("employee.invalidContractEndDate", dto);
     }
@@ -164,7 +185,7 @@ class EmployeeServiceImplTest {
     private NewEmployeeDto empleadoValido() {
         return new NewEmployeeDto(
                 "12345678Z", "Ana", "López", "ana@example.com",
-                LocalTime.of(8, 0), LUNES_A_VIERNES, LocalDate.of(2026, 1, 5), FIN_CONTRATO, WorkdayType.FULL_TIME);
+                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME);
     }
 
     private NewEmployeeDto conCambios(NewEmployeeDto base, Set<DayOfWeek> dias, LocalTime entrada,
