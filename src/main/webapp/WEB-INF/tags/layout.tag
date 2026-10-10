@@ -12,6 +12,7 @@
     <title><spring:message code="${titleKey}"/></title>
     <link rel="stylesheet" href="<c:url value='/resources/css/variables.css'/>">
     <link rel="stylesheet" href="<c:url value='/resources/css/estilos.css'/>">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="<c:url value='/resources/css/components.css'/>">
 </head>
 <body>
@@ -47,5 +48,6 @@
         <div class="container">IPS2026-PL41</div>
     </footer>
     <script src="<c:url value='/resources/scripts/toast.js'/>"></script>
+    <script src="<c:url value='/resources/scripts/expandable-rows.js'/>"></script>
 </body>
 </html>
