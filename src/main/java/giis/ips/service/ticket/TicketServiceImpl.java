@@ -1,5 +1,6 @@
 package giis.ips.service.ticket;
 
+import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
@@ -49,20 +50,33 @@ public class TicketServiceImpl implements TicketService{
     }
 
     @Override
-    public List<TicketEventDto> getEventsFromTicket(long ticketId) {
+    public List<TicketEventDto> getEventsFromTicket(long employeeId, long ticketId) throws ForbiddenException, NotFoundException {
+        TicketDto dto = getVisibleTicket(employeeId, ticketId);
+
         return ticketEventDao.getLinkedTo(ticketId);
     }
 
     @Override
-    public void comment(long ticketId, long employeeId, String comment) throws NotFoundException {
-        Optional<TicketDto> ticket = ticketDao.fetchTicket(ticketId);
-        if (ticket.isEmpty()){
-            throw new NotFoundException("ticket not found");
-        }
-
-        TicketDto dto = ticket.get();
+    public void comment(long employeeId, long ticketId, String comment) throws NotFoundException, ForbiddenException {
+        TicketDto dto = getVisibleTicket(employeeId, ticketId);
         TicketStatus status = dto.status().equals(TicketStatus.PENDING_RESPONSE) ? TicketStatus.ASSIGNED : TicketStatus.PENDING_RESPONSE;
 
         ticketEventDao.newCommented(ticketId, employeeId, dto.status(), status, comment);
+    }
+
+    private TicketDto getVisibleTicket(long employeeId, long ticketId) throws NotFoundException, ForbiddenException {
+        Optional<TicketDto> ticket = ticketDao.fetchTicket(ticketId);
+        if (ticket.isEmpty()){
+            throw new NotFoundException("notFound", ticketId);
+        }
+
+        if (ticketDao.fetchVisibleTo(employeeId)
+                .stream()
+                .noneMatch(t -> t.id() == ticketId)
+        ){
+            throw new ForbiddenException("forbidden");
+        }
+
+        return ticket.get();
     }
 }

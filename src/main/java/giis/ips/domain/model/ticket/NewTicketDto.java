@@ -1,0 +1,12 @@
+package giis.ips.domain.model.ticket;
+
+import jakarta.annotation.Nullable;
+import jakarta.validation.constraints.NotNull;
+
+public record NewTicketDto(
+        @NotNull TicketType type,
+        @NotNull Long facilityId,
+        @Nullable String description,
+        Long poolMeasurementId
+) {
+}

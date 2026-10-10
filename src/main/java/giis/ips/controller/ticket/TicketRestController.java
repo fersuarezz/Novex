@@ -2,11 +2,11 @@ package giis.ips.controller.ticket;
 
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.RequiresRole;
-import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-@Controller
-@RequestMapping("/tickets")
+@RestController
+@RequestMapping("/api/tickets")
 @RequiresRole({Role.ADMIN, Role.EMPLOYEE})
 public class TicketRestController {
 
