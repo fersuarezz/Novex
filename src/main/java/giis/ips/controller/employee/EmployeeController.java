@@ -14,6 +14,7 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -40,8 +41,9 @@ public class EmployeeController {
         this.messageSource = messageSource;
     }
 
-    @GetMapping("/")
-    public String list() {
+    @GetMapping
+    public String list(Model model) {
+        model.addAttribute("employees", employeeService.getAllActiveEmployees());
         return "employee/list";
     }
 
@@ -72,7 +74,21 @@ public class EmployeeController {
 
         redirectAttributes.addFlashAttribute("mensajeOk", messageSource.getMessage(
                 "employee.created", new Object[] { employee.name(), employee.surname() }, locale));
-        return "redirect:/employees/";
+        return "redirect:/employees";
+    }
+
+    @PostMapping("/{id}/delete")
+    public String delete(@PathVariable long id, RedirectAttributes redirectAttributes, Locale locale) {
+        try {
+            employeeService.deleteEmployee(id);
+        } catch (ApplicationException e) {
+            redirectAttributes.addFlashAttribute("errorKey", e.getKey());
+            return "redirect:/employees";
+        }
+
+        redirectAttributes.addFlashAttribute("mensajeOk",
+                messageSource.getMessage("employee.deleted", null, locale));
+        return "redirect:/employees";
     }
 
     @ModelAttribute

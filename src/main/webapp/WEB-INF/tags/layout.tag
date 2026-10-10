@@ -19,7 +19,7 @@
         <nav class="container nav-bar">
             <a href="<c:url value='/'/>"><spring:message code="nav.inicio"/></a>
             <c:if test="${currentProfile.role().name() == 'ADMIN'}">
-                <a href="<c:url value='/employees/list'/>"><spring:message code="nav.employees"/></a>
+                <a href="<c:url value='/employees'/>"><spring:message code="nav.employees"/></a>
             </c:if>
             <c:if test="${currentProfile.role() == 'ADMIN'}">
                 <a href="<c:url value='/teams'/>"><spring:message code="nav.teams"/></a>
