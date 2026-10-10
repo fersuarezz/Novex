@@ -141,12 +141,13 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void fechaDeInicioAnteriorAHoyEsInvalida() {
+    void fechaDeInicioPasadaEsValida() throws ApplicationException {
+        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
         NewEmployeeDto dto = new NewEmployeeDto(
                 "12345678Z", "Ana", "López", "ana@example.com", LocalTime.of(8, 0), LUNES_A_VIERNES,
-                LocalDate.now().minusDays(1), FIN_CONTRATO, WorkdayType.FULL_TIME);
+                LocalDate.now().minusMonths(6), FIN_CONTRATO, WorkdayType.FULL_TIME);
 
-        assertErrorSinInteracciones("employee.invalidContractStartDate", dto);
+        assertEquals(7L, service.createEmployee(dto));
     }
 
     @Test
