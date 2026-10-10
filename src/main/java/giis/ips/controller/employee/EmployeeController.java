@@ -40,6 +40,11 @@ public class EmployeeController {
         this.messageSource = messageSource;
     }
 
+    @GetMapping("/")
+    public String list() {
+        return "employee/list";
+    }
+
     @GetMapping("/new")
     public String showForm() {
         return "employee/new";
@@ -67,7 +72,7 @@ public class EmployeeController {
 
         redirectAttributes.addFlashAttribute("mensajeOk", messageSource.getMessage(
                 "employee.created", new Object[] { employee.name(), employee.surname() }, locale));
-        return "redirect:/";
+        return "redirect:/employees/";
     }
 
     @ModelAttribute

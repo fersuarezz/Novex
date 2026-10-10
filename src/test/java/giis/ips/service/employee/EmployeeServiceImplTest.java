@@ -2,9 +2,11 @@ package giis.ips.service.employee;
 
 import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ApplicationException;
+import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
+import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.user.UserDao;
@@ -19,12 +21,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -181,6 +187,58 @@ class EmployeeServiceImplTest {
         when(userDao.existsByEmail("ana@example.com")).thenReturn(true);
 
         assertErrorSinInteracciones("employee.duplicateEmail", empleadoValido());
+    }
+
+    @Test
+    void listaLosEmpleadosActivosConSuJornadaVigente() {
+        WorkdayDto jornadaDeAna = new WorkdayDto(1L, WorkdayType.FULL_TIME, INICIO_CONTRATO, FIN_CONTRATO,
+                LocalTime.of(8, 0), LUNES_A_VIERNES, 1L);
+        when(userDao.getAllActiveEmployees()).thenReturn(List.of(
+                new EmployeeDto(1L, "12345678Z", "Ana", "López", "ana@example.com", null),
+                new EmployeeDto(2L, "11111111H", "Luis", "Pérez", "luis@example.com", null)));
+        when(workdayDao.getActiveOn(eq(List.of(1L, 2L)), any(LocalDate.class))).thenReturn(List.of(jornadaDeAna));
+
+        List<EmployeeDto> empleados = service.getAllActiveEmployees();
+
+        assertEquals(2, empleados.size());
+        assertEquals(jornadaDeAna, empleados.get(0).workday());
+        assertNull(empleados.get(1).workday());
+    }
+
+    @Test
+    void sinEmpleadosDevuelveListaVacia() {
+        when(userDao.getAllActiveEmployees()).thenReturn(List.of());
+
+        assertTrue(service.getAllActiveEmployees().isEmpty());
+    }
+
+    @Test
+    void eliminarUnEmpleadoExistenteLoBorra() throws ApplicationException {
+        when(userDao.getById(7L)).thenReturn(Optional.of(new UserDto(7L, "Ana", "López", Role.EMPLOYEE, true)));
+
+        service.deleteEmployee(7L);
+
+        verify(userDao).delete(7L);
+    }
+
+    @Test
+    void eliminarUnEmpleadoInexistenteEsInvalido() {
+        when(userDao.getById(99L)).thenReturn(Optional.empty());
+
+        ApplicationException error = assertThrows(ApplicationException.class, () -> service.deleteEmployee(99L));
+
+        assertEquals("employee.notFound", error.getKey());
+        verify(userDao, never()).delete(any(Long.class));
+    }
+
+    @Test
+    void eliminarUnUsuarioQueNoEsEmpleadoEsInvalido() {
+        when(userDao.getById(1L)).thenReturn(Optional.of(new UserDto(1L, "Laura", "García", Role.ADMIN, true)));
+
+        ApplicationException error = assertThrows(ApplicationException.class, () -> service.deleteEmployee(1L));
+
+        assertEquals("employee.notFound", error.getKey());
+        verify(userDao, never()).delete(any(Long.class));
     }
 
     private NewEmployeeDto empleadoValido() {

@@ -1,5 +1,6 @@
 package giis.ips.repository.user;
 
+import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
@@ -25,6 +26,8 @@ public class JdbcUserDao implements UserDao {
             "SELECT EXISTS(SELECT 1 FROM `user` WHERE %s = ?)";
     private static final String INSERT_USER =
             "INSERT INTO `user` (nif, name, surname, email, role, active) VALUES (?, ?, ?, ?, ?, ?)";
+    private static final String DELETE_USER =
+            "DELETE FROM `user` WHERE id = ?";
 
     private static final RowMapper<UserEntity> ENTITY_MAPPER = (rs, rowNum) -> new UserEntity(
             rs.getLong("id"),
@@ -60,6 +63,15 @@ public class JdbcUserDao implements UserDao {
     }
 
     @Override
+    public List<EmployeeDto> getAllActiveEmployees() {
+        return jdbc.query(SELECT_USERS + " WHERE active = true AND role = ? ORDER BY surname, name",
+                        ENTITY_MAPPER, Role.EMPLOYEE.name())
+                .stream()
+                .map(this::toEmployeeDto)
+                .toList();
+    }
+
+    @Override
     public boolean existsByNif(String nif) {
         return Boolean.TRUE.equals(jdbc.queryForObject(String.format(EXISTS_USER, "nif"), Boolean.class, nif));
     }
@@ -86,12 +98,28 @@ public class JdbcUserDao implements UserDao {
     }
 
     @Override
+    public void delete(long userId) {
+        jdbc.update(DELETE_USER, userId);
+    }
+
+    @Override
     public List<UserDto> getActiveEmployeesWithoutTeam() {
         return jdbc.query(SELECT_USERS + " WHERE active = true AND role = 'EMPLOYEE' AND team_id IS NULL"
                         + " ORDER BY surname, name", ENTITY_MAPPER)
                 .stream()
                 .map(this::toDto)
                 .toList();
+    }
+
+    private EmployeeDto toEmployeeDto(UserEntity entity) {
+        return new EmployeeDto(
+                entity.id(),
+                entity.nif(),
+                entity.name(),
+                entity.surname(),
+                entity.email(),
+                null
+        );
     }
 
     private UserDto toDto(UserEntity entity) {
