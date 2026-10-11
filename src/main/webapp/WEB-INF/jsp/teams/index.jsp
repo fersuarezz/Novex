@@ -9,19 +9,18 @@
         <t:alert tipo="ok" mensaje="${mensajeOk}" toast="true"/>
     </c:if>
 
-    <div class="actions actions--between">
+    <div class="page-header">
         <h1><spring:message code="team.list.titulo"/></h1>
-        <div class="display-flex align-center justify-center">
-            <a class="btn btn-primary" href="<c:url value='/teams/new'/>"><spring:message code="team.new"/></a>
-        </div>
+        <a class="btn btn-primary" href="<c:url value='/teams/new'/>"><spring:message code="team.new"/></a>
     </div>
 
+    <div class="table-card">
     <c:choose>
         <c:when test="${empty teams}">
-            <p class="muted"><spring:message code="team.list.empty"/></p>
+            <p class="empty-state"><spring:message code="team.list.empty"/></p>
         </c:when>
         <c:otherwise>
-            <table>
+            <table class="data-table">
                 <thead>
                     <tr>
                         <th><spring:message code="team.name"/></th>
@@ -32,7 +31,7 @@
                 <tbody>
                     <c:forEach var="team" items="${teams}">
                         <tr>
-                            <td><c:out value="${team.name()}"/></td>
+                            <td><span class="cell-primary"><c:out value="${team.name()}"/></span></td>
                             <td>
                                 <ul class="plain-list">
                                     <c:forEach var="m" items="${team.members()}">
@@ -53,4 +52,5 @@
             </table>
         </c:otherwise>
     </c:choose>
+    </div>
 </t:layout>

@@ -6,12 +6,12 @@ import java.time.LocalTime;
 import java.util.Set;
 
 public record WorkdayDto(
-        long id,
-        long userId,
+        Long id,
         WorkdayType type,
         LocalDate contractStartDate,
         LocalDate contractEndDate,
         LocalTime startHour,
-        Set<DayOfWeek> activeDays
+        Set<DayOfWeek> activeDays,
+        Long userId
 ) {
 }

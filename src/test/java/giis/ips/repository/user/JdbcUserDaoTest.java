@@ -1,6 +1,7 @@
 package giis.ips.repository.user;
 
 import giis.ips.config.MariaDbTestConfig;
+import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.user.UserDao;
@@ -9,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
 import java.util.List;
@@ -24,6 +26,9 @@ class JdbcUserDaoTest {
 
     @Autowired
     private UserDao dao;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void getAllActiveSoloDevuelveUsuariosActivos() {
@@ -62,5 +67,35 @@ class JdbcUserDaoTest {
     @Test
     void getByIdInexistenteDevuelveVacio() {
         assertTrue(dao.getById(999).isEmpty());
+    }
+
+    @Test
+    void getAllActiveEmployeesSoloDevuelveEmpleadosActivos() {
+        List<EmployeeDto> empleados = dao.getAllActiveEmployees();
+
+        assertEquals(List.of(2L), empleados.stream().map(EmployeeDto::id).toList());
+        EmployeeDto carlos = empleados.get(0);
+        assertEquals("11111111H", carlos.nif());
+        assertEquals("carlos@example.com", carlos.email());
+        assertNull(carlos.workday());
+    }
+
+    @Test
+    void deleteEliminaElUsuario() {
+        dao.delete(2);
+
+        assertTrue(dao.getById(2).isEmpty());
+        assertTrue(dao.getById(1).isPresent());
+    }
+
+    @Test
+    void deleteEliminaTambienSusJornadas() {
+        jdbc.update("INSERT INTO workday (type, contractStartDate, contractEndDate, startHour, activeDays, user_id) "
+                + "VALUES ('FULL_TIME', '2026-01-01', '2026-12-31', '08:00:00', 124, 2)");
+
+        dao.delete(2);
+
+        Integer jornadas = jdbc.queryForObject("SELECT COUNT(*) FROM workday WHERE user_id = 2", Integer.class);
+        assertEquals(0, jornadas);
     }
 }

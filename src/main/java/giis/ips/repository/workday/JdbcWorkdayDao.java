@@ -3,20 +3,27 @@ package giis.ips.repository.workday;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.workday.WorkdayDao;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
+import java.sql.PreparedStatement;
+import java.sql.Statement;
+import java.sql.Types;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.Collection;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 @Repository
 public class JdbcWorkdayDao implements WorkdayDao {
+
+    private static final String INSERT_WORKDAY =
+            "INSERT INTO workday (type, contractStartDate, contractEndDate, startHour, activeDays, user_id) " +
+            "VALUES (?, ?, ?, ?, ?, ?)";
 
     private static final String SELECT_WORKDAYS =
             "SELECT id, type, contractStartDate, contractEndDate, startHour, activeDays, user_id FROM workday";
@@ -31,10 +38,28 @@ public class JdbcWorkdayDao implements WorkdayDao {
             rs.getLong("user_id")
     );
 
-    private final NamedParameterJdbcTemplate jdbc;
+    private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate namedJdbc;
 
-    public JdbcWorkdayDao(NamedParameterJdbcTemplate jdbc) {
+    public JdbcWorkdayDao(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc) {
+        this.namedJdbc = namedJdbc;
         this.jdbc = jdbc;
+    }
+
+    @Override
+    public long create(WorkdayDto workday) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement(INSERT_WORKDAY, Statement.RETURN_GENERATED_KEYS);
+            ps.setString(1, workday.type().name());
+            ps.setObject(2, workday.contractStartDate());
+            ps.setObject(3, workday.contractEndDate());
+            ps.setObject(4, workday.startHour());
+            ps.setInt(5, toMask(workday.activeDays()));
+            ps.setLong(6, workday.userId());
+            return ps;
+        }, keyHolder);
+        return Objects.requireNonNull(keyHolder.getKey()).longValue();
     }
 
     @Override
@@ -45,10 +70,10 @@ public class JdbcWorkdayDao implements WorkdayDao {
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("userIds", userIds)
                 .addValue("date", date);
-        return jdbc.query(SELECT_WORKDAYS
+        return namedJdbc.query(SELECT_WORKDAYS
                         + " WHERE user_id IN (:userIds)"
                         + " AND contractStartDate <= :date"
-                        + " AND (contractEndDate IS NULL OR contractEndDate >= :date)"
+                        + " AND contractEndDate >= :date"
                         + " ORDER BY user_id, startHour", params, ENTITY_MAPPER)
                 .stream()
                 .map(this::toDto)
@@ -58,13 +83,21 @@ public class JdbcWorkdayDao implements WorkdayDao {
     private WorkdayDto toDto(WorkdayEntity entity) {
         return new WorkdayDto(
                 entity.id(),
-                entity.userId(),
                 WorkdayType.valueOf(entity.type()),
                 entity.contractStartDate(),
                 entity.contractEndDate(),
                 entity.startHour(),
-                toDays(entity.activeDays())
+                toDays(entity.activeDays()),
+                entity.userId()
         );
+    }
+
+    private static int toMask(Set<DayOfWeek> days) {
+        int mask = 0;
+        for (DayOfWeek day : days) {
+            mask |= 1 << (7 - day.getValue());
+        }
+        return mask;
     }
 
     /**

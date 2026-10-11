@@ -9,7 +9,7 @@ record WorkdayEntity(
         LocalDate contractStartDate,
         LocalDate contractEndDate,
         LocalTime startHour,
-        Integer activeDays,
-        Long userId
+        int activeDays,
+        long userId
 ) {
 }

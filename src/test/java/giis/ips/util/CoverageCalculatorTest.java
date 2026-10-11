@@ -27,7 +27,7 @@ class CoverageCalculatorTest {
             new CoverageCalculator(LocalTime.of(7, 0), LocalTime.of(22, 0), 8, 4);
 
     private static WorkdayDto jornada(WorkdayType tipo, int hora, Set<DayOfWeek> dias) {
-        return new WorkdayDto(1, 1, tipo, LocalDate.of(2025, 1, 1), null, LocalTime.of(hora, 0), dias);
+        return new WorkdayDto(1L, tipo, LocalDate.of(2025, 1, 1), (LocalDate) null, LocalTime.of(hora, 0), dias, 1L);
     }
 
     private static TimeRangeDto hueco(int desde, int hasta) {
@@ -119,7 +119,7 @@ class CoverageCalculatorTest {
 
     @Test
     void seConfiguraDesdeTexto() {
-        CoverageCalculator desdeTexto = new CoverageCalculator("08:30", "20:00", 8, 4);
+        CoverageCalculator desdeTexto = new CoverageCalculator("08:30", "20:00");
 
         assertEquals(new TimeRangeDto(LocalTime.of(8, 30), LocalTime.of(20, 0)), desdeTexto.openingHours());
     }
