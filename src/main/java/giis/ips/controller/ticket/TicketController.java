@@ -2,9 +2,9 @@ package giis.ips.controller.ticket;
 
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
-import giis.ips.domain.model.ticket.NewTicketDto;
+import giis.ips.controller.ticket.dto.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketType;
-import giis.ips.domain.model.ticket.event.NewCommentDto;
+import giis.ips.controller.ticket.dto.NewCommentDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RequiresRole;
@@ -76,9 +76,9 @@ public class TicketController {
 
         long employeeId = getEmployeeId();
 
-        ticketService.comment(employeeId, dto.ticketid(), dto.comment());
+        ticketService.comment(employeeId, dto.ticketId(), dto.comment());
 
-        return "redirect:/tickets/" + dto.ticketid();
+        return "redirect:/tickets/" + dto.ticketId();
     }
 
     private long getEmployeeId() throws ForbiddenException {

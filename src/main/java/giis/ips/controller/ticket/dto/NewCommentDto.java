@@ -1,10 +1,10 @@
-package giis.ips.domain.model.ticket.event;
+package giis.ips.controller.ticket.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 public record NewCommentDto(
-        @NotNull Long ticketid,
+        @NotNull Long ticketId,
         @NotBlank String comment
 ) {
 }

@@ -1,19 +1,20 @@
 package giis.ips.domain.model.ticket.event;
 
 import giis.ips.domain.model.ticket.TicketStatus;
+import jakarta.annotation.Nullable;
 
 import java.time.LocalDateTime;
 
 public record TicketEventDto(
         long id,
         TicketEventType type,
-        TicketStatus from,
-        TicketStatus to,
-        String comment,
+        @Nullable TicketStatus from,
+        @Nullable TicketStatus to,
+        @Nullable String comment,
         LocalDateTime createdAt,
         long ticketId,
-        Long actorId,
-        Long previousAssigneeId,
-        Long newAssigneeId,
-        Long poolMeasurementId
+        @Nullable Long actorId,
+        @Nullable Long previousAssigneeId,
+        @Nullable Long newAssigneeId,
+        @Nullable Long poolMeasurementId
 ) {}

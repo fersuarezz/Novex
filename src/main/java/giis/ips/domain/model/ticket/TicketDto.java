@@ -1,5 +1,7 @@
 package giis.ips.domain.model.ticket;
 
+import jakarta.annotation.Nullable;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -8,7 +10,7 @@ public record TicketDto(
         TicketType type,
         TicketStatus status,
         LocalDate openedOn,
-        LocalDateTime closedAt,
+        @Nullable LocalDateTime closedAt,
         long facilityId,
-        Long assigneeId
+        @Nullable Long assigneeId
 ) {}

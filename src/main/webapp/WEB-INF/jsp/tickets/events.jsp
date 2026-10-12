@@ -58,7 +58,7 @@
     </spring:hasBindErrors>
 
     <form method="post" action="<c:url value='/tickets/comment'/>">
-        <input type="hidden" name="ticketid" value="${ticketId}">
+        <input type="hidden" name="ticketId" value="${ticketId}">
         <div class="form-field">
             <label for="comment"><spring:message code="ticket.comment"/></label>
             <textarea id="comment" name="comment" rows="3" required></textarea>
