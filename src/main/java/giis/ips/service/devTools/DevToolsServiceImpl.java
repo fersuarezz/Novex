@@ -39,7 +39,7 @@ public class DevToolsServiceImpl implements DevToolsService {
         } catch (ScriptException e) {
             throw new DevToolsException("devtools.scriptError");
         } catch (DataAccessException e) {
-            throw new DevToolsException("devtools.dbNoDisponible");
+            throw new DevToolsException("devtools.dbUnavailable");
         }
     }
 }

@@ -17,6 +17,7 @@ import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Repository
@@ -51,8 +52,8 @@ public class JdbcTeamDao implements TeamDao {
             new FacilityDto(
                     rs.getLong("id"),
                     rs.getString("name"),
-                    FacilityType.valueOf(rs.getString("type"))
-            )
+                    FacilityType.valueOf(rs.getString("type")),
+                    rs.getLong("team_id"))
     );
 
     private final JdbcTemplate jdbc;
@@ -82,9 +83,9 @@ public class JdbcTeamDao implements TeamDao {
                         team.id(),
                         team.name(),
                         members.getOrDefault(team.id(), List.of()),
-                        facilities.getOrDefault(team.id(), List.of())))
-                .toList();
+                        facilities.getOrDefault(team.id(), List.of()))).toList();
     }
+
 
     @Override
     public boolean existsByName(String name) {
@@ -107,12 +108,40 @@ public class JdbcTeamDao implements TeamDao {
     @Override
     public void assignMembers(long teamId, List<Long> userIds) {
         jdbc.batchUpdate("UPDATE `user` SET team_id = ? WHERE id = ?",
-                userIds.stream().map(id -> new Object[] { teamId, id }).toList());
+                userIds.stream().map(id -> new Object[]{teamId, id}).toList());
     }
 
     @Override
     public void assignFacilities(long teamId, List<Long> facilityIds) {
         jdbc.batchUpdate("UPDATE facility SET team_id = ? WHERE id = ?",
-                facilityIds.stream().map(id -> new Object[] { teamId, id }).toList());
+                facilityIds.stream().map(id -> new Object[]{teamId, id}).toList());
     }
-}
+
+    @Override
+    public Optional<TeamDto> findById(long id) {
+        return jdbc.query(SELECT_TEAMS + " WHERE id = ?", ENTITY_MAPPER, id)
+                .stream()
+                .findFirst()
+                .map(team -> new TeamDto(
+                        team.id(),
+                        team.name(),
+                        findMembers(team.id()),
+                        findFacilities(team.id())));
+    }
+
+    private List<UserDto> findMembers(long teamId) {
+        return jdbc.query("SELECT id, name, surname, role, active, team_id FROM `user`"
+                        + " WHERE team_id = ? ORDER BY surname, name", MEMBER_MAPPER, teamId)
+                .stream()
+                .map(Member::user)
+                .toList();
+    }
+
+    private List<FacilityDto> findFacilities(long teamId) {
+        return jdbc.query("SELECT id, name, type, team_id FROM facility"
+                        + " WHERE team_id = ? ORDER BY name", FACILITY_MAPPER, teamId)
+                .stream()
+                .map(AssignedFacility::facility)
+                .toList();
+    }
+    }

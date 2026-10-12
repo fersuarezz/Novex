@@ -4,8 +4,8 @@
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
-<t:layout titleKey="team.new.titulo">
-    <h1><spring:message code="team.new.titulo"/></h1>
+<t:layout titleKey="team.new.title">
+    <h1><spring:message code="team.new.title"/></h1>
 
     <c:if test="${not empty error}">
         <t:alert tipo="error" mensaje="${error}"/>
@@ -46,7 +46,7 @@
                                     <td>
                                         <c:choose>
                                             <c:when test="${empty e.workdays()}">
-                                                <span class="muted"><spring:message code="team.schedule.none"/></span>
+                                                <span class="muted"><spring:message code="workday.none"/></span>
                                             </c:when>
                                             <c:otherwise>
                                                 <ul class="plain-list">
@@ -101,7 +101,7 @@
                  data-ok-msg="<spring:message code='team.coverage.ok' htmlEscape='true'/>"
                  data-ko-msg="<spring:message code='team.coverage.ko' htmlEscape='true'/>"
                  data-error-msg="<spring:message code='error.unexpected' htmlEscape='true'/>">
-            <h2><spring:message code="team.coverage.titulo"/></h2>
+            <h2><spring:message code="team.coverage.title"/></h2>
             <p class="muted">
                 <spring:message code="team.coverage.help"
                                 arguments="${openingHours.start()},${openingHours.end()}"/>
@@ -128,7 +128,7 @@
         </section>
 
         <div class="actions actions--right">
-            <a class="btn" href="<c:url value='/teams'/>"><spring:message code="team.cancel"/></a>
+            <a class="btn" href="<c:url value='/teams'/>"><spring:message code="common.cancel"/></a>
             <button type="submit" class="btn btn-primary"><spring:message code="team.create"/></button>
         </div>
     </form>

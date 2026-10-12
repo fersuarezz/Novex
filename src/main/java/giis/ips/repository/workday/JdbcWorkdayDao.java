@@ -80,6 +80,18 @@ public class JdbcWorkdayDao implements WorkdayDao {
                 .toList();
     }
 
+    @Override
+    public List<WorkdayDto> getActiveOn(LocalDate date) {
+        MapSqlParameterSource params = new MapSqlParameterSource().addValue("date", date);
+        return namedJdbc.query(SELECT_WORKDAYS
+                        + " WHERE contractStartDate <= :date"
+                        + " AND contractEndDate >= :date"
+                        , params,ENTITY_MAPPER)
+                .stream()
+                .map(this::toDto)
+                .toList();
+    }
+
     private WorkdayDto toDto(WorkdayEntity entity) {
         return new WorkdayDto(
                 entity.id(),
@@ -114,3 +126,4 @@ public class JdbcWorkdayDao implements WorkdayDao {
         return days;
     }
 }
+

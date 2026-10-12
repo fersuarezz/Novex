@@ -47,7 +47,7 @@
                                name="activeDays"
                                value="${dia}"
                             ${employee.activeDays().contains(dia) ? 'checked' : ''} />
-                        <spring:message code="employee.form.day.${dia}"/>
+                        <spring:message code="day.${dia}"/>
                     </label>
                 </c:forEach>
             </div>
@@ -58,7 +58,7 @@
             <select name="workdayType" required>
                 <c:forEach var="tipo" items="${tipos}">
                     <option value="${tipo}" ${employee.workdayType() == tipo ? 'selected' : ''}>
-                        <spring:message code="employee.form.workday.${tipo}"/>
+                        <spring:message code="workday.${tipo}"/>
                     </option>
                 </c:forEach>
             </select>

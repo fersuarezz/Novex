@@ -4,13 +4,13 @@
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
-<t:layout titleKey="team.list.titulo">
+<t:layout titleKey="team.list.title">
     <c:if test="${not empty mensajeOk}">
         <t:alert tipo="ok" mensaje="${mensajeOk}" toast="true"/>
     </c:if>
 
     <div class="page-header">
-        <h1><spring:message code="team.list.titulo"/></h1>
+        <h1><spring:message code="team.list.title"/></h1>
         <a class="btn btn-primary" href="<c:url value='/teams/new'/>"><spring:message code="team.new"/></a>
     </div>
 

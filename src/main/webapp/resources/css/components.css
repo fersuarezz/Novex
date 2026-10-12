@@ -126,11 +126,111 @@
     padding: 0;
 }
 
-.form-field {
-    margin-bottom: var(--space-4);
-}
 
 .form-field input[type="text"] {
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    min-width: 20rem;
+}
+.alert.info {
+    background: var(--color-surface);
+    border-color: var(--color-border);
+    color: var(--color-text-muted);
+}
+
+.muted-note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-style: italic;
+}
+
+/* Etiquetas de estado */
+.badge {
+    display: inline-block;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    font-size: .85em;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.badge-AVAILABLE {
+    background: var(--color-success-bg);
+    border-color: var(--color-success-border);
+    color: var(--color-success);
+}
+
+.badge-ON_ABSENCE {
+    background: var(--color-danger-bg);
+    border-color: var(--color-danger-border);
+    color: var(--color-danger);
+}
+
+.badge-NOT_WORKING {
+    background: var(--color-surface-alt);
+    border-color: var(--color-border);
+    color: var(--color-text-muted);
+}
+
+/* Barra de pestañas + filtro de fecha/hora */
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.tabs {
+    display: flex;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    background: var(--color-gray-200);
+    border-radius: var(--radius-md);
+}
+
+.tab {
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.tab:hover {
+    color: var(--color-text);
+}
+
+.tab-active {
+    background: var(--color-surface);
+    color: var(--color-primary);
+    box-shadow: 0 1px 2px rgba(0,0,0,.1);
+}
+
+.filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+    margin: 0;
+}
+
+.filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    font-size: .85rem;
+    color: var(--color-text-muted);
+}
+
+.filter-field input {
     padding: var(--space-2);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
@@ -354,4 +454,102 @@
 
 .detail-value {
     display: block;
+    color: var(--color-text);
+}
+
+.instant-summary {
+    margin: 0 0 var(--space-4);
+    color: var(--color-text-muted);
+}
+
+/* Tarjetas de equipos / instalaciones */
+.card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: var(--space-4);
+}
+
+.card {
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.card-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+}
+
+.card-title {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.card-counter {
+    font-size: .85rem;
+    color: var(--color-text-muted);
+}
+
+.employee-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.employee {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--color-gray-100);
+}
+
+.employee:first-child {
+    border-top: none;
+}
+
+.employee a {
+    text-decoration: none;
+}
+
+.employee a:hover {
+    text-decoration: underline;
+}
+
+/* Detalle de empleado */
+.breadcrumb {
+    margin: 0 0 var(--space-4);
+}
+
+.breadcrumb a {
+    text-decoration: none;
+}
+
+.detail-card {
+    max-width: 36rem;
+}
+
+.detail-card .card-title {
+    font-size: 1.5rem;
+}
+
+.detail-list {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-2) var(--space-6);
+    margin: 0;
+}
+
+.detail-list dt {
+    color: var(--color-text-muted);
+}
+
+.detail-list dd {
+    margin: 0;
 }

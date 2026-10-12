@@ -5,7 +5,10 @@ public record UserDto(
         String name,
         String surname,
         Role role,
-        boolean active
+        boolean active,
+        Long teamId
 ) {
-
+        public UserDto(long id, String name, String surname, Role role, boolean active) {
+            this(id, name, surname, role, active, null);
+        }
 }

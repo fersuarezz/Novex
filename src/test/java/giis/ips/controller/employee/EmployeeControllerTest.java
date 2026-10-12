@@ -138,7 +138,7 @@ class EmployeeControllerTest {
         mockMvc.perform(altaValida())
                 .andExpect(status().isOk())
                 .andExpect(view().name("employee/new"))
-                .andExpect(model().attribute("errorKey", "employee.duplicateNif"))
+                .andExpect(model().attribute("errorKey", "error.employee.duplicateNif"))
                 .andExpect(model().attributeExists("employee"));
     }
 
@@ -159,7 +159,7 @@ class EmployeeControllerTest {
         mockMvc.perform(post("/employees/99/delete"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/employees"))
-                .andExpect(flash().attribute("errorKey", "employee.notFound"))
+                .andExpect(flash().attribute("errorKey", "error.employee.notFound"))
                 .andExpect(flash().attributeCount(1));
     }
 

@@ -1,0 +1,14 @@
+<%-- Requiere en el ámbito: employeeStatus (EmployeeStatusDto), instant y currentView ('TEAMS' | 'FACILITIES') --%>
+<c:url var="employeeDetailUrl" value="/availability/employees/${employeeStatus.user().id()}">
+    <c:param name="date" value="${instant.toLocalDate()}"/>
+    <c:param name="time" value="${instant.toLocalTime()}"/>
+    <c:param name="from" value="${currentView}"/>
+</c:url>
+<li class="employee">
+    <a href="${employeeDetailUrl}">
+        <c:out value="${employeeStatus.user().name()} ${employeeStatus.user().surname()}"/>
+    </a>
+    <span class="badge badge-${employeeStatus.status()}">
+        <spring:message code="availability.status.${employeeStatus.status()}"/>
+    </span>
+</li>

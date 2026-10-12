@@ -128,7 +128,8 @@ public class JdbcUserDao implements UserDao {
                 entity.name(),
                 entity.surname(),
                 Role.valueOf(entity.role()),
-                entity.active()
+                entity.active(),
+                entity.teamId()
         );
     }
 }
