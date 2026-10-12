@@ -4,6 +4,7 @@ import giis.ips.config.ClubSchedule;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.absence.AbsenceDto;
 import giis.ips.domain.model.availability.*;
+import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.team.TeamDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
@@ -51,7 +52,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
                         .map(AbsenceDto::userId).collect(Collectors.toSet()));
     }
 
-    private EmployeeStatusDto statusOf(UserDto employee, DaySnapshot daySnapshot, LocalDateTime instant) {
+    private EmployeeStatusDto statusOf(EmployeeDto employee, DaySnapshot daySnapshot, LocalDateTime instant) {
         return new EmployeeStatusDto(employee, EmployeeAvailabilityRules.statusAt(
                 daySnapshot.workdaysByUserId().get(employee.id()),
                 daySnapshot.absentUserIds().contains(employee.id()),
@@ -61,10 +62,10 @@ public class AvailabilityServiceImpl implements AvailabilityService {
 
     private Map<Long, List<EmployeeStatusDto>> statusesByTeamId(LocalDateTime instant) {
         DaySnapshot daySnapshot = loadDaySnapshot(instant.toLocalDate());
-        return userDao.getAllActive().stream()
+        return userDao.getAllActiveEmployees().stream()
                 .filter(employee -> employee.teamId() != null)
                 .map(employee -> statusOf(employee, daySnapshot, instant))
-                .collect(Collectors.groupingBy(employeeStatus -> employeeStatus.user().teamId()));
+                .collect(Collectors.groupingBy(employeeStatus -> employeeStatus.employee().teamId()));
     }
 
 
@@ -94,8 +95,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
     public EmployeeDetailDto getEmployeeDetail(long userId, LocalDateTime instant) throws NotFoundException {
         logger.info("Fetching availability detail of employee with ID: {} at: {}", userId, instant);
 
-        UserDto employee = userDao.getById(userId)
-                .filter(UserDto::active)
+        EmployeeDto employee = userDao.getActiveEmployeeById(userId)
                 .orElseThrow(() -> new NotFoundException("Employee not found: " + userId));
 
         LocalDate date = instant.toLocalDate();

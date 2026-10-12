@@ -1,7 +1,7 @@
 package giis.ips.domain.model.availability;
 
-import giis.ips.domain.model.user.UserDto;
+import giis.ips.domain.model.employee.EmployeeDto;
 
-public record EmployeeDetailDto(UserDto user,
+public record EmployeeDetailDto(EmployeeDto employee,
                                 String teamName,
                                 EmployeeStatus status) {}

@@ -75,7 +75,7 @@ class EmployeeControllerTest {
     @Test
     void elAdminVeElListadoDeEmpleados() throws Exception {
         List<EmployeeDto> empleados = List.of(
-                new EmployeeDto(5L, "12345678Z", "Ana", "López", "ana@example.com", null));
+                new EmployeeDto(5L, "12345678Z", "Ana", "López", "ana@example.com", null,null));
         when(employeeService.getAllActiveEmployees()).thenReturn(empleados);
 
         mockMvc.perform(get("/employees"))

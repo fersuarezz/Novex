@@ -13,6 +13,7 @@ public interface UserDao {
 
     List<EmployeeDto> getAllActiveEmployees();
     List<UserDto> getActiveEmployeesWithoutTeam();
+    Optional<EmployeeDto> getActiveEmployeeById(long id);
 
     boolean existsByNif(String nif);
     boolean existsByEmail(String email);
