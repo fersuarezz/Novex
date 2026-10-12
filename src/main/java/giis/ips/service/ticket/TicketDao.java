@@ -1,6 +1,7 @@
 package giis.ips.service.ticket;
 
 import giis.ips.domain.model.ticket.TicketDto;
+import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
 
 import java.util.List;
@@ -11,5 +12,6 @@ public interface TicketDao {
     long create(TicketType type, long facilityId);
     List<TicketDto> fetchVisibleTo(long employeeId);
     Optional<TicketDto> fetchTicket(long ticketId);
-    long assignTo(long ticketId, long employeeId);
+    void assignTo(long ticketId, long employeeId);
+    void changeStatus(long ticketId, TicketStatus ticketStatus);
 }

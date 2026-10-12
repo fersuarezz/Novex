@@ -4,6 +4,7 @@ import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface TicketEventDao {
     long newCreated(long ticketId, long actorId, String comment, Long poolMeasurementId);
@@ -11,4 +12,5 @@ public interface TicketEventDao {
     long newCommented(long ticketId, long actorId, TicketStatus from, TicketStatus to, String comment);
     long newAssigned(long ticketId, long actorId, TicketStatus from, long previousAssignee, long newAssignee);
     List<TicketEventDto> getLinkedTo(long ticketId);
+    Optional<TicketEventDto> getCreationEvent(long ticketId);
 }

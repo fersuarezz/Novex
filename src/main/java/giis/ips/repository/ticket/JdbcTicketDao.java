@@ -71,9 +71,13 @@ public class JdbcTicketDao implements TicketDao {
     }
 
     @Override
-    public long assignTo(long ticketId, long employeeId) {
-        Long id = jdbc.queryForObject("UPDATE ticket SET assignee_id = ? WHERE id = ? RETURNING id", Long.class, employeeId, ticketId);
-        return Objects.requireNonNull(id, String.format("assigned ticket returned a null id"));
+    public void assignTo(long ticketId, long employeeId) {
+        jdbc.update("UPDATE ticket SET assignee_id = ?, status = 'ASSIGNED' WHERE id = ?", employeeId, ticketId);
+    }
+
+    @Override
+    public void changeStatus(long ticketId, TicketStatus ticketStatus) {
+        jdbc.update("UPDATE ticket SET status = ? WHERE id = ?", ticketStatus.name(), ticketId);
     }
 
     private TicketDto toDto(TicketEntity entity) {

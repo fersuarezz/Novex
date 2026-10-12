@@ -13,6 +13,7 @@ import java.sql.ResultSet;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 @Repository
 @RequiredArgsConstructor
@@ -68,6 +69,14 @@ public class JdbcTicketEventDao implements TicketEventDao {
                 .stream()
                 .map(this::toDto)
                 .toList();
+    }
+
+    @Override
+    public Optional<TicketEventDto> getCreationEvent(long ticketId) {
+        return jdbc.query(SELECT_EVENTS + " WHERE type = 'CREATED' AND ticket_id = ?", ENTITY_MAPPER, ticketId)
+                .stream()
+                .findAny()
+                .map(this::toDto);
     }
 
     private long insert(TicketEventType type, TicketStatus from, TicketStatus to, String comment,

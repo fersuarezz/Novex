@@ -29,7 +29,7 @@ public class TicketServiceImpl implements TicketService{
         if (existingTicket.isEmpty()) {
             ticketId = ticketDao.create(type, facilityId);
             ticketEventDao.newCreated(ticketId, employeeId, description, poolMeasurementId);
-            ticket = ticketDao.fetchTicket(ticketId).get();
+            ticket = ticketDao.fetchTicket(ticketId).get(); // Just created + transactional
 
         } else {
             ticket = existingTicket.get();
@@ -45,11 +45,13 @@ public class TicketServiceImpl implements TicketService{
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<TicketDto> getTicketsVisibleTo(long employeeId) {
         return ticketDao.fetchVisibleTo(employeeId);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<TicketEventDto> getEventsFromTicket(long employeeId, long ticketId) throws ForbiddenException, NotFoundException {
         TicketDto dto = getVisibleTicket(employeeId, ticketId);
 
@@ -57,11 +59,20 @@ public class TicketServiceImpl implements TicketService{
     }
 
     @Override
+    @Transactional
     public void comment(long employeeId, long ticketId, String comment) throws NotFoundException, ForbiddenException {
         TicketDto dto = getVisibleTicket(employeeId, ticketId);
-        TicketStatus status = dto.status().equals(TicketStatus.PENDING_RESPONSE) ? TicketStatus.ASSIGNED : TicketStatus.PENDING_RESPONSE;
 
-        ticketEventDao.newCommented(ticketId, employeeId, dto.status(), status, comment);
+        boolean isEmployeeTheCreator = ticketEventDao.getCreationEvent(ticketId)
+                .map(t -> Long.valueOf(employeeId).equals(t.actorId()))
+                .orElse(false);
+
+        if (dto.status().equals(TicketStatus.PENDING_RESPONSE) && isEmployeeTheCreator) {
+            ticketEventDao.newCommented(ticketId, employeeId, dto.status(), TicketStatus.ASSIGNED, comment);
+            ticketDao.changeStatus(ticketId, TicketStatus.ASSIGNED);
+        } else {
+            ticketEventDao.newCommented(ticketId, employeeId, dto.status(), dto.status(), comment);
+        }
     }
 
     private TicketDto getVisibleTicket(long employeeId, long ticketId) throws NotFoundException, ForbiddenException {
