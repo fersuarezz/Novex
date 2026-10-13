@@ -8,10 +8,11 @@ public record EmployeeDto(
         String name,
         String surname,
         String email,
-        WorkdayDto workday
+        WorkdayDto workday,
+        Long teamId
 ) {
 
     public EmployeeDto withWorkday(WorkdayDto workday) {
-        return new EmployeeDto(id, nif, name, surname, email, workday);
+        return new EmployeeDto(id, nif, name, surname, email, workday,teamId);
     }
 }

@@ -41,6 +41,20 @@ class JdbcTeamDaoTest {
     }
 
     @Test
+    void findByIdDevuelveElEquipoConMiembrosEInstalaciones() {
+        TeamDto norte = dao.findById(1).orElseThrow();
+
+        assertEquals("Mantenimiento Norte", norte.name());
+        assertEquals(List.of(2L, 3L), norte.members().stream().map(UserDto::id).toList());
+        assertEquals(List.of(1L), norte.facilities().stream().map(FacilityDto::id).toList());
+    }
+
+    @Test
+    void findByIdInexistenteDevuelveVacio() {
+        assertTrue(dao.findById(99).isEmpty());
+    }
+
+    @Test
     void existsByNameDistingueNombresExistentes() {
         assertTrue(dao.existsByName("Mantenimiento Norte"));
         assertFalse(dao.existsByName("Equipo Centro"));

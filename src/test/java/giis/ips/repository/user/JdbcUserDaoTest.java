@@ -81,6 +81,39 @@ class JdbcUserDaoTest {
     }
 
     @Test
+    void getActiveEmployeeByIdDevuelveElEmpleado() {
+        EmployeeDto carlos = dao.getActiveEmployeeById(2).orElseThrow();
+
+        assertEquals("Carlos", carlos.name());
+        assertEquals("11111111H", carlos.nif());
+        assertNull(carlos.teamId());
+        assertNull(carlos.workday());
+    }
+
+    @Test
+    void getActiveEmployeeByIdNoDevuelveUsuariosQueNoSonEmpleados() {
+        assertTrue(dao.getActiveEmployeeById(1).isEmpty());   // ADMIN
+        assertTrue(dao.getActiveEmployeeById(8).isEmpty());   // USER
+    }
+
+    @Test
+    void getActiveEmployeeByIdInexistenteDevuelveVacio() {
+        assertTrue(dao.getActiveEmployeeById(999).isEmpty());
+    }
+
+    @Test
+    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
+    void getActiveEmployeeByIdIncluyeElEquipo() {
+        assertEquals(1L, dao.getActiveEmployeeById(2).orElseThrow().teamId());
+    }
+
+    @Test
+    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
+    void getActiveEmployeeByIdNoDevuelveEmpleadosInactivos() {
+        assertTrue(dao.getActiveEmployeeById(11).isEmpty());
+    }
+
+    @Test
     void deleteEliminaElUsuario() {
         dao.delete(2);
 

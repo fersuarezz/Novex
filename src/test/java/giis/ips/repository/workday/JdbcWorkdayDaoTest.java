@@ -103,6 +103,30 @@ class JdbcWorkdayDaoTest {
     }
 
     @Test
+    void getActiveOnSinUsuariosDevuelveLasJornadasVigentesDeTodos() {
+        assertEquals(List.of(3L), idsVigentesEl(LocalDate.of(2026, 10, 4)));
+    }
+
+    @Test
+    void getActiveOnSinUsuariosIncluyeElUltimoDiaDelContrato() {
+        assertEquals(List.of(1L, 2L), idsVigentesEl(LocalDate.of(2025, 12, 31)));
+    }
+
+    @Test
+    void getActiveOnSinUsuariosIncluyeElPrimerDiaDelContrato() {
+        assertEquals(List.of(3L), idsVigentesEl(LocalDate.of(2026, 1, 1)));
+    }
+
+    @Test
+    void getActiveOnSinUsuariosNoDevuelveNadaSiNingunContratoEstaVigente() {
+        assertTrue(dao.getActiveOn(LocalDate.of(2024, 1, 1)).isEmpty());
+    }
+
+    private List<Long> idsVigentesEl(LocalDate fecha) {
+        return dao.getActiveOn(fecha).stream().map(WorkdayDto::id).sorted().toList();
+    }
+
+    @Test
     void convierteElMapaDeBitsDeDias() {
         assertEquals(EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY), JdbcWorkdayDao.toDays(124));
         assertEquals(EnumSet.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), JdbcWorkdayDao.toDays(84));

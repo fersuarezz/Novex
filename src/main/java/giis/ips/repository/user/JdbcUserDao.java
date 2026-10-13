@@ -111,6 +111,14 @@ public class JdbcUserDao implements UserDao {
                 .toList();
     }
 
+    @Override
+    public Optional<EmployeeDto> getActiveEmployeeById(long id) {
+        return jdbc.query(SELECT_USERS + " WHERE id = ? AND role = 'EMPLOYEE' AND active = true", ENTITY_MAPPER, id)
+                .stream()
+                .map(this::toEmployeeDto)
+                .findFirst();
+    }
+
     private EmployeeDto toEmployeeDto(UserEntity entity) {
         return new EmployeeDto(
                 entity.id(),
@@ -118,7 +126,8 @@ public class JdbcUserDao implements UserDao {
                 entity.name(),
                 entity.surname(),
                 entity.email(),
-                null
+                null,
+                entity.teamId()
         );
     }
 

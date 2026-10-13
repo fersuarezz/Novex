@@ -18,14 +18,16 @@
 <body>
     <header class="site-header">
         <nav class="container nav-bar">
-            <a href="<c:url value='/'/>"><spring:message code="nav.inicio"/></a>
+            <a href="<c:url value='/'/>"><spring:message code="nav.home"/></a>
             <c:if test="${currentProfile.role().name() == 'ADMIN'}">
                 <a href="<c:url value='/employees'/>"><spring:message code="nav.employees"/></a>
             </c:if>
             <c:if test="${currentProfile.role() == 'ADMIN'}">
                 <a href="<c:url value='/teams'/>"><spring:message code="nav.teams"/></a>
             </c:if>
-
+            <c:if test="${currentProfile.role() == 'ADMIN'}">
+            <a href="<c:url value='/availability/facilities'/>"><spring:message code="nav.availability"/></a>
+            </c:if>
             <form method="post" action="<c:url value='/profile/change'/>" class="profile-selector">
                 <select id="profile-select" name="userId" aria-label="<spring:message code='profile.selector.label'/>" onchange="this.form.submit()">
                     <c:forEach var="p" items="${activeProfiles}">

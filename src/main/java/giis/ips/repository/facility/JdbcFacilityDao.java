@@ -14,6 +14,12 @@ public class JdbcFacilityDao implements FacilityDao {
 
     private static final String SELECT_FACILITIES = "SELECT id, name, type, team_id FROM facility";
 
+    private static final String SQL_FIND_ALL = """
+            SELECT id, name, team_id
+            FROM facility
+            ORDER BY name
+            """;
+
     private static final RowMapper<FacilityEntity> ENTITY_MAPPER = (rs, rowNum) -> new FacilityEntity(
             rs.getLong("id"),
             rs.getString("name"),
@@ -35,6 +41,7 @@ public class JdbcFacilityDao implements FacilityDao {
                 .toList();
     }
 
+
     @Override
     public List<FacilityDto> getAvailableFacilities() {
         return jdbc.query(SELECT_FACILITIES + " WHERE team_id IS NULL", ENTITY_MAPPER)
@@ -47,7 +54,8 @@ public class JdbcFacilityDao implements FacilityDao {
         return new FacilityDto(
                 entity.id(),
                 entity.name(),
-                FacilityType.valueOf(entity.type())
+                FacilityType.valueOf(entity.type()),
+                        entity.teamId()
         );
     }
 }

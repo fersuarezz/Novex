@@ -194,8 +194,8 @@ class EmployeeServiceImplTest {
         WorkdayDto jornadaDeAna = new WorkdayDto(1L, WorkdayType.FULL_TIME, INICIO_CONTRATO, FIN_CONTRATO,
                 LocalTime.of(8, 0), LUNES_A_VIERNES, 1L);
         when(userDao.getAllActiveEmployees()).thenReturn(List.of(
-                new EmployeeDto(1L, "12345678Z", "Ana", "López", "ana@example.com", null),
-                new EmployeeDto(2L, "11111111H", "Luis", "Pérez", "luis@example.com", null)));
+                new EmployeeDto(1L, "12345678Z", "Ana", "López", "ana@example.com", null,null),
+                new EmployeeDto(2L, "11111111H", "Luis", "Pérez", "luis@example.com", null,null)));
         when(workdayDao.getActiveOn(eq(List.of(1L, 2L)), any(LocalDate.class))).thenReturn(List.of(jornadaDeAna));
 
         List<EmployeeDto> empleados = service.getAllActiveEmployees();

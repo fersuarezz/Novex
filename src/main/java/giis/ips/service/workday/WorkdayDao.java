@@ -5,6 +5,7 @@ import giis.ips.domain.model.workday.WorkdayDto;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface WorkdayDao {
 
@@ -14,6 +15,7 @@ public interface WorkdayDao {
      */
     List<WorkdayDto> getActiveOn(Collection<Long> userIds, LocalDate date);
 
+    List<WorkdayDto> getActiveOn(LocalDate date);
     long create(WorkdayDto workday);
 
 }

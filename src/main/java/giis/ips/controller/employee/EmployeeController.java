@@ -68,7 +68,7 @@ public class EmployeeController {
         try {
             employeeService.createEmployee(employee);
         } catch (ApplicationException e) {
-            model.addAttribute("errorKey", e.getKey());
+            model.addAttribute("errorKey", "error." + e.getKey());
             return "employee/new";
         }
 
@@ -82,7 +82,7 @@ public class EmployeeController {
         try {
             employeeService.deleteEmployee(id);
         } catch (ApplicationException e) {
-            redirectAttributes.addFlashAttribute("errorKey", e.getKey());
+            redirectAttributes.addFlashAttribute("errorKey", "error." + e.getKey());
             return "redirect:/employees";
         }
 

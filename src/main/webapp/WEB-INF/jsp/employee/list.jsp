@@ -66,7 +66,7 @@
                                     <div class="detail-panel">
                                     <c:choose>
                                         <c:when test="${empty workday}">
-                                            <span class="muted"><spring:message code="employee.list.noWorkday"/></span>
+                                            <span class="muted"><spring:message code="workday.none"/></span>
                                         </c:when>
                                         <c:otherwise>
                                             <div class="detail-grid">
