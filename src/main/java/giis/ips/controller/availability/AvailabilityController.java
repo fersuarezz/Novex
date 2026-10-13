@@ -15,12 +15,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 @RequestMapping("/availability")
+@RequiresRole(Role.ADMIN)
 @RequiredArgsConstructor
 public class AvailabilityController {
 
     private final AvailabilityService availabilityService;
 
-    @RequiresRole(Role.ADMIN)
+
     @GetMapping("/facilities")
     public String facilities(@Valid AvailabilityQuery query, Model model) {
         if (query.isComplete()) {
@@ -30,7 +31,6 @@ public class AvailabilityController {
         return "availability/facilities";
     }
 
-    @RequiresRole(Role.ADMIN)
     @GetMapping("/teams")
     public String teams(AvailabilityQuery query, Model model) {
         if (query.isComplete()) {
@@ -39,8 +39,7 @@ public class AvailabilityController {
         }
         return "availability/teams";
     }
-
-    @RequiresRole(Role.ADMIN)
+    
     @GetMapping("/employees/{employeeId}")
     public String employeeDetail(@PathVariable long employeeId, AvailabilityQuery query,
                                  @RequestParam(defaultValue = "FACILITIES") AvailabilityView from,
