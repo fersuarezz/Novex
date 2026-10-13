@@ -1,0 +1,249 @@
+package giis.ips.repository.ticket.event;
+
+import giis.ips.config.MariaDbTestConfig;
+import giis.ips.domain.model.ticket.TicketDto;
+import giis.ips.domain.model.ticket.TicketStatus;
+import giis.ips.domain.model.ticket.event.TicketEventDto;
+import giis.ips.domain.model.ticket.event.TicketEventType;
+import giis.ips.repository.ticket.JdbcTicketDao;
+import giis.ips.service.ticket.TicketDao;
+import giis.ips.service.ticket.TicketEventDao;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.test.context.jdbc.Sql;
+
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@JdbcTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import({JdbcTicketEventDao.class, JdbcTicketDao.class, MariaDbTestConfig.class})
+@Sql(scripts = {"/schema.sql", "/sql/tickets-test-data.sql"})
+public class JdbcTicketEventDaoTest {
+    @Autowired private TicketEventDao eventDao;
+    @Autowired private TicketDao ticketDao;
+
+    @Test
+    void getLinkedToDevuelveSoloLosEventosDelTicket() {
+        assertEquals(Set.of(5L, 6L, 7L), Set.copyOf(ids(eventDao.getLinkedTo(3))));
+    }
+
+    @Test
+    void getLinkedToDevuelveEventosEnOrdenCronologico() {
+        assertEquals(List.of(5L, 6L, 7L), ids(eventDao.getLinkedTo(3)));
+    }
+
+    @Test
+    void getLinkedToMapeaTodosLosCampos() {
+        TicketEventDto evento = buscar(2, 4);
+
+        assertEquals(TicketEventType.ASSIGNED, evento.type());
+        assertEquals(TicketStatus.OPEN, evento.from());
+        assertEquals(TicketStatus.ASSIGNED, evento.to());
+        assertNull(evento.comment());
+        assertNotNull(evento.createdAt());
+        assertEquals(2L, evento.ticketId());
+        assertEquals(1L, evento.actorId());
+        assertNull(evento.previousAssigneeId());
+        assertEquals(3L, evento.newAssigneeId());
+        assertNull(evento.poolMeasurementId());
+    }
+
+    @Test
+    void getLinkedToMapeaMedicionDePiscina() {
+        assertEquals(1L, buscar(3, 5).poolMeasurementId());
+    }
+
+    @Test
+    void getLinkedToMapeaFromStatusNullEnCreacion() {
+        assertNull(buscar(1, 1).from());
+    }
+
+    @Test
+    void getLinkedToTicketInexistenteDevuelveVacio() {
+        assertTrue(eventDao.getLinkedTo(999).isEmpty());
+    }
+
+    @Test
+    void getCreationEventDevuelveElEventoCreated() {
+        TicketEventDto evento = eventDao.getCreationEvent(1).orElseThrow();
+
+        assertEquals(1L, evento.id());
+        assertEquals(TicketEventType.CREATED, evento.type());
+    }
+
+    @Test
+    void getCreationEventDevuelveActorComentarioYMedicion() {
+        TicketEventDto evento = eventDao.getCreationEvent(3).orElseThrow();
+
+        assertEquals(2L, evento.actorId());
+        assertEquals("pH fuera de rango", evento.comment());
+        assertEquals(1L, evento.poolMeasurementId());
+    }
+
+    @Test
+    void getCreationEventTicketInexistenteDevuelveVacio() {
+        assertTrue(eventDao.getCreationEvent(999).isEmpty());
+    }
+
+    @Test
+    void newCreatedDevuelveIdNuevo() {
+        long id = eventDao.newCreated(4, 5, "Nuevo", null);
+
+        assertTrue(ids(eventDao.getLinkedTo(4)).contains(id));
+        assertFalse(Set.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 10L, 11L, 12L).contains(id));
+    }
+
+    @Test
+    void newCreatedGuardaTipoActorYComentario() {
+        TicketEventDto evento = buscar(4, eventDao.newCreated(4, 5, "Nuevo", null));
+
+        assertEquals(TicketEventType.CREATED, evento.type());
+        assertEquals(5L, evento.actorId());
+        assertEquals("Nuevo", evento.comment());
+    }
+
+    @Test
+    void newCreatedDejaElTicketEnOpen() {
+        TicketEventDto evento = buscar(4, eventDao.newCreated(4, 5, "Nuevo", null));
+
+        assertNull(evento.from());
+        assertEquals(TicketStatus.OPEN, evento.to());
+    }
+
+    @Test
+    void newCreatedConMedicion() {
+        assertEquals(1L, buscar(1, eventDao.newCreated(1, 2, "Medicion", 1L)).poolMeasurementId());
+    }
+
+    @Test
+    void newCreatedSinMedicion() {
+        assertNull(buscar(4, eventDao.newCreated(4, 5, "Nuevo", null)).poolMeasurementId());
+    }
+
+    @Test
+    void newCreatedSinComentario() {
+        assertNull(buscar(4, eventDao.newCreated(4, 5, null, null)).comment());
+    }
+
+    @Test
+    void newCreatedRellenaCreatedAt() {
+        assertNotNull(buscar(4, eventDao.newCreated(4, 5, "Nuevo", null)).createdAt());
+    }
+
+    @Test
+    void newCreatedEnTicketInexistenteFalla() {
+        assertThrows(DataIntegrityViolationException.class, () -> eventDao.newCreated(999, 5, "Nuevo", null));
+    }
+
+    @Test
+    void newReportedGuardaTipoReportedYComentario() {
+        TicketEventDto evento = buscar(4, eventDao.newReported(4, 5, TicketStatus.OPEN, "Sigue rota", null));
+
+        assertEquals(TicketEventType.REPORTED, evento.type());
+        assertEquals(5L, evento.actorId());
+        assertEquals("Sigue rota", evento.comment());
+    }
+
+    @Test
+    void newReportedNoCambiaElEstado() {
+        TicketEventDto evento = buscar(5, eventDao.newReported(5, 5, TicketStatus.PENDING_RESPONSE, "Sigue rota", null));
+
+        assertEquals(TicketStatus.PENDING_RESPONSE, evento.from());
+        assertEquals(TicketStatus.PENDING_RESPONSE, evento.to());
+    }
+
+    @Test
+    void newReportedConMedicion() {
+        assertEquals(1L, buscar(1, eventDao.newReported(1, 5, TicketStatus.OPEN, "Medicion", 1L)).poolMeasurementId());
+    }
+
+    @Test
+    void newReportedAparecePorFetchVisibleTo() {
+        eventDao.newReported(4, 5, TicketStatus.OPEN, "Sigue rota", null);
+
+        assertTrue(ticketDao.fetchVisibleTo(5).stream().map(TicketDto::id).toList().contains(4L));
+    }
+
+    @Test
+    void newCommentedGuardaFromToYComentario() {
+        TicketEventDto evento = buscar(5,
+                eventDao.newCommented(5, 2, TicketStatus.ASSIGNED, TicketStatus.PENDING_RESPONSE, "Pedida"));
+
+        assertEquals(TicketEventType.COMMENTED, evento.type());
+        assertEquals(TicketStatus.ASSIGNED, evento.from());
+        assertEquals(TicketStatus.PENDING_RESPONSE, evento.to());
+        assertEquals("Pedida", evento.comment());
+    }
+
+    @Test
+    void newCommentedSinCambioDeEstado() {
+        TicketEventDto evento = buscar(1, eventDao.newCommented(1, 2, TicketStatus.OPEN, TicketStatus.OPEN, "Hola"));
+
+        assertEquals(TicketStatus.OPEN, evento.from());
+        assertEquals(TicketStatus.OPEN, evento.to());
+    }
+
+    @Test
+    void newCommentedNoTieneAsignadosNiMedicion() {
+        TicketEventDto evento = buscar(1, eventDao.newCommented(1, 2, TicketStatus.OPEN, TicketStatus.OPEN, "Hola"));
+
+        assertNull(evento.previousAssigneeId());
+        assertNull(evento.newAssigneeId());
+        assertNull(evento.poolMeasurementId());
+    }
+
+    @Test
+    void newAssignedGuardaAsignadoAnteriorYNuevo() {
+        TicketEventDto evento = buscar(2, eventDao.newAssigned(2, 1, TicketStatus.ASSIGNED, 3, 2));
+
+        assertEquals(TicketEventType.ASSIGNED, evento.type());
+        assertEquals(1L, evento.actorId());
+        assertEquals(3L, evento.previousAssigneeId());
+        assertEquals(2L, evento.newAssigneeId());
+    }
+
+    @Test
+    void newAssignedDejaToStatusEnAssigned() {
+        TicketEventDto evento = buscar(5, eventDao.newAssigned(5, 1, TicketStatus.PENDING_RESPONSE, 2, 3));
+
+        assertEquals(TicketStatus.PENDING_RESPONSE, evento.from());
+        assertEquals(TicketStatus.ASSIGNED, evento.to());
+    }
+
+    @Test
+    void newAssignedConAsignadoInexistenteFalla() {
+        assertThrows(DataIntegrityViolationException.class,
+                () -> eventDao.newAssigned(2, 1, TicketStatus.ASSIGNED, 3, 999));
+    }
+
+    @Test
+    void variosEventosDelMismoTicketTienenIdsDistintos() {
+        long primero = eventDao.newCommented(1, 2, TicketStatus.OPEN, TicketStatus.OPEN, "Uno");
+        long segundo = eventDao.newCommented(1, 2, TicketStatus.OPEN, TicketStatus.OPEN, "Dos");
+
+        assertNotEquals(primero, segundo);
+    }
+
+    @Test
+    void actorInexistenteFalla() {
+        assertThrows(DataIntegrityViolationException.class, () -> eventDao.newCreated(4, 999, "Nuevo", null));
+    }
+
+    private TicketEventDto buscar(long ticketId, long eventId) {
+        return eventDao.getLinkedTo(ticketId).stream()
+                .filter(e -> e.id() == eventId)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static List<Long> ids(List<TicketEventDto> eventos) {
+        return eventos.stream().map(TicketEventDto::id).toList();
+    }
+}

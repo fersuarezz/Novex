@@ -90,7 +90,7 @@ public class TicketServiceImplTest {
     }
 
     @Test
-    void reportaTicketNuevoLoAsignaAutomaticamente() {
+    void reportaTicketNuevoLoAsignaAutomaticamente() throws Exception {
         when(ticketDao.create(TicketType.INCIDENT, 5L)).thenReturn(1L);
         when(ticketDao.fetchTicket(1L)).thenReturn(Optional.of(ticket(1L, TicketStatus.OPEN)));
 
@@ -100,7 +100,7 @@ public class TicketServiceImplTest {
     }
 
     @Test
-    void reportaTicketQueYaExisteNoLoReasigna() {
+    void reportaTicketQueYaExisteNoLoReasigna() throws Exception {
         when(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 5L))
                 .thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
 
