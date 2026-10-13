@@ -166,7 +166,7 @@ class AvailabilityControllerTest {
     @Test
     void elDetalleDeUnEmpleadoInexistenteDevuelve404() throws Exception {
         when(availabilityService.getEmployeeDetail(99, WEDNESDAY_10))
-                .thenThrow(new NotFoundException("Employee not found: 99"));
+                .thenThrow(new NotFoundException("employee.notFound"));
 
         mockMvc.perform(get("/availability/employees/99").param("date", "2026-10-07").param("time", "10:00"))
                 .andExpect(status().isNotFound())

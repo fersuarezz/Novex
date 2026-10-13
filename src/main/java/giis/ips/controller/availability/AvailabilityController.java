@@ -39,7 +39,7 @@ public class AvailabilityController {
         }
         return "availability/teams";
     }
-    
+
     @GetMapping("/employees/{employeeId}")
     public String employeeDetail(@PathVariable long employeeId, AvailabilityQuery query,
                                  @RequestParam(defaultValue = "FACILITIES") AvailabilityView from,
