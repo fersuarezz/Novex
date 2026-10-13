@@ -1,5 +1,6 @@
 package giis.ips.repository.ticket;
 
+import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
@@ -71,13 +72,22 @@ public class JdbcTicketDao implements TicketDao {
     }
 
     @Override
-    public void assignTo(long ticketId, long employeeId) {
-        jdbc.update("UPDATE ticket SET assignee_id = ?, status = 'ASSIGNED' WHERE id = ?", employeeId, ticketId);
+    public void assignTo(long ticketId, long employeeId) throws NotFoundException {
+        int rows = jdbc.update("UPDATE ticket SET assignee_id = ?, status = 'ASSIGNED' WHERE id = ?", employeeId, ticketId);
+        if (rows == 0) {
+            throw new NotFoundException("notFound", ticketId);
+        }
     }
 
     @Override
-    public void changeStatus(long ticketId, TicketStatus ticketStatus) {
-        jdbc.update("UPDATE ticket SET status = ? WHERE id = ?", ticketStatus.name(), ticketId);
+    public void changeStatus(long ticketId, TicketStatus ticketStatus) throws NotFoundException {
+        String sql = ticketStatus == TicketStatus.CLOSED
+                ? "UPDATE ticket SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?"
+                : "UPDATE ticket SET status = ? WHERE id = ?";
+        int rows = jdbc.update(sql, ticketStatus.name(), ticketId);
+        if (rows == 0) {
+            throw new NotFoundException("notFound", ticketId);
+        }
     }
 
     private TicketDto toDto(TicketEntity entity) {

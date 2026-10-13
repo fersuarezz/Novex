@@ -1,5 +1,6 @@
 package giis.ips.service.ticket;
 
+import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
@@ -12,6 +13,6 @@ public interface TicketDao {
     long create(TicketType type, long facilityId);
     List<TicketDto> fetchVisibleTo(long employeeId);
     Optional<TicketDto> fetchTicket(long ticketId);
-    void assignTo(long ticketId, long employeeId);
-    void changeStatus(long ticketId, TicketStatus ticketStatus);
+    void assignTo(long ticketId, long employeeId) throws NotFoundException;
+    void changeStatus(long ticketId, TicketStatus ticketStatus) throws NotFoundException;
 }
