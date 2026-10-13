@@ -1,6 +1,6 @@
 package giis.ips.service.availability;
 
-import giis.ips.config.ClubSchedule;
+import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.absence.AbsenceDto;
 import giis.ips.domain.model.availability.*;
@@ -59,8 +59,8 @@ class AvailabilityServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        ClubSchedule clubSchedule = new ClubSchedule(LocalTime.of(7, 0), LocalTime.of(22, 0), 8, 4);
-        availabilityService = new AvailabilityServiceImpl(userDao, teamDao, facilityDao, workdayDao, absenceRequestDao, clubSchedule);
+        ClubHours clubHours = new ClubHours(LocalTime.of(7, 0), LocalTime.of(22, 0));
+        availabilityService = new AvailabilityServiceImpl(userDao, teamDao, facilityDao, workdayDao, absenceRequestDao, clubHours);
     }
 
     /** Datos del día completo, usados por las vistas de equipos e instalaciones. Luis está de ausencia. */

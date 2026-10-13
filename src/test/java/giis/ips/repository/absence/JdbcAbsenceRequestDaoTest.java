@@ -84,7 +84,7 @@ class JdbcAbsenceRequestDaoTest {
         assertFalse(dao.hasApprovedCovering(10, LocalDate.of(2026, 12, 21)));
     }
 
-    private List<Long> ausentesEl(LocalDate fecha) {
+    private List<Long>ausentesEl(LocalDate fecha) {
         return dao.findApprovedCovering(fecha).stream().map(AbsenceDto::userId).sorted().toList();
     }
 }

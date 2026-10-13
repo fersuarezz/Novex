@@ -18,7 +18,7 @@
     <section class="card detail-card">
         <header class="card-header">
             <h1 class="card-title">
-                <c:out value="${employeeDetail.user().name()} ${employeeDetail.user().surname()}"/>
+                <c:out value="${employeeDetail.employee().name()} ${employeeDetail.employee().surname()}"/>
             </h1>
             <span class="badge badge-${employeeDetail.status()}">
                 <spring:message code="availability.status.${employeeDetail.status()}"/>

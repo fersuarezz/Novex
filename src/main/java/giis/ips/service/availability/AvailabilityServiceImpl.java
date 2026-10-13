@@ -1,12 +1,11 @@
 package giis.ips.service.availability;
 
-import giis.ips.config.ClubSchedule;
+import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.absence.AbsenceDto;
 import giis.ips.domain.model.availability.*;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.team.TeamDto;
-import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.facility.FacilityDao;
@@ -42,12 +41,14 @@ public class AvailabilityServiceImpl implements AvailabilityService {
     private final FacilityDao facilityDao;
     private final WorkdayDao workdayDao;
     private final AbsenceRequestDao absenceRequestDao;
-    private final ClubSchedule clubSchedule;
+    private final ClubHours clubHours;
 
     private DaySnapshot loadDaySnapshot(LocalDate date) {
         return new DaySnapshot(
                 workdayDao.getActiveOn(date).stream()
-                        .collect(Collectors.toMap(WorkdayDto::userId, Function.identity())),
+                        .collect(Collectors.toMap(
+                                WorkdayDto::userId, Function.identity(),
+                                (first, second) -> first)),
                 absenceRequestDao.findApprovedCovering(date).stream()
                         .map(AbsenceDto::userId).collect(Collectors.toSet()));
     }
@@ -56,7 +57,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
         return new EmployeeStatusDto(employee, EmployeeAvailabilityRules.statusAt(
                 daySnapshot.workdaysByUserId().get(employee.id()),
                 daySnapshot.absentUserIds().contains(employee.id()),
-                clubSchedule, instant));
+                clubHours, instant));
     }
 
 
@@ -96,7 +97,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
         logger.info("Fetching availability detail of employee with ID: {} at: {}", userId, instant);
 
         EmployeeDto employee = userDao.getActiveEmployeeById(userId)
-                .orElseThrow(() -> new NotFoundException("Employee not found: " + userId));
+                .orElseThrow(() -> new NotFoundException("employee.notFound"));
 
         LocalDate date = instant.toLocalDate();
         WorkdayDto workday = workdayDao.getActiveOn(List.of(userId), date)
@@ -105,7 +106,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
         EmployeeStatus status = EmployeeAvailabilityRules.statusAt(
                 workday,
                 absenceRequestDao.hasApprovedCovering(userId, date),
-                clubSchedule, instant);
+                clubHours, instant);
 
         String teamName = employee.teamId() == null ? null
                 : teamDao.findById(employee.teamId()).map(TeamDto::name).orElse(null);
