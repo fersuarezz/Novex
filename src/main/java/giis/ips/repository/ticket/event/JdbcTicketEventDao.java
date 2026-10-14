@@ -58,14 +58,14 @@ public class JdbcTicketEventDao implements TicketEventDao {
     }
 
     @Override
-    public long newAssigned(long ticketId, long actorId, TicketStatus from, Long previousAssignee, long newAssignee) {
+    public long newAssigned(long ticketId, Long actorId, TicketStatus from, Long previousAssignee, long newAssignee) {
         return insert(TicketEventType.ASSIGNED, from, TicketStatus.ASSIGNED, null,
                 ticketId, actorId, previousAssignee, newAssignee, null);
     }
 
     @Override
     public List<TicketEventDto> getLinkedTo(long ticketId) {
-        return jdbc.query(SELECT_EVENTS + " WHERE ticket_id = ?", ENTITY_MAPPER, ticketId)
+        return jdbc.query(SELECT_EVENTS + " WHERE ticket_id = ? ORDER BY created_at, id", ENTITY_MAPPER, ticketId)
                 .stream()
                 .map(this::toDto)
                 .toList();
@@ -80,7 +80,7 @@ public class JdbcTicketEventDao implements TicketEventDao {
     }
 
     private long insert(TicketEventType type, TicketStatus from, TicketStatus to, String comment,
-                        long ticketId, long actorId, Long previousAssigneeId, Long newAssigneeId,
+                        long ticketId, Long actorId, Long previousAssigneeId, Long newAssigneeId,
                         Long poolMeasurementId) {
         Long id = jdbc.queryForObject("""
                         INSERT INTO ticket_event (type, from_status, to_status, comment, ticket_id, actor_id,

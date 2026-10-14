@@ -3,11 +3,13 @@ package giis.ips.service.ticket;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.user.UserDto;
+import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.user.UserDao;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -15,7 +17,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -23,6 +30,7 @@ public class TicketServiceImpl implements TicketService{
     private final TicketDao ticketDao;
     private final TicketEventDao ticketEventDao;
     private final UserDao userDao;
+    private final FacilityDao facilityDao;
 
     @Override
     @Transactional
@@ -33,6 +41,9 @@ public class TicketServiceImpl implements TicketService{
         }
         if (description == null || description.isBlank()) {
             throw new ValidationException("ticket.descriptionRequired");
+        }
+        if (facilityDao.getAll().stream().noneMatch(f -> f.id() == facilityId)) {
+            throw new ValidationException("ticket.facilityNotFound");
         }
 
         Optional<TicketDto> existingTicket = ticketDao.findIfAlreadyReported(type, facilityId);
@@ -59,7 +70,7 @@ public class TicketServiceImpl implements TicketService{
                 } catch (NotFoundException e) {
                     throw new IllegalStateException("Ticket " + ticketId + " no existe dentro de su propia transacción", e);
                 }
-                ticketEventDao.newAssigned(ticketId, employeeId, ticket.status(), null, assigneeId);
+                ticketEventDao.newAssigned(ticketId, null, ticket.status(), null, assigneeId); // null = sistema
             }
         }
         return ticketId;
@@ -99,6 +110,24 @@ public class TicketServiceImpl implements TicketService{
         } else {
             ticketEventDao.newCommented(ticketId, employeeId, dto.status(), dto.status(), comment);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FacilityDto> listFacilities() {
+        return facilityDao.getAll();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, UserDto> getUsersInEvents(List<TicketEventDto> events) {
+        return events.stream()
+                .flatMap(e -> Stream.of(e.actorId(), e.previousAssigneeId(), e.newAssigneeId()))
+                .filter(Objects::nonNull)
+                .distinct()
+                .map(userDao::getById)
+                .flatMap(Optional::stream)
+                .collect(Collectors.toMap(UserDto::id, Function.identity()));
     }
 
     private TicketDto getVisibleTicket(long employeeId, long ticketId) throws NotFoundException, ForbiddenException {

@@ -45,7 +45,7 @@ public class JdbcUserDao implements UserDao {
                 SELECT 1 FROM workday w
                 CROSS JOIN (SELECT DATE(?) AS day UNION ALL SELECT DATE(?) + INTERVAL 1 DAY) d
                 WHERE w.user_id = `user`.id
-                  AND d.day BETWEEN w.contractStartDate AND w.contractEndDate
+                  AND d.day BETWEEN w.contractStartDate AND COALESCE(w.contractEndDate, '9999-12-31')
                   AND w.activeDays & (1 << (6 - WEEKDAY(d.day))) <> 0
                   AND TIMESTAMP(d.day, w.startHour) < ? + INTERVAL 24 HOUR
                   AND TIMESTAMP(d.day, w.startHour) + INTERVAL IF(w.type = 'FULL_TIME', ?, ?) HOUR > ?""" +

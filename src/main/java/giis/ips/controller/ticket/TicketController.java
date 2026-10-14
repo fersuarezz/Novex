@@ -4,7 +4,9 @@ import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.controller.ticket.dto.NewTicketDto;
+import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.TicketType;
+import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.controller.ticket.dto.NewCommentDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.ProfileSession;
@@ -15,6 +17,9 @@ import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.ui.Model;
+
+import java.util.List;
+import java.util.stream.Collectors;
 
 
 @Controller
@@ -48,7 +53,7 @@ public class TicketController {
 
     private String showForm(Model model){
         model.addAttribute("ticketTypes", TicketType.values());
-        //model.addAttribute("facilities",) //TODO: Lista de instalaciones
+        model.addAttribute("facilities", ticketService.listFacilities());
         return "tickets/new";
     }
 
@@ -57,6 +62,8 @@ public class TicketController {
         long employeeId = getEmployeeId();
 
         model.addAttribute("tickets", ticketService.getTicketsVisibleTo(employeeId));
+        model.addAttribute("facilityNames", ticketService.listFacilities().stream()
+                .collect(Collectors.toMap(FacilityDto::id, FacilityDto::name)));
 
         return "tickets/index";
     }
@@ -65,8 +72,11 @@ public class TicketController {
     public String getEventsFromTicket(@PathVariable long id, Model model) throws ForbiddenException, NotFoundException {
         long employeeId = getEmployeeId();
 
+        List<TicketEventDto> events = ticketService.getEventsFromTicket(employeeId, id);
+
         model.addAttribute("ticketId", id);
-        model.addAttribute("events", ticketService.getEventsFromTicket(employeeId, id));
+        model.addAttribute("events", events);
+        model.addAttribute("users", ticketService.getUsersInEvents(events));
 
         return "tickets/events";
     }
