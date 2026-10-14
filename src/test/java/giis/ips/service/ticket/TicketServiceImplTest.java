@@ -3,6 +3,8 @@ package giis.ips.service.ticket;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.facility.FacilityType;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
@@ -10,6 +12,7 @@ import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventType;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
+import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.user.UserDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,10 +27,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -35,13 +40,16 @@ public class TicketServiceImplTest {
     @Mock private TicketDao ticketDao;
     @Mock private TicketEventDao ticketEventDao;
     @Mock private UserDao userDao;
+    @Mock private FacilityDao facilityDao;
     private TicketService service;
 
     private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
+    private final FacilityDto piscina = new FacilityDto(5L, "Piscina", FacilityType.POOL, null);
 
     @BeforeEach
     void setUp(){
-        service = new TicketServiceImpl(ticketDao, ticketEventDao, userDao);
+        service = new TicketServiceImpl(ticketDao, ticketEventDao, userDao, facilityDao);
+        lenient().when(facilityDao.getAll()).thenReturn(List.of(piscina));
     }
 
     private static TicketDto ticket(long id, TicketStatus status) {
@@ -101,7 +109,7 @@ public class TicketServiceImplTest {
         service.report(9L, TicketType.INCIDENT, 5L, "Desc", null);
 
         verify(ticketDao).assignTo(1L, 2L);
-        verify(ticketEventDao).newAssigned(1L, 9L, TicketStatus.OPEN, null, 2L);
+        verify(ticketEventDao).newAssigned(1L, null, TicketStatus.OPEN, null, 2L);
     }
 
     @Test
@@ -114,7 +122,7 @@ public class TicketServiceImplTest {
         assertEquals(1L, id);
         verify(ticketEventDao).newCreated(1L, 9L, "Desc", null);
         verify(ticketDao, never()).assignTo(anyLong(), anyLong());
-        verify(ticketEventDao, never()).newAssigned(anyLong(), anyLong(), any(), any(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(anyLong(), any(), any(), any(), anyLong());
     }
 
     @Test
@@ -126,7 +134,7 @@ public class TicketServiceImplTest {
 
         verify(userDao, never()).getWorkerWorkingOnFacilityWithLessAssignments(anyLong(), any());
         verify(ticketDao, never()).assignTo(anyLong(), anyLong());
-        verify(ticketEventDao, never()).newAssigned(anyLong(), anyLong(), any(), any(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(anyLong(), any(), any(), any(), anyLong());
     }
 
     @Test
@@ -139,7 +147,7 @@ public class TicketServiceImplTest {
 
         verify(ticketEventDao).newReported(3L, 10L, TicketStatus.OPEN, "Desc", null);
         verify(ticketDao).assignTo(3L, 2L);
-        verify(ticketEventDao).newAssigned(3L, 10L, TicketStatus.OPEN, null, 2L);
+        verify(ticketEventDao).newAssigned(3L, null, TicketStatus.OPEN, null, 2L);
     }
 
     @Test
@@ -150,7 +158,7 @@ public class TicketServiceImplTest {
 
         assertThrows(IllegalStateException.class, () -> service.report(9L, TicketType.INCIDENT, 5L, "Desc", null));
 
-        verify(ticketEventDao, never()).newAssigned(anyLong(), anyLong(), any(), any(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(anyLong(), any(), any(), any(), anyLong());
     }
 
     @ParameterizedTest
@@ -178,6 +186,65 @@ public class TicketServiceImplTest {
         assertEquals("ticket.typeRequired", e.getKey());
         verify(ticketDao, never()).create(any(), anyLong());
         verify(ticketEventDao, never()).newCreated(anyLong(), anyLong(), any(), any());
+    }
+
+    @Test
+    void noSeReportaEnInstalacionQueNoExiste() {
+        permiteCrearTicket();
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.report(9L, TicketType.INCIDENT, 99L, "Desc", null));
+
+        assertEquals("ticket.facilityNotFound", e.getKey());
+        verify(ticketDao, never()).create(any(), anyLong());
+        verify(ticketEventDao, never()).newCreated(anyLong(), anyLong(), any(), any());
+        verify(ticketEventDao, never()).newReported(anyLong(), anyLong(), any(), any(), any());
+    }
+
+    // ---------- Usuarios del historial ----------
+
+    @Test
+    void getUsersInEventsDevuelveAutoresYAsignadosSinRepetir() {
+        UserDto marta = new UserDto(3, "Marta", "Sánchez Díaz", Role.EMPLOYEE, true);
+        UserDto laura = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
+        when(userDao.getById(2L)).thenReturn(Optional.of(empleado));
+        when(userDao.getById(3L)).thenReturn(Optional.of(marta));
+        when(userDao.getById(1L)).thenReturn(Optional.of(laura));
+        List<TicketEventDto> eventos = List.of(
+                evento(TicketEventType.CREATED, 2L, null, null),
+                evento(TicketEventType.ASSIGNED, 2L, 1L, 3L),
+                evento(TicketEventType.COMMENTED, 3L, null, null));
+
+        Map<Long, UserDto> usuarios = service.getUsersInEvents(eventos);
+
+        assertEquals(Map.of(1L, laura, 2L, empleado, 3L, marta), usuarios);
+        verify(userDao, times(1)).getById(2L);
+        verify(userDao, times(1)).getById(3L);
+    }
+
+    @Test
+    void getUsersInEventsIgnoraEventosSinAutorYUsuariosInexistentes() {
+        when(userDao.getById(99L)).thenReturn(Optional.empty());
+        List<TicketEventDto> eventos = List.of(
+                evento(TicketEventType.STATUS_CHANGED, null, null, null),
+                evento(TicketEventType.COMMENTED, 99L, null, null));
+
+        assertTrue(service.getUsersInEvents(eventos).isEmpty());
+    }
+
+    private static TicketEventDto evento(TicketEventType tipo, Long actorId, Long previousAssigneeId, Long newAssigneeId) {
+        return new TicketEventDto(1L, tipo, null, null, null, LocalDateTime.of(2026, 10, 12, 9, 0),
+                3L, actorId, previousAssigneeId, newAssigneeId, null);
+    }
+
+    // ---------- Instalaciones ----------
+
+    @Test
+    void listaTodasLasInstalaciones() {
+        FacilityDto conEquipo = new FacilityDto(6L, "Gimnasio", FacilityType.OTHER, 1L);
+        when(facilityDao.getAll()).thenReturn(List.of(piscina, conEquipo));
+
+        assertEquals(List.of(piscina, conEquipo), service.listFacilities());
     }
 
     // ---------- Comentar ----------

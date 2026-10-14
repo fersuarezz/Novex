@@ -201,7 +201,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newAssignedGuardaAsignadoAnteriorYNuevo() {
-        TicketEventDto evento = buscar(2, eventDao.newAssigned(2, 1, TicketStatus.ASSIGNED, 3L, 2));
+        TicketEventDto evento = buscar(2, eventDao.newAssigned(2, 1L, TicketStatus.ASSIGNED, 3L, 2));
 
         assertEquals(TicketEventType.ASSIGNED, evento.type());
         assertEquals(1L, evento.actorId());
@@ -210,8 +210,16 @@ public class JdbcTicketEventDaoTest {
     }
 
     @Test
+    void newAssignedSinActorLoGuardaComoSistema() {
+        TicketEventDto evento = buscar(5, eventDao.newAssigned(5, null, TicketStatus.OPEN, null, 3));
+
+        assertNull(evento.actorId());
+        assertEquals(3L, evento.newAssigneeId());
+    }
+
+    @Test
     void newAssignedDejaToStatusEnAssigned() {
-        TicketEventDto evento = buscar(5, eventDao.newAssigned(5, 1, TicketStatus.PENDING_RESPONSE, 2L, 3));
+        TicketEventDto evento = buscar(5, eventDao.newAssigned(5, 1L, TicketStatus.PENDING_RESPONSE, 2L, 3));
 
         assertEquals(TicketStatus.PENDING_RESPONSE, evento.from());
         assertEquals(TicketStatus.ASSIGNED, evento.to());
@@ -220,7 +228,7 @@ public class JdbcTicketEventDaoTest {
     @Test
     void newAssignedConAsignadoInexistenteFalla() {
         assertThrows(DataIntegrityViolationException.class,
-                () -> eventDao.newAssigned(2, 1, TicketStatus.ASSIGNED, 3L, 999));
+                () -> eventDao.newAssigned(2, 1L, TicketStatus.ASSIGNED, 3L, 999));
     }
 
     @Test
