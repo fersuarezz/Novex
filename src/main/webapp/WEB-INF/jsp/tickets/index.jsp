@@ -33,8 +33,8 @@
                             <td><a href="<c:url value='/tickets/${ticket.id()}'/>">#${ticket.id()}</a></td>
                             <td><spring:message code="ticket.type.${ticket.type()}"/></td>
                             <td><spring:message code="ticket.status.${ticket.status()}"/></td>
-                            <td>${ticket.facilityId()}</td>
-                            <td><c:out value="${ticket.openedOn()}"/></td>
+                            <td><c:out value="${facilityNames[ticket.facilityId()]}" default="#${ticket.facilityId()}"/></td>
+                            <td><t:date-label value="${ticket.openedOn()}"/></td>
                         </tr>
                     </c:forEach>
                 </tbody>
