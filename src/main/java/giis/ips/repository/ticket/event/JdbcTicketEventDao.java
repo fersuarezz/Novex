@@ -58,7 +58,7 @@ public class JdbcTicketEventDao implements TicketEventDao {
     }
 
     @Override
-    public long newAssigned(long ticketId, long actorId, TicketStatus from, long previousAssignee, long newAssignee) {
+    public long newAssigned(long ticketId, long actorId, TicketStatus from, Long previousAssignee, long newAssignee) {
         return insert(TicketEventType.ASSIGNED, from, TicketStatus.ASSIGNED, null,
                 ticketId, actorId, previousAssignee, newAssignee, null);
     }

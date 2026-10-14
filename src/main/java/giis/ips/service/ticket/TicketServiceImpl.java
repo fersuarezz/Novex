@@ -2,14 +2,18 @@ package giis.ips.service.ticket;
 
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
+import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
+import giis.ips.domain.model.user.UserDto;
+import giis.ips.service.user.UserDao;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,10 +22,19 @@ import java.util.Optional;
 public class TicketServiceImpl implements TicketService{
     private final TicketDao ticketDao;
     private final TicketEventDao ticketEventDao;
+    private final UserDao userDao;
 
     @Override
     @Transactional
-    public long report(long employeeId, TicketType type, long facilityId, String description, Long poolMeasurementId) {
+    public long report(long employeeId, TicketType type, long facilityId, String description, Long poolMeasurementId)
+            throws ValidationException {
+        if (type == null) {
+            throw new ValidationException("ticket.typeRequired");
+        }
+        if (description == null || description.isBlank()) {
+            throw new ValidationException("ticket.descriptionRequired");
+        }
+
         Optional<TicketDto> existingTicket = ticketDao.findIfAlreadyReported(type, facilityId);
         long ticketId;
         TicketDto ticket;
@@ -37,10 +50,18 @@ public class TicketServiceImpl implements TicketService{
             ticketEventDao.newReported(ticketId, employeeId, existingTicket.get().status(), description, poolMeasurementId);
         }
 
-        //TODO asignar empleado. Depende del DAO de Mateo
-        //long newAssignee;
-        //ticketDao.assignTo(ticketId, newAssignee);
-        //ticketEventDao.newAssigned(ticketId, employeeId, ticket.status(), ticket.assigneeId(), newAssignee);
+        if (ticket.assigneeId() == null) {
+            Optional<UserDto> newAssignee = userDao.getWorkerWorkingOnFacilityWithLessAssignments(facilityId, LocalDateTime.now());
+            if (newAssignee.isPresent()) {
+                long assigneeId = newAssignee.get().id();
+                try {
+                    ticketDao.assignTo(ticketId, assigneeId);
+                } catch (NotFoundException e) {
+                    throw new IllegalStateException("Ticket " + ticketId + " no existe dentro de su propia transacción", e);
+                }
+                ticketEventDao.newAssigned(ticketId, employeeId, ticket.status(), null, assigneeId);
+            }
+        }
         return ticketId;
     }
 
@@ -60,7 +81,12 @@ public class TicketServiceImpl implements TicketService{
 
     @Override
     @Transactional
-    public void comment(long employeeId, long ticketId, String comment) throws NotFoundException, ForbiddenException {
+    public void comment(long employeeId, long ticketId, String comment)
+            throws NotFoundException, ForbiddenException, ValidationException {
+        if (comment == null || comment.isBlank()) {
+            throw new ValidationException("ticket.commentRequired");
+        }
+
         TicketDto dto = getVisibleTicket(employeeId, ticketId);
 
         boolean isEmployeeTheCreator = ticketEventDao.getCreationEvent(ticketId)
