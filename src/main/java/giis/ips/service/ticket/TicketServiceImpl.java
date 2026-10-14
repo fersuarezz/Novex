@@ -10,6 +10,7 @@ import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.facility.FacilityDao;
+import giis.ips.service.pool.PoolMeasurementDao;
 import giis.ips.service.user.UserDao;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,7 @@ public class TicketServiceImpl implements TicketService{
     private final TicketEventDao ticketEventDao;
     private final UserDao userDao;
     private final FacilityDao facilityDao;
+    private final PoolMeasurementDao poolDao;
 
     @Override
     @Transactional
@@ -44,6 +46,9 @@ public class TicketServiceImpl implements TicketService{
         }
         if (facilityDao.getAll().stream().noneMatch(f -> f.id() == facilityId)) {
             throw new ValidationException("ticket.facilityNotFound");
+        }
+        if (poolMeasurementId != null && !poolDao.belongsToFacility(poolMeasurementId, facilityId)){
+            throw new ValidationException("ticket.poolMeasurementNotFound");
         }
 
         Optional<TicketDto> existingTicket = ticketDao.findIfAlreadyReported(type, facilityId);

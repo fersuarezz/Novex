@@ -13,6 +13,7 @@ import giis.ips.domain.model.ticket.event.TicketEventType;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.facility.FacilityDao;
+import giis.ips.service.pool.PoolMeasurementDao;
 import giis.ips.service.user.UserDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,7 @@ public class TicketServiceImplTest {
     @Mock private TicketEventDao ticketEventDao;
     @Mock private UserDao userDao;
     @Mock private FacilityDao facilityDao;
+    @Mock private PoolMeasurementDao poolDao;
     private TicketService service;
 
     private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
@@ -48,7 +50,7 @@ public class TicketServiceImplTest {
 
     @BeforeEach
     void setUp(){
-        service = new TicketServiceImpl(ticketDao, ticketEventDao, userDao, facilityDao);
+        service = new TicketServiceImpl(ticketDao, ticketEventDao, userDao, facilityDao, poolDao);
         lenient().when(facilityDao.getAll()).thenReturn(List.of(piscina));
     }
 
@@ -92,6 +94,7 @@ public class TicketServiceImplTest {
     void reportaTicketQueYaExiste() throws Exception {
         when(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 5L))
                 .thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
+        when(poolDao.belongsToFacility(7L, 5L)).thenReturn(true);
 
         long id = service.report(10L, TicketType.INCIDENT, 5L, "Desc", 7L);
 
@@ -199,6 +202,40 @@ public class TicketServiceImplTest {
         verify(ticketDao, never()).create(any(), anyLong());
         verify(ticketEventDao, never()).newCreated(anyLong(), anyLong(), any(), any());
         verify(ticketEventDao, never()).newReported(anyLong(), anyLong(), any(), any(), any());
+    }
+
+    @Test
+    void reportaTicketConMedicionDeLaInstalacion() throws Exception {
+        permiteCrearTicket();
+        when(poolDao.belongsToFacility(7L, 5L)).thenReturn(true);
+
+        long id = service.report(9L, TicketType.WATER_QUALITY, 5L, "Desc", 7L);
+
+        assertEquals(1L, id);
+        verify(ticketEventDao).newCreated(1L, 9L, "Desc", 7L);
+    }
+
+    @Test
+    void noSeReportaConMedicionQueNoEsDeLaInstalacion() {
+        permiteCrearTicket();
+        when(poolDao.belongsToFacility(7L, 5L)).thenReturn(false);
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.report(9L, TicketType.WATER_QUALITY, 5L, "Desc", 7L));
+
+        assertEquals("ticket.poolMeasurementNotFound", e.getKey());
+        verify(ticketDao, never()).create(any(), anyLong());
+        verify(ticketEventDao, never()).newCreated(anyLong(), anyLong(), any(), any());
+        verify(ticketEventDao, never()).newReported(anyLong(), anyLong(), any(), any(), any());
+    }
+
+    @Test
+    void sinMedicionNoSeConsultaLaMedicion() throws Exception {
+        permiteCrearTicket();
+
+        service.report(9L, TicketType.INCIDENT, 5L, "Desc", null);
+
+        verify(poolDao, never()).belongsToFacility(anyLong(), anyLong());
     }
 
     // ---------- Usuarios del historial ----------
