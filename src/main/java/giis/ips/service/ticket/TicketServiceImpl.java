@@ -27,6 +27,7 @@ import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
+@Transactional
 public class TicketServiceImpl implements TicketService{
     private final TicketDao ticketDao;
     private final TicketEventDao ticketEventDao;
@@ -59,10 +60,10 @@ public class TicketServiceImpl implements TicketService{
         if (existingTicket.isEmpty()) {
             ticketId = ticketDao.create(newTicket.type(), newTicket.facilityId());
             ticketEventDao.newCreated(ticketId, employeeId, newTicket.description(), newTicket.poolMeasurementId());
-            ticket = ticketDao.fetchTicket(ticketId).get(); // Just created + transactional
+            ticket = ticketDao.fetchTicket(ticketId).orElseThrow(() -> new IllegalStateException("Ticket " + ticketId + " recién creado no encontrado"));
 
         } else {
-            ticket = existingTicket.get();
+            ticket = existingTicket.orElseThrow(() -> new IllegalArgumentException("Ticket recién comprobado que existe no encontrado"));
             ticketId = ticket.id();
             ticketEventDao.newReported(ticketId, employeeId, ticket.status(), newTicket.description(), newTicket.poolMeasurementId());
         }
@@ -91,13 +92,12 @@ public class TicketServiceImpl implements TicketService{
     @Override
     @Transactional(readOnly = true)
     public List<TicketEventDto> getEventsFromTicket(long employeeId, long ticketId) throws ForbiddenException, NotFoundException {
-        TicketDto dto = getVisibleTicket(employeeId, ticketId);
+        getVisibleTicket(employeeId, ticketId); // Asegurar que existe y employee tiene permisos
 
         return ticketEventDao.getLinkedTo(ticketId);
     }
 
     @Override
-    @Transactional
     public void comment(long employeeId, long ticketId, String comment)
             throws NotFoundException, ForbiddenException, ValidationException {
         if (comment == null || comment.isBlank()) {
@@ -149,6 +149,6 @@ public class TicketServiceImpl implements TicketService{
             throw new ForbiddenException("forbidden");
         }
 
-        return ticket.get();
+        return ticket.orElseThrow(() -> new IllegalArgumentException("Ticket " + ticketId + " recién comprobado que existe no encontrado"));
     }
 }
