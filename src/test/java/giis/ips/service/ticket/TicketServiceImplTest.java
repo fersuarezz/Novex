@@ -1,13 +1,16 @@
 package giis.ips.service.ticket;
 
-import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
+import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventType;
+import giis.ips.domain.model.user.Role;
+import giis.ips.domain.model.user.UserDto;
+import giis.ips.service.user.UserDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,15 +34,19 @@ import static org.mockito.Mockito.*;
 public class TicketServiceImplTest {
     @Mock private TicketDao ticketDao;
     @Mock private TicketEventDao ticketEventDao;
+    @Mock private UserDao userDao;
     private TicketService service;
+
+    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
 
     @BeforeEach
     void setUp(){
-        service = new TicketServiceImpl(ticketDao, ticketEventDao);
+        service = new TicketServiceImpl(ticketDao, ticketEventDao, userDao);
     }
 
     private static TicketDto ticket(long id, TicketStatus status) {
-        return new TicketDto(id, TicketType.INCIDENT, status, LocalDate.of(2026, 10, 12), null, 5L, 20L);
+        Long assigneeId = status == TicketStatus.OPEN ? null : 20L;
+        return new TicketDto(id, TicketType.INCIDENT, status, LocalDate.of(2026, 10, 12), null, 5L, assigneeId);
     }
 
     private void permiteCrearTicket() {
@@ -62,22 +69,19 @@ public class TicketServiceImplTest {
     // ---------- Reportar ----------
 
     @Test
-    void reportaTicketQueNoExiste(){
-        when(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 5L)).thenReturn(Optional.empty());
-        when(ticketDao.create(TicketType.INCIDENT, 5L)).thenReturn(1L);
-        when(ticketDao.fetchTicket(1L)).thenReturn(Optional.of(
-                new TicketDto(1L, TicketType.INCIDENT, TicketStatus.OPEN,
-                        LocalDate.of(2026, 10, 12), null, 5L, null)));
+    void reportaTicketQueNoExiste() throws Exception {
+        permiteCrearTicket();
 
         long id = service.report(9L, TicketType.INCIDENT, 5L, "Desc", null);
 
         assertEquals(1L, id);
+        verify(ticketDao).create(TicketType.INCIDENT, 5L);
         verify(ticketEventDao).newCreated(1L, 9L, "Desc", null);
         verify(ticketEventDao, never()).newReported(anyLong(), anyLong(), any(), any(), any());
     }
 
     @Test
-    void reportaTicketQueYaExiste(){
+    void reportaTicketQueYaExiste() throws Exception {
         when(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 5L))
                 .thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
 
@@ -90,13 +94,27 @@ public class TicketServiceImplTest {
     }
 
     @Test
-    void reportaTicketNuevoLoAsignaAutomaticamente() throws Exception {
-        when(ticketDao.create(TicketType.INCIDENT, 5L)).thenReturn(1L);
-        when(ticketDao.fetchTicket(1L)).thenReturn(Optional.of(ticket(1L, TicketStatus.OPEN)));
+    void reportaTicketNuevoLoAsignaAlEmpleadoConMenosAsignaciones() throws Exception {
+        permiteCrearTicket();
+        when(userDao.getWorkerWorkingOnFacilityWithLessAssignments(eq(5L), any())).thenReturn(Optional.of(empleado));
 
         service.report(9L, TicketType.INCIDENT, 5L, "Desc", null);
 
-        verify(ticketDao).assignTo(eq(1L), anyLong());
+        verify(ticketDao).assignTo(1L, 2L);
+        verify(ticketEventDao).newAssigned(1L, 9L, TicketStatus.OPEN, null, 2L);
+    }
+
+    @Test
+    void reportaTicketNuevoSinEmpleadosDisponiblesLoDejaAbierto() throws Exception {
+        permiteCrearTicket();
+        when(userDao.getWorkerWorkingOnFacilityWithLessAssignments(eq(5L), any())).thenReturn(Optional.empty());
+
+        long id = service.report(9L, TicketType.INCIDENT, 5L, "Desc", null);
+
+        assertEquals(1L, id);
+        verify(ticketEventDao).newCreated(1L, 9L, "Desc", null);
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(anyLong(), anyLong(), any(), any(), anyLong());
     }
 
     @Test
@@ -106,7 +124,33 @@ public class TicketServiceImplTest {
 
         service.report(10L, TicketType.INCIDENT, 5L, "Desc", null);
 
+        verify(userDao, never()).getWorkerWorkingOnFacilityWithLessAssignments(anyLong(), any());
         verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(anyLong(), anyLong(), any(), any(), anyLong());
+    }
+
+    @Test
+    void reportaTicketQueYaExisteSinAsignarLoAsigna() throws Exception {
+        when(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 5L))
+                .thenReturn(Optional.of(ticket(3L, TicketStatus.OPEN)));
+        when(userDao.getWorkerWorkingOnFacilityWithLessAssignments(eq(5L), any())).thenReturn(Optional.of(empleado));
+
+        service.report(10L, TicketType.INCIDENT, 5L, "Desc", null);
+
+        verify(ticketEventDao).newReported(3L, 10L, TicketStatus.OPEN, "Desc", null);
+        verify(ticketDao).assignTo(3L, 2L);
+        verify(ticketEventDao).newAssigned(3L, 10L, TicketStatus.OPEN, null, 2L);
+    }
+
+    @Test
+    void siAlAsignarElTicketNoExisteFallaConIllegalState() throws Exception {
+        permiteCrearTicket();
+        when(userDao.getWorkerWorkingOnFacilityWithLessAssignments(eq(5L), any())).thenReturn(Optional.of(empleado));
+        doThrow(new NotFoundException("notFound", 1L)).when(ticketDao).assignTo(1L, 2L);
+
+        assertThrows(IllegalStateException.class, () -> service.report(9L, TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketEventDao, never()).newAssigned(anyLong(), anyLong(), any(), any(), anyLong());
     }
 
     @ParameterizedTest
@@ -115,8 +159,10 @@ public class TicketServiceImplTest {
     void noSeReportaSinDescripcion(String descripcion) {
         permiteCrearTicket();
 
-        assertThrows(ApplicationException.class, () -> service.report(9L, TicketType.INCIDENT, 5L, descripcion, null));
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.report(9L, TicketType.INCIDENT, 5L, descripcion, null));
 
+        assertEquals("ticket.descriptionRequired", e.getKey());
         verify(ticketDao, never()).create(any(), anyLong());
         verify(ticketEventDao, never()).newCreated(anyLong(), anyLong(), any(), any());
         verify(ticketEventDao, never()).newReported(anyLong(), anyLong(), any(), any(), any());
@@ -126,8 +172,10 @@ public class TicketServiceImplTest {
     void noSeReportaSinTipo() {
         permiteCrearTicket();
 
-        assertThrows(ApplicationException.class, () -> service.report(9L, null, 5L, "Desc", null));
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.report(9L, null, 5L, "Desc", null));
 
+        assertEquals("ticket.typeRequired", e.getKey());
         verify(ticketDao, never()).create(any(), anyLong());
         verify(ticketEventDao, never()).newCreated(anyLong(), anyLong(), any(), any());
     }
@@ -184,8 +232,9 @@ public class TicketServiceImplTest {
     void noSeGuardaUnComentarioVacio(String comentario) {
         ticketVisible(TicketStatus.PENDING_RESPONSE);
 
-        assertThrows(ApplicationException.class, () -> service.comment(9L, 3L, comentario));
+        ValidationException e = assertThrows(ValidationException.class, () -> service.comment(9L, 3L, comentario));
 
+        assertEquals("ticket.commentRequired", e.getKey());
         verify(ticketEventDao, never()).newCommented(anyLong(), anyLong(), any(), any(), any());
     }
 

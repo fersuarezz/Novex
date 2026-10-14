@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -130,5 +131,17 @@ class JdbcUserDaoTest {
 
         Integer jornadas = jdbc.queryForObject("SELECT COUNT(*) FROM workday WHERE user_id = 2", Integer.class);
         assertEquals(0, jornadas);
+    }
+
+    @Test
+    void getWorkerWorkingOnFacilityWithLessAssignmentsDevuelveAlEmpleadoQueEstaEnSuTurno() {
+        jdbc.update("INSERT INTO team (id, name) VALUES (1, 'Mantenimiento Norte')");
+        jdbc.update("UPDATE `user` SET team_id = 1 WHERE id = 2");
+        jdbc.update("INSERT INTO facility (id, name, type, team_id) VALUES (1, 'Piscina Municipal Centro', 'POOL', 1)");
+        jdbc.update("INSERT INTO workday (type, contractStartDate, contractEndDate, startHour, activeDays, user_id) "
+                + "VALUES ('FULL_TIME', '2026-01-01', '2026-12-31', '10:00:00', 124, 2)");
+        LocalDateTime viernesALas15 = LocalDateTime.of(2026, 10, 16, 15, 0);
+
+        assertEquals(2L, dao.getWorkerWorkingOnFacilityWithLessAssignments(1, viernesALas15).orElseThrow().id());
     }
 }

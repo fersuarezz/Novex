@@ -224,7 +224,7 @@ public class JdbcTicketDaoTest {
 
     @Test
     void assignToTicketInexistenteFalla() {
-        assertThrows(JdbcUpdateAffectedIncorrectNumberOfRowsException.class, () -> ticketDao.assignTo(999, 5));
+        assertThrows(NotFoundException.class, () -> ticketDao.assignTo(999, 5));
     }
 
     @ParameterizedTest
@@ -266,7 +266,7 @@ public class JdbcTicketDaoTest {
 
     @Test
     void changeStatusTicketInexistenteFalla() {
-        assertThrows(JdbcUpdateAffectedIncorrectNumberOfRowsException.class,
+        assertThrows(NotFoundException.class,
                 () -> ticketDao.changeStatus(999, TicketStatus.CLOSED));
     }
 
