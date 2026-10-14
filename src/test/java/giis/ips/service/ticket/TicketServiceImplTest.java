@@ -5,6 +5,7 @@ import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityType;
+import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
@@ -82,7 +83,7 @@ public class TicketServiceImplTest {
     void reportaTicketQueNoExiste() throws Exception {
         permiteCrearTicket();
 
-        long id = service.report(9L, TicketType.INCIDENT, 5L, "Desc", null);
+        long id = service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
         assertEquals(1L, id);
         verify(ticketDao).create(TicketType.INCIDENT, 5L);
@@ -96,7 +97,7 @@ public class TicketServiceImplTest {
                 .thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
         when(poolDao.belongsToFacility(7L, 5L)).thenReturn(true);
 
-        long id = service.report(10L, TicketType.INCIDENT, 5L, "Desc", 7L);
+        long id = service.report(10L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", 7L));
 
         assertEquals(3L, id);
         verify(ticketEventDao).newReported(3L, 10L, TicketStatus.ASSIGNED, "Desc", 7L);
@@ -109,7 +110,7 @@ public class TicketServiceImplTest {
         permiteCrearTicket();
         when(userDao.getWorkerWorkingOnFacilityWithLessAssignments(eq(5L), any())).thenReturn(Optional.of(empleado));
 
-        service.report(9L, TicketType.INCIDENT, 5L, "Desc", null);
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
         verify(ticketDao).assignTo(1L, 2L);
         verify(ticketEventDao).newAssigned(1L, null, TicketStatus.OPEN, null, 2L);
@@ -120,7 +121,7 @@ public class TicketServiceImplTest {
         permiteCrearTicket();
         when(userDao.getWorkerWorkingOnFacilityWithLessAssignments(eq(5L), any())).thenReturn(Optional.empty());
 
-        long id = service.report(9L, TicketType.INCIDENT, 5L, "Desc", null);
+        long id = service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
         assertEquals(1L, id);
         verify(ticketEventDao).newCreated(1L, 9L, "Desc", null);
@@ -133,7 +134,7 @@ public class TicketServiceImplTest {
         when(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 5L))
                 .thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
 
-        service.report(10L, TicketType.INCIDENT, 5L, "Desc", null);
+        service.report(10L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
         verify(userDao, never()).getWorkerWorkingOnFacilityWithLessAssignments(anyLong(), any());
         verify(ticketDao, never()).assignTo(anyLong(), anyLong());
@@ -146,7 +147,7 @@ public class TicketServiceImplTest {
                 .thenReturn(Optional.of(ticket(3L, TicketStatus.OPEN)));
         when(userDao.getWorkerWorkingOnFacilityWithLessAssignments(eq(5L), any())).thenReturn(Optional.of(empleado));
 
-        service.report(10L, TicketType.INCIDENT, 5L, "Desc", null);
+        service.report(10L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
         verify(ticketEventDao).newReported(3L, 10L, TicketStatus.OPEN, "Desc", null);
         verify(ticketDao).assignTo(3L, 2L);
@@ -159,7 +160,7 @@ public class TicketServiceImplTest {
         when(userDao.getWorkerWorkingOnFacilityWithLessAssignments(eq(5L), any())).thenReturn(Optional.of(empleado));
         doThrow(new NotFoundException("notFound", 1L)).when(ticketDao).assignTo(1L, 2L);
 
-        assertThrows(IllegalStateException.class, () -> service.report(9L, TicketType.INCIDENT, 5L, "Desc", null));
+        assertThrows(IllegalStateException.class, () -> service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null)));
 
         verify(ticketEventDao, never()).newAssigned(anyLong(), any(), any(), any(), anyLong());
     }
@@ -171,7 +172,7 @@ public class TicketServiceImplTest {
         permiteCrearTicket();
 
         ValidationException e = assertThrows(ValidationException.class,
-                () -> service.report(9L, TicketType.INCIDENT, 5L, descripcion, null));
+                () -> service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, descripcion, null)));
 
         assertEquals("ticket.descriptionRequired", e.getKey());
         verify(ticketDao, never()).create(any(), anyLong());
@@ -184,7 +185,7 @@ public class TicketServiceImplTest {
         permiteCrearTicket();
 
         ValidationException e = assertThrows(ValidationException.class,
-                () -> service.report(9L, null, 5L, "Desc", null));
+                () -> service.report(9L, new NewTicketDto(null, 5L, "Desc", null)));
 
         assertEquals("ticket.typeRequired", e.getKey());
         verify(ticketDao, never()).create(any(), anyLong());
@@ -196,7 +197,7 @@ public class TicketServiceImplTest {
         permiteCrearTicket();
 
         ValidationException e = assertThrows(ValidationException.class,
-                () -> service.report(9L, TicketType.INCIDENT, 99L, "Desc", null));
+                () -> service.report(9L, new NewTicketDto(TicketType.INCIDENT, 99L, "Desc", null)));
 
         assertEquals("ticket.facilityNotFound", e.getKey());
         verify(ticketDao, never()).create(any(), anyLong());
@@ -209,7 +210,7 @@ public class TicketServiceImplTest {
         permiteCrearTicket();
         when(poolDao.belongsToFacility(7L, 5L)).thenReturn(true);
 
-        long id = service.report(9L, TicketType.WATER_QUALITY, 5L, "Desc", 7L);
+        long id = service.report(9L, new NewTicketDto(TicketType.WATER_QUALITY, 5L, "Desc", 7L));
 
         assertEquals(1L, id);
         verify(ticketEventDao).newCreated(1L, 9L, "Desc", 7L);
@@ -221,7 +222,7 @@ public class TicketServiceImplTest {
         when(poolDao.belongsToFacility(7L, 5L)).thenReturn(false);
 
         ValidationException e = assertThrows(ValidationException.class,
-                () -> service.report(9L, TicketType.WATER_QUALITY, 5L, "Desc", 7L));
+                () -> service.report(9L, new NewTicketDto(TicketType.WATER_QUALITY, 5L, "Desc", 7L)));
 
         assertEquals("ticket.poolMeasurementNotFound", e.getKey());
         verify(ticketDao, never()).create(any(), anyLong());
@@ -233,7 +234,7 @@ public class TicketServiceImplTest {
     void sinMedicionNoSeConsultaLaMedicion() throws Exception {
         permiteCrearTicket();
 
-        service.report(9L, TicketType.INCIDENT, 5L, "Desc", null);
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
         verify(poolDao, never()).belongsToFacility(anyLong(), anyLong());
     }

@@ -4,9 +4,9 @@ import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
-import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.facility.FacilityDao;
@@ -36,38 +36,39 @@ public class TicketServiceImpl implements TicketService{
 
     @Override
     @Transactional
-    public long report(long employeeId, TicketType type, long facilityId, String description, Long poolMeasurementId)
-            throws ValidationException {
-        if (type == null) {
+    public long report(long employeeId, NewTicketDto newTicket) throws ValidationException {
+        if (newTicket.type() == null) {
             throw new ValidationException("ticket.typeRequired");
         }
-        if (description == null || description.isBlank()) {
+        if (newTicket.description() == null || newTicket.description().isBlank()) {
             throw new ValidationException("ticket.descriptionRequired");
         }
-        if (facilityDao.getAll().stream().noneMatch(f -> f.id() == facilityId)) {
+        if (newTicket.facilityId() == null
+                || facilityDao.getAll().stream().noneMatch(f -> f.id() == newTicket.facilityId())) {
             throw new ValidationException("ticket.facilityNotFound");
         }
-        if (poolMeasurementId != null && !poolDao.belongsToFacility(poolMeasurementId, facilityId)){
+        if (newTicket.poolMeasurementId() != null
+                && !poolDao.belongsToFacility(newTicket.poolMeasurementId(), newTicket.facilityId())) {
             throw new ValidationException("ticket.poolMeasurementNotFound");
         }
 
-        Optional<TicketDto> existingTicket = ticketDao.findIfAlreadyReported(type, facilityId);
+        Optional<TicketDto> existingTicket = ticketDao.findIfAlreadyReported(newTicket.type(), newTicket.facilityId());
         long ticketId;
         TicketDto ticket;
 
         if (existingTicket.isEmpty()) {
-            ticketId = ticketDao.create(type, facilityId);
-            ticketEventDao.newCreated(ticketId, employeeId, description, poolMeasurementId);
+            ticketId = ticketDao.create(newTicket.type(), newTicket.facilityId());
+            ticketEventDao.newCreated(ticketId, employeeId, newTicket.description(), newTicket.poolMeasurementId());
             ticket = ticketDao.fetchTicket(ticketId).get(); // Just created + transactional
 
         } else {
             ticket = existingTicket.get();
             ticketId = ticket.id();
-            ticketEventDao.newReported(ticketId, employeeId, existingTicket.get().status(), description, poolMeasurementId);
+            ticketEventDao.newReported(ticketId, employeeId, ticket.status(), newTicket.description(), newTicket.poolMeasurementId());
         }
 
         if (ticket.assigneeId() == null) {
-            Optional<UserDto> newAssignee = userDao.getWorkerWorkingOnFacilityWithLessAssignments(facilityId, LocalDateTime.now());
+            Optional<UserDto> newAssignee = userDao.getWorkerWorkingOnFacilityWithLessAssignments(newTicket.facilityId(), LocalDateTime.now());
             if (newAssignee.isPresent()) {
                 long assigneeId = newAssignee.get().id();
                 try {

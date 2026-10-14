@@ -1,6 +1,5 @@
-package giis.ips.controller.ticket.dto;
+package giis.ips.domain.model.ticket;
 
-import giis.ips.domain.model.ticket.TicketType;
 import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

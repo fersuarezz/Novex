@@ -3,8 +3,8 @@ package giis.ips.controller.ticket;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
-import giis.ips.controller.ticket.dto.NewTicketDto;
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.controller.ticket.dto.NewCommentDto;
@@ -40,7 +40,7 @@ public class TicketController {
         if (result.hasErrors()) return showForm(model);
 
         long employeeId = getEmployeeId();
-        long id = ticketService.report(employeeId, dto.type(), dto.facilityId(), dto.description(), dto.poolMeasurementId());
+        long id = ticketService.report(employeeId, dto);
 
         return "redirect:/tickets/" + id;
     }
