@@ -72,11 +72,8 @@ public class JdbcTicketDao implements TicketDao {
     }
 
     @Override
-    public void assignTo(long ticketId, long employeeId) throws NotFoundException {
-        int rows = jdbc.update("UPDATE ticket SET assignee_id = ?, status = 'ASSIGNED' WHERE id = ?", employeeId, ticketId);
-        if (rows == 0) {
-            throw new NotFoundException("notFound", ticketId);
-        }
+    public int assignTo(long ticketId, long employeeId) {
+        return jdbc.update("UPDATE ticket SET assignee_id = ?, status = 'ASSIGNED' WHERE id = ?", employeeId, ticketId);
     }
 
     @Override

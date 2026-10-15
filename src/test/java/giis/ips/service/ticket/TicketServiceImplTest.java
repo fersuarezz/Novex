@@ -54,6 +54,7 @@ public class TicketServiceImplTest {
     void setUp(){
         service = new TicketServiceImpl(ticketDao, ticketEventDao, userDao, facilityDao, poolDao);
         lenient().when(facilityDao.getAll()).thenReturn(List.of(piscina));
+        lenient().when(ticketDao.assignTo(anyLong(), anyLong())).thenReturn(1);
     }
 
     private static TicketDto ticket(long id, TicketStatus status) {
@@ -155,11 +156,12 @@ public class TicketServiceImplTest {
         verify(ticketEventDao).newAssigned(3L, null, TicketStatus.OPEN, null, 2L);
     }
 
-    @Test
-    void siAlAsignarElTicketNoExisteFallaConIllegalState() throws Exception {
+    @ParameterizedTest
+    @ValueSource(ints = {0, 2})
+    void siAlAsignarNoSeModificaExactamenteUnaFilaFallaConIllegalState(int filas) {
         permiteCrearTicket();
         when(userDao.getWorkerWorkingOnFacilityWithLessAssignments(eq(5L), any())).thenReturn(Optional.of(empleado));
-        doThrow(new NotFoundException("notFound", 1L)).when(ticketDao).assignTo(1L, 2L);
+        when(ticketDao.assignTo(1L, 2L)).thenReturn(filas);
 
         assertThrows(IllegalStateException.class, () -> service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null)));
 

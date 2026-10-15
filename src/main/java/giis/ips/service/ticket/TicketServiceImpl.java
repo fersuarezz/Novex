@@ -74,10 +74,9 @@ public class TicketServiceImpl implements TicketService{
             Optional<UserDto> newAssignee = userDao.getWorkerWorkingOnFacilityWithLessAssignments(newTicket.facilityId(), LocalDateTime.now());
             if (newAssignee.isPresent()) {
                 long assigneeId = newAssignee.get().id();
-                try {
-                    ticketDao.assignTo(ticketId, assigneeId);
-                } catch (NotFoundException e) {
-                    throw new IllegalStateException("Ticket " + ticketId + " no existe dentro de su propia transacción", e);
+                int rows = ticketDao.assignTo(ticketId, assigneeId);
+                if (rows != 1) {
+                    throw new IllegalStateException("Asignar el ticket " + ticketId + " modificó " + rows + " filas en vez de 1");
                 }
                 ticketEventDao.newAssigned(ticketId, null, ticket.status(), null, assigneeId); // null = sistema
             }

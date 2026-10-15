@@ -13,6 +13,6 @@ public interface TicketDao {
     long create(TicketType type, long facilityId);
     List<TicketDto> fetchVisibleTo(long employeeId);
     Optional<TicketDto> fetchTicket(long ticketId);
-    void assignTo(long ticketId, long employeeId) throws NotFoundException;
+    int assignTo(long ticketId, long employeeId);
     void changeStatus(long ticketId, TicketStatus ticketStatus) throws NotFoundException;
 }
