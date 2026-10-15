@@ -9,9 +9,12 @@ import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.user.UserDto;
+import giis.ips.domain.model.workday.WorkdayDto;
+import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.pool.PoolMeasurementDao;
 import giis.ips.service.user.UserDao;
+import giis.ips.service.workday.WorkdayDao;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,11 +23,12 @@ import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -41,6 +45,8 @@ public class TicketServiceImpl implements TicketService{
     private final UserDao userDao;
     private final FacilityDao facilityDao;
     private final PoolMeasurementDao poolDao;
+    private final WorkdayDao workdayDao;
+    private final AbsenceRequestDao absenceDao;
 
     @Override
     @Retryable(includes = DuplicateKeyException.class, maxRetries = 1)
@@ -81,9 +87,9 @@ public class TicketServiceImpl implements TicketService{
         }
 
         if (ticket.assigneeId() == null) {
-            Optional<UserDto> newAssignee = userDao.getWorkerWorkingOnFacilityWithLessAssignments(newTicket.facilityId(), LocalDateTime.now());
+            Optional<Long> newAssignee = getEmployeeForAssigningTo(newTicket.facilityId());
             if (newAssignee.isPresent()) {
-                long assigneeId = newAssignee.get().id();
+                long assigneeId = newAssignee.get();
                 int rows = ticketDao.assignTo(ticketId, assigneeId);
                 if (rows != 1) {
                     throw new IllegalStateException("Asignar el ticket " + ticketId + " modificó " + rows + " filas en vez de 1");
@@ -164,5 +170,24 @@ public class TicketServiceImpl implements TicketService{
         }
 
         return ticket.orElseThrow(() -> new IllegalArgumentException("Ticket " + ticketId + " recién comprobado que existe no encontrado"));
+    }
+
+    private Optional<Long> getEmployeeForAssigningTo(long facilityId) {
+        LocalDate today = LocalDate.now();
+
+        List<Long> workerIds = userDao.getWorkingOnFacilityOrderedByOpenedTickets(facilityId).stream()
+                .map(UserDto::id)
+                .toList();
+
+        Set<Long> workingTodayOrTomorrow = Stream.of(today, today.plusDays(1))
+                .flatMap(day -> workdayDao.getActiveOn(workerIds, day).stream()
+                        .filter(w -> w.activeDays().contains(day.getDayOfWeek()))
+                        .map(WorkdayDto::userId)
+                        .filter(userId -> !absenceDao.hasApprovedCovering(userId, day)))
+                .collect(Collectors.toSet());
+
+        return workerIds.stream()
+                .filter(workingTodayOrTomorrow::contains)
+                .findFirst();
     }
 }

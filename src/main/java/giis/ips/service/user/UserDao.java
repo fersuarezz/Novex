@@ -4,7 +4,6 @@ import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.UserDto;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,5 +22,5 @@ public interface UserDao {
 
     void delete(long userId);
 
-    Optional<UserDto> getWorkerWorkingOnFacilityWithLessAssignments(long facilityId, LocalDateTime from);
+    List<UserDto> getWorkingOnFacilityOrderedByOpenedTickets(long facilityId);
 }

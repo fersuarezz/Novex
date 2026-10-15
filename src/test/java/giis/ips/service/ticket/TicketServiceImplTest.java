@@ -14,9 +14,13 @@ import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventType;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
+import giis.ips.domain.model.workday.WorkdayDto;
+import giis.ips.domain.model.workday.WorkdayType;
+import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.pool.PoolMeasurementDao;
 import giis.ips.service.user.UserDao;
+import giis.ips.service.workday.WorkdayDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,11 +31,16 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -45,14 +54,17 @@ public class TicketServiceImplTest {
     @Mock private UserDao userDao;
     @Mock private FacilityDao facilityDao;
     @Mock private PoolMeasurementDao poolDao;
+    @Mock private WorkdayDao workdayDao;
+    @Mock private AbsenceRequestDao absenceDao;
     private TicketService service;
 
     private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
+    private final UserDto marta = new UserDto(3, "Marta", "Sánchez Díaz", Role.EMPLOYEE, true);
     private final FacilityDto piscina = new FacilityDto(5L, "Piscina", FacilityType.POOL, null);
 
     @BeforeEach
     void setUp(){
-        service = new TicketServiceImpl(ticketDao, ticketEventDao, userDao, facilityDao, poolDao);
+        service = new TicketServiceImpl(ticketDao, ticketEventDao, userDao, facilityDao, poolDao, workdayDao, absenceDao);
         lenient().when(facilityDao.getAll()).thenReturn(List.of(piscina));
         lenient().when(ticketDao.assignTo(anyLong(), anyLong())).thenReturn(1);
     }
@@ -71,6 +83,18 @@ public class TicketServiceImplTest {
         TicketDto dto = ticket(3L, status);
         lenient().when(ticketDao.fetchTicket(3L)).thenReturn(Optional.of(dto));
         lenient().when(ticketDao.fetchVisibleTo(9L)).thenReturn(List.of(dto));
+    }
+
+    private static WorkdayDto jornada(UserDto empleado, Set<DayOfWeek> dias) {
+        return new WorkdayDto(null, WorkdayType.FULL_TIME, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
+                LocalTime.of(8, 0), dias, empleado.id());
+    }
+
+    private void trabajanTodosLosDias(UserDto... empleados) {
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleados));
+        lenient().when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(Stream.of(empleados)
+                .map(e -> jornada(e, EnumSet.allOf(DayOfWeek.class)))
+                .toList());
     }
 
     private void creadoPor(long employeeId) {
@@ -110,7 +134,7 @@ public class TicketServiceImplTest {
     @Test
     void reportaTicketNuevoLoAsignaAlEmpleadoConMenosAsignaciones() throws Exception {
         permiteCrearTicket();
-        when(userDao.getWorkerWorkingOnFacilityWithLessAssignments(eq(5L), any())).thenReturn(Optional.of(empleado));
+        trabajanTodosLosDias(empleado, marta);   // empleado es el primero: menos tickets abiertos
 
         service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
@@ -121,7 +145,7 @@ public class TicketServiceImplTest {
     @Test
     void reportaTicketNuevoSinEmpleadosDisponiblesLoDejaAbierto() throws Exception {
         permiteCrearTicket();
-        when(userDao.getWorkerWorkingOnFacilityWithLessAssignments(eq(5L), any())).thenReturn(Optional.empty());
+        trabajanTodosLosDias();
 
         long id = service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
@@ -132,13 +156,50 @@ public class TicketServiceImplTest {
     }
 
     @Test
+    void noSeAsignaAEmpleadosQueNoTrabajanHoyNiManana() throws Exception {
+        permiteCrearTicket();
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado, marta));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of(
+                jornada(empleado, EnumSet.noneOf(DayOfWeek.class)),   // contrato vigente pero ningún día laborable
+                jornada(marta, EnumSet.allOf(DayOfWeek.class))));
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketDao).assignTo(1L, 3L);
+    }
+
+    @Test
+    void noSeAsignaAEmpleadosConAusenciaAprobada() throws Exception {
+        permiteCrearTicket();
+        trabajanTodosLosDias(empleado, marta);
+        lenient().when(absenceDao.hasApprovedCovering(eq(2L), any())).thenReturn(true);
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketDao).assignTo(1L, 3L);
+    }
+
+    @Test
+    void seAsignaAEmpleadosQueSoloTrabajanManana() throws Exception {
+        permiteCrearTicket();
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class)))
+                .thenReturn(List.of())                                                       // hoy
+                .thenReturn(List.of(jornada(empleado, EnumSet.allOf(DayOfWeek.class))));    // mañana
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketDao).assignTo(1L, 2L);
+    }
+
+    @Test
     void reportaTicketQueYaExisteNoLoReasigna() throws Exception {
         when(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 5L))
                 .thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
 
         service.report(10L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
-        verify(userDao, never()).getWorkerWorkingOnFacilityWithLessAssignments(anyLong(), any());
+        verify(userDao, never()).getWorkingOnFacilityOrderedByOpenedTickets(anyLong());
         verify(ticketDao, never()).assignTo(anyLong(), anyLong());
         verify(ticketEventDao, never()).newAssigned(anyLong(), any(), any(), any(), anyLong());
     }
@@ -147,7 +208,7 @@ public class TicketServiceImplTest {
     void reportaTicketQueYaExisteSinAsignarLoAsigna() throws Exception {
         when(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 5L))
                 .thenReturn(Optional.of(ticket(3L, TicketStatus.OPEN)));
-        when(userDao.getWorkerWorkingOnFacilityWithLessAssignments(eq(5L), any())).thenReturn(Optional.of(empleado));
+        trabajanTodosLosDias(empleado);
 
         service.report(10L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
@@ -160,7 +221,7 @@ public class TicketServiceImplTest {
     @ValueSource(ints = {0, 2})
     void siAlAsignarNoSeModificaExactamenteUnaFilaFallaConIllegalState(int filas) {
         permiteCrearTicket();
-        when(userDao.getWorkerWorkingOnFacilityWithLessAssignments(eq(5L), any())).thenReturn(Optional.of(empleado));
+        trabajanTodosLosDias(empleado);
         when(ticketDao.assignTo(1L, 2L)).thenReturn(filas);
 
         assertThrows(IllegalStateException.class, () -> service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null)));
