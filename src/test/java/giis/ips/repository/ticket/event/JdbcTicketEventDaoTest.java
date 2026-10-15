@@ -2,6 +2,10 @@ package giis.ips.repository.ticket.event;
 
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.ticket.TicketStatus;
+import giis.ips.domain.model.ticket.event.NewAssignedEventDto;
+import giis.ips.domain.model.ticket.event.NewCommentedEventDto;
+import giis.ips.domain.model.ticket.event.NewCreatedEventDto;
+import giis.ips.domain.model.ticket.event.NewReportedEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventType;
 import giis.ips.repository.ticket.JdbcTicketDao;
@@ -93,7 +97,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newCreatedDevuelveIdNuevo() {
-        long id = eventDao.newCreated(4, 5, "Nuevo", null);
+        long id = eventDao.newCreated(new NewCreatedEventDto(4, 5, "Nuevo", null));
 
         assertTrue(ids(eventDao.getLinkedTo(4)).contains(id));
         assertFalse(Set.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 10L, 11L, 12L).contains(id));
@@ -101,7 +105,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newCreatedGuardaTipoActorYComentario() {
-        TicketEventDto evento = buscar(4, eventDao.newCreated(4, 5, "Nuevo", null));
+        TicketEventDto evento = buscar(4, eventDao.newCreated(new NewCreatedEventDto(4, 5, "Nuevo", null)));
 
         assertEquals(TicketEventType.CREATED, evento.type());
         assertEquals(5L, evento.actorId());
@@ -110,7 +114,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newCreatedDejaElTicketEnOpen() {
-        TicketEventDto evento = buscar(4, eventDao.newCreated(4, 5, "Nuevo", null));
+        TicketEventDto evento = buscar(4, eventDao.newCreated(new NewCreatedEventDto(4, 5, "Nuevo", null)));
 
         assertNull(evento.from());
         assertEquals(TicketStatus.OPEN, evento.to());
@@ -118,32 +122,32 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newCreatedConMedicion() {
-        assertEquals(1L, buscar(1, eventDao.newCreated(1, 2, "Medicion", 1L)).poolMeasurementId());
+        assertEquals(1L, buscar(1, eventDao.newCreated(new NewCreatedEventDto(1, 2, "Medicion", 1L))).poolMeasurementId());
     }
 
     @Test
     void newCreatedSinMedicion() {
-        assertNull(buscar(4, eventDao.newCreated(4, 5, "Nuevo", null)).poolMeasurementId());
+        assertNull(buscar(4, eventDao.newCreated(new NewCreatedEventDto(4, 5, "Nuevo", null))).poolMeasurementId());
     }
 
     @Test
     void newCreatedSinComentario() {
-        assertNull(buscar(4, eventDao.newCreated(4, 5, null, null)).comment());
+        assertNull(buscar(4, eventDao.newCreated(new NewCreatedEventDto(4, 5, null, null))).comment());
     }
 
     @Test
     void newCreatedRellenaCreatedAt() {
-        assertNotNull(buscar(4, eventDao.newCreated(4, 5, "Nuevo", null)).createdAt());
+        assertNotNull(buscar(4, eventDao.newCreated(new NewCreatedEventDto(4, 5, "Nuevo", null))).createdAt());
     }
 
     @Test
     void newCreatedEnTicketInexistenteFalla() {
-        assertThrows(DataIntegrityViolationException.class, () -> eventDao.newCreated(999, 5, "Nuevo", null));
+        assertThrows(DataIntegrityViolationException.class, () -> eventDao.newCreated(new NewCreatedEventDto(999, 5, "Nuevo", null)));
     }
 
     @Test
     void newReportedGuardaTipoReportedYComentario() {
-        TicketEventDto evento = buscar(4, eventDao.newReported(4, 5, TicketStatus.OPEN, "Sigue rota", null));
+        TicketEventDto evento = buscar(4, eventDao.newReported(new NewReportedEventDto(4, 5, TicketStatus.OPEN, "Sigue rota", null)));
 
         assertEquals(TicketEventType.REPORTED, evento.type());
         assertEquals(5L, evento.actorId());
@@ -152,7 +156,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newReportedNoCambiaElEstado() {
-        TicketEventDto evento = buscar(5, eventDao.newReported(5, 5, TicketStatus.PENDING_RESPONSE, "Sigue rota", null));
+        TicketEventDto evento = buscar(5, eventDao.newReported(new NewReportedEventDto(5, 5, TicketStatus.PENDING_RESPONSE, "Sigue rota", null)));
 
         assertEquals(TicketStatus.PENDING_RESPONSE, evento.from());
         assertEquals(TicketStatus.PENDING_RESPONSE, evento.to());
@@ -160,12 +164,12 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newReportedConMedicion() {
-        assertEquals(1L, buscar(1, eventDao.newReported(1, 5, TicketStatus.OPEN, "Medicion", 1L)).poolMeasurementId());
+        assertEquals(1L, buscar(1, eventDao.newReported(new NewReportedEventDto(1, 5, TicketStatus.OPEN, "Medicion", 1L))).poolMeasurementId());
     }
 
     @Test
     void newReportedHaceVisibleElTicket() {
-        eventDao.newReported(4, 5, TicketStatus.OPEN, "Sigue rota", null);
+        eventDao.newReported(new NewReportedEventDto(4, 5, TicketStatus.OPEN, "Sigue rota", null));
 
         assertTrue(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(5, 4).isPresent());
     }
@@ -173,7 +177,7 @@ public class JdbcTicketEventDaoTest {
     @Test
     void newCommentedGuardaFromToYComentario() {
         TicketEventDto evento = buscar(5,
-                eventDao.newCommented(5, 2, TicketStatus.ASSIGNED, TicketStatus.PENDING_RESPONSE, "Pedida"));
+                eventDao.newCommented(new NewCommentedEventDto(5, 2, TicketStatus.ASSIGNED, TicketStatus.PENDING_RESPONSE, "Pedida")));
 
         assertEquals(TicketEventType.COMMENTED, evento.type());
         assertEquals(TicketStatus.ASSIGNED, evento.from());
@@ -183,7 +187,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newCommentedSinCambioDeEstado() {
-        TicketEventDto evento = buscar(1, eventDao.newCommented(1, 2, TicketStatus.OPEN, TicketStatus.OPEN, "Hola"));
+        TicketEventDto evento = buscar(1, eventDao.newCommented(new NewCommentedEventDto(1, 2, TicketStatus.OPEN, TicketStatus.OPEN, "Hola")));
 
         assertEquals(TicketStatus.OPEN, evento.from());
         assertEquals(TicketStatus.OPEN, evento.to());
@@ -191,7 +195,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newCommentedNoTieneAsignadosNiMedicion() {
-        TicketEventDto evento = buscar(1, eventDao.newCommented(1, 2, TicketStatus.OPEN, TicketStatus.OPEN, "Hola"));
+        TicketEventDto evento = buscar(1, eventDao.newCommented(new NewCommentedEventDto(1, 2, TicketStatus.OPEN, TicketStatus.OPEN, "Hola")));
 
         assertNull(evento.previousAssigneeId());
         assertNull(evento.newAssigneeId());
@@ -200,7 +204,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newAssignedGuardaAsignadoAnteriorYNuevo() {
-        TicketEventDto evento = buscar(2, eventDao.newAssigned(2, 1L, TicketStatus.ASSIGNED, 3L, 2));
+        TicketEventDto evento = buscar(2, eventDao.newAssigned(new NewAssignedEventDto(2, 1L, TicketStatus.ASSIGNED, 3L, 2)));
 
         assertEquals(TicketEventType.ASSIGNED, evento.type());
         assertEquals(1L, evento.actorId());
@@ -210,7 +214,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newAssignedSinActorLoGuardaComoSistema() {
-        TicketEventDto evento = buscar(5, eventDao.newAssigned(5, null, TicketStatus.OPEN, null, 3));
+        TicketEventDto evento = buscar(5, eventDao.newAssigned(new NewAssignedEventDto(5, null, TicketStatus.OPEN, null, 3)));
 
         assertNull(evento.actorId());
         assertEquals(3L, evento.newAssigneeId());
@@ -218,7 +222,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newAssignedDejaToStatusEnAssigned() {
-        TicketEventDto evento = buscar(5, eventDao.newAssigned(5, 1L, TicketStatus.PENDING_RESPONSE, 2L, 3));
+        TicketEventDto evento = buscar(5, eventDao.newAssigned(new NewAssignedEventDto(5, 1L, TicketStatus.PENDING_RESPONSE, 2L, 3)));
 
         assertEquals(TicketStatus.PENDING_RESPONSE, evento.from());
         assertEquals(TicketStatus.ASSIGNED, evento.to());
@@ -227,20 +231,20 @@ public class JdbcTicketEventDaoTest {
     @Test
     void newAssignedConAsignadoInexistenteFalla() {
         assertThrows(DataIntegrityViolationException.class,
-                () -> eventDao.newAssigned(2, 1L, TicketStatus.ASSIGNED, 3L, 999));
+                () -> eventDao.newAssigned(new NewAssignedEventDto(2, 1L, TicketStatus.ASSIGNED, 3L, 999)));
     }
 
     @Test
     void variosEventosDelMismoTicketTienenIdsDistintos() {
-        long primero = eventDao.newCommented(1, 2, TicketStatus.OPEN, TicketStatus.OPEN, "Uno");
-        long segundo = eventDao.newCommented(1, 2, TicketStatus.OPEN, TicketStatus.OPEN, "Dos");
+        long primero = eventDao.newCommented(new NewCommentedEventDto(1, 2, TicketStatus.OPEN, TicketStatus.OPEN, "Uno"));
+        long segundo = eventDao.newCommented(new NewCommentedEventDto(1, 2, TicketStatus.OPEN, TicketStatus.OPEN, "Dos"));
 
         assertNotEquals(primero, segundo);
     }
 
     @Test
     void actorInexistenteFalla() {
-        assertThrows(DataIntegrityViolationException.class, () -> eventDao.newCreated(4, 999, "Nuevo", null));
+        assertThrows(DataIntegrityViolationException.class, () -> eventDao.newCreated(new NewCreatedEventDto(4, 999, "Nuevo", null)));
     }
 
     private TicketEventDto buscar(long ticketId, long eventId) {

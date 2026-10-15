@@ -8,6 +8,10 @@ import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
+import giis.ips.domain.model.ticket.event.NewAssignedEventDto;
+import giis.ips.domain.model.ticket.event.NewCommentedEventDto;
+import giis.ips.domain.model.ticket.event.NewCreatedEventDto;
+import giis.ips.domain.model.ticket.event.NewReportedEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventType;
 import giis.ips.domain.model.user.Role;
@@ -84,8 +88,8 @@ public class TicketServiceImplTest {
 
         assertEquals(1L, id);
         verify(ticketDao).create(TicketType.INCIDENT, 5L);
-        verify(ticketEventDao).newCreated(1L, 9L, "Desc", null);
-        verify(ticketEventDao, never()).newReported(anyLong(), anyLong(), any(), any(), any());
+        verify(ticketEventDao).newCreated(new NewCreatedEventDto(1L, 9L, "Desc", null));
+        verify(ticketEventDao, never()).newReported(any());
     }
 
     @Test
@@ -97,9 +101,9 @@ public class TicketServiceImplTest {
         long id = service.report(10L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", 7L));
 
         assertEquals(3L, id);
-        verify(ticketEventDao).newReported(3L, 10L, TicketStatus.ASSIGNED, "Desc", 7L);
+        verify(ticketEventDao).newReported(new NewReportedEventDto(3L, 10L, TicketStatus.ASSIGNED, "Desc", 7L));
         verify(ticketDao, never()).create(any(), anyLong());
-        verify(ticketEventDao, never()).newCreated(anyLong(), anyLong(), any(), any());
+        verify(ticketEventDao, never()).newCreated(any());
     }
 
     @Test
@@ -110,7 +114,7 @@ public class TicketServiceImplTest {
         service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
         verify(ticketDao).assignTo(1L, 2L);
-        verify(ticketEventDao).newAssigned(1L, null, TicketStatus.OPEN, null, 2L);
+        verify(ticketEventDao).newAssigned(new NewAssignedEventDto(1L, null, TicketStatus.OPEN, null, 2L));
     }
 
     @Test
@@ -121,9 +125,9 @@ public class TicketServiceImplTest {
         long id = service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
         assertEquals(1L, id);
-        verify(ticketEventDao).newCreated(1L, 9L, "Desc", null);
+        verify(ticketEventDao).newCreated(new NewCreatedEventDto(1L, 9L, "Desc", null));
         verify(ticketDao, never()).assignTo(anyLong(), anyLong());
-        verify(ticketEventDao, never()).newAssigned(anyLong(), any(), any(), any(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(any());
     }
 
     @Test
@@ -135,7 +139,7 @@ public class TicketServiceImplTest {
 
         verify(userDao, never()).getWorkerWorkingOnFacilityWithLessAssignments(anyLong(), any());
         verify(ticketDao, never()).assignTo(anyLong(), anyLong());
-        verify(ticketEventDao, never()).newAssigned(anyLong(), any(), any(), any(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(any());
     }
 
     @Test
@@ -146,9 +150,9 @@ public class TicketServiceImplTest {
 
         service.report(10L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
-        verify(ticketEventDao).newReported(3L, 10L, TicketStatus.OPEN, "Desc", null);
+        verify(ticketEventDao).newReported(new NewReportedEventDto(3L, 10L, TicketStatus.OPEN, "Desc", null));
         verify(ticketDao).assignTo(3L, 2L);
-        verify(ticketEventDao).newAssigned(3L, null, TicketStatus.OPEN, null, 2L);
+        verify(ticketEventDao).newAssigned(new NewAssignedEventDto(3L, null, TicketStatus.OPEN, null, 2L));
     }
 
     @Test
@@ -159,7 +163,7 @@ public class TicketServiceImplTest {
 
         assertThrows(IllegalStateException.class, () -> service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null)));
 
-        verify(ticketEventDao, never()).newAssigned(anyLong(), any(), any(), any(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(any());
     }
 
     @ParameterizedTest
@@ -173,8 +177,8 @@ public class TicketServiceImplTest {
 
         assertEquals("ticket.descriptionRequired", e.getKey());
         verify(ticketDao, never()).create(any(), anyLong());
-        verify(ticketEventDao, never()).newCreated(anyLong(), anyLong(), any(), any());
-        verify(ticketEventDao, never()).newReported(anyLong(), anyLong(), any(), any(), any());
+        verify(ticketEventDao, never()).newCreated(any());
+        verify(ticketEventDao, never()).newReported(any());
     }
 
     @Test
@@ -186,7 +190,7 @@ public class TicketServiceImplTest {
 
         assertEquals("ticket.typeRequired", e.getKey());
         verify(ticketDao, never()).create(any(), anyLong());
-        verify(ticketEventDao, never()).newCreated(anyLong(), anyLong(), any(), any());
+        verify(ticketEventDao, never()).newCreated(any());
     }
 
     @Test
@@ -198,8 +202,8 @@ public class TicketServiceImplTest {
 
         assertEquals("ticket.facilityNotFound", e.getKey());
         verify(ticketDao, never()).create(any(), anyLong());
-        verify(ticketEventDao, never()).newCreated(anyLong(), anyLong(), any(), any());
-        verify(ticketEventDao, never()).newReported(anyLong(), anyLong(), any(), any(), any());
+        verify(ticketEventDao, never()).newCreated(any());
+        verify(ticketEventDao, never()).newReported(any());
     }
 
     @Test
@@ -210,7 +214,7 @@ public class TicketServiceImplTest {
         long id = service.report(9L, new NewTicketDto(TicketType.WATER_QUALITY, 5L, "Desc", 7L));
 
         assertEquals(1L, id);
-        verify(ticketEventDao).newCreated(1L, 9L, "Desc", 7L);
+        verify(ticketEventDao).newCreated(new NewCreatedEventDto(1L, 9L, "Desc", 7L));
     }
 
     @Test
@@ -223,8 +227,8 @@ public class TicketServiceImplTest {
 
         assertEquals("ticket.poolMeasurementNotFound", e.getKey());
         verify(ticketDao, never()).create(any(), anyLong());
-        verify(ticketEventDao, never()).newCreated(anyLong(), anyLong(), any(), any());
-        verify(ticketEventDao, never()).newReported(anyLong(), anyLong(), any(), any(), any());
+        verify(ticketEventDao, never()).newCreated(any());
+        verify(ticketEventDao, never()).newReported(any());
     }
 
     @Test
@@ -291,7 +295,7 @@ public class TicketServiceImplTest {
 
         service.comment(9L, 3L, "Desc");
 
-        verify(ticketEventDao).newCommented(3L, 9L, TicketStatus.PENDING_RESPONSE, TicketStatus.ASSIGNED, "Desc");
+        verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, TicketStatus.PENDING_RESPONSE, TicketStatus.ASSIGNED, "Desc"));
         verify(ticketDao).changeStatus(3L, TicketStatus.ASSIGNED);
     }
 
@@ -302,7 +306,7 @@ public class TicketServiceImplTest {
 
         service.comment(9L, 3L, "Desc");
 
-        verify(ticketEventDao).newCommented(3L, 9L, TicketStatus.PENDING_RESPONSE, TicketStatus.PENDING_RESPONSE, "Desc");
+        verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, TicketStatus.PENDING_RESPONSE, TicketStatus.PENDING_RESPONSE, "Desc"));
         verify(ticketDao, never()).changeStatus(anyLong(), any());
     }
 
@@ -314,7 +318,7 @@ public class TicketServiceImplTest {
 
         service.comment(9L, 3L, "Desc");
 
-        verify(ticketEventDao).newCommented(3L, 9L, estado, estado, "Desc");
+        verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, estado, estado, "Desc"));
         verify(ticketDao, never()).changeStatus(anyLong(), any());
     }
 
@@ -325,7 +329,7 @@ public class TicketServiceImplTest {
 
         service.comment(9L, 3L, "Desc");
 
-        verify(ticketEventDao).newCommented(eq(3L), eq(9L), any(), any(), eq("Desc"));
+        verify(ticketEventDao).newCommented(argThat(e -> e.ticketId() == 3L && e.actorId() == 9L && "Desc".equals(e.comment())));
     }
 
     @ParameterizedTest
@@ -337,7 +341,7 @@ public class TicketServiceImplTest {
         ValidationException e = assertThrows(ValidationException.class, () -> service.comment(9L, 3L, comentario));
 
         assertEquals("ticket.commentRequired", e.getKey());
-        verify(ticketEventDao, never()).newCommented(anyLong(), anyLong(), any(), any(), any());
+        verify(ticketEventDao, never()).newCommented(any());
     }
 
     @Test
@@ -347,7 +351,7 @@ public class TicketServiceImplTest {
         NotFoundException e = assertThrows(NotFoundException.class, () -> service.comment(9L, 3L, "Hola"));
 
         assertEquals("notFound", e.getKey());
-        verify(ticketEventDao, never()).newCommented(anyLong(), anyLong(), any(), any(), any());
+        verify(ticketEventDao, never()).newCommented(any());
     }
 
     // ---------- Consultar eventos ----------

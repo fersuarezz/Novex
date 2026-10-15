@@ -6,6 +6,10 @@ import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
+import giis.ips.domain.model.ticket.event.NewAssignedEventDto;
+import giis.ips.domain.model.ticket.event.NewCommentedEventDto;
+import giis.ips.domain.model.ticket.event.NewCreatedEventDto;
+import giis.ips.domain.model.ticket.event.NewReportedEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.facility.FacilityDao;
@@ -58,13 +62,13 @@ public class TicketServiceImpl implements TicketService{
 
         if (existingTicket.isEmpty()) {
             ticketId = ticketDao.create(newTicket.type(), newTicket.facilityId());
-            ticketEventDao.newCreated(ticketId, employeeId, newTicket.description(), newTicket.poolMeasurementId());
+            ticketEventDao.newCreated(new NewCreatedEventDto(ticketId, employeeId, newTicket.description(), newTicket.poolMeasurementId()));
             ticket = ticketDao.fetchTicket(ticketId).orElseThrow(() -> new IllegalStateException("Ticket " + ticketId + " recién creado no encontrado"));
 
         } else {
             ticket = existingTicket.orElseThrow(() -> new IllegalArgumentException("Ticket recién comprobado que existe no encontrado"));
             ticketId = ticket.id();
-            ticketEventDao.newReported(ticketId, employeeId, ticket.status(), newTicket.description(), newTicket.poolMeasurementId());
+            ticketEventDao.newReported(new NewReportedEventDto(ticketId, employeeId, ticket.status(), newTicket.description(), newTicket.poolMeasurementId()));
         }
 
         if (ticket.assigneeId() == null) {
@@ -76,7 +80,7 @@ public class TicketServiceImpl implements TicketService{
                 } catch (NotFoundException e) {
                     throw new IllegalStateException("Ticket " + ticketId + " no existe dentro de su propia transacción", e);
                 }
-                ticketEventDao.newAssigned(ticketId, null, ticket.status(), null, assigneeId); // null = sistema
+                ticketEventDao.newAssigned(new NewAssignedEventDto(ticketId, null, ticket.status(), null, assigneeId));
             }
         }
         return ticketId;
@@ -110,10 +114,10 @@ public class TicketServiceImpl implements TicketService{
                 .orElse(false);
 
         if (dto.status().equals(TicketStatus.PENDING_RESPONSE) && isEmployeeTheCreator) {
-            ticketEventDao.newCommented(ticketId, employeeId, dto.status(), TicketStatus.ASSIGNED, comment);
+            ticketEventDao.newCommented(new NewCommentedEventDto(ticketId, employeeId, dto.status(), TicketStatus.ASSIGNED, comment));
             ticketDao.changeStatus(ticketId, TicketStatus.ASSIGNED);
         } else {
-            ticketEventDao.newCommented(ticketId, employeeId, dto.status(), dto.status(), comment);
+            ticketEventDao.newCommented(new NewCommentedEventDto(ticketId, employeeId, dto.status(), dto.status(), comment));
         }
     }
 

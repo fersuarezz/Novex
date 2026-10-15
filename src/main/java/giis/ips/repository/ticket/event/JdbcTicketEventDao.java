@@ -1,6 +1,10 @@
 package giis.ips.repository.ticket.event;
 
 import giis.ips.domain.model.ticket.TicketStatus;
+import giis.ips.domain.model.ticket.event.NewAssignedEventDto;
+import giis.ips.domain.model.ticket.event.NewCommentedEventDto;
+import giis.ips.domain.model.ticket.event.NewCreatedEventDto;
+import giis.ips.domain.model.ticket.event.NewReportedEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventType;
 import giis.ips.service.ticket.TicketEventDao;
@@ -40,27 +44,27 @@ public class JdbcTicketEventDao implements TicketEventDao {
     private final JdbcTemplate jdbc;
 
     @Override
-    public long newCreated(long ticketId, long actorId, String comment, Long poolMeasurementId) {
-        return insert(TicketEventType.CREATED, null, TicketStatus.OPEN, comment,
-                ticketId, actorId, null, null, poolMeasurementId);
+    public long newCreated(NewCreatedEventDto event) {
+        return insert(TicketEventType.CREATED, null, TicketStatus.OPEN, event.comment(),
+                event.ticketId(), event.actorId(), null, null, event.poolMeasurementId());
     }
 
     @Override
-    public long newReported(long ticketId, long actorId, TicketStatus status, String comment, Long poolMeasurementId) {
-        return insert(TicketEventType.REPORTED, status, status, comment,
-                ticketId, actorId, null, null, poolMeasurementId);
+    public long newReported(NewReportedEventDto event) {
+        return insert(TicketEventType.REPORTED, event.status(), event.status(), event.comment(),
+                event.ticketId(), event.actorId(), null, null, event.poolMeasurementId());
     }
 
     @Override
-    public long newCommented(long ticketId, long actorId, TicketStatus from, TicketStatus to, String comment) {
-        return insert(TicketEventType.COMMENTED, from, to, comment,
-                ticketId, actorId, null, null, null);
+    public long newCommented(NewCommentedEventDto event) {
+        return insert(TicketEventType.COMMENTED, event.from(), event.to(), event.comment(),
+                event.ticketId(), event.actorId(), null, null, null);
     }
 
     @Override
-    public long newAssigned(long ticketId, Long actorId, TicketStatus from, Long previousAssignee, long newAssignee) {
-        return insert(TicketEventType.ASSIGNED, from, TicketStatus.ASSIGNED, null,
-                ticketId, actorId, previousAssignee, newAssignee, null);
+    public long newAssigned(NewAssignedEventDto event) {
+        return insert(TicketEventType.ASSIGNED, event.from(), TicketStatus.ASSIGNED, null,
+                event.ticketId(), event.actorId(), event.previousAssigneeId(), event.newAssigneeId(), null);
     }
 
     @Override
