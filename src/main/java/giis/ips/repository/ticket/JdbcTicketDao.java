@@ -4,6 +4,7 @@ import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
+import giis.ips.domain.model.ticket.event.TicketEventType;
 import giis.ips.service.ticket.TicketDao;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,7 +27,8 @@ public class JdbcTicketDao implements TicketDao {
 
     private static final String CREATED_REPORTED_OR_ASSIGNED_TO = "assignee_id = ? " +
             "OR EXISTS(SELECT 1 FROM ticket_event e WHERE e.ticket_id = ticket.id " +
-            "AND e.actor_id = ? AND e.type IN ('CREATED', 'REPORTED'))";
+            "AND e.actor_id = ? AND e.type IN ('" + TicketEventType.CREATED.name() + "', '"
+            + TicketEventType.REPORTED.name() + "'))";
 
     private static final RowMapper<TicketEntity> ENTITY_MAPPER = (ResultSet rs, int rowNum) -> new TicketEntity(
             rs.getLong("id"),
@@ -84,7 +86,7 @@ public class JdbcTicketDao implements TicketDao {
 
     @Override
     public void assignTo(long ticketId, long employeeId) throws NotFoundException {
-        int rows = jdbc.update("UPDATE ticket SET assignee_id = ?, status = 'ASSIGNED' WHERE id = ?", employeeId, ticketId);
+        int rows = jdbc.update("UPDATE ticket SET assignee_id = ?, status = '" + TicketStatus.ASSIGNED.name() + "' WHERE id = ?", employeeId, ticketId);
         if (rows == 0) {
             throw new NotFoundException("notFound", ticketId);
         }

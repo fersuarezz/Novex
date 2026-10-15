@@ -51,7 +51,7 @@ public class TicketServiceImplTest {
     @BeforeEach
     void setUp(){
         service = new TicketServiceImpl(ticketDao, ticketEventDao, userDao, facilityDao, poolDao);
-        lenient().when(facilityDao.getAll()).thenReturn(List.of(piscina));
+        lenient().when(facilityDao.exists(piscina.id())).thenReturn(true);
     }
 
     private static TicketDto ticket(long id, TicketStatus status) {

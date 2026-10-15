@@ -29,4 +29,14 @@ class JdbcFacilityDaoTest {
 
         assertFalse(libres.isEmpty());
     }
+
+    @Test
+    void existsDevuelveTrueSiLaInstalacionExiste() {
+        assertTrue(dao.exists(5));
+    }
+
+    @Test
+    void existsDevuelveFalseSiLaInstalacionNoExiste() {
+        assertFalse(dao.exists(999));
+    }
 }

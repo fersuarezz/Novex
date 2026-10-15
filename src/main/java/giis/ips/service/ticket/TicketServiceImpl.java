@@ -44,7 +44,7 @@ public class TicketServiceImpl implements TicketService{
             throw new ValidationException("ticket.descriptionRequired");
         }
         if (newTicket.facilityId() == null
-                || facilityDao.getAll().stream().noneMatch(f -> f.id() == newTicket.facilityId())) {
+                || !facilityDao.exists(newTicket.facilityId())) {
             throw new ValidationException("ticket.facilityNotFound");
         }
         if (newTicket.poolMeasurementId() != null
