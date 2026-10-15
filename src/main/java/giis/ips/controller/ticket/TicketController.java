@@ -38,22 +38,26 @@ public class TicketController {
     }
 
     @PostMapping("/new")
-    public String newTicket(@Valid @ModelAttribute("dto") NewTicketDto dto, BindingResult result, Model model) throws ForbiddenException, ValidationException {
-        if (result.hasErrors()) return showForm(model);
+    public String newTicket(@Valid @ModelAttribute("dto") NewTicketDto dto, BindingResult result, Model model) throws ForbiddenException {
+        if (result.hasErrors()) return showTicketForm(model);
 
         long employeeId = getEmployeeId();
-        long id = ticketService.report(employeeId, dto);
-
-        return "redirect:/tickets/" + id;
+        try {
+            long id = ticketService.report(employeeId, dto);
+            return "redirect:/tickets/" + id;
+        } catch (ValidationException e) {
+            result.reject("error." + e.getKey(), e.getArgs(), null);
+            return showTicketForm(model);
+        }
     }
 
     @GetMapping("/new")
     public String newTicketForm(Model model){
         model.addAttribute("dto", new NewTicketDto(null, null, null, null));
-        return showForm(model);
+        return showTicketForm(model);
     }
 
-    private String showForm(Model model){
+    private String showTicketForm(Model model){
         model.addAttribute("ticketTypes", TicketType.values());
         model.addAttribute("facilities", facilityService.listFacilities());
         return "tickets/new";
@@ -72,6 +76,10 @@ public class TicketController {
 
     @GetMapping("/{id}")
     public String getEventsFromTicket(@PathVariable long id, Model model) throws ForbiddenException, NotFoundException {
+        return showTicketDetail(id, model);
+    }
+
+    private String showTicketDetail(long id, Model model) throws ForbiddenException, NotFoundException {
         long employeeId = getEmployeeId();
 
         TicketDetailDto detail = ticketService.getEventsFromTicket(employeeId, id);
@@ -84,8 +92,11 @@ public class TicketController {
     }
 
     @PostMapping("/comment")
-    public String comment(@Valid @ModelAttribute("dto")NewCommentDto dto, BindingResult result) throws ForbiddenException, NotFoundException, ValidationException {
-        if (result.hasErrors()) return "redirect:/tickets";
+    public String comment(@Valid @ModelAttribute("dto")NewCommentDto dto, BindingResult result, Model model) throws ForbiddenException, NotFoundException, ValidationException {
+        if (result.hasErrors()) {
+            if (dto.ticketId() == null) return "redirect:/tickets";
+            return showTicketDetail(dto.ticketId(), model);
+        }
 
         long employeeId = getEmployeeId();
 
