@@ -1,7 +1,6 @@
 package giis.ips.repository.ticket.event;
 
 import giis.ips.config.MariaDbTestConfig;
-import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventType;
@@ -165,10 +164,10 @@ public class JdbcTicketEventDaoTest {
     }
 
     @Test
-    void newReportedAparecePorFetchVisibleTo() {
+    void newReportedHaceVisibleElTicket() {
         eventDao.newReported(4, 5, TicketStatus.OPEN, "Sigue rota", null);
 
-        assertTrue(ticketDao.fetchVisibleTo(5).stream().map(TicketDto::id).toList().contains(4L));
+        assertTrue(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(5, 4).isPresent());
     }
 
     @Test

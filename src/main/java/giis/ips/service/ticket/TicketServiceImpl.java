@@ -1,6 +1,5 @@
 package giis.ips.service.ticket;
 
-import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
@@ -86,12 +85,12 @@ public class TicketServiceImpl implements TicketService{
     @Override
     @Transactional(readOnly = true)
     public List<TicketDto> getTicketsVisibleTo(long employeeId) {
-        return ticketDao.fetchVisibleTo(employeeId);
+        return ticketDao.fetchTicketsCreatedReportedOrAssignedTo(employeeId);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<TicketEventDto> getEventsFromTicket(long employeeId, long ticketId) throws ForbiddenException, NotFoundException {
+    public List<TicketEventDto> getEventsFromTicket(long employeeId, long ticketId) throws NotFoundException {
         getVisibleTicket(employeeId, ticketId); // Asegurar que existe y employee tiene permisos
 
         return ticketEventDao.getLinkedTo(ticketId);
@@ -99,7 +98,7 @@ public class TicketServiceImpl implements TicketService{
 
     @Override
     public void comment(long employeeId, long ticketId, String comment)
-            throws NotFoundException, ForbiddenException, ValidationException {
+            throws NotFoundException, ValidationException {
         if (comment == null || comment.isBlank()) {
             throw new ValidationException("ticket.commentRequired");
         }
@@ -136,19 +135,8 @@ public class TicketServiceImpl implements TicketService{
                 .collect(Collectors.toMap(UserDto::id, Function.identity()));
     }
 
-    private TicketDto getVisibleTicket(long employeeId, long ticketId) throws NotFoundException, ForbiddenException {
-        Optional<TicketDto> ticket = ticketDao.fetchTicket(ticketId);
-        if (ticket.isEmpty()){
-            throw new NotFoundException("notFound", ticketId);
-        }
-
-        if (ticketDao.fetchVisibleTo(employeeId)
-                .stream()
-                .noneMatch(t -> t.id() == ticketId)
-        ){
-            throw new ForbiddenException("forbidden");
-        }
-
-        return ticket.orElseThrow(() -> new IllegalArgumentException("Ticket " + ticketId + " recién comprobado que existe no encontrado"));
+    private TicketDto getVisibleTicket(long employeeId, long ticketId) throws NotFoundException {
+        return ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(employeeId, ticketId)
+                .orElseThrow(() -> new NotFoundException("notFound", ticketId)); // NotFound en vez de forbidden por seguridad
     }
 }

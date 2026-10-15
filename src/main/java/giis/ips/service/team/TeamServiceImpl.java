@@ -13,6 +13,7 @@ import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.util.CoverageCalculator;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +29,7 @@ import java.util.stream.Collectors;
 
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class TeamServiceImpl implements TeamService {
 
     static final int MIN_MEMBERS = 2;
@@ -39,16 +41,6 @@ public class TeamServiceImpl implements TeamService {
     private final WorkdayDao workdayDao;
     private final CoverageCalculator coverageCalculator;
     private final Clock clock;
-
-    public TeamServiceImpl(TeamDao teamDao, UserDao userDao, FacilityDao facilityDao,
-                           WorkdayDao workdayDao, CoverageCalculator coverageCalculator, Clock clock) {
-        this.teamDao = teamDao;
-        this.userDao = userDao;
-        this.facilityDao = facilityDao;
-        this.workdayDao = workdayDao;
-        this.coverageCalculator = coverageCalculator;
-        this.clock = clock;
-    }
 
     @Override
     public List<TeamDto> listTeams() {

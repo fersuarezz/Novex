@@ -144,48 +144,73 @@ public class JdbcTicketDaoTest {
     }
 
     @Test
-    void fetchVisibleToIncluyeLosAsignadosAlEmpleado() {
-        assertTrue(ids(ticketDao.fetchVisibleTo(3)).contains(2L));
+    void fetchTicketsCreatedReportedOrAssignedToIncluyeLosAsignadosAlEmpleado() {
+        assertTrue(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3)).contains(2L));
     }
 
     @Test
-    void fetchVisibleToIncluyeLosCreadosPorElEmpleado() {
-        assertTrue(ids(ticketDao.fetchVisibleTo(2)).containsAll(List.of(1L, 3L)));
+    void fetchTicketsCreatedReportedOrAssignedToIncluyeLosCreadosPorElEmpleado() {
+        assertTrue(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(2)).containsAll(List.of(1L, 3L)));
     }
 
     @Test
-    void fetchVisibleToIncluyeLosReportadosPorElEmpleado() {
-        assertTrue(ids(ticketDao.fetchVisibleTo(3)).contains(1L));
+    void fetchTicketsCreatedReportedOrAssignedToIncluyeLosReportadosPorElEmpleado() {
+        assertTrue(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3)).contains(1L));
     }
 
     @Test
-    void fetchVisibleToDevuelveExactamenteLosVisibles() {
-        assertEquals(Set.of(1L, 3L, 5L), Set.copyOf(ids(ticketDao.fetchVisibleTo(2))));
-        assertEquals(Set.of(1L, 2L, 3L), Set.copyOf(ids(ticketDao.fetchVisibleTo(3))));
+    void fetchTicketsCreatedReportedOrAssignedToDevuelveExactamenteLosVisibles() {
+        assertEquals(Set.of(1L, 3L, 5L), Set.copyOf(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(2))));
+        assertEquals(Set.of(1L, 2L, 3L), Set.copyOf(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3))));
     }
 
     @Test
-    void fetchVisibleToIncluyeTicketsCerrados() {
-        assertTrue(ids(ticketDao.fetchVisibleTo(2)).contains(3L));
-        assertTrue(ids(ticketDao.fetchVisibleTo(3)).contains(3L));
+    void fetchTicketsCreatedReportedOrAssignedToIncluyeTicketsCerrados() {
+        assertTrue(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(2)).contains(3L));
+        assertTrue(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3)).contains(3L));
     }
 
     @Test
-    void fetchVisibleToNoDuplicaSiHayVariasRelaciones() {
-        List<Long> visibles = ids(ticketDao.fetchVisibleTo(3));
+    void fetchTicketsCreatedReportedOrAssignedToNoDuplicaSiHayVariasRelaciones() {
+        List<Long> visibles = ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3));
 
         assertEquals(Set.copyOf(visibles).size(), visibles.size());
     }
 
     @Test
-    void fetchVisibleToEmpleadoSinRelacionDevuelveVacio() {
-        assertTrue(ticketDao.fetchVisibleTo(4).isEmpty());
-        assertTrue(ticketDao.fetchVisibleTo(5).isEmpty());
+    void fetchTicketsCreatedReportedOrAssignedToEmpleadoSinRelacionDevuelveVacio() {
+        assertTrue(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(4).isEmpty());
+        assertTrue(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(5).isEmpty());
     }
 
     @Test
-    void fetchVisibleToEmpleadoInexistenteDevuelveVacio() {
-        assertTrue(ticketDao.fetchVisibleTo(999).isEmpty());
+    void fetchTicketsCreatedReportedOrAssignedToEmpleadoInexistenteDevuelveVacio() {
+        assertTrue(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(999).isEmpty());
+    }
+
+    @Test
+    void fetchTicketIfCreatedReportedOrAssignedToDevuelveElCreadoPorElEmpleado() {
+        assertEquals(1L, ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(2, 1).orElseThrow().id());
+    }
+
+    @Test
+    void fetchTicketIfCreatedReportedOrAssignedToDevuelveElReportadoPorElEmpleado() {
+        assertEquals(1L, ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(3, 1).orElseThrow().id());
+    }
+
+    @Test
+    void fetchTicketIfCreatedReportedOrAssignedToDevuelveElAsignadoAlEmpleado() {
+        assertEquals(2L, ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(3, 2).orElseThrow().id());
+    }
+
+    @Test
+    void fetchTicketIfCreatedReportedOrAssignedToNoDevuelveTicketAjenoAunqueTengaOtrosCreados() {
+        assertTrue(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(2, 2).isEmpty());
+    }
+
+    @Test
+    void fetchTicketIfCreatedReportedOrAssignedToTicketInexistenteDevuelveVacio() {
+        assertTrue(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(2, 999).isEmpty());
     }
 
     @Test

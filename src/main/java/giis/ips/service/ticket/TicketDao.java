@@ -11,7 +11,8 @@ import java.util.Optional;
 public interface TicketDao {
     Optional<TicketDto> findIfAlreadyReported(TicketType type, long facilityId);
     long create(TicketType type, long facilityId);
-    List<TicketDto> fetchVisibleTo(long employeeId);
+    List<TicketDto> fetchTicketsCreatedReportedOrAssignedTo(long employeeId);
+    Optional<TicketDto> fetchTicketIfCreatedReportedOrAssignedTo(long employeeId, long ticketId);
     Optional<TicketDto> fetchTicket(long ticketId);
     void assignTo(long ticketId, long employeeId) throws NotFoundException;
     void changeStatus(long ticketId, TicketStatus ticketStatus) throws NotFoundException;

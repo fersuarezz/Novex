@@ -1,6 +1,5 @@
 package giis.ips.service.ticket;
 
-import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
@@ -66,9 +65,7 @@ public class TicketServiceImplTest {
     }
 
     private void ticketVisible(TicketStatus status) {
-        TicketDto dto = ticket(3L, status);
-        lenient().when(ticketDao.fetchTicket(3L)).thenReturn(Optional.of(dto));
-        lenient().when(ticketDao.fetchVisibleTo(9L)).thenReturn(List.of(dto));
+        lenient().when(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(9L, 3L)).thenReturn(Optional.of(ticket(3L, status)));
     }
 
     private void creadoPor(long employeeId) {
@@ -344,23 +341,12 @@ public class TicketServiceImplTest {
     }
 
     @Test
-    void comentaTicketQueNoExiste() {
-        when(ticketDao.fetchTicket(3L)).thenReturn(Optional.empty());
+    void comentaTicketNoVisibleOQueNoExiste() {
+        when(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(9L, 3L)).thenReturn(Optional.empty());
 
         NotFoundException e = assertThrows(NotFoundException.class, () -> service.comment(9L, 3L, "Hola"));
 
         assertEquals("notFound", e.getKey());
-        verify(ticketEventDao, never()).newCommented(anyLong(), anyLong(), any(), any(), any());
-    }
-
-    @Test
-    void comentaTicketForbidden() {
-        when(ticketDao.fetchTicket(3L)).thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
-        when(ticketDao.fetchVisibleTo(9L)).thenReturn(List.of(ticket(4L, TicketStatus.OPEN)));
-
-        ForbiddenException e = assertThrows(ForbiddenException.class, () -> service.comment(9L, 3L, "Hola"));
-
-        assertEquals("forbidden", e.getKey());
         verify(ticketEventDao, never()).newCommented(anyLong(), anyLong(), any(), any(), any());
     }
 
@@ -371,27 +357,17 @@ public class TicketServiceImplTest {
         TicketDto visible = ticket(3L, TicketStatus.OPEN);
         List<TicketEventDto> eventos = List.of(new TicketEventDto(1L, TicketEventType.CREATED, null, TicketStatus.OPEN,
                 "Desc", LocalDateTime.of(2026, 10, 12, 9, 0), 3L, 9L, null, null, null));
-        when(ticketDao.fetchTicket(3L)).thenReturn(Optional.of(visible));
-        when(ticketDao.fetchVisibleTo(9L)).thenReturn(List.of(visible));
+        when(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(9L, 3L)).thenReturn(Optional.of(visible));
         when(ticketEventDao.getLinkedTo(3L)).thenReturn(eventos);
 
         assertEquals(eventos, service.getEventsFromTicket(9L, 3L));
     }
 
     @Test
-    void fetchEventosTicketQueNoExiste() {
-        when(ticketDao.fetchTicket(3L)).thenReturn(Optional.empty());
+    void fetchEventosTicketNoVisibleOQueNoExiste() {
+        when(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(9L, 3L)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> service.getEventsFromTicket(9L, 3L));
-        verify(ticketEventDao, never()).getLinkedTo(anyLong());
-    }
-
-    @Test
-    void fetchEventosForbidden() {
-        when(ticketDao.fetchTicket(3L)).thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
-        when(ticketDao.fetchVisibleTo(9L)).thenReturn(List.of());
-
-        assertThrows(ForbiddenException.class, () -> service.getEventsFromTicket(9L, 3L));
         verify(ticketEventDao, never()).getLinkedTo(anyLong());
     }
 }

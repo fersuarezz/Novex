@@ -24,6 +24,10 @@ public class JdbcTicketDao implements TicketDao {
     private static final String SELECT_TICKETS =
             "SELECT id, type, status, opened_on, closed_at, facility_id, assignee_id FROM ticket";
 
+    private static final String CREATED_REPORTED_OR_ASSIGNED_TO = "assignee_id = ? " +
+            "OR EXISTS(SELECT 1 FROM ticket_event e WHERE e.ticket_id = ticket.id " +
+            "AND e.actor_id = ? AND e.type IN ('CREATED', 'REPORTED'))";
+
     private static final RowMapper<TicketEntity> ENTITY_MAPPER = (ResultSet rs, int rowNum) -> new TicketEntity(
             rs.getLong("id"),
             rs.getString("type"),
@@ -53,14 +57,21 @@ public class JdbcTicketDao implements TicketDao {
     }
 
     @Override
-    public List<TicketDto> fetchVisibleTo(long employeeId) {
-        return jdbc.query(SELECT_TICKETS + " WHERE assignee_id = ? " +
-                        "OR EXISTS(SELECT 1 FROM ticket_event e WHERE e.ticket_id = ticket.id " +
-                        "AND e.actor_id = ? AND e.type IN ('CREATED', 'REPORTED'))",
+    public List<TicketDto> fetchTicketsCreatedReportedOrAssignedTo(long employeeId) {
+        return jdbc.query(SELECT_TICKETS + " WHERE " + CREATED_REPORTED_OR_ASSIGNED_TO,
                 ENTITY_MAPPER, employeeId, employeeId)
                 .stream()
                 .map(this::toDto)
                 .toList();
+    }
+
+    @Override
+    public Optional<TicketDto> fetchTicketIfCreatedReportedOrAssignedTo(long employeeId, long ticketId) {
+        return jdbc.query(SELECT_TICKETS + " WHERE id = ? AND (" + CREATED_REPORTED_OR_ASSIGNED_TO + ")",
+                ENTITY_MAPPER, ticketId, employeeId, employeeId)
+                .stream()
+                .findAny()
+                .map(this::toDto);
     }
 
     @Override
