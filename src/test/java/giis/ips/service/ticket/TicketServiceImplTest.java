@@ -6,6 +6,7 @@ import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityType;
 import giis.ips.domain.model.ticket.NewTicketDto;
+import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
@@ -242,18 +243,19 @@ public class TicketServiceImplTest {
     // ---------- Usuarios del historial ----------
 
     @Test
-    void getUsersInEventsDevuelveAutoresYAsignadosSinRepetir() {
+    void detalleDevuelveAutoresYAsignadosSinRepetir() throws Exception {
         UserDto marta = new UserDto(3, "Marta", "Sánchez Díaz", Role.EMPLOYEE, true);
         UserDto laura = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
         when(userDao.getById(2L)).thenReturn(Optional.of(empleado));
         when(userDao.getById(3L)).thenReturn(Optional.of(marta));
         when(userDao.getById(1L)).thenReturn(Optional.of(laura));
-        List<TicketEventDto> eventos = List.of(
+        ticketVisible(TicketStatus.ASSIGNED);
+        when(ticketEventDao.getLinkedTo(3L)).thenReturn(List.of(
                 evento(TicketEventType.CREATED, 2L, null, null),
                 evento(TicketEventType.ASSIGNED, 2L, 1L, 3L),
-                evento(TicketEventType.COMMENTED, 3L, null, null));
+                evento(TicketEventType.COMMENTED, 3L, null, null)));
 
-        Map<Long, UserDto> usuarios = service.getUsersInEvents(eventos);
+        Map<Long, UserDto> usuarios = service.getEventsFromTicket(9L, 3L).users();
 
         assertEquals(Map.of(1L, laura, 2L, empleado, 3L, marta), usuarios);
         verify(userDao, times(1)).getById(2L);
@@ -261,13 +263,14 @@ public class TicketServiceImplTest {
     }
 
     @Test
-    void getUsersInEventsIgnoraEventosSinAutorYUsuariosInexistentes() {
+    void detalleIgnoraEventosSinAutorYUsuariosInexistentes() throws Exception {
         when(userDao.getById(99L)).thenReturn(Optional.empty());
-        List<TicketEventDto> eventos = List.of(
+        ticketVisible(TicketStatus.ASSIGNED);
+        when(ticketEventDao.getLinkedTo(3L)).thenReturn(List.of(
                 evento(TicketEventType.STATUS_CHANGED, null, null, null),
-                evento(TicketEventType.COMMENTED, 99L, null, null));
+                evento(TicketEventType.COMMENTED, 99L, null, null)));
 
-        assertTrue(service.getUsersInEvents(eventos).isEmpty());
+        assertTrue(service.getEventsFromTicket(9L, 3L).users().isEmpty());
     }
 
     private static TicketEventDto evento(TicketEventType tipo, Long actorId, Long previousAssigneeId, Long newAssigneeId) {
@@ -365,7 +368,10 @@ public class TicketServiceImplTest {
         when(ticketDao.fetchVisibleTo(9L)).thenReturn(List.of(visible));
         when(ticketEventDao.getLinkedTo(3L)).thenReturn(eventos);
 
-        assertEquals(eventos, service.getEventsFromTicket(9L, 3L));
+        TicketDetailDto detalle = service.getEventsFromTicket(9L, 3L);
+
+        assertEquals(visible, detalle.ticket());
+        assertEquals(eventos, detalle.events());
     }
 
     @Test

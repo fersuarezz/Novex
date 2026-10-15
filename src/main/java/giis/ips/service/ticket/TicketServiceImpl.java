@@ -4,6 +4,7 @@ import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.ticket.NewTicketDto;
+import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
@@ -92,10 +93,11 @@ public class TicketServiceImpl implements TicketService{
 
     @Override
     @Transactional(readOnly = true)
-    public List<TicketEventDto> getEventsFromTicket(long employeeId, long ticketId) throws ForbiddenException, NotFoundException {
-        getVisibleTicket(employeeId, ticketId); // Asegurar que existe y employee tiene permisos
+    public TicketDetailDto getEventsFromTicket(long employeeId, long ticketId) throws ForbiddenException, NotFoundException {
+        TicketDto ticket = getVisibleTicket(employeeId, ticketId); // Asegurar que existe y employee tiene permisos
+        List<TicketEventDto> events = ticketEventDao.getLinkedTo(ticketId);
 
-        return ticketEventDao.getLinkedTo(ticketId);
+        return new TicketDetailDto(ticket, events, getUsersInEvents(events));
     }
 
     @Override
@@ -119,9 +121,7 @@ public class TicketServiceImpl implements TicketService{
         }
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public Map<Long, UserDto> getUsersInEvents(List<TicketEventDto> events) {
+    private Map<Long, UserDto> getUsersInEvents(List<TicketEventDto> events) {
         return events.stream()
                 .flatMap(e -> Stream.of(e.actorId(), e.previousAssigneeId(), e.newAssigneeId()))
                 .filter(Objects::nonNull)
