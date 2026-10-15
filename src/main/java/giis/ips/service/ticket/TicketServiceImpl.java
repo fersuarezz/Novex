@@ -13,6 +13,8 @@ import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.pool.PoolMeasurementDao;
 import giis.ips.service.user.UserDao;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
@@ -31,6 +33,9 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 @Transactional
 public class TicketServiceImpl implements TicketService{
+
+    private final static Logger logger = LoggerFactory.getLogger(TicketServiceImpl.class);
+
     private final TicketDao ticketDao;
     private final TicketEventDao ticketEventDao;
     private final UserDao userDao;
@@ -40,6 +45,9 @@ public class TicketServiceImpl implements TicketService{
     @Override
     @Retryable(includes = DuplicateKeyException.class, maxRetries = 1)
     public long report(long employeeId, NewTicketDto newTicket) throws ValidationException {
+        logger.info("Employee with ID: {} reporting ticket of type: {} on facility with ID: {}",
+                employeeId, newTicket.type(), newTicket.facilityId());
+
         if (newTicket.type() == null) {
             throw new ValidationException("ticket.typeRequired");
         }
@@ -63,11 +71,13 @@ public class TicketServiceImpl implements TicketService{
             ticketId = ticketDao.create(newTicket.type(), newTicket.facilityId());
             ticketEventDao.newCreated(ticketId, employeeId, newTicket.description(), newTicket.poolMeasurementId());
             ticket = ticketDao.fetchTicket(ticketId).orElseThrow(() -> new IllegalStateException("Ticket " + ticketId + " recién creado no encontrado"));
+            logger.info("Created new ticket with ID: {}", ticketId);
 
         } else {
             ticket = existingTicket.orElseThrow(() -> new IllegalArgumentException("Ticket recién comprobado que existe no encontrado"));
             ticketId = ticket.id();
             ticketEventDao.newReported(ticketId, employeeId, ticket.status(), newTicket.description(), newTicket.poolMeasurementId());
+            logger.info("Ticket already reported today, added report to existing ticket with ID: {}", ticketId);
         }
 
         if (ticket.assigneeId() == null) {
@@ -79,6 +89,10 @@ public class TicketServiceImpl implements TicketService{
                     throw new IllegalStateException("Asignar el ticket " + ticketId + " modificó " + rows + " filas en vez de 1");
                 }
                 ticketEventDao.newAssigned(ticketId, null, ticket.status(), null, assigneeId); // null = sistema
+                logger.info("Assigned ticket with ID: {} to employee with ID: {}", ticketId, assigneeId);
+            } else {
+                logger.error("No employee working on facility with ID: {}, ticket with ID: {} left unassigned",
+                        newTicket.facilityId(), ticketId);
             }
         }
         return ticketId;
@@ -87,12 +101,14 @@ public class TicketServiceImpl implements TicketService{
     @Override
     @Transactional(readOnly = true)
     public List<TicketDto> getTicketsVisibleTo(long employeeId) {
+        logger.info("Fetching tickets visible to employee with ID: {}", employeeId);
         return ticketDao.fetchVisibleTo(employeeId);
     }
 
     @Override
     @Transactional(readOnly = true)
     public TicketDetailDto getEventsFromTicket(long employeeId, long ticketId) throws ForbiddenException, NotFoundException {
+        logger.info("Employee with ID: {} fetching detail of ticket with ID: {}", employeeId, ticketId);
         TicketDto ticket = getVisibleTicket(employeeId, ticketId); // Asegurar que existe y employee tiene permisos
         List<TicketEventDto> events = ticketEventDao.getLinkedTo(ticketId);
 
@@ -102,6 +118,8 @@ public class TicketServiceImpl implements TicketService{
     @Override
     public void comment(long employeeId, long ticketId, String comment)
             throws NotFoundException, ForbiddenException, ValidationException {
+        logger.info("Employee with ID: {} commenting on ticket with ID: {}", employeeId, ticketId);
+
         if (comment == null || comment.isBlank()) {
             throw new ValidationException("ticket.commentRequired");
         }
@@ -115,6 +133,8 @@ public class TicketServiceImpl implements TicketService{
         if (dto.status().equals(TicketStatus.PENDING_RESPONSE) && isEmployeeTheCreator) {
             ticketEventDao.newCommented(ticketId, employeeId, dto.status(), TicketStatus.ASSIGNED, comment);
             ticketDao.changeStatus(ticketId, TicketStatus.ASSIGNED);
+            logger.info("Creator answered ticket with ID: {}, status changed from {} to {}",
+                    ticketId, TicketStatus.PENDING_RESPONSE, TicketStatus.ASSIGNED);
         } else {
             ticketEventDao.newCommented(ticketId, employeeId, dto.status(), dto.status(), comment);
         }
