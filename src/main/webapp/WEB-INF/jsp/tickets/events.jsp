@@ -129,11 +129,10 @@
         </c:forEach>
     </spring:hasBindErrors>
 
-    <form method="post" action="<c:url value='/tickets/comment'/>">
-        <input type="hidden" name="ticketId" value="${ticketId}">
+    <form method="post" action="<c:url value='/tickets/${ticketId}/comment'/>">
         <div class="form-field">
             <label for="comment"><spring:message code="ticket.comment"/></label>
-            <textarea id="comment" name="comment" rows="3" required></textarea>
+            <textarea id="comment" name="comment" rows="3" required><c:out value="${dto.comment()}"/></textarea>
         </div>
         <div class="actions actions--right">
             <button type="submit" class="btn btn-primary"><spring:message code="ticket.comment.submit"/></button>

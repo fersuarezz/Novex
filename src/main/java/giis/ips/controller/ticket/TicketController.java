@@ -70,6 +70,22 @@ public class TicketController {
 
     @GetMapping("/{id}")
     public String getEventsFromTicket(@PathVariable long id, Model model) throws ForbiddenException, NotFoundException {
+        model.addAttribute("dto", new NewCommentDto(null));
+        return showEvents(id, model);
+    }
+
+    @PostMapping("/{id}/comment")
+    public String comment(@PathVariable long id, @Valid @ModelAttribute("dto") NewCommentDto dto, BindingResult result, Model model) throws ForbiddenException, NotFoundException, ValidationException {
+        if (result.hasErrors()) return showEvents(id, model);
+
+        long employeeId = getEmployeeId();
+
+        ticketService.comment(employeeId, id, dto.comment());
+
+        return "redirect:/tickets/" + id;
+    }
+
+    private String showEvents(long id, Model model) throws ForbiddenException, NotFoundException {
         long employeeId = getEmployeeId();
 
         List<TicketEventDto> events = ticketService.getEventsFromTicket(employeeId, id);
@@ -79,17 +95,6 @@ public class TicketController {
         model.addAttribute("users", ticketService.getUsersInEvents(events));
 
         return "tickets/events";
-    }
-
-    @PostMapping("/comment")
-    public String comment(@Valid @ModelAttribute("dto")NewCommentDto dto, BindingResult result) throws ForbiddenException, NotFoundException, ValidationException {
-        if (result.hasErrors()) return "redirect:/tickets";
-
-        long employeeId = getEmployeeId();
-
-        ticketService.comment(employeeId, dto.ticketId(), dto.comment());
-
-        return "redirect:/tickets/" + dto.ticketId();
     }
 
     private long getEmployeeId() throws ForbiddenException {
