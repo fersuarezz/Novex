@@ -11,6 +11,7 @@ import giis.ips.controller.ticket.dto.NewCommentDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RequiresRole;
+import giis.ips.service.facility.FacilityService;
 import giis.ips.service.ticket.TicketService;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
@@ -28,10 +29,12 @@ import java.util.stream.Collectors;
 public class TicketController {
 
     private final TicketService ticketService;
+    private final FacilityService facilityService;
     private final ProfileSession profileSession;
 
-    public TicketController(TicketService ticketService, ProfileSession profileSession){
+    public TicketController(TicketService ticketService, FacilityService facilityService, ProfileSession profileSession){
         this.ticketService = ticketService;
+        this.facilityService = facilityService;
         this.profileSession = profileSession;
     }
 
@@ -53,7 +56,7 @@ public class TicketController {
 
     private String showForm(Model model){
         model.addAttribute("ticketTypes", TicketType.values());
-        model.addAttribute("facilities", ticketService.listFacilities());
+        model.addAttribute("facilities", facilityService.listFacilities());
         return "tickets/new";
     }
 
@@ -62,7 +65,7 @@ public class TicketController {
         long employeeId = getEmployeeId();
 
         model.addAttribute("tickets", ticketService.getTicketsVisibleTo(employeeId));
-        model.addAttribute("facilityNames", ticketService.listFacilities().stream()
+        model.addAttribute("facilityNames", facilityService.listFacilities().stream()
                 .collect(Collectors.toMap(FacilityDto::id, FacilityDto::name)));
 
         return "tickets/index";

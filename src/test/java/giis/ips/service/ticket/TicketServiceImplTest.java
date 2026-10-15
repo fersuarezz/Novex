@@ -275,16 +275,6 @@ public class TicketServiceImplTest {
                 3L, actorId, previousAssigneeId, newAssigneeId, null);
     }
 
-    // ---------- Instalaciones ----------
-
-    @Test
-    void listaTodasLasInstalaciones() {
-        FacilityDto conEquipo = new FacilityDto(6L, "Gimnasio", FacilityType.OTHER, 1L);
-        when(facilityDao.getAll()).thenReturn(List.of(piscina, conEquipo));
-
-        assertEquals(List.of(piscina, conEquipo), service.listFacilities());
-    }
-
     // ---------- Comentar ----------
 
     @Test

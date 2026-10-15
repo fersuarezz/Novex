@@ -3,7 +3,6 @@ package giis.ips.service.ticket;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
-import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
@@ -118,12 +117,6 @@ public class TicketServiceImpl implements TicketService{
         } else {
             ticketEventDao.newCommented(ticketId, employeeId, dto.status(), dto.status(), comment);
         }
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<FacilityDto> listFacilities() {
-        return facilityDao.getAll();
     }
 
     @Override

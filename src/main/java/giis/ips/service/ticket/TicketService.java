@@ -3,7 +3,6 @@ package giis.ips.service.ticket;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
-import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
@@ -17,6 +16,5 @@ public interface TicketService {
     List<TicketDto> getTicketsVisibleTo(long employeeId);
     List<TicketEventDto> getEventsFromTicket(long employeeId, long ticketId) throws ForbiddenException, NotFoundException;
     void comment(long employeeId, long ticketId, String comment) throws NotFoundException, ForbiddenException, ValidationException;
-    List<FacilityDto> listFacilities();
     Map<Long, UserDto> getUsersInEvents(List<TicketEventDto> events);
 }
