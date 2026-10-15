@@ -13,6 +13,8 @@ import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.pool.PoolMeasurementDao;
 import giis.ips.service.user.UserDao;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,7 +38,7 @@ public class TicketServiceImpl implements TicketService{
     private final PoolMeasurementDao poolDao;
 
     @Override
-    @Transactional
+    @Retryable(includes = DuplicateKeyException.class, maxRetries = 1)
     public long report(long employeeId, NewTicketDto newTicket) throws ValidationException {
         if (newTicket.type() == null) {
             throw new ValidationException("ticket.typeRequired");
