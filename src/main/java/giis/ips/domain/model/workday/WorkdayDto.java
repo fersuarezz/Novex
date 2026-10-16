@@ -22,4 +22,12 @@ public record WorkdayDto(
     public WorkdayDto withId(long id) {
         return new WorkdayDto(id, type, contractStartDate, contractEndDate, startHour, activeDays, userId);
     }
+
+    public boolean overlaps(LocalDate from, LocalDate to) {
+        return !contractStartDate.isAfter(to) && !contractEndDate.isBefore(from);
+    }
+
+    public boolean isActiveOn(LocalDate date) {
+        return overlaps(date, date);
+    }
 }

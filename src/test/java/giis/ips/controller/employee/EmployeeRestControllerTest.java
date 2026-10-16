@@ -234,6 +234,19 @@ class EmployeeRestControllerTest {
     }
 
     @Test
+    void actualizarUnaJornadaQueDejaAlEquipoSinCoberturaDevuelve400ConElDetalle() throws Exception {
+        doThrow(new ValidationException("team.notCoveredOn", LocalDate.of(2026, 12, 2)))
+                .when(employeeService).update(eq(5L), any(UpdateEmployeeDto.class));
+
+        mockMvc.perform(put("/api/employees/5")
+                        .header("Accept-Language", "es")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(EDICION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("dejaría de estar cubierto")));
+    }
+
+    @Test
     void unEmpleadoNoPuedeActualizarEmpleados() throws Exception {
         MockHttpSession session = new MockHttpSession();
         mockMvc.perform(post("/profile/change").param("userId", "2").session(session))
@@ -264,6 +277,16 @@ class EmployeeRestControllerTest {
         mockMvc.perform(post("/api/employees/99/deactivate").header("Accept-Language", "es"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("No existe el empleado"));
+    }
+
+    @Test
+    void desactivarUnEmpleadoQueDejaAlEquipoSinCoberturaDevuelve400ConElDetalle() throws Exception {
+        doThrow(new ValidationException("team.notCoveredOn", LocalDate.of(2026, 12, 2)))
+                .when(employeeService).deactivateEmployee(5L);
+
+        mockMvc.perform(post("/api/employees/5/deactivate").header("Accept-Language", "es"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("dejaría de estar cubierto")));
     }
 
     @Test

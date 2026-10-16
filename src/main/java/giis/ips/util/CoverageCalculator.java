@@ -10,12 +10,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 @Component
 public class CoverageCalculator {
@@ -59,6 +56,12 @@ public class CoverageCalculator {
         return new CoverageDto(days);
     }
 
+    public Optional<LocalDate> firstUncoveredDate(List<WorkdayDto> workdays, LocalDate from, LocalDate to) {
+        return from.datesUntil(to.plusDays(1))
+                .filter(date -> !isCoveredOn(workdays, date))
+                .findFirst();
+    }
+
     private List<TimeRangeDto> getGaps(DayOfWeek day, List<WorkdayDto> workdays) {
         List<int[]> shifts = workdays.stream()
                 .filter(w -> w.activeDays().contains(day))
@@ -99,5 +102,12 @@ public class CoverageCalculator {
 
     private static LocalTime toTime(int minutes) {
         return minutes >= MINUTES_PER_DAY ? LocalTime.MAX : LocalTime.of(minutes / 60, minutes % 60);
+    }
+
+    private boolean isCoveredOn(List<WorkdayDto> workdays, LocalDate date) {
+        List<WorkdayDto> activeOnDate = workdays.stream()
+                .filter(w -> w.isActiveOn(date))
+                .toList();
+        return calculate(activeOnDate).fullyCovered();
     }
 }

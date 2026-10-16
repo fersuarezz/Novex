@@ -52,7 +52,7 @@ public class EmployeeRestController {
     }
 
     @PostMapping("/{id}/deactivate")
-    public MessageResponse deactivate(@PathVariable long id, Locale locale) throws NotFoundException {
+    public MessageResponse deactivate(@PathVariable long id, Locale locale) throws NotFoundException, ValidationException {
         employeeService.deactivateEmployee(id);
         return new MessageResponse(messageSource.getMessage("employee.deactivated", null, locale));
     }

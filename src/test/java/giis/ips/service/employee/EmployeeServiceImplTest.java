@@ -14,6 +14,7 @@ import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
+import giis.ips.service.team.TeamService;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.service.workday.WorkdayService;
@@ -67,12 +68,15 @@ class EmployeeServiceImplTest {
     @Mock
     private WorkdayService workdayService;
 
+    @Mock
+    private TeamService teamService;
+
     private EmployeeServiceImpl service;
 
     @BeforeEach
     void setUp() {
         ClubHours club = new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0));
-        service = new EmployeeServiceImpl(userDao, workdayDao, new WorkdayValidator(club), workdayService);
+        service = new EmployeeServiceImpl(userDao, workdayDao, new WorkdayValidator(club), workdayService, teamService);
     }
 
     @Test
@@ -256,7 +260,7 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void desactivarUnEmpleadoExistenteLoDesactiva() throws NotFoundException {
+    void desactivarUnEmpleadoExistenteLoDesactiva() throws ApplicationException {
         when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
 
         service.deactivateEmployee(7L);
@@ -265,12 +269,43 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void desactivarUnEmpleadoNoTocaSusJornadas() throws NotFoundException {
+    void desactivarUnEmpleadoNoTocaSusJornadas() throws ApplicationException {
         when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
 
         service.deactivateEmployee(7L);
 
         verifyNoInteractions(workdayDao);
+    }
+
+    @Test
+    void desactivarUnEmpleadoDeUnEquipoCompruebaLaCoberturaSinEl() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
+
+        service.deactivateEmployee(7L);
+
+        verify(teamService).checkCoverageWithout(3L, 7L);
+        verify(userDao).deactivate(7L);
+    }
+
+    @Test
+    void desactivarUnEmpleadoSinEquipoNoCompruebaLaCobertura() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+
+        service.deactivateEmployee(7L);
+
+        verifyNoInteractions(teamService);
+    }
+
+    @Test
+    void siElEquipoDejariaDeEstarCubiertoNoSeDesactiva() throws ValidationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
+        doThrow(new ValidationException("team.notCoveredOn", INICIO_CONTRATO))
+                .when(teamService).checkCoverageWithout(3L, 7L);
+
+        ApplicationException error = assertThrows(ValidationException.class, () -> service.deactivateEmployee(7L));
+
+        assertEquals("team.notCoveredOn", error.getKey());
+        verify(userDao, never()).deactivate(any(Long.class));
     }
 
     @Test
@@ -445,6 +480,70 @@ class EmployeeServiceImplTest {
 
         assertEquals("workday.overlappingWorkdays", error.getKey());
         verify(userDao, never()).update(anyLong(), any(UpdateUserDto.class));
+    }
+
+    @Test
+    void actualizarLaJornadaDeUnMiembroDeEquipoCompruebaLaCobertura() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
+        UpdateEmployeeDto edicion = edicion("Ana", "López", "ana@example.com");
+        when(workdayService.isChange(7L, edicion.toWorkday())).thenReturn(true);
+
+        service.update(7L, edicion);
+
+        verify(teamService).checkCoverageReplacing(3L, 7L, edicion.toWorkday());
+        verify(workdayService).save(7L, edicion.toWorkday());
+    }
+
+    @Test
+    void actualizarSinCambiarLaJornadaNoCompruebaLaCoberturaDelEquipo() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
+        UpdateEmployeeDto edicion = edicion("Marta", "Pérez", "ana@example.com");
+        when(workdayService.isChange(7L, edicion.toWorkday())).thenReturn(false);
+
+        service.update(7L, edicion);
+
+        verifyNoInteractions(teamService);
+        verify(userDao).update(7L, new UpdateUserDto("12345678Z", "Marta", "Pérez", "ana@example.com"));
+    }
+
+    @Test
+    void actualizarUnEmpleadoSinEquipoNoCompruebaLaCobertura() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+
+        service.update(7L, edicion("Ana", "López", "ana@example.com"));
+
+        verifyNoInteractions(teamService);
+    }
+
+    @Test
+    void siElEquipoDejariaDeEstarCubiertoNoSeGuardaNada() throws ValidationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
+        UpdateEmployeeDto edicion = edicion("Ana", "López", "ana@example.com");
+        when(workdayService.isChange(7L, edicion.toWorkday())).thenReturn(true);
+        doThrow(new ValidationException("team.notCoveredOn", INICIO_CONTRATO))
+                .when(teamService).checkCoverageReplacing(3L, 7L, edicion.toWorkday());
+
+        ApplicationException error = assertThrows(ValidationException.class, () -> service.update(7L, edicion));
+
+        assertEquals("team.notCoveredOn", error.getKey());
+        verify(workdayService, never()).save(anyLong(), any(WorkdayDto.class));
+        verify(userDao, never()).update(anyLong(), any(UpdateUserDto.class));
+    }
+
+    @Test
+    void unaJornadaInvalidaSeRechazaAntesDeComprobarLaCobertura() {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
+        UpdateEmployeeDto antesDeAbrir = new UpdateEmployeeDto("12345678Z", "Ana", "López", "ana@example.com",
+                LocalTime.of(7, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME);
+
+        ValidationException error = assertThrows(ValidationException.class, () -> service.update(7L, antesDeAbrir));
+
+        assertEquals("workday.invalidStartTime", error.getKey());
+        verifyNoInteractions(teamService, workdayService);
+    }
+
+    private EmployeeDto empleadoEnEquipo() {
+        return new EmployeeDto(7L, "12345678Z", "Ana", "López", "ana@example.com", null, 3L);
     }
 
     private UpdateEmployeeDto edicion(String nombre, String apellidos, String email) {

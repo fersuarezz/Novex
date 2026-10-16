@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -110,6 +112,48 @@ class WorkdayServiceImplTest {
 
         assertEquals("workday.invalidStartTime", error.getKey());
         verifyNoInteractions(workdayDao);
+    }
+
+    @Test
+    void sinJornadasSolapadasEsUnCambio() {
+        when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of());
+
+        assertTrue(service.isChange(7L, jornada(LUNES_A_VIERNES, LocalTime.of(8, 0))));
+    }
+
+    @Test
+    void unaJornadaIdenticaALaExistenteNoEsUnCambio() {
+        WorkdayDto existente = jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)).withId(3L).withUserId(7L);
+        when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of(existente));
+
+        assertFalse(service.isChange(7L, jornada(LUNES_A_VIERNES, LocalTime.of(8, 0))));
+    }
+
+    @Test
+    void unaJornadaDistintaDeLaExistenteEsUnCambio() {
+        WorkdayDto existente = jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)).withId(3L).withUserId(7L);
+        when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of(existente));
+
+        assertTrue(service.isChange(7L, jornada(MARTES_A_SABADO, LocalTime.of(8, 0))));
+    }
+
+    @Test
+    void conVariasJornadasSolapadasEsUnCambio() {
+        WorkdayDto primera = jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)).withId(3L).withUserId(7L);
+        WorkdayDto segunda = jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)).withId(4L).withUserId(7L);
+        when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of(primera, segunda));
+
+        assertTrue(service.isChange(7L, jornada(LUNES_A_VIERNES, LocalTime.of(8, 0))));
+    }
+
+    @Test
+    void consultarSiHayCambioNoEscribeNada() {
+        when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of());
+
+        service.isChange(7L, jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)));
+
+        verify(workdayDao, never()).create(any());
+        verify(workdayDao, never()).update(any());
     }
 
     private WorkdayDto jornada(Set<DayOfWeek> dias, LocalTime entrada) {

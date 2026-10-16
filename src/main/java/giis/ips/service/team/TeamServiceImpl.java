@@ -20,10 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -32,6 +29,8 @@ public class TeamServiceImpl implements TeamService {
 
     static final int MIN_MEMBERS = 2;
     static final int MAX_NAME_LENGTH = 100;
+
+    private static final int COVERAGE_WINDOW_DAYS = 90;
 
     private final TeamDao teamDao;
     private final UserDao userDao;
@@ -112,6 +111,34 @@ public class TeamServiceImpl implements TeamService {
         return teamId;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public void checkCoverageWithout(long teamId, long userId) throws ValidationException {
+        LocalDate from = LocalDate.now(clock);
+        LocalDate to = from.plusDays(COVERAGE_WINDOW_DAYS);
+
+        List<WorkdayDto> scenario = workdayDao.getOverlapping(activeMemberIdsExcept(teamId, userId), from, to);
+
+        checkCovered(scenario, from, to);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void checkCoverageReplacing(long teamId, long userId, WorkdayDto newWorkday) throws ValidationException {
+        LocalDate from = LocalDate.now(clock);
+        LocalDate to = from.plusDays(COVERAGE_WINDOW_DAYS);
+
+        List<WorkdayDto> scenario =
+                new ArrayList<>(workdayDao.getOverlapping(activeMemberIdsExcept(teamId, userId), from, to));
+        workdayDao.getOverlapping(userId, from, to).stream()
+                .filter(w -> !w.overlaps(newWorkday.contractStartDate(), newWorkday.contractEndDate()))
+                .forEach(scenario::add);
+        scenario.add(newWorkday);
+
+        checkCovered(scenario, from, to);
+    }
+
+
     private void validateName(String name) throws ValidationException {
         if (name.isBlank()) {
             throw new ValidationException("team.nameRequired");
@@ -157,5 +184,22 @@ public class TeamServiceImpl implements TeamService {
 
     private static List<Long> distinct(List<Long> ids) {
         return List.copyOf(new LinkedHashSet<>(ids));
+    }
+
+    private List<Long> activeMemberIdsExcept(long teamId, long userId) {
+        TeamDto team = teamDao.findById(teamId)
+                .orElseThrow(() -> new IllegalStateException("Team not found: " + teamId));
+        return team.members().stream()
+                .filter(UserDto::active)
+                .map(UserDto::id)
+                .filter(id -> id != userId)
+                .toList();
+    }
+
+    private void checkCovered(List<WorkdayDto> workdays, LocalDate from, LocalDate to) throws ValidationException {
+        Optional<LocalDate> gap = coverageCalculator.firstUncoveredDate(workdays, from, to);
+        if (gap.isPresent()) {
+            throw new ValidationException("team.notCoveredOn", gap.get());
+        }
     }
 }

@@ -208,6 +208,38 @@ class JdbcWorkdayDaoTest {
         assertEquals(84, mascaraGuardada(2L));
     }
 
+    @Test
+    void getOverlappingPorUsuariosDevuelveLasJornadasDeTodosQueTocanElRango() {
+        assertEquals(List.of(1L, 2L, 3L),
+                idsSolapadasDe(List.of(9L, 10L), LocalDate.of(2025, 12, 31), LocalDate.of(2026, 1, 1)));
+    }
+
+    @Test
+    void getOverlappingPorUsuariosFiltraPorElRango() {
+        assertEquals(List.of(3L),
+                idsSolapadasDe(List.of(9L, 10L), LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30)));
+    }
+
+    @Test
+    void getOverlappingPorUsuariosOrdenaPorUsuarioYFechaDeInicio() {
+        assertEquals(List.of(1L, 4L, 2L, 3L),
+                idsSolapadasDe(List.of(10L, 9L), LocalDate.of(2025, 1, 1), LocalDate.of(2027, 12, 31)));
+    }
+
+    @Test
+    void getOverlappingPorUsuariosNoDevuelveJornadasDeOtrosUsuarios() {
+        assertTrue(dao.getOverlapping(List.of(9L), LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30)).isEmpty());
+    }
+
+    @Test
+    void getOverlappingSinUsuariosDevuelveListaVacia() {
+        assertTrue(dao.getOverlapping(List.<Long>of(), LocalDate.of(2025, 1, 1), LocalDate.of(2027, 12, 31)).isEmpty());
+    }
+
+    private List<Long> idsSolapadasDe(List<Long> userIds, LocalDate desde, LocalDate hasta) {
+        return dao.getOverlapping(userIds, desde, hasta).stream().map(WorkdayDto::id).toList();
+    }
+
     private List<Long> idsSolapadas(long userId, LocalDate desde, LocalDate hasta) {
         return dao.getOverlapping(userId, desde, hasta).stream().map(WorkdayDto::id).toList();
     }

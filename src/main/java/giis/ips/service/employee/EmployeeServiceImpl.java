@@ -9,6 +9,7 @@ import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.employee.UpdateEmployeeDto;
 import giis.ips.domain.model.workday.WorkdayDto;
+import giis.ips.service.team.TeamService;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.service.workday.WorkdayService;
@@ -34,13 +35,15 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final WorkdayDao workdayDao;
     private final WorkdayValidator workdayValidator;
     private final WorkdayService workdayService;
+    private final TeamService teamService;
 
     public EmployeeServiceImpl(UserDao userDao, WorkdayDao workdayDao, WorkdayValidator workdayValidator,
-                               WorkdayService workdayService) {
+                               WorkdayService workdayService, TeamService teamService) {
         this.userDao = userDao;
         this.workdayDao = workdayDao;
         this.workdayValidator = workdayValidator;
         this.workdayService = workdayService;
+        this.teamService = teamService;
     }
 
     @Override
@@ -101,11 +104,14 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     @Override
-    public void deactivateEmployee(long employeeId) throws NotFoundException {
+    public void deactivateEmployee(long employeeId) throws NotFoundException, ValidationException {
         logger.info("Deactivating employee with ID: {}", employeeId);
 
-        userDao.getActiveEmployeeById(employeeId)
+        EmployeeDto employee = userDao.getActiveEmployeeById(employeeId)
                 .orElseThrow(() -> new NotFoundException("employee.notFound"));
+
+        if (employee.teamId() != null)
+            teamService.checkCoverageWithout(employee.teamId(), employeeId);
 
         userDao.deactivate(employeeId);
     }
@@ -125,7 +131,12 @@ public class EmployeeServiceImpl implements EmployeeService {
         if (!employee.email().equalsIgnoreCase(employeeInDB.email()) && userDao.existsByEmail(employee.email()))
             throw new ValidationException("employee.duplicateEmail");
 
-        workdayService.save(id, employee.toWorkday());
+        WorkdayDto workday = employee.toWorkday();
+        workdayValidator.validate(workday);
+        if (employeeInDB.teamId() != null && workdayService.isChange(id, workday))
+            teamService.checkCoverageReplacing(employeeInDB.teamId(), id, workday);
+
+        workdayService.save(id, workday);
 
         try {
             userDao.update(id, employee.toUser());

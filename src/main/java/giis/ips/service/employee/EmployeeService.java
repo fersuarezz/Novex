@@ -16,7 +16,7 @@ public interface EmployeeService {
 
     long createEmployee(NewEmployeeDto newEmployee) throws ApplicationException;
 
-    void deactivateEmployee(long employeeId) throws NotFoundException;
+    void deactivateEmployee(long employeeId) throws NotFoundException, ValidationException;
 
     void update(long id, UpdateEmployeeDto employee) throws NotFoundException, ValidationException;
 }

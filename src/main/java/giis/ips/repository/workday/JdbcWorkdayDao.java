@@ -113,15 +113,23 @@ public class JdbcWorkdayDao implements WorkdayDao {
 
     @Override
     public List<WorkdayDto> getOverlapping(long userId, LocalDate from, LocalDate to) {
+        return getOverlapping(List.of(userId), from, to);
+    }
+
+    @Override
+    public List<WorkdayDto> getOverlapping(Collection<Long> userIds, LocalDate from, LocalDate to) {
+        if (userIds.isEmpty()) {
+            return List.of();
+        }
         MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("userId", userId)
+                .addValue("userIds", userIds)
                 .addValue("from", from)
                 .addValue("to", to);
         return namedJdbc.query(SELECT_WORKDAYS
-                        + " WHERE user_id = :userId"
+                        + " WHERE user_id IN (:userIds)"
                         + " AND contractStartDate <= :to"
                         + " AND contractEndDate >= :from"
-                        + " ORDER BY contractStartDate", params, ENTITY_MAPPER)
+                        + " ORDER BY user_id, contractStartDate", params, ENTITY_MAPPER)
                 .stream()
                 .map(this::toDto)
                 .toList();

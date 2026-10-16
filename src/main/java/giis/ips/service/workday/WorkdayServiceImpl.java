@@ -47,4 +47,14 @@ public class WorkdayServiceImpl implements WorkdayService {
         if (!updated.equals(existing))
             workdayDao.update(updated);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isChange(long userId, WorkdayDto workday) {
+        logger.info("Checking if workday has changed for user with ID: {}", userId);
+
+        WorkdayDto candidate = workday.withUserId(userId);
+        List<WorkdayDto> overlapping = workdayDao.getOverlapping(userId, candidate.contractStartDate(), candidate.contractEndDate());
+        return overlapping.size() != 1 || !candidate.withId(overlapping.get(0).id()).equals(overlapping.get(0));
+    }
 }
