@@ -19,9 +19,13 @@ public interface UserDao {
     boolean existsByNif(String nif);
     boolean existsByEmail(String email);
 
+    boolean isAdmin(long userId);
+
     long create(NewUserDto newUser);
+
+    void update(long userId, UpdateUserDto user);
 
     void deactivate(long userId);
 
-    void update(long userId, UpdateUserDto user);
+    List<UserDto> getWorkingOnFacilityOrderedByOpenedTickets(long facilityId);
 }

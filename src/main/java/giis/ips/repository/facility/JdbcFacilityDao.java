@@ -50,6 +50,12 @@ public class JdbcFacilityDao implements FacilityDao {
                 .toList();
     }
 
+    @Override
+    public boolean exists(long facilityId) {
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM facility WHERE id = ?)", Boolean.class, facilityId));
+    }
+
     private FacilityDto toDto(FacilityEntity entity) {
         return new FacilityDto(
                 entity.id(),

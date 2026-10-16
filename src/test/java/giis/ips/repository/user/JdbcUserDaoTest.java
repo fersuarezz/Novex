@@ -118,6 +118,29 @@ class JdbcUserDaoTest {
     }
 
     @Test
+    void isAdminDevuelveTrueParaUnAdminActivo() {
+        assertTrue(dao.isAdmin(1));
+    }
+
+    @Test
+    void isAdminDevuelveFalseParaOtrosRoles() {
+        assertFalse(dao.isAdmin(2));   // EMPLOYEE
+        assertFalse(dao.isAdmin(8));   // USER
+    }
+
+    @Test
+    void isAdminDevuelveFalseParaUnAdminInactivo() {
+        jdbc.update("UPDATE `user` SET active = false WHERE id = 1");
+
+        assertFalse(dao.isAdmin(1));
+    }
+
+    @Test
+    void isAdminDevuelveFalseParaUsuarioInexistente() {
+        assertFalse(dao.isAdmin(999));
+    }
+
+    @Test
     void deactivateDesactivaElUsuarioSinBorrarlo() {
         dao.deactivate(2);
 
@@ -240,5 +263,37 @@ class JdbcUserDaoTest {
     @Test
     void deactivateDeUsuarioInexistenteNoFalla() {
         assertDoesNotThrow(() -> dao.deactivate(999));
+    }
+
+    @Test
+    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
+    void getWorkersWorkingOnFacilitySinTicketsOrdenaPorId() {
+        assertEquals(List.of(2L, 3L), workerIds(1));
+    }
+
+    @Test
+    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
+    void getWorkersWorkingOnFacilityOrdenaPorTicketsAbiertos() {
+        jdbc.update("INSERT INTO ticket (type, status, facility_id, assignee_id) VALUES ('INCIDENT', 'ASSIGNED', 1, 2)");
+
+        assertEquals(List.of(3L, 2L), workerIds(1));
+    }
+
+    @Test
+    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
+    void getWorkersWorkingOnFacilityNoCuentaTicketsCerrados() {
+        jdbc.update("INSERT INTO ticket (type, status, facility_id, assignee_id) VALUES ('INCIDENT', 'CLOSED', 1, 2)");
+
+        assertEquals(List.of(2L, 3L), workerIds(1));
+    }
+
+    @Test
+    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
+    void getWorkersWorkingOnFacilitySinEquipoDevuelveVacio() {
+        assertTrue(workerIds(5).isEmpty());
+    }
+
+    private List<Long> workerIds(long facilityId) {
+        return dao.getWorkingOnFacilityOrderedByOpenedTickets(facilityId).stream().map(UserDto::id).toList();
     }
 }

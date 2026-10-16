@@ -28,6 +28,9 @@
             <c:if test="${currentProfile.role() == 'ADMIN'}">
             <a href="<c:url value='/availability/facilities'/>"><spring:message code="nav.availability"/></a>
             </c:if>
+            <c:if test="${currentProfile.role() == 'ADMIN' or currentProfile.role() == 'EMPLOYEE'}">
+                <a href="<c:url value='/tickets'/>"><spring:message code="nav.tickets"/></a>
+            </c:if>
             <form method="post" action="<c:url value='/profile/change'/>" class="profile-selector">
                 <select id="profile-select" name="userId" aria-label="<spring:message code='profile.selector.label'/>" onchange="this.form.submit()">
                     <c:forEach var="p" items="${activeProfiles}">
