@@ -2,6 +2,7 @@ package giis.ips.service.ticket;
 
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.absence.AbsenceDto;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityType;
 import giis.ips.domain.model.ticket.NewTicketDto;
@@ -34,10 +35,12 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -65,11 +68,18 @@ public class TicketServiceImplTest {
     private final UserDto marta = new UserDto(3, "Marta", "Sánchez Díaz", Role.EMPLOYEE, true);
     private final FacilityDto piscina = new FacilityDto(5L, "Piscina", FacilityType.POOL, null);
 
+    private static final LocalDateTime LUNES_10H = LocalDateTime.of(2026, 10, 12, 10, 0);
+
     @BeforeEach
     void setUp(){
-        service = new TicketServiceImpl(ticketDao, ticketEventDao, userDao, facilityDao, poolDao, workdayDao, absenceDao);
+        service = servicioA(LUNES_10H);
         lenient().when(facilityDao.exists(piscina.id())).thenReturn(true);
         lenient().when(ticketDao.assignTo(anyLong(), anyLong())).thenReturn(1);
+    }
+
+    private TicketService servicioA(LocalDateTime ahora) {
+        Clock clock = Clock.fixed(ahora.atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
+        return new TicketServiceImpl(ticketDao, ticketEventDao, userDao, facilityDao, poolDao, workdayDao, absenceDao, clock);
     }
 
     private static TicketDto ticket(long id, TicketStatus status) {
@@ -87,8 +97,12 @@ public class TicketServiceImplTest {
     }
 
     private static WorkdayDto jornada(UserDto empleado, Set<DayOfWeek> dias) {
-        return new WorkdayDto(null, WorkdayType.FULL_TIME, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
-                LocalTime.of(8, 0), dias, empleado.id());
+        return jornada(empleado, WorkdayType.FULL_TIME, LocalTime.of(8, 0), dias);
+    }
+
+    private static WorkdayDto jornada(UserDto empleado, WorkdayType tipo, LocalTime inicio, Set<DayOfWeek> dias) {
+        return new WorkdayDto(null, tipo, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
+                inicio, dias, empleado.id());
     }
 
     private void trabajanTodosLosDias(UserDto... empleados) {
@@ -174,7 +188,7 @@ public class TicketServiceImplTest {
     void noSeAsignaAEmpleadosConAusenciaAprobada() throws Exception {
         permiteCrearTicket();
         trabajanTodosLosDias(empleado, marta);
-        lenient().when(absenceDao.hasApprovedCovering(eq(2L), any())).thenReturn(true);
+        when(absenceDao.findApprovedCovering(any())).thenAnswer(inv -> List.of(new AbsenceDto(2L, inv.getArgument(0), 1)));
 
         service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
@@ -192,6 +206,48 @@ public class TicketServiceImplTest {
         service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
         verify(ticketDao).assignTo(1L, 2L);
+    }
+
+    @Test
+    void noSeAsignaAEmpleadosCuyoTurnoDeHoyYaTermino() throws Exception {
+        service = servicioA(LUNES_10H.withHour(20));
+        permiteCrearTicket();
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado, marta));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of(
+                jornada(empleado, EnumSet.of(DayOfWeek.MONDAY)),   // lunes de 8 a 16, ya terminó
+                jornada(marta, EnumSet.allOf(DayOfWeek.class))));
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketDao).assignTo(1L, 3L);
+    }
+
+    @Test
+    void noSeAsignaAEmpleadosCuyoTurnoDeMananaEmpiezaDespuesDe24h() throws Exception {
+        service = servicioA(LUNES_10H.withHour(6));
+        permiteCrearTicket();
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado, marta));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of(
+                jornada(empleado, EnumSet.of(DayOfWeek.TUESDAY)),  // martes a las 8, dentro de 26 h
+                jornada(marta, EnumSet.allOf(DayOfWeek.class))));
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketDao).assignTo(1L, 3L);
+    }
+
+    @Test
+    void laDuracionDelTurnoDependeDelTipoDeJornada() throws Exception {
+        service = servicioA(LUNES_10H.withHour(13));
+        permiteCrearTicket();
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado, marta));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of(
+                jornada(empleado, WorkdayType.PART_TIME, LocalTime.of(8, 0), EnumSet.of(DayOfWeek.MONDAY)),  // de 8 a 12
+                jornada(marta, WorkdayType.FULL_TIME, LocalTime.of(8, 0), EnumSet.of(DayOfWeek.MONDAY))));   // de 8 a 16
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketDao).assignTo(1L, 3L);
     }
 
     @Test

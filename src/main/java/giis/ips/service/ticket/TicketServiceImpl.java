@@ -2,6 +2,7 @@ package giis.ips.service.ticket;
 
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.absence.AbsenceDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
@@ -26,7 +27,8 @@ import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -50,6 +52,7 @@ public class TicketServiceImpl implements TicketService{
     private final PoolMeasurementDao poolDao;
     private final WorkdayDao workdayDao;
     private final AbsenceRequestDao absenceDao;
+    private final Clock clock;
 
     @Override
     @Retryable(includes = DuplicateKeyException.class, maxRetries = 1)
@@ -166,21 +169,38 @@ public class TicketServiceImpl implements TicketService{
     }
 
     private Optional<Long> getEmployeeForAssigningTo(long facilityId) {
-        LocalDate today = LocalDate.now();
-
         List<Long> workerIds = userDao.getWorkingOnFacilityOrderedByOpenedTickets(facilityId).stream()
                 .map(UserDto::id)
                 .toList();
 
-        Set<Long> workingTodayOrTomorrow = Stream.of(today, today.plusDays(1))
-                .flatMap(day -> workdayDao.getActiveOn(workerIds, day).stream()
-                        .filter(w -> w.activeDays().contains(day.getDayOfWeek()))
-                        .map(WorkdayDto::userId)
-                        .filter(userId -> !absenceDao.hasApprovedCovering(userId, day)))
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime limit = now.plusHours(24);
+
+        Set<Long> workingInNext24h = Stream.of(now.toLocalDate(), now.toLocalDate().plusDays(1))// Basta con hoy y mañana
+                .flatMap(day -> {
+                    // Trabajadores con permiso
+                    Set<Long> absent = absenceDao.findApprovedCovering(day).stream()
+                            .map(AbsenceDto::userId)
+                            .collect(Collectors.toSet());
+
+
+                    return workdayDao.getActiveOn(workerIds, day).stream() // Con contrato vigente
+                            // Trabajan este día
+                            .filter(w -> w.activeDays().contains(day.getDayOfWeek()))
+                            // trabajan en (ahora, ahora + 24h)
+                            .filter(w -> {
+                                LocalDateTime shiftStart = day.atTime(w.startHour());
+                                LocalDateTime shiftEnd = shiftStart.plusHours(w.type().getDailyHours());
+                                return shiftStart.isBefore(limit) && shiftEnd.isAfter(now);
+                            })
+                            .map(WorkdayDto::userId)
+                            // sin permiso
+                            .filter(userId -> !absent.contains(userId));
+                })
                 .collect(Collectors.toSet());
 
         return workerIds.stream()
-                .filter(workingTodayOrTomorrow::contains)
+                .filter(workingInNext24h::contains)
                 .findFirst();
     }
 }
