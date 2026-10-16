@@ -16,6 +16,11 @@ public interface WorkdayDao {
     List<WorkdayDto> getActiveOn(long userId, LocalDate date);
     List<WorkdayDto> getActiveOn(LocalDate date);
 
+    /**
+     * Todas las jornadas (pasadas, vigentes y futuras) de los usuarios indicados, ordenadas por usuario y fecha de inicio.
+     */
+    List<WorkdayDto> getAllByUsers(Collection<Long> userIds);
+
     List<WorkdayDto> getOverlapping(long userId, LocalDate from, LocalDate to);
     List<WorkdayDto> getOverlapping(Collection<Long> userIds, LocalDate from, LocalDate to);
 

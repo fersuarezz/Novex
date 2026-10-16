@@ -79,6 +79,23 @@ class EmployeeRestControllerTest {
     }
 
     @Test
+    void obtenerUnEmpleadoDevuelveTodasSusJornadas() throws Exception {
+        WorkdayDto vigente = new WorkdayDto(1L, WorkdayType.FULL_TIME, LocalDate.of(2026, 1, 1),
+                LocalDate.of(2026, 12, 31), LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY), 5L);
+        WorkdayDto futura = new WorkdayDto(2L, WorkdayType.PART_TIME, LocalDate.of(2027, 1, 1),
+                LocalDate.of(2027, 12, 31), LocalTime.of(9, 0), Set.of(DayOfWeek.TUESDAY), 5L);
+        when(employeeService.getEmployee(5L)).thenReturn(
+                new EmployeeDto(5L, "12345678Z", "Ana", "Lopez", "ana@example.com", vigente, null,
+                        List.of(vigente, futura)));
+
+        mockMvc.perform(get("/api/employees/5").header("Accept-Language", "es"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.workdays.length()").value(2))
+                .andExpect(jsonPath("$.workdays[0].id").value(1))
+                .andExpect(jsonPath("$.workdays[1].type").value("PART_TIME"));
+    }
+
+    @Test
     void obtenerUnEmpleadoDevuelveSusDatosYSuJornada() throws Exception {
         WorkdayDto jornada = new WorkdayDto(1L, WorkdayType.FULL_TIME, LocalDate.of(2026, 1, 1),
                 LocalDate.of(2026, 12, 31), LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY), 5L);

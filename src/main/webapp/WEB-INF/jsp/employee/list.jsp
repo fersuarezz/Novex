@@ -8,11 +8,12 @@
 <t:layout titleKey="employee.list.title">
     <div class="page-header">
         <h1><spring:message code="employee.list.title"/></h1>
-        <button type="button" class="btn btn-primary" data-modal-open="employee-modal">
+        <button type="button" class="btn btn-primary" data-modal-open="employee-modal" data-employee-new>
             <spring:message code="employee.list.new"/>
         </button>
     </div>
 
+    <spring:message code="employee.list.edit" var="txtEdit"/>
     <spring:message code="employee.list.delete" var="txtDelete"/>
     <spring:message code="employee.list.details" var="txtDetails"/>
 
@@ -35,7 +36,6 @@
                     </thead>
                     <tbody>
                         <c:forEach var="employee" items="${employees}">
-                            <c:set var="workday" value="${employee.workday()}"/>
                             <tr>
                                 <td>
                                     <span class="cell-primary"><c:out value="${employee.name()} ${employee.surname()}"/></span>
@@ -43,6 +43,11 @@
                                 </td>
                                 <td class="nowrap"><c:out value="${employee.nif()}"/></td>
                                 <td class="col-actions">
+                                    <button type="button" class="btn-icon"
+                                            data-edit-url="<c:url value='/api/employees/${employee.id()}'/>"
+                                            aria-label="${txtEdit}" title="${txtEdit}">
+                                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                                    </button>
                                     <button type="button" class="btn-icon btn-icon--danger"
                                             data-deactivate-url="<c:url value='/api/employees/${employee.id()}/deactivate'/>"
                                             aria-label="${txtDelete}" title="${txtDelete}">
@@ -59,42 +64,51 @@
                                 <td colspan="3">
                                     <div class="detail-panel">
                                     <c:choose>
-                                        <c:when test="${empty workday}">
-                                            <span class="muted"><spring:message code="workday.none"/></span>
+                                        <c:when test="${empty employee.workdays()}">
+                                            <span class="muted"><spring:message code="workday.empty"/></span>
                                         </c:when>
                                         <c:otherwise>
-                                            <div class="detail-grid">
-                                                <div>
-                                                    <span class="detail-label"><spring:message code="employee.form.workday"/></span>
-                                                    <span class="detail-value">
-                                                        <span class="chip ${workday.type() == 'FULL_TIME' ? 'chip--primary' : ''}">
-                                                            <spring:message code="workday.${workday.type()}"/>
-                                                        </span>
-                                                    </span>
-                                                </div>
-                                                <div>
-                                                    <span class="detail-label"><spring:message code="employee.form.startTime"/></span>
-                                                    <span class="detail-value">${workday.startHour()}</span>
-                                                </div>
-                                                <div>
-                                                    <span class="detail-label"><spring:message code="employee.form.daysOfWork"/></span>
-                                                    <div class="chip-group">
-                                                        <c:forEach var="dia" items="${dias}">
-                                                            <spring:message code="day.${dia}" var="nombreDia"/>
-                                                            <span class="chip chip--day ${workday.activeDays().contains(dia) ? 'chip--active' : ''}"
-                                                                  title="${nombreDia}"><spring:message code="day.short.${dia}"/></span>
-                                                        </c:forEach>
-                                                    </div>
-                                                </div>
-                                                <div>
-                                                    <span class="detail-label"><spring:message code="employee.form.contractStartDate"/></span>
-                                                    <span class="detail-value">${workday.contractStartDate()}</span>
-                                                </div>
-                                                <div>
-                                                    <span class="detail-label"><spring:message code="employee.form.contractEndDate"/></span>
-                                                    <span class="detail-value">${workday.contractEndDate()}</span>
-                                                </div>
-                                            </div>
+                                            <table class="data-table workday-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th><spring:message code="workday.status"/></th>
+                                                        <th><spring:message code="employee.form.workday"/></th>
+                                                        <th><spring:message code="employee.form.startTime"/></th>
+                                                        <th><spring:message code="employee.form.daysOfWork"/></th>
+                                                        <th><spring:message code="employee.form.contractStartDate"/></th>
+                                                        <th><spring:message code="employee.form.contractEndDate"/></th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <c:forEach var="w" items="${employee.workdays()}">
+                                                        <c:choose>
+                                                            <c:when test="${w.isActiveOn(hoy)}"><c:set var="estado" value="current"/></c:when>
+                                                            <c:when test="${w.contractEndDate().isBefore(hoy)}"><c:set var="estado" value="past"/></c:when>
+                                                            <c:otherwise><c:set var="estado" value="future"/></c:otherwise>
+                                                        </c:choose>
+                                                        <tr class="${estado == 'past' ? 'is-past' : ''}">
+                                                            <td>
+                                                                <span class="chip ${estado == 'current' ? 'chip--primary' : ''}">
+                                                                    <spring:message code="workday.status.${estado}"/>
+                                                                </span>
+                                                            </td>
+                                                            <td><spring:message code="workday.${w.type()}"/></td>
+                                                            <td>${w.startHour()}</td>
+                                                            <td>
+                                                                <div class="chip-group">
+                                                                    <c:forEach var="dia" items="${dias}">
+                                                                        <spring:message code="day.${dia}" var="nombreDia"/>
+                                                                        <span class="chip chip--day ${w.activeDays().contains(dia) ? 'chip--active' : ''}"
+                                                                              title="${nombreDia}"><spring:message code="day.short.${dia}"/></span>
+                                                                    </c:forEach>
+                                                                </div>
+                                                            </td>
+                                                            <td class="nowrap">${w.contractStartDate()}</td>
+                                                            <td class="nowrap">${w.contractEndDate()}</td>
+                                                        </tr>
+                                                    </c:forEach>
+                                                </tbody>
+                                            </table>
                                         </c:otherwise>
                                     </c:choose>
                                     </div>
@@ -128,14 +142,20 @@
             </button>
         </jsp:attribute>
         <jsp:body>
-            <div class="alert error" data-form-error hidden
-                 data-default-msg="<spring:message code='error.unexpected' htmlEscape='true'/>"></div>
-            <e:employee-form id="employee-form" action="${createUrl}"/>
+            <div data-form-texts
+                 data-create-title="<spring:message code='employee.form.title' htmlEscape='true'/>"
+                 data-create-submit="<spring:message code='employee.form.submit' htmlEscape='true'/>"
+                 data-edit-title="<spring:message code='employee.form.edit.title' htmlEscape='true'/>"
+                 data-edit-submit="<spring:message code='employee.form.edit.submit' htmlEscape='true'/>">
+                <div class="alert error" data-form-error hidden
+                     data-default-msg="<spring:message code='error.unexpected' htmlEscape='true'/>"></div>
+                <e:employee-form id="employee-form" action="${createUrl}"/>
+            </div>
         </jsp:body>
     </t:modal>
 
     <script src="<c:url value='/resources/scripts/modal.js'/>"></script>
     <script src="<c:url value='/resources/scripts/expandable-rows.js'/>"></script>
     <script src="<c:url value='/resources/scripts/employees/list.js'/>"></script>
-    <script src="<c:url value='/resources/scripts/employees/create.js'/>"></script>
+    <script src="<c:url value='/resources/scripts/employees/form.js'/>"></script>
 </t:layout>

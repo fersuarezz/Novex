@@ -503,6 +503,23 @@
     color: var(--color-text);
 }
 
+.workday-table th,
+.workday-table td {
+    padding: var(--space-2) var(--space-3);
+}
+
+.workday-table th {
+    white-space: normal;
+}
+
+.workday-table .chip-group {
+    flex-wrap: wrap;
+}
+
+.workday-table tr.is-past td {
+    color: var(--color-text-muted);
+}
+
 .instant-summary {
     margin: 0 0 var(--space-4);
     color: var(--color-text-muted);

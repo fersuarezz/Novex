@@ -22,7 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -54,8 +53,8 @@ public class EmployeeServiceImpl implements EmployeeService {
         EmployeeDto employee = userDao.getActiveEmployeeById(id)
                 .orElseThrow(() -> new NotFoundException("employee.notFound"));
 
-        WorkdayDto workday = workdayDao.getActiveOn(id, LocalDate.now()).stream().findFirst().orElse(null);
-        return employee.withWorkday(workday);
+        List<WorkdayDto> workdays = workdayDao.getAllByUsers(List.of(id));
+        return withWorkdays(employee, workdays, LocalDate.now());
     }
 
     @Override
@@ -65,15 +64,18 @@ public class EmployeeServiceImpl implements EmployeeService {
         List<EmployeeDto> employees = userDao.getAllActiveEmployees();
 
         List<Long> ids = employees.stream().map(EmployeeDto::id).toList();
-        Map<Long, WorkdayDto> workdayByUser = workdayDao.getActiveOn(ids, LocalDate.now()).stream()
-                .collect(Collectors.toMap(
-                        WorkdayDto::userId, Function.identity(),
-                        (first, second) -> first)
-                );
+        Map<Long, List<WorkdayDto>> workdaysByUser = workdayDao.getAllByUsers(ids).stream()
+                .collect(Collectors.groupingBy(WorkdayDto::userId));
 
+        LocalDate today = LocalDate.now();
         return employees.stream()
-                .map(employee -> employee.withWorkday(workdayByUser.get(employee.id())))
+                .map(employee -> withWorkdays(employee, workdaysByUser.getOrDefault(employee.id(), List.of()), today))
                 .toList();
+    }
+
+    private EmployeeDto withWorkdays(EmployeeDto employee, List<WorkdayDto> workdays, LocalDate today) {
+        WorkdayDto current = workdays.stream().filter(w -> w.isActiveOn(today)).findFirst().orElse(null);
+        return employee.withWorkdays(current, workdays);
     }
 
     @Override

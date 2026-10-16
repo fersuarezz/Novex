@@ -236,6 +236,30 @@ class JdbcWorkdayDaoTest {
         assertTrue(dao.getOverlapping(List.<Long>of(), LocalDate.of(2025, 1, 1), LocalDate.of(2027, 12, 31)).isEmpty());
     }
 
+    @Test
+    void getAllByUsersDevuelveTodasLasJornadasPasadasVigentesYFuturas() {
+        assertEquals(List.of(1L, 4L, 2L, 3L), idsDe(List.of(10L, 9L)));
+    }
+
+    @Test
+    void getAllByUsersSoloDevuelveLasDeLosUsuariosIndicados() {
+        assertEquals(List.of(2L, 3L), idsDe(List.of(10L)));
+    }
+
+    @Test
+    void getAllByUsersSinUsuariosDevuelveListaVacia() {
+        assertTrue(dao.getAllByUsers(List.of()).isEmpty());
+    }
+
+    @Test
+    void getAllByUsersDeUnUsuarioSinJornadasDevuelveListaVacia() {
+        assertTrue(dao.getAllByUsers(List.of(2L)).isEmpty());
+    }
+
+    private List<Long> idsDe(List<Long> userIds) {
+        return dao.getAllByUsers(userIds).stream().map(WorkdayDto::id).toList();
+    }
+
     private List<Long> idsSolapadasDe(List<Long> userIds, LocalDate desde, LocalDate hasta) {
         return dao.getOverlapping(userIds, desde, hasta).stream().map(WorkdayDto::id).toList();
     }

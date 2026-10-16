@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -41,6 +42,7 @@ public class EmployeeController {
         model.addAttribute("dias", EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.SATURDAY));
         model.addAttribute("tipos", WorkdayType.values());
         model.addAttribute("horas", horasValidas());
+        model.addAttribute("hoy", LocalDate.now());
     }
 
     private List<LocalTime> horasValidas() {

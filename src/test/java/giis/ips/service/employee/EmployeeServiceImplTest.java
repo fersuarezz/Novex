@@ -205,20 +205,57 @@ class EmployeeServiceImplTest {
         assertErrorSinInteracciones("employee.duplicateEmail", empleadoValido());
     }
 
+    private WorkdayDto contrato(long id, long userId, LocalDate inicio, LocalDate fin) {
+        return new WorkdayDto(id, WorkdayType.FULL_TIME, inicio, fin, LocalTime.of(8, 0), LUNES_A_VIERNES, userId);
+    }
+
+    private final LocalDate hoy = LocalDate.now();
+
     @Test
     void listaLosEmpleadosActivosConSuJornadaVigente() {
-        WorkdayDto jornadaDeAna = new WorkdayDto(1L, WorkdayType.FULL_TIME, INICIO_CONTRATO, FIN_CONTRATO,
-                LocalTime.of(8, 0), LUNES_A_VIERNES, 1L);
+        WorkdayDto jornadaDeAna = contrato(1L, 1L, hoy.minusDays(10), hoy.plusDays(10));
         when(userDao.getAllActiveEmployees()).thenReturn(List.of(
-                new EmployeeDto(1L, "12345678Z", "Ana", "López", "ana@example.com", null,null),
-                new EmployeeDto(2L, "11111111H", "Luis", "Pérez", "luis@example.com", null,null)));
-        when(workdayDao.getActiveOn(eq(List.of(1L, 2L)), any(LocalDate.class))).thenReturn(List.of(jornadaDeAna));
+                new EmployeeDto(1L, "12345678Z", "Ana", "López", "ana@example.com", null, null),
+                new EmployeeDto(2L, "11111111H", "Luis", "Pérez", "luis@example.com", null, null)));
+        when(workdayDao.getAllByUsers(List.of(1L, 2L))).thenReturn(List.of(jornadaDeAna));
 
         List<EmployeeDto> empleados = service.getAllActiveEmployees();
 
         assertEquals(2, empleados.size());
         assertEquals(jornadaDeAna, empleados.get(0).workday());
         assertNull(empleados.get(1).workday());
+    }
+
+    @Test
+    void listaTodasLasJornadasDeCadaEmpleadoAgrupadasPorEmpleado() {
+        WorkdayDto pasadaDeAna = contrato(1L, 1L, hoy.minusDays(100), hoy.minusDays(50));
+        WorkdayDto vigenteDeAna = contrato(2L, 1L, hoy.minusDays(10), hoy.plusDays(10));
+        WorkdayDto futuraDeAna = contrato(3L, 1L, hoy.plusDays(11), hoy.plusDays(100));
+        WorkdayDto futuraDeLuis = contrato(4L, 2L, hoy.plusDays(5), hoy.plusDays(50));
+        when(userDao.getAllActiveEmployees()).thenReturn(List.of(
+                new EmployeeDto(1L, "12345678Z", "Ana", "López", "ana@example.com", null, null),
+                new EmployeeDto(2L, "11111111H", "Luis", "Pérez", "luis@example.com", null, null)));
+        when(workdayDao.getAllByUsers(List.of(1L, 2L)))
+                .thenReturn(List.of(pasadaDeAna, vigenteDeAna, futuraDeAna, futuraDeLuis));
+
+        List<EmployeeDto> empleados = service.getAllActiveEmployees();
+
+        assertEquals(List.of(pasadaDeAna, vigenteDeAna, futuraDeAna), empleados.get(0).workdays());
+        assertEquals(vigenteDeAna, empleados.get(0).workday());
+        assertEquals(List.of(futuraDeLuis), empleados.get(1).workdays());
+        assertNull(empleados.get(1).workday());
+    }
+
+    @Test
+    void unEmpleadoSinJornadasTieneListaVaciaYJornadaVigenteNula() {
+        when(userDao.getAllActiveEmployees()).thenReturn(List.of(
+                new EmployeeDto(1L, "12345678Z", "Ana", "López", "ana@example.com", null, null)));
+        when(workdayDao.getAllByUsers(List.of(1L))).thenReturn(List.of());
+
+        EmployeeDto ana = service.getAllActiveEmployees().get(0);
+
+        assertTrue(ana.workdays().isEmpty());
+        assertNull(ana.workday());
     }
 
     @Test
@@ -230,23 +267,52 @@ class EmployeeServiceImplTest {
 
     @Test
     void obtenerUnEmpleadoDevuelveSusDatosConLaJornadaVigente() throws NotFoundException {
-        WorkdayDto jornada = new WorkdayDto(1L, WorkdayType.FULL_TIME, INICIO_CONTRATO, FIN_CONTRATO,
-                LocalTime.of(8, 0), LUNES_A_VIERNES, 7L);
+        WorkdayDto jornada = contrato(1L, 7L, hoy.minusDays(10), hoy.plusDays(10));
         when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-        when(workdayDao.getActiveOn(eq(7L), any(LocalDate.class))).thenReturn(List.of(jornada));
+        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(jornada));
 
         EmployeeDto empleado = service.getEmployee(7L);
 
         assertEquals("12345678Z", empleado.nif());
         assertEquals(jornada, empleado.workday());
+        assertEquals(List.of(jornada), empleado.workdays());
     }
 
     @Test
-    void obtenerUnEmpleadoSinJornadaVigenteDevuelveJornadaNula() throws NotFoundException {
+    void obtenerUnEmpleadoDevuelveTodasSusJornadasYLaVigenteEntreEllas() throws NotFoundException {
+        WorkdayDto pasada = contrato(1L, 7L, hoy.minusDays(100), hoy.minusDays(50));
+        WorkdayDto vigente = contrato(2L, 7L, hoy.minusDays(10), hoy.plusDays(10));
+        WorkdayDto futura = contrato(3L, 7L, hoy.plusDays(11), hoy.plusDays(100));
         when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-        when(workdayDao.getActiveOn(eq(7L), any(LocalDate.class))).thenReturn(List.of());
+        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(pasada, vigente, futura));
 
-        assertNull(service.getEmployee(7L).workday());
+        EmployeeDto empleado = service.getEmployee(7L);
+
+        assertEquals(List.of(pasada, vigente, futura), empleado.workdays());
+        assertEquals(vigente, empleado.workday());
+    }
+
+    @Test
+    void obtenerUnEmpleadoSoloConJornadaFuturaNoTieneJornadaVigente() throws NotFoundException {
+        WorkdayDto futura = contrato(3L, 7L, hoy.plusDays(11), hoy.plusDays(100));
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(futura));
+
+        EmployeeDto empleado = service.getEmployee(7L);
+
+        assertNull(empleado.workday());
+        assertEquals(List.of(futura), empleado.workdays());
+    }
+
+    @Test
+    void obtenerUnEmpleadoSinJornadasDevuelveJornadaNulaYListaVacia() throws NotFoundException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of());
+
+        EmployeeDto empleado = service.getEmployee(7L);
+
+        assertNull(empleado.workday());
+        assertTrue(empleado.workdays().isEmpty());
     }
 
     @Test

@@ -70,7 +70,7 @@ class EmployeeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("employee/list"))
                 .andExpect(model().attribute("employees", empleados))
-                .andExpect(model().attributeExists("dias", "tipos", "horas"));
+                .andExpect(model().attributeExists("dias", "tipos", "horas", "hoy"));
     }
 
     @Test
