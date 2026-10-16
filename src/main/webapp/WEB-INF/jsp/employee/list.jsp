@@ -108,5 +108,17 @@
         </c:choose>
     </div>
 
+    <t:modal id="confirm-modal" titleKey="modal.confirm.title">
+        <jsp:attribute name="actions">
+            <button type="submit" class="btn" value="cancel" autofocus><spring:message code="common.cancel"/></button>
+            <button type="submit" class="btn btn-danger" value="accept"><spring:message code="common.confirm"/></button>
+        </jsp:attribute>
+        <jsp:body>
+            <p data-modal-message></p>
+        </jsp:body>
+    </t:modal>
+
+    <script src="<c:url value='/resources/scripts/modal.js'/>"></script>
+    <script src="<c:url value='/resources/scripts/expandable-rows.js'/>"></script>
     <script src="<c:url value='/resources/scripts/employees/list.js'/>"></script>
 </t:layout>

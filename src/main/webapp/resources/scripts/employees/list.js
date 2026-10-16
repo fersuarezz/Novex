@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     tarjeta.addEventListener('click', async function (event) {
         const boton = event.target.closest('[data-deactivate-url]');
-        if (!boton || !confirm(textos.confirmMsg)) {
+        if (!boton || !(await confirmar(textos.confirmMsg))) {
             return;
         }
         boton.disabled = true;
