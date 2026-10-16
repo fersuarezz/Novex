@@ -6,12 +6,10 @@ import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.employee.UpdateEmployeeDto;
-import giis.ips.domain.model.user.NewUserDto;
-import giis.ips.domain.model.user.Role;
-import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
+import giis.ips.service.workday.WorkdayService;
 import giis.ips.service.workday.WorkdayValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,11 +32,14 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final UserDao userDao;
     private final WorkdayDao workdayDao;
     private final WorkdayValidator workdayValidator;
+    private final WorkdayService workdayService;
 
-    public EmployeeServiceImpl(UserDao userDao, WorkdayDao workdayDao, WorkdayValidator workdayValidator) {
+    public EmployeeServiceImpl(UserDao userDao, WorkdayDao workdayDao, WorkdayValidator workdayValidator,
+                               WorkdayService workdayService) {
         this.userDao = userDao;
         this.workdayDao = workdayDao;
         this.workdayValidator = workdayValidator;
+        this.workdayService = workdayService;
     }
 
     @Override
@@ -76,7 +77,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         logger.info("Creating new employee with name: {} and surname: {}", newEmployee.name(), newEmployee.surname());
 
         validateNif(newEmployee.nif());
-        WorkdayDto workday = toWorkdayDto(newEmployee);
+        WorkdayDto workday = newEmployee.toWorkday();
         workdayValidator.validate(workday);
 
         if (userDao.existsByNif(newEmployee.nif()))
@@ -85,7 +86,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         if (userDao.existsByEmail(newEmployee.email()))
             throw new ValidationException("employee.duplicateEmail");
 
-        long userId = userDao.create(toNewUserDto(newEmployee));
+        long userId = userDao.create(newEmployee.toUser());
         workdayDao.create(workday.withUserId(userId));
 
         return userId;
@@ -109,12 +110,13 @@ public class EmployeeServiceImpl implements EmployeeService {
         EmployeeDto employeeInDB = userDao.getActiveEmployeeById(id)
                 .orElseThrow(() -> new NotFoundException("employee.notFound"));
 
-        if (!employee.email().equalsIgnoreCase(employeeInDB.email()) && userDao.existsByEmail(employee.email())) {
+        if (!employee.email().equalsIgnoreCase(employeeInDB.email()) && userDao.existsByEmail(employee.email()))
             throw new ValidationException("employee.duplicateEmail");
-        }
+
+        workdayService.save(id, employee.toWorkday());
 
         try {
-            userDao.update(id, new UpdateUserDto(employee.name(), employee.surname(), employee.email()));
+            userDao.update(id, employee.toUser());
         } catch (DuplicateKeyException e) {
             throw new ValidationException("employee.duplicateEmail");
         }
@@ -123,28 +125,5 @@ public class EmployeeServiceImpl implements EmployeeService {
     private void validateNif(String nif) throws ValidationException {
         if (!nif.matches("\\d{8}[A-Z]"))
             throw new ValidationException("employee.invalidNif");
-    }
-
-    private NewUserDto toNewUserDto(NewEmployeeDto newEmployee) {
-        return new NewUserDto(
-                newEmployee.nif(),
-                newEmployee.name(),
-                newEmployee.surname(),
-                newEmployee.email(),
-                Role.EMPLOYEE,
-                true
-        );
-    }
-
-    private WorkdayDto toWorkdayDto(NewEmployeeDto newEmployee) {
-        return new WorkdayDto(
-                null,
-                newEmployee.workdayType(),
-                newEmployee.contractStartDate(),
-                newEmployee.contractEndDate(),
-                newEmployee.startTime(),
-                newEmployee.activeDays(),
-                null
-        );
     }
 }

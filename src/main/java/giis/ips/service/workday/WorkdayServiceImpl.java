@@ -1,0 +1,50 @@
+package giis.ips.service.workday;
+
+import giis.ips.domain.exception.ApplicationException;
+import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.workday.WorkdayDto;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+@Transactional
+public class WorkdayServiceImpl implements WorkdayService {
+
+    private static final Logger logger = LoggerFactory.getLogger(WorkdayServiceImpl.class);
+
+    private final WorkdayDao workdayDao;
+    private final WorkdayValidator workdayValidator;
+
+    public WorkdayServiceImpl(WorkdayDao workdayDao, WorkdayValidator workdayValidator) {
+        this.workdayDao = workdayDao;
+        this.workdayValidator = workdayValidator;
+    }
+
+    @Override
+    @Transactional(rollbackFor = ApplicationException.class)
+    public void save(long userId, WorkdayDto workday) throws ValidationException {
+        logger.info("Saving workday for user with ID: {}", userId);
+
+        WorkdayDto newWorkday = workday.withUserId(userId);
+        workdayValidator.validate(newWorkday);
+
+        List<WorkdayDto> overlapping =
+                workdayDao.getOverlapping(userId, newWorkday.contractStartDate(), newWorkday.contractEndDate());
+        if (overlapping.size() > 1)
+            throw new ValidationException("workday.overlappingWorkdays");
+
+        if (overlapping.isEmpty()) {
+            workdayDao.create(newWorkday);
+            return;
+        }
+
+        WorkdayDto existing = overlapping.get(0);
+        WorkdayDto updated = newWorkday.withId(existing.id());
+        if (!updated.equals(existing))
+            workdayDao.update(updated);
+    }
+}

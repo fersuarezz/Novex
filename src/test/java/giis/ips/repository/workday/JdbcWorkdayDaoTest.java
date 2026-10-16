@@ -139,6 +139,80 @@ class JdbcWorkdayDaoTest {
     }
 
     @Test
+    void getOverlappingDevuelveLasJornadasDelUsuarioQueTocanElRango() {
+        assertEquals(List.of(3L), idsSolapadas(10L, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30)));
+    }
+
+    @Test
+    void getOverlappingIncluyeElUltimoDiaDelContrato() {
+        assertEquals(List.of(2L), idsSolapadas(10L, LocalDate.of(2025, 12, 31), LocalDate.of(2025, 12, 31)));
+    }
+
+    @Test
+    void getOverlappingIncluyeElPrimerDiaDelContrato() {
+        assertEquals(List.of(3L), idsSolapadas(10L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 1)));
+    }
+
+    @Test
+    void getOverlappingDevuelveVariasOrdenadasPorFechaDeInicio() {
+        assertEquals(List.of(2L, 3L), idsSolapadas(10L, LocalDate.of(2025, 12, 31), LocalDate.of(2026, 1, 1)));
+        assertEquals(List.of(1L, 4L), idsSolapadas(9L, LocalDate.of(2025, 1, 1), LocalDate.of(2027, 12, 31)));
+    }
+
+    @Test
+    void getOverlappingSinSolapeDevuelveListaVacia() {
+        assertTrue(dao.getOverlapping(10L, LocalDate.of(2027, 1, 1), LocalDate.of(2027, 12, 31)).isEmpty());
+    }
+
+    @Test
+    void getOverlappingNoDevuelveJornadasDeOtrosUsuarios() {
+        assertTrue(dao.getOverlapping(9L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)).isEmpty());
+    }
+
+    @Test
+    void getOverlappingConvierteLaJornadaADto() {
+        WorkdayDto jornada = dao.getOverlapping(10L, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30)).get(0);
+
+        assertEquals(3L, jornada.id());
+        assertEquals(10L, jornada.userId());
+        assertEquals(LocalTime.of(14, 0), jornada.startHour());
+        assertEquals(LocalDate.of(2026, 12, 31), jornada.contractEndDate());
+        assertEquals(EnumSet.range(DayOfWeek.WEDNESDAY, DayOfWeek.SATURDAY), jornada.activeDays());
+    }
+
+    @Test
+    void updateCambiaTodosLosCamposDeLaJornada() {
+        dao.update(new WorkdayDto(3L, WorkdayType.PART_TIME, LocalDate.of(2026, 2, 1), LocalDate.of(2026, 11, 30),
+                LocalTime.of(9, 0), MARTES_A_SABADO, 10L));
+
+        WorkdayDto jornada = dao.getOverlapping(10L, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30)).get(0);
+        assertEquals(3L, jornada.id());
+        assertEquals(WorkdayType.PART_TIME, jornada.type());
+        assertEquals(LocalDate.of(2026, 2, 1), jornada.contractStartDate());
+        assertEquals(LocalDate.of(2026, 11, 30), jornada.contractEndDate());
+        assertEquals(LocalTime.of(9, 0), jornada.startHour());
+        assertEquals(MARTES_A_SABADO, jornada.activeDays());
+        assertEquals(62, mascaraGuardada(3L));
+    }
+
+    @Test
+    void updateNoCambiaAlUsuarioDeLaJornadaNiTocaOtrasJornadas() {
+        dao.update(new WorkdayDto(3L, WorkdayType.PART_TIME, LocalDate.of(2026, 2, 1), LocalDate.of(2026, 11, 30),
+                LocalTime.of(9, 0), MARTES_A_SABADO, 10L));
+
+        assertEquals(10L, jdbc.queryForObject("SELECT user_id FROM workday WHERE id = 3", Long.class));
+        WorkdayDto otra = dao.getOverlapping(10L, LocalDate.of(2025, 12, 31), LocalDate.of(2025, 12, 31)).get(0);
+        assertEquals(2L, otra.id());
+        assertEquals(WorkdayType.PART_TIME, otra.type());
+        assertEquals(LocalTime.of(9, 0), otra.startHour());
+        assertEquals(84, mascaraGuardada(2L));
+    }
+
+    private List<Long> idsSolapadas(long userId, LocalDate desde, LocalDate hasta) {
+        return dao.getOverlapping(userId, desde, hasta).stream().map(WorkdayDto::id).toList();
+    }
+
+    @Test
     void convierteElMapaDeBitsDeDias() {
         assertEquals(EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY), JdbcWorkdayDao.toDays(124));
         assertEquals(EnumSet.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), JdbcWorkdayDao.toDays(84));

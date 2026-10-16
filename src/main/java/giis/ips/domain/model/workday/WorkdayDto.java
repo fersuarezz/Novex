@@ -18,4 +18,8 @@ public record WorkdayDto(
     public WorkdayDto withUserId(long userId) {
         return new WorkdayDto(id, type, contractStartDate, contractEndDate, startHour, activeDays, userId);
     }
+
+    public WorkdayDto withId(long id) {
+        return new WorkdayDto(id, type, contractStartDate, contractEndDate, startHour, activeDays, userId);
+    }
 }

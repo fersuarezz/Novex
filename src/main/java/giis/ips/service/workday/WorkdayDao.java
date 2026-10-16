@@ -14,8 +14,12 @@ public interface WorkdayDao {
      */
     List<WorkdayDto> getActiveOn(Collection<Long> userIds, LocalDate date);
     List<WorkdayDto> getActiveOn(long userId, LocalDate date);
-
     List<WorkdayDto> getActiveOn(LocalDate date);
+
+    List<WorkdayDto> getOverlapping(long userId, LocalDate from, LocalDate to);
+
     long create(WorkdayDto workday);
+
+    void update(WorkdayDto workday);
 
 }

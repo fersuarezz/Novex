@@ -27,6 +27,9 @@ public class JdbcWorkdayDao implements WorkdayDao {
     private static final String SELECT_WORKDAYS =
             "SELECT id, type, contractStartDate, contractEndDate, startHour, activeDays, user_id FROM workday";
 
+    private static final String UPDATE_WORKDAY =
+            "UPDATE workday SET type = ?, contractStartDate = ?, contractEndDate = ?, startHour = ?, activeDays = ? WHERE id = ?";
+
     private static final RowMapper<WorkdayEntity> ENTITY_MAPPER = (rs, rowNum) -> new WorkdayEntity(
             rs.getLong("id"),
             rs.getString("type"),
@@ -62,6 +65,18 @@ public class JdbcWorkdayDao implements WorkdayDao {
     }
 
     @Override
+    public void update(WorkdayDto workday) {
+        jdbc.update(UPDATE_WORKDAY,
+                workday.type().name(),
+                workday.contractStartDate(),
+                workday.contractEndDate(),
+                workday.startHour(),
+                toMask(workday.activeDays()),
+                workday.id()
+        );
+    }
+
+    @Override
     public List<WorkdayDto> getActiveOn(Collection<Long> userIds, LocalDate date) {
         if (userIds.isEmpty()) {
             return List.of();
@@ -91,6 +106,22 @@ public class JdbcWorkdayDao implements WorkdayDao {
                         + " WHERE contractStartDate <= :date"
                         + " AND contractEndDate >= :date"
                         , params,ENTITY_MAPPER)
+                .stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    @Override
+    public List<WorkdayDto> getOverlapping(long userId, LocalDate from, LocalDate to) {
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("userId", userId)
+                .addValue("from", from)
+                .addValue("to", to);
+        return namedJdbc.query(SELECT_WORKDAYS
+                        + " WHERE user_id = :userId"
+                        + " AND contractStartDate <= :to"
+                        + " AND contractEndDate >= :from"
+                        + " ORDER BY contractStartDate", params, ENTITY_MAPPER)
                 .stream()
                 .map(this::toDto)
                 .toList();

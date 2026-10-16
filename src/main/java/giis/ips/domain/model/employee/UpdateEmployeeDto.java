@@ -1,6 +1,7 @@
 package giis.ips.domain.model.employee;
 
-
+import giis.ips.domain.model.user.UpdateUserDto;
+import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -38,4 +39,12 @@ public record UpdateEmployeeDto(
         @NotNull
         WorkdayType workdayType
 ) {
+
+    public UpdateUserDto toUser() {
+        return new UpdateUserDto(name, surname, email);
+    }
+
+    public WorkdayDto toWorkday() {
+        return new WorkdayDto(null, workdayType, contractStartDate, contractEndDate, startTime, activeDays, null);
+    }
 }

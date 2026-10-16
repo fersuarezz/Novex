@@ -14,6 +14,7 @@ import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
+import giis.ips.service.workday.WorkdayService;
 import giis.ips.service.workday.WorkdayValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,12 +63,15 @@ class EmployeeServiceImplTest {
     @Mock
     private WorkdayDao workdayDao;
 
+    @Mock
+    private WorkdayService workdayService;
+
     private EmployeeServiceImpl service;
 
     @BeforeEach
     void setUp() {
         ClubHours club = new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0));
-        service = new EmployeeServiceImpl(userDao, workdayDao, new WorkdayValidator(club));
+        service = new EmployeeServiceImpl(userDao, workdayDao, new WorkdayValidator(club), workdayService);
     }
 
     @Test
@@ -296,6 +300,7 @@ class EmployeeServiceImplTest {
 
         assertEquals("employee.notFound", error.getKey());
         verify(userDao, never()).update(anyLong(), any(UpdateUserDto.class));
+        verifyNoInteractions(workdayService);
     }
 
     @Test
@@ -308,6 +313,7 @@ class EmployeeServiceImplTest {
 
         assertEquals("employee.duplicateEmail", error.getKey());
         verify(userDao, never()).update(anyLong(), any(UpdateUserDto.class));
+        verifyNoInteractions(workdayService);
     }
 
     @Test
@@ -339,6 +345,29 @@ class EmployeeServiceImplTest {
                 () -> service.update(7L, edicion("Ana", "López", "otro@example.com")));
 
         assertEquals("employee.duplicateEmail", error.getKey());
+    }
+
+    @Test
+    void actualizarGuardaLaJornadaDelEmpleadoATravesDelServicioDeJornadas() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        UpdateEmployeeDto edicion = edicion("Ana", "López", "ana@example.com");
+
+        service.update(7L, edicion);
+
+        verify(workdayService).save(7L, edicion.toWorkday());
+    }
+
+    @Test
+    void siLaJornadaNoSePuedeGuardarNoSeActualizaElUsuario() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        doThrow(new ValidationException("workday.overlappingWorkdays"))
+                .when(workdayService).save(eq(7L), any(WorkdayDto.class));
+
+        ApplicationException error = assertThrows(ApplicationException.class,
+                () -> service.update(7L, edicion("Marta", "Pérez", "marta@example.com")));
+
+        assertEquals("workday.overlappingWorkdays", error.getKey());
+        verify(userDao, never()).update(anyLong(), any(UpdateUserDto.class));
     }
 
     private UpdateEmployeeDto edicion(String nombre, String apellidos, String email) {
