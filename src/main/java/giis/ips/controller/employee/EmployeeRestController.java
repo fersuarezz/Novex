@@ -1,7 +1,9 @@
 package giis.ips.controller.employee;
 
+import giis.ips.controller.MessageResponse;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
+import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.RequiresRole;
@@ -12,7 +14,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Locale;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/employees")
@@ -27,17 +28,22 @@ public class EmployeeRestController {
         this.messageSource = messageSource;
     }
 
+    @GetMapping("/{id}")
+    public EmployeeDto getEmployee(@PathVariable long id) throws NotFoundException {
+        return employeeService.getEmployee(id);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, String> create(@Valid @RequestBody NewEmployeeDto employee, Locale locale) throws ApplicationException {
+    public MessageResponse create(@Valid @RequestBody NewEmployeeDto employee, Locale locale) throws ApplicationException {
         employeeService.createEmployee(employee);
-        return Map.of("mensaje", messageSource.getMessage(
+        return new MessageResponse(messageSource.getMessage(
                 "employee.created", new Object[]{employee.name(), employee.surname()}, locale));
     }
 
     @PostMapping("/{id}/deactivate")
-    public Map<String, String> deactivate(@PathVariable long id, Locale locale) throws NotFoundException {
+    public MessageResponse deactivate(@PathVariable long id, Locale locale) throws NotFoundException {
         employeeService.deactivateEmployee(id);
-        return Map.of("mensaje", messageSource.getMessage("employee.deactivated", null, locale));
+        return new MessageResponse(messageSource.getMessage("employee.deactivated", null, locale));
     }
 }

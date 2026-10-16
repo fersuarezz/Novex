@@ -81,6 +81,11 @@ public class JdbcWorkdayDao implements WorkdayDao {
     }
 
     @Override
+    public List<WorkdayDto> getActiveOn(long userId, LocalDate date) {
+        return getActiveOn(List.of(userId), date);
+    }
+
+    @Override
     public List<WorkdayDto> getActiveOn(LocalDate date) {
         MapSqlParameterSource params = new MapSqlParameterSource().addValue("date", date);
         return namedJdbc.query(SELECT_WORKDAYS

@@ -3,8 +3,13 @@ package giis.ips.controller.employee;
 import giis.ips.config.WebConfig;
 import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.exception.NotFoundException;
+import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.employee.EmployeeDto;
+import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
+import giis.ips.domain.model.workday.WorkdayDto;
+import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RoleInterceptor;
 import giis.ips.service.employee.EmployeeService;
@@ -14,12 +19,19 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
+import java.util.Set;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -43,7 +55,12 @@ class EmployeeRestControllerTest {
     @MockitoBean
     private EmployeeService employeeService;
 
-    private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
+    private static final String EMPLEADO_JSON = """
+            {"nif":"12345678Z","name":"Ana","surname":"Lopez","email":"ana@example.com",
+             "startTime":"08:00","activeDays":["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY"],
+             "contractStartDate":"2026-01-01","contractEndDate":"2026-12-31","workdayType":"FULL_TIME"}""";
+
+    private final UserDto admin =new UserDto(1, "Laura", "García López", Role.ADMIN, true);
     private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
 
     @BeforeEach
@@ -51,6 +68,68 @@ class EmployeeRestControllerTest {
         when(userService.listActiveUsers()).thenReturn(List.of(admin, empleado));
         when(userService.changeToUser(1)).thenReturn(admin);
         when(userService.changeToUser(2)).thenReturn(empleado);
+    }
+
+    @Test
+    void obtenerUnEmpleadoDevuelveSusDatosYSuJornada() throws Exception {
+        WorkdayDto jornada = new WorkdayDto(1L, WorkdayType.FULL_TIME, LocalDate.of(2026, 1, 1),
+                LocalDate.of(2026, 12, 31), LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY), 5L);
+        when(employeeService.getEmployee(5L)).thenReturn(
+                new EmployeeDto(5L, "12345678Z", "Ana", "Lopez", "ana@example.com", jornada, null));
+
+        mockMvc.perform(get("/api/employees/5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(5))
+                .andExpect(jsonPath("$.nif").value("12345678Z"))
+                .andExpect(jsonPath("$.workday.type").value("FULL_TIME"));
+    }
+
+    @Test
+    void obtenerUnEmpleadoInexistenteDevuelve404() throws Exception {
+        when(employeeService.getEmployee(99L)).thenThrow(new NotFoundException("employee.notFound"));
+
+        mockMvc.perform(get("/api/employees/99").header("Accept-Language", "es"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("No existe el empleado"));
+    }
+
+    @Test
+    void crearUnEmpleadoDevuelve201ConElMensaje() throws Exception {
+        mockMvc.perform(post("/api/employees")
+                        .header("Accept-Language", "es")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(EMPLEADO_JSON))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.mensaje").value("Empleado 'Ana Lopez' creado correctamente"));
+
+        verify(employeeService).createEmployee(any(NewEmployeeDto.class));
+    }
+
+    @Test
+    void crearUnEmpleadoSinNifDevuelve400SinLlamarAlServicio() throws Exception {
+        String sinNif = EMPLEADO_JSON.replace("\"nif\":\"12345678Z\",", "");
+
+        mockMvc.perform(post("/api/employees")
+                        .header("Accept-Language", "es")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(sinNif))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("nif")));
+
+        verify(employeeService, never()).createEmployee(any());
+    }
+
+    @Test
+    void crearUnEmpleadoQueIncumpleUnaReglaDeNegocioDevuelve400ConElDetalle() throws Exception {
+        when(employeeService.createEmployee(any(NewEmployeeDto.class)))
+                .thenThrow(new ValidationException("employee.duplicateNif"));
+
+        mockMvc.perform(post("/api/employees")
+                        .header("Accept-Language", "es")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(EMPLEADO_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Ya existe un empleado con el mismo NIF"));
     }
 
     @Test

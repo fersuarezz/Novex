@@ -6,10 +6,6 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
 <t:layout titleKey="employee.list.title">
-    <c:if test="${not empty mensajeOk}">
-        <t:alert tipo="ok" mensaje="${mensajeOk}" toast="true"/>
-    </c:if>
-
     <div class="page-header">
         <h1><spring:message code="employee.list.title"/></h1>
         <button type="button" class="btn btn-primary" data-modal-open="employee-modal">

@@ -1,28 +1,24 @@
 package giis.ips.service.employee;
 
-import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
+import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
-import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
+import giis.ips.service.workday.WorkdayValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.LocalTime;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -32,19 +28,26 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     private final static Logger logger = LoggerFactory.getLogger(EmployeeServiceImpl.class);
 
-    private final static List<Set<DayOfWeek>> VALID_DAYS = List.of(
-            EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY),
-            EnumSet.range(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY)
-    );
-
     private final UserDao userDao;
     private final WorkdayDao workdayDao;
-    private final ClubHours clubHours;
+    private final WorkdayValidator workdayValidator;
 
-    public EmployeeServiceImpl(UserDao userDao, ClubHours clubHours, WorkdayDao workdayDao) {
+    public EmployeeServiceImpl(UserDao userDao, WorkdayDao workdayDao, WorkdayValidator workdayValidator) {
         this.userDao = userDao;
-        this.clubHours = clubHours;
         this.workdayDao = workdayDao;
+        this.workdayValidator = workdayValidator;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public EmployeeDto getEmployee(long id) throws NotFoundException {
+        logger.info("Fetching employee with ID: {}", id);
+
+        EmployeeDto employee = userDao.getActiveEmployeeById(id)
+                .orElseThrow(() -> new NotFoundException("employee.notFound"));
+
+        WorkdayDto workday = workdayDao.getActiveOn(id, LocalDate.now()).stream().findFirst().orElse(null);
+        return employee.withWorkday(workday);
     }
 
     @Override
@@ -69,18 +72,18 @@ public class EmployeeServiceImpl implements EmployeeService {
     public long createEmployee(NewEmployeeDto newEmployee) throws ApplicationException {
         logger.info("Creating new employee with name: {} and surname: {}", newEmployee.name(), newEmployee.surname());
 
-        checkEmployeeData(newEmployee);
+        validateNif(newEmployee.nif());
+        WorkdayDto workday = toWorkdayDto(newEmployee);
+        workdayValidator.validate(workday);
 
         if (userDao.existsByNif(newEmployee.nif()))
-            throw new ApplicationException("employee.duplicateNif");
+            throw new ValidationException("employee.duplicateNif");
 
         if (userDao.existsByEmail(newEmployee.email()))
-            throw new ApplicationException("employee.duplicateEmail");
+            throw new ValidationException("employee.duplicateEmail");
 
         long userId = userDao.create(toNewUserDto(newEmployee));
-
-        WorkdayDto workdayDto = createWorkdayDto(newEmployee, userId);
-        workdayDao.create(workdayDto);
+        workdayDao.create(workday.withUserId(userId));
 
         return userId;
     }
@@ -89,33 +92,15 @@ public class EmployeeServiceImpl implements EmployeeService {
     public void deactivateEmployee(long employeeId) throws NotFoundException {
         logger.info("Deactivating employee with ID: {}", employeeId);
 
-        UserDto user = userDao.getById(employeeId)
+        userDao.getActiveEmployeeById(employeeId)
                 .orElseThrow(() -> new NotFoundException("employee.notFound"));
-        if (user.role() != Role.EMPLOYEE || !user.active())
-            throw new NotFoundException("employee.notFound");
 
         userDao.deactivate(employeeId);
     }
 
-    private void checkEmployeeData(NewEmployeeDto newEmployee) throws ApplicationException {
-        if (!newEmployee.nif().matches("\\d{8}[A-Z]"))
-            throw new ApplicationException("employee.invalidNif");
-
-        if (!VALID_DAYS.contains(newEmployee.activeDays()))
-            throw new ApplicationException("employee.invalidActiveDaysPeriod");
-
-        if (newEmployee.startTime().getMinute() != 0 || newEmployee.startTime().getSecond() != 0)
-            throw new ApplicationException("employee.invalidStartTimeMinutes");
-
-        if (newEmployee.startTime().isBefore(clubHours.opening()))
-            throw new ApplicationException("employee.invalidStartTime");
-
-        LocalTime end = newEmployee.startTime().plusHours(newEmployee.workdayType().getDailyHours());
-        if (end.isBefore(newEmployee.startTime()) || end.isAfter(clubHours.closing()))
-            throw new ApplicationException("employee.invalidEndTime");
-
-        if (newEmployee.contractEndDate().isBefore(newEmployee.contractStartDate()))
-            throw new ApplicationException("employee.invalidContractEndDate");
+    private void validateNif(String nif) throws ValidationException {
+        if (!nif.matches("\\d{8}[A-Z]"))
+            throw new ValidationException("employee.invalidNif");
     }
 
     private NewUserDto toNewUserDto(NewEmployeeDto newEmployee) {
@@ -129,7 +114,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         );
     }
 
-    private WorkdayDto createWorkdayDto(NewEmployeeDto newEmployee, long userId) {
+    private WorkdayDto toWorkdayDto(NewEmployeeDto newEmployee) {
         return new WorkdayDto(
                 null,
                 newEmployee.workdayType(),
@@ -137,7 +122,7 @@ public class EmployeeServiceImpl implements EmployeeService {
                 newEmployee.contractEndDate(),
                 newEmployee.startTime(),
                 newEmployee.activeDays(),
-                userId
+                null
         );
     }
 }

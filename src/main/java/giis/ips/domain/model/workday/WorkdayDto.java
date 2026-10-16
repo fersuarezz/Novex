@@ -14,4 +14,8 @@ public record WorkdayDto(
         Set<DayOfWeek> activeDays,
         Long userId
 ) {
+
+    public WorkdayDto withUserId(long userId) {
+        return new WorkdayDto(id, type, contractStartDate, contractEndDate, startHour, activeDays, userId);
+    }
 }

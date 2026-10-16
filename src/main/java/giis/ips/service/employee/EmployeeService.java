@@ -9,6 +9,7 @@ import java.util.List;
 
 public interface EmployeeService {
 
+    EmployeeDto getEmployee(long id) throws NotFoundException;
     List<EmployeeDto> getAllActiveEmployees();
 
     long createEmployee(NewEmployeeDto newEmployee) throws ApplicationException;

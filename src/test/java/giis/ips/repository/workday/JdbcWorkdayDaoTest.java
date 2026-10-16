@@ -98,6 +98,18 @@ class JdbcWorkdayDaoTest {
     }
 
     @Test
+    void getActiveOnDeUnUsuarioSoloDevuelveSuJornadaVigente() {
+        List<WorkdayDto> jornadas = dao.getActiveOn(10L, LocalDate.of(2026, 10, 4));
+
+        assertEquals(List.of(3L), jornadas.stream().map(WorkdayDto::id).toList());
+    }
+
+    @Test
+    void getActiveOnDeUnUsuarioSinContratoVigenteDevuelveListaVacia() {
+        assertTrue(dao.getActiveOn(9L, LocalDate.of(2026, 10, 4)).isEmpty());
+    }
+
+    @Test
     void sinUsuariosDevuelveListaVacia() {
         assertTrue(dao.getActiveOn(List.of(), LocalDate.of(2026, 10, 4)).isEmpty());
     }

@@ -7,11 +7,11 @@ import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
-import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
+import giis.ips.service.workday.WorkdayValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -61,7 +61,7 @@ class EmployeeServiceImplTest {
     @BeforeEach
     void setUp() {
         ClubHours club = new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0));
-        service = new EmployeeServiceImpl(userDao, club, workdayDao);
+        service = new EmployeeServiceImpl(userDao, workdayDao, new WorkdayValidator(club));
     }
 
     @Test
@@ -107,7 +107,7 @@ class EmployeeServiceImplTest {
                 DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY);
         NewEmployeeDto dto = conCambios(empleadoValido(), lunesASabado, LocalTime.of(8, 0), WorkdayType.FULL_TIME, FIN_CONTRATO);
 
-        assertErrorSinInteracciones("employee.invalidActiveDaysPeriod", dto);
+        assertErrorSinInteracciones("workday.invalidActiveDaysPeriod", dto);
     }
 
     @Test
@@ -123,28 +123,28 @@ class EmployeeServiceImplTest {
     void horaDeEntradaConMinutosEsInvalida() {
         NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(9, 30), WorkdayType.FULL_TIME, FIN_CONTRATO);
 
-        assertErrorSinInteracciones("employee.invalidStartTimeMinutes", dto);
+        assertErrorSinInteracciones("workday.invalidStartTimeMinutes", dto);
     }
 
     @Test
     void entradaAntesDeAperturaEsInvalida() {
         NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(7, 0), WorkdayType.FULL_TIME, FIN_CONTRATO);
 
-        assertErrorSinInteracciones("employee.invalidStartTime", dto);
+        assertErrorSinInteracciones("workday.invalidStartTime", dto);
     }
 
     @Test
     void salidaDespuesDeCierreEsInvalida() {
         NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(15, 0), WorkdayType.FULL_TIME, FIN_CONTRATO);
 
-        assertErrorSinInteracciones("employee.invalidEndTime", dto);
+        assertErrorSinInteracciones("workday.invalidEndTime", dto);
     }
 
     @Test
     void jornadaQueCruzaMedianocheEsInvalida() {
         NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(20, 0), WorkdayType.FULL_TIME, FIN_CONTRATO);
 
-        assertErrorSinInteracciones("employee.invalidEndTime", dto);
+        assertErrorSinInteracciones("workday.invalidEndTime", dto);
     }
 
     @Test
@@ -172,7 +172,7 @@ class EmployeeServiceImplTest {
         NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(8, 0), WorkdayType.FULL_TIME,
                 INICIO_CONTRATO.minusDays(1));
 
-        assertErrorSinInteracciones("employee.invalidContractEndDate", dto);
+        assertErrorSinInteracciones("workday.invalidContractEndDate", dto);
     }
 
     @Test
@@ -214,8 +214,39 @@ class EmployeeServiceImplTest {
     }
 
     @Test
+    void obtenerUnEmpleadoDevuelveSusDatosConLaJornadaVigente() throws NotFoundException {
+        WorkdayDto jornada = new WorkdayDto(1L, WorkdayType.FULL_TIME, INICIO_CONTRATO, FIN_CONTRATO,
+                LocalTime.of(8, 0), LUNES_A_VIERNES, 7L);
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        when(workdayDao.getActiveOn(eq(7L), any(LocalDate.class))).thenReturn(List.of(jornada));
+
+        EmployeeDto empleado = service.getEmployee(7L);
+
+        assertEquals("12345678Z", empleado.nif());
+        assertEquals(jornada, empleado.workday());
+    }
+
+    @Test
+    void obtenerUnEmpleadoSinJornadaVigenteDevuelveJornadaNula() throws NotFoundException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        when(workdayDao.getActiveOn(eq(7L), any(LocalDate.class))).thenReturn(List.of());
+
+        assertNull(service.getEmployee(7L).workday());
+    }
+
+    @Test
+    void obtenerUnEmpleadoInexistenteONoActivoNoSeEncuentra() {
+        when(userDao.getActiveEmployeeById(99L)).thenReturn(Optional.empty());
+
+        NotFoundException error = assertThrows(NotFoundException.class, () -> service.getEmployee(99L));
+
+        assertEquals("employee.notFound", error.getKey());
+        verifyNoInteractions(workdayDao);
+    }
+
+    @Test
     void desactivarUnEmpleadoExistenteLoDesactiva() throws NotFoundException {
-        when(userDao.getById(7L)).thenReturn(Optional.of(new UserDto(7L, "Ana", "López", Role.EMPLOYEE, true)));
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
 
         service.deactivateEmployee(7L);
 
@@ -224,7 +255,7 @@ class EmployeeServiceImplTest {
 
     @Test
     void desactivarUnEmpleadoNoTocaSusJornadas() throws NotFoundException {
-        when(userDao.getById(7L)).thenReturn(Optional.of(new UserDto(7L, "Ana", "López", Role.EMPLOYEE, true)));
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
 
         service.deactivateEmployee(7L);
 
@@ -232,8 +263,8 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void desactivarUnEmpleadoInexistenteNoSeEncuentra() {
-        when(userDao.getById(99L)).thenReturn(Optional.empty());
+    void desactivarUnEmpleadoInexistenteONoActivoNoSeEncuentra() {
+        when(userDao.getActiveEmployeeById(99L)).thenReturn(Optional.empty());
 
         NotFoundException error = assertThrows(NotFoundException.class, () -> service.deactivateEmployee(99L));
 
@@ -241,24 +272,8 @@ class EmployeeServiceImplTest {
         verify(userDao, never()).deactivate(any(Long.class));
     }
 
-    @Test
-    void desactivarUnUsuarioQueNoEsEmpleadoNoSeEncuentra() {
-        when(userDao.getById(1L)).thenReturn(Optional.of(new UserDto(1L, "Laura", "García", Role.ADMIN, true)));
-
-        NotFoundException error = assertThrows(NotFoundException.class, () -> service.deactivateEmployee(1L));
-
-        assertEquals("employee.notFound", error.getKey());
-        verify(userDao, never()).deactivate(any(Long.class));
-    }
-
-    @Test
-    void desactivarUnEmpleadoYaDesactivadoNoSeEncuentra() {
-        when(userDao.getById(7L)).thenReturn(Optional.of(new UserDto(7L, "Ana", "López", Role.EMPLOYEE, false)));
-
-        NotFoundException error = assertThrows(NotFoundException.class, () -> service.deactivateEmployee(7L));
-
-        assertEquals("employee.notFound", error.getKey());
-        verify(userDao, never()).deactivate(any(Long.class));
+    private EmployeeDto empleadoSinJornada() {
+        return new EmployeeDto(7L, "12345678Z", "Ana", "López", "ana@example.com", null, null);
     }
 
     private NewEmployeeDto empleadoValido() {

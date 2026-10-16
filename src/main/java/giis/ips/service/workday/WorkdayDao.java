@@ -14,6 +14,7 @@ public interface WorkdayDao {
      * Jornadas de los usuarios indicados cuyo contrato esta vigente en la fecha dada.
      */
     List<WorkdayDto> getActiveOn(Collection<Long> userIds, LocalDate date);
+    List<WorkdayDto> getActiveOn(long userId, LocalDate date);
 
     List<WorkdayDto> getActiveOn(LocalDate date);
     long create(WorkdayDto workday);
