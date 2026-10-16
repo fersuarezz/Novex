@@ -66,8 +66,4 @@
         <spring:message code="employee.form.contractEndDate"/>
         <input type="date" name="contractEndDate" value="${employee.contractEndDate()}" required/>
     </label>
-
-    <div class="actions actions--right">
-        <button type="submit" class="btn btn-primary"><spring:message code="employee.form.submit"/></button>
-    </div>
 </form>
