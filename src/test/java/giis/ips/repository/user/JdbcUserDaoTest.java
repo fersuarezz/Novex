@@ -114,6 +114,29 @@ class JdbcUserDaoTest {
     }
 
     @Test
+    void isAdminDevuelveTrueParaUnAdminActivo() {
+        assertTrue(dao.isAdmin(1));
+    }
+
+    @Test
+    void isAdminDevuelveFalseParaOtrosRoles() {
+        assertFalse(dao.isAdmin(2));   // EMPLOYEE
+        assertFalse(dao.isAdmin(8));   // USER
+    }
+
+    @Test
+    void isAdminDevuelveFalseParaUnAdminInactivo() {
+        jdbc.update("UPDATE `user` SET active = false WHERE id = 1");
+
+        assertFalse(dao.isAdmin(1));
+    }
+
+    @Test
+    void isAdminDevuelveFalseParaUsuarioInexistente() {
+        assertFalse(dao.isAdmin(999));
+    }
+
+    @Test
     void deleteEliminaElUsuario() {
         dao.delete(2);
 

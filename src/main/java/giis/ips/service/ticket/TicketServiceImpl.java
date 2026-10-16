@@ -91,18 +91,13 @@ public class TicketServiceImpl implements TicketService{
 
         if (ticket.assigneeId() == null) {
             Optional<Long> newAssignee = getEmployeeForAssigningTo(newTicket.facilityId());
-            if (newAssignee.isPresent()) {
-                long assigneeId = newAssignee.get();
-                int rows = ticketDao.assignTo(ticketId, assigneeId);
-                if (rows != 1) {
-                    throw new IllegalStateException("Asignar el ticket " + ticketId + " modificó " + rows + " filas en vez de 1");
-                }
-                ticketEventDao.newAssigned(new NewAssignedEventDto(ticketId, null, ticket.status(), null, assigneeId));
-                logger.info("Assigned ticket with ID: {} to employee with ID: {}", ticketId, assigneeId);
-            } else {
-                logger.error("No employee working on facility with ID: {}, ticket with ID: {} left unassigned",
-                        newTicket.facilityId(), ticketId);
+            long assigneeId = newAssignee.orElseThrow(() -> new ValidationException("ticket.noAvailableEmployee"));
+            int rows = ticketDao.assignTo(ticketId, assigneeId);
+            if (rows != 1) {
+                throw new IllegalStateException("Asignar el ticket " + ticketId + " modificó " + rows + " filas en vez de 1");
             }
+            ticketEventDao.newAssigned(new NewAssignedEventDto(ticketId, null, ticket.status(), null, assigneeId));
+            logger.info("Assigned ticket with ID: {} to employee with ID: {}", ticketId, assigneeId);
         }
         return ticketId;
     }
@@ -111,6 +106,10 @@ public class TicketServiceImpl implements TicketService{
     @Transactional(readOnly = true)
     public List<TicketDto> getTicketsVisibleTo(long employeeId) {
         logger.info("Fetching tickets visible to employee with ID: {}", employeeId);
+
+        if (userDao.isAdmin(employeeId)) {
+            return ticketDao.fetchAllTickets();
+        }
         return ticketDao.fetchTicketsCreatedReportedOrAssignedTo(employeeId);
     }
 
@@ -160,8 +159,10 @@ public class TicketServiceImpl implements TicketService{
     }
 
     private TicketDto getVisibleTicket(long employeeId, long ticketId) throws NotFoundException {
-        return ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(employeeId, ticketId)
-                .orElseThrow(() -> new NotFoundException("notFound", ticketId)); // NotFound en vez de forbidden por seguridad
+        Optional<TicketDto> ticket = userDao.isAdmin(employeeId)
+                ? ticketDao.fetchTicket(ticketId)
+                : ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(employeeId, ticketId);
+        return ticket.orElseThrow(() -> new NotFoundException("notFound", ticketId)); // NotFound en vez de forbidden por seguridad
     }
 
     private Optional<Long> getEmployeeForAssigningTo(long facilityId) {

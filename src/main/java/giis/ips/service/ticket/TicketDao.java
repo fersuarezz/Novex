@@ -12,6 +12,7 @@ public interface TicketDao {
     Optional<TicketDto> findIfAlreadyReported(TicketType type, long facilityId);
     long create(TicketType type, long facilityId);
     List<TicketDto> fetchTicketsCreatedReportedOrAssignedTo(long employeeId);
+    List<TicketDto> fetchAllTickets();
     Optional<TicketDto> fetchTicketIfCreatedReportedOrAssignedTo(long employeeId, long ticketId);
     Optional<TicketDto> fetchTicket(long ticketId);
     int assignTo(long ticketId, long employeeId);

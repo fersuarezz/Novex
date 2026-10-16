@@ -22,5 +22,7 @@ public interface UserDao {
 
     void delete(long userId);
 
+    boolean isAdmin(long userId);
+
     List<UserDto> getWorkingOnFacilityOrderedByOpenedTickets(long facilityId);
 }

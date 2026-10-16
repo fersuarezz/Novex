@@ -109,6 +109,7 @@ public class TicketServiceImplTest {
     @Test
     void reportaTicketQueNoExiste() throws Exception {
         permiteCrearTicket();
+        trabajanTodosLosDias(empleado);
 
         long id = service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
@@ -144,14 +145,14 @@ public class TicketServiceImplTest {
     }
 
     @Test
-    void reportaTicketNuevoSinEmpleadosDisponiblesLoDejaAbierto() throws Exception {
+    void reportaTicketNuevoSinEmpleadosDisponiblesFalla() {
         permiteCrearTicket();
         trabajanTodosLosDias();
 
-        long id = service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null)));
 
-        assertEquals(1L, id);
-        verify(ticketEventDao).newCreated(new NewCreatedEventDto(1L, 9L, "Desc", null));
+        assertEquals("ticket.noAvailableEmployee", e.getKey());
         verify(ticketDao, never()).assignTo(anyLong(), anyLong());
         verify(ticketEventDao, never()).newAssigned(any());
     }
@@ -273,6 +274,7 @@ public class TicketServiceImplTest {
     @Test
     void reportaTicketConMedicionDeLaInstalacion() throws Exception {
         permiteCrearTicket();
+        trabajanTodosLosDias(empleado);
         when(poolDao.belongsToFacility(7L, 5L)).thenReturn(true);
 
         long id = service.report(9L, new NewTicketDto(TicketType.WATER_QUALITY, 5L, "Desc", 7L));
@@ -298,10 +300,33 @@ public class TicketServiceImplTest {
     @Test
     void sinMedicionNoSeConsultaLaMedicion() throws Exception {
         permiteCrearTicket();
+        trabajanTodosLosDias(empleado);
 
         service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 
         verify(poolDao, never()).belongsToFacility(anyLong(), anyLong());
+    }
+
+    // ---------- Listar ----------
+
+    @Test
+    void adminVeTodosLosTickets() {
+        List<TicketDto> todos = List.of(ticket(1L, TicketStatus.OPEN), ticket(3L, TicketStatus.ASSIGNED));
+        when(userDao.isAdmin(1L)).thenReturn(true);
+        when(ticketDao.fetchAllTickets()).thenReturn(todos);
+
+        assertEquals(todos, service.getTicketsVisibleTo(1L));
+        verify(ticketDao, never()).fetchTicketsCreatedReportedOrAssignedTo(anyLong());
+    }
+
+    @Test
+    void empleadoSoloVeSusTickets() {
+        List<TicketDto> suyos = List.of(ticket(3L, TicketStatus.ASSIGNED));
+        when(userDao.isAdmin(9L)).thenReturn(false);
+        when(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(9L)).thenReturn(suyos);
+
+        assertEquals(suyos, service.getTicketsVisibleTo(9L));
+        verify(ticketDao, never()).fetchAllTickets();
     }
 
     // ---------- Usuarios del historial ----------
@@ -432,5 +457,34 @@ public class TicketServiceImplTest {
 
         assertThrows(NotFoundException.class, () -> service.getEventsFromTicket(9L, 3L));
         verify(ticketEventDao, never()).getLinkedTo(anyLong());
+    }
+
+    @Test
+    void adminVeEventosDeCualquierTicket() throws Exception {
+        TicketDto ajeno = ticket(3L, TicketStatus.ASSIGNED);
+        when(userDao.isAdmin(1L)).thenReturn(true);
+        when(ticketDao.fetchTicket(3L)).thenReturn(Optional.of(ajeno));
+
+        assertEquals(ajeno, service.getEventsFromTicket(1L, 3L).ticket());
+        verify(ticketDao, never()).fetchTicketIfCreatedReportedOrAssignedTo(anyLong(), anyLong());
+    }
+
+    @Test
+    void adminTicketQueNoExisteDaNotFound() {
+        when(userDao.isAdmin(1L)).thenReturn(true);
+        when(ticketDao.fetchTicket(999L)).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class, () -> service.getEventsFromTicket(1L, 999L));
+    }
+
+    @Test
+    void adminComentaTicketAjeno() throws Exception {
+        when(userDao.isAdmin(1L)).thenReturn(true);
+        when(ticketDao.fetchTicket(3L)).thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
+        creadoPor(9L);
+
+        service.comment(1L, 3L, "Desc");
+
+        verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 1L, TicketStatus.ASSIGNED, TicketStatus.ASSIGNED, "Desc"));
     }
 }

@@ -68,6 +68,14 @@ public class JdbcTicketDao implements TicketDao {
     }
 
     @Override
+    public List<TicketDto> fetchAllTickets() {
+        return jdbc.query(SELECT_TICKETS + " ORDER BY opened_on DESC, id DESC", ENTITY_MAPPER)
+                .stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    @Override
     public Optional<TicketDto> fetchTicketIfCreatedReportedOrAssignedTo(long employeeId, long ticketId) {
         return jdbc.query(SELECT_TICKETS + " WHERE id = ? AND (" + CREATED_REPORTED_OR_ASSIGNED_TO + ")",
                 ENTITY_MAPPER, ticketId, employeeId, employeeId)

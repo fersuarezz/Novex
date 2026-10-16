@@ -24,6 +24,8 @@ public class JdbcUserDao implements UserDao {
             "SELECT id, nif, name, surname, email, role, active, team_id FROM `user`";
     private static final String EXISTS_USER =
             "SELECT EXISTS(SELECT 1 FROM `user` WHERE %s = ?)";
+    private static final String IS_ACTIVE_ADMIN =
+            "SELECT EXISTS(SELECT 1 FROM `user` WHERE id = ? AND role = ? AND active = true)";
     private static final String INSERT_USER =
             "INSERT INTO `user` (nif, name, surname, email, role, active) VALUES (?, ?, ?, ?, ?, ?)";
     private static final String DELETE_USER =
@@ -108,6 +110,11 @@ public class JdbcUserDao implements UserDao {
     @Override
     public void delete(long userId) {
         jdbc.update(DELETE_USER, userId);
+    }
+
+    @Override
+    public boolean isAdmin(long userId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(IS_ACTIVE_ADMIN, Boolean.class, userId, Role.ADMIN.name()));
     }
 
     @Override

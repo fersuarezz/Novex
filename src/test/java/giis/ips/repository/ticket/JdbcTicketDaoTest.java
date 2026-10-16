@@ -188,6 +188,11 @@ public class JdbcTicketDaoTest {
     }
 
     @Test
+    void fetchAllTicketsDevuelveTodosOrdenadosDelMasRecienteAlMasAntiguo() {
+        assertEquals(List.of(5L, 3L, 2L, 1L, 4L), ids(ticketDao.fetchAllTickets()));
+    }
+
+    @Test
     void fetchTicketIfCreatedReportedOrAssignedToDevuelveElCreadoPorElEmpleado() {
         assertEquals(1L, ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(2, 1).orElseThrow().id());
     }
