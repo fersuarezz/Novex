@@ -15,6 +15,9 @@ import java.util.Set;
 public record UpdateEmployeeDto(
 
         @NotBlank
+        String nif,
+
+        @NotBlank
         String name,
 
         @NotBlank
@@ -41,7 +44,7 @@ public record UpdateEmployeeDto(
 ) {
 
     public UpdateUserDto toUser() {
-        return new UpdateUserDto(name, surname, email);
+        return new UpdateUserDto(nif, name, surname, email);
     }
 
     public WorkdayDto toWorkday() {

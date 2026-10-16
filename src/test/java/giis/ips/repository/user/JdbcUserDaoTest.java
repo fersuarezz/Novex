@@ -1,7 +1,10 @@
 package giis.ips.repository.user;
 
 import giis.ips.config.MariaDbTestConfig;
+import giis.ips.domain.exception.DuplicateEmailException;
+import giis.ips.domain.exception.DuplicateNifException;
 import giis.ips.domain.model.employee.EmployeeDto;
+import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.user.UserDto;
@@ -11,7 +14,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
@@ -150,29 +152,32 @@ class JdbcUserDaoTest {
     }
 
     @Test
-    void updateCambiaNombreApellidosYEmail() {
-        dao.update(2, new UpdateUserDto("Marta", "Perez Gil", "marta@example.com"));
+    void updateCambiaNifNombreApellidosYEmail() {
+        dao.update(2, new UpdateUserDto("22222222J", "Marta", "Perez Gil", "marta@example.com"));
 
-        UserDto marta = dao.getById(2).orElseThrow();
+        EmployeeDto marta = dao.getActiveEmployeeById(2).orElseThrow();
+        assertEquals("22222222J", marta.nif());
         assertEquals("Marta", marta.name());
         assertEquals("Perez Gil", marta.surname());
+        assertEquals("marta@example.com", marta.email());
+        assertTrue(dao.existsByNif("22222222J"));
+        assertFalse(dao.existsByNif("11111111H"));
         assertTrue(dao.existsByEmail("marta@example.com"));
         assertFalse(dao.existsByEmail("carlos@example.com"));
     }
 
     @Test
-    void updateNoTocaNifRolNiEstadoActivo() {
-        dao.update(2, new UpdateUserDto("Marta", "Perez Gil", "marta@example.com"));
+    void updateNoTocaRolNiEstadoActivo() {
+        dao.update(2, new UpdateUserDto("22222222J", "Marta", "Perez Gil", "marta@example.com"));
 
         UserDto marta = dao.getById(2).orElseThrow();
         assertEquals(Role.EMPLOYEE, marta.role());
         assertTrue(marta.active());
-        assertTrue(dao.existsByNif("11111111H"));
     }
 
     @Test
     void updateNoAfectaAOtrosUsuarios() {
-        dao.update(2, new UpdateUserDto("Marta", "Perez Gil", "marta@example.com"));
+        dao.update(2, new UpdateUserDto("22222222J", "Marta", "Perez Gil", "marta@example.com"));
 
         UserDto laura = dao.getById(1).orElseThrow();
         assertEquals("Laura", laura.name());
@@ -181,19 +186,55 @@ class JdbcUserDaoTest {
     }
 
     @Test
-    void updateConElEmailDeOtroUsuarioLanzaDuplicateKey() {
-        assertThrows(DuplicateKeyException.class,
-                () -> dao.update(2, new UpdateUserDto("Carlos", "Martinez Ruiz", "laura@example.com")));
+    void updateConElEmailDeOtroUsuarioLanzaDuplicateEmail() {
+        assertThrows(DuplicateEmailException.class,
+                () -> dao.update(2, new UpdateUserDto("11111111H", "Carlos", "Martinez Ruiz", "laura@example.com")));
+    }
+
+    @Test
+    void updateConElNifDeOtroUsuarioLanzaDuplicateNif() {
+        assertThrows(DuplicateNifException.class,
+                () -> dao.update(2, new UpdateUserDto("12345678Z", "Carlos", "Martinez Ruiz", "carlos@example.com")));
+    }
+
+    @Test
+    void updateConElNifDeUnUsuarioInactivoLanzaDuplicateNif() {
+        assertThrows(DuplicateNifException.class,
+                () -> dao.update(2, new UpdateUserDto("77777777B", "Carlos", "Martinez Ruiz", "carlos@example.com")));
+    }
+
+    @Test
+    void createConUnNifExistenteLanzaDuplicateNif() {
+        assertThrows(DuplicateNifException.class, () -> dao.create(nuevo("11111111H", "otro@example.com")));
+    }
+
+    @Test
+    void createConUnEmailExistenteLanzaDuplicateEmail() {
+        assertThrows(DuplicateEmailException.class, () -> dao.create(nuevo("33333333P", "carlos@example.com")));
+    }
+
+    @Test
+    void createConElEmailEnOtraCapitalizacionLanzaDuplicateEmail() {
+        assertThrows(DuplicateEmailException.class, () -> dao.create(nuevo("33333333P", "CARLOS@example.com")));
+    }
+
+    private NewUserDto nuevo(String nif, String email) {
+        return new NewUserDto(nif, "Nuevo", "Usuario", email, Role.EMPLOYEE, true);
+    }
+
+    @Test
+    void updateConElMismoNifDelUsuarioNoFalla() {
+        assertDoesNotThrow(() -> dao.update(2, new UpdateUserDto("11111111H", "Carlos", "Nuevo Apellido", "carlos@example.com")));
     }
 
     @Test
     void updateConElMismoEmailDelUsuarioNoFalla() {
-        assertDoesNotThrow(() -> dao.update(2, new UpdateUserDto("Carlos", "Nuevo Apellido", "carlos@example.com")));
+        assertDoesNotThrow(() -> dao.update(2, new UpdateUserDto("11111111H", "Carlos", "Nuevo Apellido", "carlos@example.com")));
     }
 
     @Test
     void updateDeUsuarioInexistenteNoFalla() {
-        assertDoesNotThrow(() -> dao.update(999, new UpdateUserDto("Nadie", "Nada", "nadie@example.com")));
+        assertDoesNotThrow(() -> dao.update(999, new UpdateUserDto("99999999R", "Nadie", "Nada", "nadie@example.com")));
     }
 
     @Test

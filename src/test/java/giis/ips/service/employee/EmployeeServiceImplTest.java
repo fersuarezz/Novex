@@ -2,6 +2,8 @@ package giis.ips.service.employee;
 
 import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ApplicationException;
+import giis.ips.domain.exception.DuplicateEmailException;
+import giis.ips.domain.exception.DuplicateNifException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.employee.EmployeeDto;
@@ -22,7 +24,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.dao.DuplicateKeyException;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -283,12 +284,53 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void actualizarGuardaNombreApellidosYEmail() throws ApplicationException {
+    void actualizarGuardaNifNombreApellidosYEmail() throws ApplicationException {
         when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
 
         service.update(7L, edicion("Marta", "Pérez", "marta@example.com"));
 
-        verify(userDao).update(7L, new UpdateUserDto("Marta", "Pérez", "marta@example.com"));
+        verify(userDao).update(7L, new UpdateUserDto("12345678Z", "Marta", "Pérez", "marta@example.com"));
+    }
+
+    @Test
+    void actualizarPuedeCambiarElNif() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        when(userDao.existsByNif("87654321X")).thenReturn(false);
+
+        service.update(7L, edicionConNif("87654321X", "Ana", "López", "ana@example.com"));
+
+        verify(userDao).update(7L, new UpdateUserDto("87654321X", "Ana", "López", "ana@example.com"));
+    }
+
+    @Test
+    void actualizarConUnNifDeFormatoInvalidoEsInvalidoSinConsultarNiEscribir() {
+        ValidationException error = assertThrows(ValidationException.class,
+                () -> service.update(7L, edicionConNif("123", "Ana", "López", "ana@example.com")));
+
+        assertEquals("employee.invalidNif", error.getKey());
+        verifyNoInteractions(userDao, workdayService);
+    }
+
+    @Test
+    void actualizarConElNifDeOtroUsuarioEsInvalido() {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        when(userDao.existsByNif("87654321X")).thenReturn(true);
+
+        ApplicationException error = assertThrows(ApplicationException.class,
+                () -> service.update(7L, edicionConNif("87654321X", "Ana", "López", "ana@example.com")));
+
+        assertEquals("employee.duplicateNif", error.getKey());
+        verify(userDao, never()).update(anyLong(), any(UpdateUserDto.class));
+        verifyNoInteractions(workdayService);
+    }
+
+    @Test
+    void actualizarSinCambiarElNifNoLoComparaConLaBaseDeDatos() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+
+        service.update(7L, edicion("Marta", "Pérez", "ana@example.com"));
+
+        verify(userDao, never()).existsByNif(any());
     }
 
     @Test
@@ -323,7 +365,7 @@ class EmployeeServiceImplTest {
         service.update(7L, edicion("Marta", "Pérez", "ana@example.com"));
 
         verify(userDao, never()).existsByEmail(any());
-        verify(userDao).update(7L, new UpdateUserDto("Marta", "Pérez", "ana@example.com"));
+        verify(userDao).update(7L, new UpdateUserDto("12345678Z", "Marta", "Pérez", "ana@example.com"));
     }
 
     @Test
@@ -333,18 +375,53 @@ class EmployeeServiceImplTest {
         service.update(7L, edicion("Ana", "López", "ANA@example.com"));
 
         verify(userDao, never()).existsByEmail(any());
-        verify(userDao).update(7L, new UpdateUserDto("Ana", "López", "ANA@example.com"));
+        verify(userDao).update(7L, new UpdateUserDto("12345678Z", "Ana", "López", "ANA@example.com"));
     }
 
     @Test
-    void siLaBaseDeDatosDetectaElEmailDuplicadoSeConvierteEnErrorDeValidacion() {
+    void siElDaoDetectaElEmailDuplicadoSeConvierteEnErrorDeValidacion() {
         when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-        doThrow(new DuplicateKeyException("uq_user_email")).when(userDao).update(eq(7L), any(UpdateUserDto.class));
+        doThrow(new DuplicateEmailException(null))
+                .when(userDao).update(eq(7L), any(UpdateUserDto.class));
 
         ApplicationException error = assertThrows(ValidationException.class,
                 () -> service.update(7L, edicion("Ana", "López", "otro@example.com")));
 
         assertEquals("employee.duplicateEmail", error.getKey());
+    }
+
+    @Test
+    void siElDaoDetectaElNifDuplicadoSeConvierteEnErrorDeValidacionDelNif() {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        doThrow(new DuplicateNifException(null))
+                .when(userDao).update(eq(7L), any(UpdateUserDto.class));
+
+        ApplicationException error = assertThrows(ValidationException.class,
+                () -> service.update(7L, edicionConNif("87654321X", "Ana", "López", "ana@example.com")));
+
+        assertEquals("employee.duplicateNif", error.getKey());
+    }
+
+    @Test
+    void siElDaoDetectaUnNifDuplicadoAlCrearNoSeCreaLaJornada() {
+        when(userDao.create(any(NewUserDto.class))).thenThrow(new DuplicateNifException(null));
+
+        ApplicationException error = assertThrows(ValidationException.class,
+                () -> service.createEmployee(empleadoValido()));
+
+        assertEquals("employee.duplicateNif", error.getKey());
+        verifyNoInteractions(workdayDao);
+    }
+
+    @Test
+    void siElDaoDetectaUnEmailDuplicadoAlCrearNoSeCreaLaJornada() {
+        when(userDao.create(any(NewUserDto.class))).thenThrow(new DuplicateEmailException(null));
+
+        ApplicationException error = assertThrows(ValidationException.class,
+                () -> service.createEmployee(empleadoValido()));
+
+        assertEquals("employee.duplicateEmail", error.getKey());
+        verifyNoInteractions(workdayDao);
     }
 
     @Test
@@ -371,7 +448,11 @@ class EmployeeServiceImplTest {
     }
 
     private UpdateEmployeeDto edicion(String nombre, String apellidos, String email) {
-        return new UpdateEmployeeDto(nombre, apellidos, email,
+        return edicionConNif("12345678Z", nombre, apellidos, email);
+    }
+
+    private UpdateEmployeeDto edicionConNif(String nif, String nombre, String apellidos, String email) {
+        return new UpdateEmployeeDto(nif, nombre, apellidos, email,
                 LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME);
     }
 

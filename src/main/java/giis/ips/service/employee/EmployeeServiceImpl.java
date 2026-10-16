@@ -1,6 +1,8 @@
 package giis.ips.service.employee;
 
 import giis.ips.domain.exception.ApplicationException;
+import giis.ips.domain.exception.DuplicateEmailException;
+import giis.ips.domain.exception.DuplicateNifException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.employee.EmployeeDto;
@@ -13,7 +15,6 @@ import giis.ips.service.workday.WorkdayService;
 import giis.ips.service.workday.WorkdayValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -86,7 +87,14 @@ public class EmployeeServiceImpl implements EmployeeService {
         if (userDao.existsByEmail(newEmployee.email()))
             throw new ValidationException("employee.duplicateEmail");
 
-        long userId = userDao.create(newEmployee.toUser());
+        long userId;
+        try {
+            userId = userDao.create(newEmployee.toUser());
+        } catch (DuplicateNifException e) {
+            throw new ValidationException("employee.duplicateNif");
+        } catch (DuplicateEmailException e) {
+            throw new ValidationException("employee.duplicateEmail");
+        }
         workdayDao.create(workday.withUserId(userId));
 
         return userId;
@@ -107,8 +115,12 @@ public class EmployeeServiceImpl implements EmployeeService {
     public void update(long id, UpdateEmployeeDto employee) throws NotFoundException, ValidationException {
         logger.info("Updating employee with ID: {}", id);
 
+        validateNif(employee.nif());
         EmployeeDto employeeInDB = userDao.getActiveEmployeeById(id)
                 .orElseThrow(() -> new NotFoundException("employee.notFound"));
+
+        if (!employee.nif().equals(employeeInDB.nif()) && userDao.existsByNif(employee.nif()))
+            throw new ValidationException("employee.duplicateNif");
 
         if (!employee.email().equalsIgnoreCase(employeeInDB.email()) && userDao.existsByEmail(employee.email()))
             throw new ValidationException("employee.duplicateEmail");
@@ -117,7 +129,9 @@ public class EmployeeServiceImpl implements EmployeeService {
 
         try {
             userDao.update(id, employee.toUser());
-        } catch (DuplicateKeyException e) {
+        } catch (DuplicateNifException e) {
+            throw new ValidationException("employee.duplicateNif");
+        } catch (DuplicateEmailException e) {
             throw new ValidationException("employee.duplicateEmail");
         }
     }

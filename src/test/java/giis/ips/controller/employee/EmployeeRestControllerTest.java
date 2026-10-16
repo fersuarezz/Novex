@@ -64,7 +64,7 @@ class EmployeeRestControllerTest {
              "contractStartDate":"2026-01-01","contractEndDate":"2026-12-31","workdayType":"FULL_TIME"}""";
 
     private static final String EDICION_JSON = """
-            {"name":"Ana","surname":"Lopez","email":"ana@example.com",
+            {"nif":"12345678Z","name":"Ana","surname":"Lopez","email":"ana@example.com",
              "startTime":"08:00","activeDays":["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY"],
              "contractStartDate":"2026-01-01","contractEndDate":"2026-12-31","workdayType":"FULL_TIME"}""";
 
@@ -164,6 +164,33 @@ class EmployeeRestControllerTest {
                 .andExpect(jsonPath("$.detail").value(containsString("name")));
 
         verify(employeeService, never()).update(anyLong(), any());
+    }
+
+    @Test
+    void actualizarSinNifDevuelve400SinLlamarAlServicio() throws Exception {
+        String sinNif = EDICION_JSON.replace("\"nif\":\"12345678Z\",", "");
+
+        mockMvc.perform(put("/api/employees/5")
+                        .header("Accept-Language", "es")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(sinNif))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("nif")));
+
+        verify(employeeService, never()).update(anyLong(), any());
+    }
+
+    @Test
+    void actualizarConUnNifDuplicadoDevuelve400ConElDetalle() throws Exception {
+        doThrow(new ValidationException("employee.duplicateNif"))
+                .when(employeeService).update(eq(5L), any(UpdateEmployeeDto.class));
+
+        mockMvc.perform(put("/api/employees/5")
+                        .header("Accept-Language", "es")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(EDICION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Ya existe un empleado con el mismo NIF"));
     }
 
     @Test

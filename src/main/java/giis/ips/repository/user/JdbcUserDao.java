@@ -1,11 +1,14 @@
 package giis.ips.repository.user;
 
+import giis.ips.domain.exception.DuplicateEmailException;
+import giis.ips.domain.exception.DuplicateNifException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.user.UserDao;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -30,7 +33,9 @@ public class JdbcUserDao implements UserDao {
     private static final String DEACTIVATE_USER =
             "UPDATE `user` SET active = false WHERE id = ?";
     private static final String UPDATE_USER =
-            "UPDATE `user` SET name = ?, surname = ?, email = ? WHERE id = ?";
+            "UPDATE `user` SET nif = ?, name = ?, surname = ?, email = ? WHERE id = ?";
+
+    private static final String NIF_CONSTRAINT = "uq_user_nif";
 
     private static final RowMapper<UserEntity> ENTITY_MAPPER = (rs, rowNum) -> new UserEntity(
             rs.getLong("id"),
@@ -87,16 +92,20 @@ public class JdbcUserDao implements UserDao {
     @Override
     public long create(NewUserDto newUser) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbc.update(connection -> {
-            PreparedStatement ps = connection.prepareStatement(INSERT_USER, Statement.RETURN_GENERATED_KEYS);
-            ps.setString(1, newUser.nif());
-            ps.setString(2, newUser.name());
-            ps.setString(3, newUser.surname());
-            ps.setString(4, newUser.email());
-            ps.setString(5, newUser.role().name());
-            ps.setBoolean(6, newUser.active());
-            return ps;
-        }, keyHolder);
+        try {
+            jdbc.update(connection -> {
+                PreparedStatement ps = connection.prepareStatement(INSERT_USER, Statement.RETURN_GENERATED_KEYS);
+                ps.setString(1, newUser.nif());
+                ps.setString(2, newUser.name());
+                ps.setString(3, newUser.surname());
+                ps.setString(4, newUser.email());
+                ps.setString(5, newUser.role().name());
+                ps.setBoolean(6, newUser.active());
+                return ps;
+            }, keyHolder);
+        } catch (DuplicateKeyException e) {
+            throw translate(e);
+        }
         return Objects.requireNonNull(keyHolder.getKey()).longValue();
     }
 
@@ -107,7 +116,11 @@ public class JdbcUserDao implements UserDao {
 
     @Override
     public void update(long userId, UpdateUserDto user) {
-        jdbc.update(UPDATE_USER, user.name(), user.surname(), user.email(), userId);
+        try {
+            jdbc.update(UPDATE_USER, user.nif(), user.name(), user.surname(), user.email(), userId);
+        } catch (DuplicateKeyException e) {
+            throw translate(e);
+        }
     }
 
     @Override
@@ -125,6 +138,13 @@ public class JdbcUserDao implements UserDao {
                 .stream()
                 .map(this::toEmployeeDto)
                 .findFirst();
+    }
+
+    private RuntimeException translate(DuplicateKeyException e) {
+        String message = e.getMessage();
+        if (message != null && message.contains(NIF_CONSTRAINT))
+            return new DuplicateNifException(e);
+        return new DuplicateEmailException(e);
     }
 
     private EmployeeDto toEmployeeDto(UserEntity entity) {
