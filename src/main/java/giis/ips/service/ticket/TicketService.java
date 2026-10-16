@@ -2,20 +2,15 @@ package giis.ips.service.ticket;
 
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
-import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
+import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
-import giis.ips.domain.model.ticket.event.TicketEventDto;
-import giis.ips.domain.model.user.UserDto;
 
 import java.util.List;
-import java.util.Map;
 
 public interface TicketService {
     long report(long employeeId, NewTicketDto newTicket) throws ValidationException;
     List<TicketDto> getTicketsVisibleTo(long employeeId);
-    List<TicketEventDto> getEventsFromTicket(long employeeId, long ticketId) throws NotFoundException;
+    TicketDetailDto getEventsFromTicket(long employeeId, long ticketId) throws NotFoundException;
     void comment(long employeeId, long ticketId, String comment) throws NotFoundException, ValidationException;
-    List<FacilityDto> listFacilities();
-    Map<Long, UserDto> getUsersInEvents(List<TicketEventDto> events);
 }

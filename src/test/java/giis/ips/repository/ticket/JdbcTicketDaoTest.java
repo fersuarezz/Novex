@@ -15,7 +15,6 @@ import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.jdbc.JdbcUpdateAffectedIncorrectNumberOfRowsException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
@@ -214,28 +213,28 @@ public class JdbcTicketDaoTest {
     }
 
     @Test
-    void assignToGuardaElAsignado() throws NotFoundException {
-        ticketDao.assignTo(1, 5);
+    void assignToGuardaElAsignado() {
+        assertEquals(1, ticketDao.assignTo(1, 5));
 
         assertEquals(5L, ticketDao.fetchTicket(1).orElseThrow().assigneeId());
     }
 
     @Test
-    void assignToCambiaElEstadoAAsignado() throws NotFoundException {
+    void assignToCambiaElEstadoAAsignado() {
         ticketDao.assignTo(1, 5);
 
         assertEquals(TicketStatus.ASSIGNED, ticketDao.fetchTicket(1).orElseThrow().status());
     }
 
     @Test
-    void assignToReasignaUnTicketYaAsignado() throws NotFoundException {
+    void assignToReasignaUnTicketYaAsignado() {
         ticketDao.assignTo(2, 2);
 
         assertEquals(2L, ticketDao.fetchTicket(2).orElseThrow().assigneeId());
     }
 
     @Test
-    void assignToNoTocaOtrosTickets() throws NotFoundException {
+    void assignToNoTocaOtrosTickets() {
         ticketDao.assignTo(1, 5);
 
         assertNull(ticketDao.fetchTicket(4).orElseThrow().assigneeId());
@@ -248,8 +247,8 @@ public class JdbcTicketDaoTest {
     }
 
     @Test
-    void assignToTicketInexistenteFalla() {
-        assertThrows(NotFoundException.class, () -> ticketDao.assignTo(999, 5));
+    void assignToTicketInexistenteNoModificaFilas() {
+        assertEquals(0, ticketDao.assignTo(999, 5));
     }
 
     @ParameterizedTest

@@ -5,12 +5,13 @@ import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
+import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketType;
-import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.controller.ticket.dto.NewCommentDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RequiresRole;
+import giis.ips.service.facility.FacilityService;
 import giis.ips.service.ticket.TicketService;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
@@ -18,7 +19,6 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.ui.Model;
 
-import java.util.List;
 import java.util.stream.Collectors;
 
 
@@ -28,32 +28,38 @@ import java.util.stream.Collectors;
 public class TicketController {
 
     private final TicketService ticketService;
+    private final FacilityService facilityService;
     private final ProfileSession profileSession;
 
-    public TicketController(TicketService ticketService, ProfileSession profileSession){
+    public TicketController(TicketService ticketService, FacilityService facilityService, ProfileSession profileSession){
         this.ticketService = ticketService;
+        this.facilityService = facilityService;
         this.profileSession = profileSession;
     }
 
     @PostMapping("/new")
-    public String newTicket(@Valid @ModelAttribute("dto") NewTicketDto dto, BindingResult result, Model model) throws ForbiddenException, ValidationException {
-        if (result.hasErrors()) return showForm(model);
+    public String newTicket(@Valid @ModelAttribute("dto") NewTicketDto dto, BindingResult result, Model model) throws ForbiddenException {
+        if (result.hasErrors()) return showTicketForm(model);
 
         long employeeId = getEmployeeId();
-        long id = ticketService.report(employeeId, dto);
-
-        return "redirect:/tickets/" + id;
+        try {
+            long id = ticketService.report(employeeId, dto);
+            return "redirect:/tickets/" + id;
+        } catch (ValidationException e) {
+            result.reject("error." + e.getKey(), e.getArgs(), null);
+            return showTicketForm(model);
+        }
     }
 
     @GetMapping("/new")
     public String newTicketForm(Model model){
         model.addAttribute("dto", new NewTicketDto(null, null, null, null));
-        return showForm(model);
+        return showTicketForm(model);
     }
 
-    private String showForm(Model model){
+    private String showTicketForm(Model model){
         model.addAttribute("ticketTypes", TicketType.values());
-        model.addAttribute("facilities", ticketService.listFacilities());
+        model.addAttribute("facilities", facilityService.listFacilities());
         return "tickets/new";
     }
 
@@ -62,7 +68,7 @@ public class TicketController {
         long employeeId = getEmployeeId();
 
         model.addAttribute("tickets", ticketService.getTicketsVisibleTo(employeeId));
-        model.addAttribute("facilityNames", ticketService.listFacilities().stream()
+        model.addAttribute("facilityNames", facilityService.listFacilities().stream()
                 .collect(Collectors.toMap(FacilityDto::id, FacilityDto::name)));
 
         return "tickets/index";
@@ -71,12 +77,12 @@ public class TicketController {
     @GetMapping("/{id}")
     public String getEventsFromTicket(@PathVariable long id, Model model) throws ForbiddenException, NotFoundException {
         model.addAttribute("dto", new NewCommentDto(null));
-        return showEvents(id, model);
+        return showTicketDetail(id, model);
     }
 
     @PostMapping("/{id}/comment")
     public String comment(@PathVariable long id, @Valid @ModelAttribute("dto") NewCommentDto dto, BindingResult result, Model model) throws ForbiddenException, NotFoundException, ValidationException {
-        if (result.hasErrors()) return showEvents(id, model);
+        if (result.hasErrors()) return showTicketDetail(id, model);
 
         long employeeId = getEmployeeId();
 
@@ -85,14 +91,14 @@ public class TicketController {
         return "redirect:/tickets/" + id;
     }
 
-    private String showEvents(long id, Model model) throws ForbiddenException, NotFoundException {
+    private String showTicketDetail(long id, Model model) throws ForbiddenException, NotFoundException {
         long employeeId = getEmployeeId();
 
-        List<TicketEventDto> events = ticketService.getEventsFromTicket(employeeId, id);
+        TicketDetailDto detail = ticketService.getEventsFromTicket(employeeId, id);
 
         model.addAttribute("ticketId", id);
-        model.addAttribute("events", events);
-        model.addAttribute("users", ticketService.getUsersInEvents(events));
+        model.addAttribute("events", detail.events());
+        model.addAttribute("users", detail.users());
 
         return "tickets/events";
     }

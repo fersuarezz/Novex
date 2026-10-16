@@ -14,6 +14,6 @@ public interface TicketDao {
     List<TicketDto> fetchTicketsCreatedReportedOrAssignedTo(long employeeId);
     Optional<TicketDto> fetchTicketIfCreatedReportedOrAssignedTo(long employeeId, long ticketId);
     Optional<TicketDto> fetchTicket(long ticketId);
-    void assignTo(long ticketId, long employeeId) throws NotFoundException;
+    int assignTo(long ticketId, long employeeId);
     void changeStatus(long ticketId, TicketStatus ticketStatus) throws NotFoundException;
 }

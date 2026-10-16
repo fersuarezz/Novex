@@ -13,7 +13,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -134,14 +133,34 @@ class JdbcUserDaoTest {
     }
 
     @Test
-    void getWorkerWorkingOnFacilityWithLessAssignmentsDevuelveAlEmpleadoQueEstaEnSuTurno() {
-        jdbc.update("INSERT INTO team (id, name) VALUES (1, 'Mantenimiento Norte')");
-        jdbc.update("UPDATE `user` SET team_id = 1 WHERE id = 2");
-        jdbc.update("INSERT INTO facility (id, name, type, team_id) VALUES (1, 'Piscina Municipal Centro', 'POOL', 1)");
-        jdbc.update("INSERT INTO workday (type, contractStartDate, contractEndDate, startHour, activeDays, user_id) "
-                + "VALUES ('FULL_TIME', '2026-01-01', '2026-12-31', '10:00:00', 124, 2)");
-        LocalDateTime viernesALas15 = LocalDateTime.of(2026, 10, 16, 15, 0);
+    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
+    void getWorkersWorkingOnFacilitySinTicketsOrdenaPorId() {
+        assertEquals(List.of(2L, 3L), workerIds(1));
+    }
 
-        assertEquals(2L, dao.getWorkerWorkingOnFacilityWithLessAssignments(1, viernesALas15).orElseThrow().id());
+    @Test
+    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
+    void getWorkersWorkingOnFacilityOrdenaPorTicketsAbiertos() {
+        jdbc.update("INSERT INTO ticket (type, status, facility_id, assignee_id) VALUES ('INCIDENT', 'ASSIGNED', 1, 2)");
+
+        assertEquals(List.of(3L, 2L), workerIds(1));
+    }
+
+    @Test
+    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
+    void getWorkersWorkingOnFacilityNoCuentaTicketsCerrados() {
+        jdbc.update("INSERT INTO ticket (type, status, facility_id, assignee_id) VALUES ('INCIDENT', 'CLOSED', 1, 2)");
+
+        assertEquals(List.of(2L, 3L), workerIds(1));
+    }
+
+    @Test
+    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
+    void getWorkersWorkingOnFacilitySinEquipoDevuelveVacio() {
+        assertTrue(workerIds(5).isEmpty());
+    }
+
+    private List<Long> workerIds(long facilityId) {
+        return dao.getWorkingOnFacilityOrderedByOpenedTickets(facilityId).stream().map(UserDto::id).toList();
     }
 }

@@ -4,7 +4,6 @@ import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
-import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.user.UserDao;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -14,7 +13,6 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -32,31 +30,12 @@ public class JdbcUserDao implements UserDao {
             "DELETE FROM `user` WHERE id = ?";
 
 
-    private static final String NOT_ABSENT = """
-            NOT EXISTS (
-                SELECT 1 FROM absence_request a
-                WHERE a.requester_id = w.user_id
-                  AND a.status = 'APPROVED'
-                  AND a.startDate <= d.day
-                  AND DATE_ADD(a.startDate, INTERVAL a.days DAY) > d.day
-            )""";
-    private static final String WORKS_IN_NEXT_24H = """
-            EXISTS (
-                SELECT 1 FROM workday w
-                CROSS JOIN (SELECT DATE(?) AS day UNION ALL SELECT DATE(?) + INTERVAL 1 DAY) d
-                WHERE w.user_id = `user`.id
-                  AND d.day BETWEEN w.contractStartDate AND COALESCE(w.contractEndDate, '9999-12-31')
-                  AND w.activeDays & (1 << (6 - WEEKDAY(d.day))) <> 0
-                  AND TIMESTAMP(d.day, w.startHour) < ? + INTERVAL 24 HOUR
-                  AND TIMESTAMP(d.day, w.startHour) + INTERVAL IF(w.type = 'FULL_TIME', ?, ?) HOUR > ?""" +
-            " AND " + NOT_ABSENT + ")";
     private static final String OPEN_ASSIGNED_TICKETS =
             "(SELECT COUNT(*) FROM ticket t WHERE t.assignee_id = `user`.id AND t.status <> 'CLOSED')";
-    private static final String SELECT_WORKER_WITH_LESS_ASSIGNMENTS = SELECT_USERS
+    private static final String SELECT_WORKERS_FROM_FACILITY = SELECT_USERS
             + " WHERE team_id IN (SELECT team_id FROM facility WHERE id = ?)"
             + " AND role = 'EMPLOYEE' AND active = true"
-            + " AND " + WORKS_IN_NEXT_24H
-            + " ORDER BY " + OPEN_ASSIGNED_TICKETS + ", id LIMIT 1";
+            + " ORDER BY " + OPEN_ASSIGNED_TICKETS + ", id";
 
     private static final RowMapper<UserEntity> ENTITY_MAPPER = (rs, rowNum) -> new UserEntity(
             rs.getLong("id"),
@@ -132,13 +111,11 @@ public class JdbcUserDao implements UserDao {
     }
 
     @Override
-    public Optional<UserDto> getWorkerWorkingOnFacilityWithLessAssignments(long facilityId, LocalDateTime from) {
-        return jdbc.query(SELECT_WORKER_WITH_LESS_ASSIGNMENTS, ENTITY_MAPPER,
-                        facilityId, from, from, from,
-                        WorkdayType.FULL_TIME.getDailyHours(), WorkdayType.PART_TIME.getDailyHours(), from)
+    public List<UserDto> getWorkingOnFacilityOrderedByOpenedTickets(long facilityId) {
+        return jdbc.query(SELECT_WORKERS_FROM_FACILITY, ENTITY_MAPPER, facilityId)
                 .stream()
                 .map(this::toDto)
-                .findFirst();
+                .toList();
     }
 
     @Override
