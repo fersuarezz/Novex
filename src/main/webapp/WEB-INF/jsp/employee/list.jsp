@@ -1,6 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 
 <%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
+<%@ taglib prefix="e" tagdir="/WEB-INF/tags/employee" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
@@ -11,7 +12,9 @@
 
     <div class="page-header">
         <h1><spring:message code="employee.list.title"/></h1>
-        <a class="btn btn-primary" href="<c:url value='/employees/new'/>"><spring:message code="employee.list.new"/></a>
+        <button type="button" class="btn btn-primary" data-modal-open="employee-modal">
+            <spring:message code="employee.list.new"/>
+        </button>
     </div>
 
     <spring:message code="employee.list.delete" var="txtDelete"/>
@@ -118,7 +121,25 @@
         </jsp:body>
     </t:modal>
 
+    <c:url var="createUrl" value="/api/employees"/>
+    <t:modal id="employee-modal" titleKey="employee.form.title" styleClass="modal--wide">
+        <jsp:attribute name="actions">
+            <button type="button" class="btn" data-modal-close>
+                <spring:message code="common.cancel"/>
+            </button>
+            <button type="submit" form="employee-form" class="btn btn-primary">
+                <spring:message code="employee.form.submit"/>
+            </button>
+        </jsp:attribute>
+        <jsp:body>
+            <div class="alert error" data-form-error hidden
+                 data-default-msg="<spring:message code='error.unexpected' htmlEscape='true'/>"></div>
+            <e:employee-form id="employee-form" action="${createUrl}"/>
+        </jsp:body>
+    </t:modal>
+
     <script src="<c:url value='/resources/scripts/modal.js'/>"></script>
     <script src="<c:url value='/resources/scripts/expandable-rows.js'/>"></script>
     <script src="<c:url value='/resources/scripts/employees/list.js'/>"></script>
+    <script src="<c:url value='/resources/scripts/employees/create.js'/>"></script>
 </t:layout>
