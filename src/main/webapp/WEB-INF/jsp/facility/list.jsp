@@ -1,0 +1,114 @@
+<%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
+
+<%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
+<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+
+<t:layout titleKey="facility.list.title">
+    <c:if test="${not empty mensajeOk}">
+        <t:alert tipo="ok" mensaje="${mensajeOk}" toast="true"/>
+    </c:if>
+
+    <div class="page-header">
+        <h1><spring:message code="facility.list.title"/></h1>
+    </div>
+
+    <div class="toolbar">
+        <nav class="tabs" aria-label="<spring:message code='facility.list.filter'/>">
+            <a class="tab ${empty selectedType ? 'tab-active' : ''}"
+               ${empty selectedType ? 'aria-current="page"' : ''}
+               href="<c:url value='/facilities'/>">
+                <spring:message code="facility.list.filter.all"/></a>
+            <c:forEach var="tipo" items="${types}">
+                <a class="tab ${selectedType == tipo ? 'tab-active' : ''}"
+                   ${selectedType == tipo ? 'aria-current="page"' : ''}
+                   href="<c:url value='/facilities'><c:param name='type' value='${tipo}'/></c:url>">
+                    <spring:message code="facility.list.filter.${tipo}"/></a>
+            </c:forEach>
+        </nav>
+    </div>
+
+    <spring:message code="facility.list.measure" var="txtMeasure"/>
+
+    <div class="table-card">
+        <c:choose>
+            <c:when test="${empty facilities}">
+                <p class="empty-state"><spring:message code="facility.list.empty"/></p>
+            </c:when>
+            <c:otherwise>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th><spring:message code="facility.list.name"/></th>
+                            <th><spring:message code="facility.list.type"/></th>
+                            <th class="col-actions"><spring:message code="facility.list.actions"/></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <c:forEach var="facility" items="${facilities}">
+                            <tr>
+                                <td><span class="cell-primary"><c:out value="${facility.name()}"/></span></td>
+                                <td>
+                                    <span class="chip ${facility.type() == 'POOL' ? 'chip--primary' : ''}">
+                                        <spring:message code="facility.${facility.type()}"/>
+                                    </span>
+                                </td>
+                                <td class="col-actions">
+                                    <c:if test="${facility.type() == 'POOL'}">
+                                        <button type="button" class="btn-icon" data-measure
+                                                data-facility-id="${facility.id()}"
+                                                data-facility-name="<c:out value='${facility.name()}'/>"
+                                                aria-label="${txtMeasure}" title="${txtMeasure}">
+                                            <i class="fa-solid fa-flask" aria-hidden="true"></i>
+                                        </button>
+                                    </c:if>
+                                </td>
+                            </tr>
+                        </c:forEach>
+                    </tbody>
+                </table>
+            </c:otherwise>
+        </c:choose>
+    </div>
+
+    <dialog id="measurement-modal" class="modal" aria-labelledby="measurement-modal-title"
+            data-url="<c:url value='/api/facilities'/>"
+            data-error-msg="<spring:message code='measurement.form.error'/>">
+        <form method="dialog" class="modal-form">
+            <header class="modal-header">
+                <h2 id="measurement-modal-title"><spring:message code="measurement.form.title"/></h2>
+                <p class="muted" data-facility-label></p>
+            </header>
+
+            <label class="form-field">
+                <spring:message code="measurement.ph"/>
+                <input type="number" name="ph" step="0.01" min="0" max="14" required/>
+            </label>
+            <label class="form-field">
+                <spring:message code="measurement.freeChlorine"/>
+                <input type="number" name="freeChlorine" step="0.01" min="0" max="999.99" required/>
+            </label>
+            <label class="form-field">
+                <spring:message code="measurement.alcalinity"/>
+                <input type="number" name="alcalinity" step="0.01" min="0" max="9999.99" required/>
+            </label>
+            <label class="form-field">
+                <spring:message code="measurement.cyanuricAcid"/>
+                <input type="number" name="cyanuricAcid" step="0.01" min="0" max="9999.99" required/>
+            </label>
+            <label class="form-field">
+                <spring:message code="measurement.calciumHardness"/>
+                <input type="number" name="calciumHardness" step="0.01" min="0" max="9999.99" required/>
+            </label>
+
+            <p class="alert error" data-modal-error hidden></p>
+
+            <div class="actions actions--between">
+                <button type="button" class="btn" data-modal-close><spring:message code="common.cancel"/></button>
+                <button type="submit" class="btn btn-primary"><spring:message code="measurement.form.submit"/></button>
+            </div>
+        </form>
+    </dialog>
+
+    <script src="<c:url value='/resources/scripts/facility/measurement-modal.js'/>"></script>
+</t:layout>

@@ -1,0 +1,103 @@
+package giis.ips.controller.facility;
+
+import giis.ips.config.WebConfig;
+import giis.ips.controller.profile.ProfileController;
+import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.facility.FacilityType;
+import giis.ips.domain.model.user.Role;
+import giis.ips.domain.model.user.UserDto;
+import giis.ips.security.ProfileSession;
+import giis.ips.security.RoleInterceptor;
+import giis.ips.service.facility.FacilityService;
+import giis.ips.service.user.UserService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+@WebMvcTest(controllers = {FacilityController.class, ProfileController.class})
+@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class})
+class FacilityControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private UserService userService;
+
+    @MockitoBean
+    private FacilityService facilityService;
+
+    private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
+    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
+    private final UserDto usuario = new UserDto(8, "Sergio", "Ramos", Role.USER, true);
+
+    private final FacilityDto piscina = new FacilityDto(1, "Piscina Centro", FacilityType.POOL, 1L);
+
+    @BeforeEach
+    void setUp() throws Exception {
+        when(userService.listActiveUsers()).thenReturn(List.of(admin, empleado, usuario));
+        when(userService.changeToUser(1)).thenReturn(admin);
+        when(userService.changeToUser(2)).thenReturn(empleado);
+        when(userService.changeToUser(8)).thenReturn(usuario);
+    }
+
+    @Test
+    void elAdminVeTodasLasInstalaciones() throws Exception {
+        when(facilityService.getFacilities(null)).thenReturn(List.of(piscina));
+
+        mockMvc.perform(get("/facilities"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("facility/list"))
+                .andExpect(model().attribute("facilities", List.of(piscina)))
+                .andExpect(model().attributeDoesNotExist("selectedType"));
+    }
+
+    @Test
+    void filtrarPorPiscinasPasaElTipoAlServicio() throws Exception {
+        when(facilityService.getFacilities(FacilityType.POOL)).thenReturn(List.of(piscina));
+
+        mockMvc.perform(get("/facilities").param("type", "POOL"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("selectedType", FacilityType.POOL))
+                .andExpect(model().attribute("facilities", List.of(piscina)));
+    }
+
+    @Test
+    void unTipoDesconocidoEsUnaPeticionIncorrecta() throws Exception {
+        mockMvc.perform(get("/facilities").param("type", "SAUNA"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void unUsuarioNoPuedeVerLasInstalaciones() throws Exception {
+        MockHttpSession session = sesionDe(8);
+
+        mockMvc.perform(get("/facilities").session(session)).andExpect(status().isForbidden());
+
+        verify(facilityService, never()).getFacilities(any());
+    }
+
+    private MockHttpSession sesionDe(long userId) throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(post("/profile/change").param("userId", String.valueOf(userId)).session(session))
+                .andExpect(status().is3xxRedirection());
+        return session;
+    }
+}

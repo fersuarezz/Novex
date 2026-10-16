@@ -1,11 +1,16 @@
 package giis.ips.service.facility;
 
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface FacilityDao { 
     List<FacilityDto> getAll();
     List<FacilityDto> getAvailableFacilities();
     boolean exists(long facilityId);
+    List<FacilityDto> getAllPools();
+    Optional<FacilityDto> getById(long id);
+    void measurePoolLevels(PoolMeasurementDto measurement);
 }
