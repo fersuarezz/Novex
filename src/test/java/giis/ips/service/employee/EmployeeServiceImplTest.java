@@ -2,6 +2,7 @@ package giis.ips.service.employee;
 
 import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ApplicationException;
+import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
@@ -213,48 +214,48 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void eliminarUnEmpleadoExistenteLoDesactiva() throws ApplicationException {
+    void desactivarUnEmpleadoExistenteLoDesactiva() throws NotFoundException {
         when(userDao.getById(7L)).thenReturn(Optional.of(new UserDto(7L, "Ana", "López", Role.EMPLOYEE, true)));
 
-        service.deleteEmployee(7L);
+        service.deactivateEmployee(7L);
 
         verify(userDao).deactivate(7L);
     }
 
     @Test
-    void eliminarUnEmpleadoNoBorraSusJornadas() throws ApplicationException {
+    void desactivarUnEmpleadoNoTocaSusJornadas() throws NotFoundException {
         when(userDao.getById(7L)).thenReturn(Optional.of(new UserDto(7L, "Ana", "López", Role.EMPLOYEE, true)));
 
-        service.deleteEmployee(7L);
+        service.deactivateEmployee(7L);
 
         verifyNoInteractions(workdayDao);
     }
 
     @Test
-    void eliminarUnEmpleadoInexistenteEsInvalido() {
+    void desactivarUnEmpleadoInexistenteNoSeEncuentra() {
         when(userDao.getById(99L)).thenReturn(Optional.empty());
 
-        ApplicationException error = assertThrows(ApplicationException.class, () -> service.deleteEmployee(99L));
+        NotFoundException error = assertThrows(NotFoundException.class, () -> service.deactivateEmployee(99L));
 
         assertEquals("employee.notFound", error.getKey());
         verify(userDao, never()).deactivate(any(Long.class));
     }
 
     @Test
-    void eliminarUnUsuarioQueNoEsEmpleadoEsInvalido() {
+    void desactivarUnUsuarioQueNoEsEmpleadoNoSeEncuentra() {
         when(userDao.getById(1L)).thenReturn(Optional.of(new UserDto(1L, "Laura", "García", Role.ADMIN, true)));
 
-        ApplicationException error = assertThrows(ApplicationException.class, () -> service.deleteEmployee(1L));
+        NotFoundException error = assertThrows(NotFoundException.class, () -> service.deactivateEmployee(1L));
 
         assertEquals("employee.notFound", error.getKey());
         verify(userDao, never()).deactivate(any(Long.class));
     }
 
     @Test
-    void eliminarUnEmpleadoYaDesactivadoEsInvalido() {
+    void desactivarUnEmpleadoYaDesactivadoNoSeEncuentra() {
         when(userDao.getById(7L)).thenReturn(Optional.of(new UserDto(7L, "Ana", "López", Role.EMPLOYEE, false)));
 
-        ApplicationException error = assertThrows(ApplicationException.class, () -> service.deleteEmployee(7L));
+        NotFoundException error = assertThrows(NotFoundException.class, () -> service.deactivateEmployee(7L));
 
         assertEquals("employee.notFound", error.getKey());
         verify(userDao, never()).deactivate(any(Long.class));

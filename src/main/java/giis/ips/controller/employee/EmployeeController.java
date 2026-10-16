@@ -14,7 +14,6 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -74,21 +73,6 @@ public class EmployeeController {
 
         redirectAttributes.addFlashAttribute("mensajeOk", messageSource.getMessage(
                 "employee.created", new Object[] { employee.name(), employee.surname() }, locale));
-        return "redirect:/employees";
-    }
-
-    //TODO: Por qué un post? y no hay cosas de aquí que serían mejor como rest? Es decir, se sirve la vista y esto ya va a nivel de API, no de vista
-    @PostMapping("/{id}/delete")
-    public String delete(@PathVariable long id, RedirectAttributes redirectAttributes, Locale locale) {
-        try {
-            employeeService.deleteEmployee(id);
-        } catch (ApplicationException e) {
-            redirectAttributes.addFlashAttribute("errorKey", "error." + e.getKey());
-            return "redirect:/employees";
-        }
-
-        redirectAttributes.addFlashAttribute("mensajeOk",
-                messageSource.getMessage("employee.deleted", null, locale));
         return "redirect:/employees";
     }
 

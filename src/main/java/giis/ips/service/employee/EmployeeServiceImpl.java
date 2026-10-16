@@ -2,6 +2,7 @@ package giis.ips.service.employee;
 
 import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ApplicationException;
+import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
@@ -85,13 +86,13 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     @Override
-    public void deleteEmployee(long employeeId) throws ApplicationException {
-        logger.info("Deleting employee with ID: {}", employeeId);
+    public void deactivateEmployee(long employeeId) throws NotFoundException {
+        logger.info("Deactivating employee with ID: {}", employeeId);
 
         UserDto user = userDao.getById(employeeId)
-                .orElseThrow(() -> new ApplicationException("employee.notFound"));
+                .orElseThrow(() -> new NotFoundException("employee.notFound"));
         if (user.role() != Role.EMPLOYEE || !user.active())
-            throw new ApplicationException("employee.notFound");
+            throw new NotFoundException("employee.notFound");
 
         userDao.deactivate(employeeId);
     }

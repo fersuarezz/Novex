@@ -9,11 +9,6 @@
         <t:alert tipo="ok" mensaje="${mensajeOk}" toast="true"/>
     </c:if>
 
-    <c:if test="${not empty errorKey}">
-        <spring:message code="${errorKey}" var="mensajeError"/>
-        <t:alert tipo="error" mensaje="${mensajeError}"/>
-    </c:if>
-
     <div class="page-header">
         <h1><spring:message code="employee.list.title"/></h1>
         <a class="btn btn-primary" href="<c:url value='/employees/new'/>"><spring:message code="employee.list.new"/></a>
@@ -21,9 +16,11 @@
 
     <spring:message code="employee.list.delete" var="txtDelete"/>
     <spring:message code="employee.list.details" var="txtDetails"/>
-    <spring:message code="employee.list.delete.confirm" var="confirmDelete" javaScriptEscape="true"/>
 
-    <div class="table-card">
+    <div class="table-card"
+         data-confirm-msg="<spring:message code='employee.list.delete.confirm' htmlEscape='true'/>"
+         data-empty-msg="<spring:message code='employee.list.empty' htmlEscape='true'/>"
+         data-error-msg="<spring:message code='error.unexpected' htmlEscape='true'/>">
         <c:choose>
             <c:when test="${empty employees}">
                 <p class="empty-state"><spring:message code="employee.list.empty"/></p>
@@ -47,13 +44,11 @@
                                 </td>
                                 <td class="nowrap"><c:out value="${employee.nif()}"/></td>
                                 <td class="col-actions">
-                                    <form method="post" action="<c:url value='/employees/${employee.id()}/delete'/>"
-                                          onsubmit="return confirm('${confirmDelete}')">
-                                        <button type="submit" class="btn-icon btn-icon--danger"
-                                                aria-label="${txtDelete}" title="${txtDelete}">
-                                            <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                                        </button>
-                                    </form>
+                                    <button type="button" class="btn-icon btn-icon--danger"
+                                            data-deactivate-url="<c:url value='/api/employees/${employee.id()}/deactivate'/>"
+                                            aria-label="${txtDelete}" title="${txtDelete}">
+                                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                    </button>
                                     <button type="button" class="btn-icon" data-toggle-row
                                             aria-expanded="false" aria-controls="detail-${employee.id()}"
                                             aria-label="${txtDetails}" title="${txtDetails}">
@@ -112,4 +107,6 @@
             </c:otherwise>
         </c:choose>
     </div>
+
+    <script src="<c:url value='/resources/scripts/employees/list.js'/>"></script>
 </t:layout>

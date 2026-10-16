@@ -31,8 +31,6 @@ import java.util.List;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -101,10 +99,8 @@ class EmployeeControllerTest {
         mockMvc.perform(get("/employees").session(session)).andExpect(status().isForbidden());
         mockMvc.perform(get("/employees/new").session(session)).andExpect(status().isForbidden());
         mockMvc.perform(altaValida().session(session)).andExpect(status().isForbidden());
-        mockMvc.perform(post("/employees/5/delete").session(session)).andExpect(status().isForbidden());
 
         verify(employeeService, never()).createEmployee(any());
-        verify(employeeService, never()).deleteEmployee(anyLong());
     }
 
     @Test
@@ -140,27 +136,6 @@ class EmployeeControllerTest {
                 .andExpect(view().name("employee/new"))
                 .andExpect(model().attribute("errorKey", "error.employee.duplicateNif"))
                 .andExpect(model().attributeExists("employee"));
-    }
-
-    @Test
-    void eliminarEmpleadoRedirigeAlListadoConAviso() throws Exception {
-        mockMvc.perform(post("/employees/5/delete").header("Accept-Language", "es"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/employees"))
-                .andExpect(flash().attribute("mensajeOk", "Empleado eliminado correctamente"));
-
-        verify(employeeService).deleteEmployee(5L);
-    }
-
-    @Test
-    void eliminarUnEmpleadoInexistenteRedirigeConElError() throws Exception {
-        doThrow(new ApplicationException("employee.notFound")).when(employeeService).deleteEmployee(99L);
-
-        mockMvc.perform(post("/employees/99/delete"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/employees"))
-                .andExpect(flash().attribute("errorKey", "error.employee.notFound"))
-                .andExpect(flash().attributeCount(1));
     }
 
     private MockHttpServletRequestBuilder altaValida() {
