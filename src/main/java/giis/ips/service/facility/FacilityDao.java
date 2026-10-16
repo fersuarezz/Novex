@@ -7,4 +7,5 @@ import java.util.List;
 public interface FacilityDao { 
     List<FacilityDto> getAll();
     List<FacilityDto> getAvailableFacilities();
+    boolean exists(long facilityId);
 }

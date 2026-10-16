@@ -1,6 +1,6 @@
 -- =====================================================================
 --  * Las multiplicidades mínimas "2..*" (miembros de un equipo) y
---    "1..*" (eventos / reportes de un ticket) no se pueden imponer con
+--    "1..*" (eventos de un ticket) no se pueden imponer con
 --    restricciones declarativas; deben validarse en la aplicacion.
 -- =====================================================================
 
@@ -8,15 +8,12 @@ SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS workday;
 DROP TABLE IF EXISTS absence_request;
-DROP TABLE IF EXISTS ticket_report;
 DROP TABLE IF EXISTS pool_measurement;
 DROP TABLE IF EXISTS ticket_event;
 DROP TABLE IF EXISTS ticket;
 DROP TABLE IF EXISTS facility;
 DROP TABLE IF EXISTS `user`;
 DROP TABLE IF EXISTS team;
-
-SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE team (
                       id    BIGINT        NOT NULL AUTO_INCREMENT,
@@ -59,7 +56,7 @@ CREATE TABLE ticket (
                         id           BIGINT     NOT NULL AUTO_INCREMENT,
                         type         ENUM('INCIDENT', 'MAINTENANCE', 'WATER_QUALITY') NOT NULL,
                         status       ENUM('OPEN', 'ASSIGNED', 'PENDING_RESPONSE', 'CLOSED') NOT NULL DEFAULT 'OPEN',
-                        opened_on    DATE       NOT NULL,
+                        opened_on    DATE       NOT NULL DEFAULT (CURDATE()),
                         closed_at    TIMESTAMP  NULL DEFAULT NULL,
                         facility_id  BIGINT     NOT NULL,
                         assignee_id  BIGINT     NULL,
@@ -86,6 +83,7 @@ CREATE TABLE ticket_event (
                               actor_id              BIGINT     NULL,
                               previous_assignee_id  BIGINT     NULL,
                               new_assignee_id       BIGINT     NULL,
+                              pool_measurement_id   BIGINT     NULL,
                               PRIMARY KEY (id),
                               CONSTRAINT fk_ticket_event_ticket
                                   FOREIGN KEY (ticket_id) REFERENCES ticket (id)
@@ -98,6 +96,9 @@ CREATE TABLE ticket_event (
                                       ON DELETE SET NULL ON UPDATE CASCADE,
                               CONSTRAINT fk_ticket_event_new_assignee
                                   FOREIGN KEY (new_assignee_id) REFERENCES `user` (id)
+                                      ON DELETE SET NULL ON UPDATE CASCADE,
+                              CONSTRAINT fk_ticket_event_measurement
+                                  FOREIGN KEY (pool_measurement_id) REFERENCES pool_measurement (id)
                                       ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE = InnoDB;
 
@@ -123,31 +124,6 @@ CREATE TABLE pool_measurement (
                                       free_chlorine >= 0 AND alcalinity >= 0
                                           AND cyanuric_acid >= 0 AND calcium_hardness >= 0
                                       )
-) ENGINE = InnoDB;
-
-CREATE TABLE ticket_report (
-                               id                   BIGINT     NOT NULL AUTO_INCREMENT,
-                               description          TEXT       NOT NULL,
-                               created_at           TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                               ticket_id            BIGINT     NOT NULL,
-                               reporter_id          BIGINT     NOT NULL,
-                               ticket_event_id      BIGINT     NOT NULL,
-                               pool_measurement_id  BIGINT     NULL,
-                               PRIMARY KEY (id),
-                               CONSTRAINT uq_ticket_report_event       UNIQUE (ticket_event_id),
-                               CONSTRAINT uq_ticket_report_measurement UNIQUE (pool_measurement_id),
-                               CONSTRAINT fk_ticket_report_ticket
-                                   FOREIGN KEY (ticket_id) REFERENCES ticket (id)
-                                       ON DELETE CASCADE ON UPDATE CASCADE,
-                               CONSTRAINT fk_ticket_report_reporter
-                                   FOREIGN KEY (reporter_id) REFERENCES `user` (id)
-                                       ON DELETE RESTRICT ON UPDATE CASCADE,
-                               CONSTRAINT fk_ticket_report_event
-                                   FOREIGN KEY (ticket_event_id) REFERENCES ticket_event (id)
-                                       ON DELETE CASCADE ON UPDATE CASCADE,
-                               CONSTRAINT fk_ticket_report_measurement
-                                   FOREIGN KEY (pool_measurement_id) REFERENCES pool_measurement (id)
-                                       ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE = InnoDB;
 
 CREATE TABLE absence_request (
@@ -187,3 +163,5 @@ CREATE TABLE workday (
                              contractEndDate IS NULL OR contractEndDate >= contractStartDate
                              )
 ) ENGINE = InnoDB;
+
+SET FOREIGN_KEY_CHECKS = 1;

@@ -101,47 +101,42 @@ INSERT INTO ticket (id, type, status, opened_on, closed_at, facility_id, assigne
 --   actor_id NULL = acción automática del sistema (asignación)
 -- ---------------------------------------------------------------------
 INSERT INTO ticket_event
-(id, type, from_status, to_status, comment, created_at, ticket_id, actor_id, previous_assignee_id, new_assignee_id) VALUES
-                                                                                                                        -- Ticket 1: calidad del agua en Piscina Municipal Centro (cerrado)
-                                                                                                                        ( 1, 'CREATED',        NULL,       'OPEN',             NULL, '2026-09-21 09:15:00', 1, 6,    NULL, NULL),
-                                                                                                                        ( 2, 'ASSIGNED',       'OPEN',     'ASSIGNED',         NULL, '2026-09-21 09:15:01', 1, NULL, NULL, 2),
-                                                                                                                        ( 3, 'COMMENTED',      NULL,       NULL,
-                                                                                                                          'Añadido reductor de pH y cloro de choque. Mañana repito la medición.',
-                                                                                                                          '2026-09-21 12:40:00', 1, 2,    NULL, NULL),
-                                                                                                                        ( 4, 'STATUS_CHANGED', 'ASSIGNED', 'CLOSED',
-                                                                                                                          'Valores dentro de rango en la medición de hoy.',       '2026-09-22 10:30:00', 1, 2,    NULL, NULL),
-                                                                                                                        -- Ticket 2: incidencia en el Pabellón Polideportivo
-                                                                                                                        ( 5, 'CREATED',        NULL,       'OPEN',             NULL, '2026-09-28 17:05:00', 2, 7,    NULL, NULL),
-                                                                                                                        ( 6, 'ASSIGNED',       'OPEN',     'ASSIGNED',         NULL, '2026-09-28 17:05:01', 2, NULL, NULL, 4),
-                                                                                                                        -- Ticket 3: mantenimiento en Piscina de Verano Sur (pendiente de respuesta)
-                                                                                                                        ( 7, 'CREATED',        NULL,       'OPEN',             NULL, '2026-09-29 08:20:00', 3, 4,    NULL, NULL),
-                                                                                                                        ( 8, 'ASSIGNED',       'OPEN',     'ASSIGNED',         NULL, '2026-09-29 08:20:01', 3, NULL, NULL, 5),
-                                                                                                                        ( 9, 'STATUS_CHANGED', 'ASSIGNED', 'PENDING_RESPONSE',
-                                                                                                                          '¿El ruido es en la bomba principal o en la de la depuradora?',
-                                                                                                                          '2026-09-30 11:00:00', 3, 5,    NULL, NULL),
-                                                                                                                        -- Ticket 4: calidad del agua en Piscina Cubierta Norte (con un segundo reporte fusionado)
-                                                                                                                        (10, 'CREATED',        NULL,       'OPEN',             NULL, '2026-10-01 08:45:00', 4, 2,    NULL, NULL),
-                                                                                                                        (11, 'ASSIGNED',       'OPEN',     'ASSIGNED',         NULL, '2026-10-01 08:45:01', 4, NULL, NULL, 3),
-                                                                                                                        (12, 'REPORTED',       NULL,       NULL,               NULL, '2026-10-01 13:10:00', 4, 6,    NULL, NULL),
-                                                                                                                        -- Ticket 5: incidencia en el Gimnasio Municipal (sin equipo, sigue abierta)
-                                                                                                                        (13, 'CREATED',        NULL,       'OPEN',             NULL, '2026-10-02 09:00:00', 5, 6,    NULL, NULL);
-
--- ---------------------------------------------------------------------
--- ticket_report
--- ---------------------------------------------------------------------
-INSERT INTO ticket_report
-(id, description, created_at, ticket_id, reporter_id, ticket_event_id, pool_measurement_id) VALUES
-                                                                                                (1, 'pH en 8,1 y cloro libre en 0,3 mg/l en el vaso principal. Agua algo turbia.',
-                                                                                                 '2026-09-21 09:15:00', 1, 6,  1, 1),
-                                                                                                (2, 'Una de las canastas de la pista central tiene el aro suelto.',
-                                                                                                 '2026-09-28 17:05:00', 2, 7,  5, NULL),
-                                                                                                (3, 'La bomba hace un ruido metálico al arrancar y pierde algo de agua.',
-                                                                                                 '2026-09-29 08:20:00', 3, 4,  7, NULL),
-                                                                                                (4, 'Cloro libre en 3,8 mg/l, por encima del máximo permitido.',
-                                                                                                 '2026-10-01 08:45:00', 4, 2, 10, 4),
-                                                                                                (5, 'Varios usuarios se quejan de picor de ojos y fuerte olor a cloro.',
-                                                                                                 '2026-10-01 13:10:00', 4, 6, 12, NULL),
-                                                                                                (6, 'La cinta de correr número 3 se para sola a los pocos minutos.',
-                                                                                                 '2026-10-02 09:00:00', 5, 6, 13, NULL);
+(id, type, from_status, to_status, comment, created_at, ticket_id, actor_id, previous_assignee_id, new_assignee_id, pool_measurement_id) VALUES
+    -- Ticket 1: calidad del agua en Piscina Municipal Centro (cerrado)
+    ( 1, 'CREATED',        NULL,       'OPEN',
+      'pH en 8,1 y cloro libre en 0,3 mg/l en el vaso principal. Agua algo turbia.',
+      '2026-09-21 09:15:00', 1, 6,    NULL, NULL, 1),
+    ( 2, 'ASSIGNED',       'OPEN',     'ASSIGNED',         NULL, '2026-09-21 09:15:01', 1, NULL, NULL, 2,    NULL),
+    ( 3, 'COMMENTED',      NULL,       NULL,
+      'Añadido reductor de pH y cloro de choque. Mañana repito la medición.',
+      '2026-09-21 12:40:00', 1, 2,    NULL, NULL, NULL),
+    ( 4, 'STATUS_CHANGED', 'ASSIGNED', 'CLOSED',
+      'Valores dentro de rango en la medición de hoy.',
+      '2026-09-22 10:30:00', 1, 2,    NULL, NULL, NULL),
+    -- Ticket 2: incidencia en el Pabellón Polideportivo
+    ( 5, 'CREATED',        NULL,       'OPEN',
+      'Una de las canastas de la pista central tiene el aro suelto.',
+      '2026-09-28 17:05:00', 2, 7,    NULL, NULL, NULL),
+    ( 6, 'ASSIGNED',       'OPEN',     'ASSIGNED',         NULL, '2026-09-28 17:05:01', 2, NULL, NULL, 4,    NULL),
+    -- Ticket 3: mantenimiento en Piscina de Verano Sur (pendiente de respuesta)
+    ( 7, 'CREATED',        NULL,       'OPEN',
+      'La bomba hace un ruido metálico al arrancar y pierde algo de agua.',
+      '2026-09-29 08:20:00', 3, 4,    NULL, NULL, NULL),
+    ( 8, 'ASSIGNED',       'OPEN',     'ASSIGNED',         NULL, '2026-09-29 08:20:01', 3, NULL, NULL, 5,    NULL),
+    ( 9, 'STATUS_CHANGED', 'ASSIGNED', 'PENDING_RESPONSE',
+      '¿El ruido es en la bomba principal o en la de la depuradora?',
+      '2026-09-30 11:00:00', 3, 5,    NULL, NULL, NULL),
+    -- Ticket 4: calidad del agua en Piscina Cubierta Norte (con un segundo reporte fusionado)
+    (10, 'CREATED',        NULL,       'OPEN',
+      'Cloro libre en 3,8 mg/l, por encima del máximo permitido.',
+      '2026-10-01 08:45:00', 4, 2,    NULL, NULL, 4),
+    (11, 'ASSIGNED',       'OPEN',     'ASSIGNED',         NULL, '2026-10-01 08:45:01', 4, NULL, NULL, 3,    NULL),
+    (12, 'REPORTED',       NULL,       NULL,
+      'Varios usuarios se quejan de picor de ojos y fuerte olor a cloro.',
+      '2026-10-01 13:10:00', 4, 6,    NULL, NULL, NULL),
+    -- Ticket 5: incidencia en el Gimnasio Municipal (sin equipo, sigue abierta)
+    (13, 'CREATED',        NULL,       'OPEN',
+      'La cinta de correr número 3 se para sola a los pocos minutos.',
+      '2026-10-02 09:00:00', 5, 6,    NULL, NULL, NULL);
 
 COMMIT;

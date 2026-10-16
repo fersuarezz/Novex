@@ -21,4 +21,8 @@ public interface UserDao {
     long create(NewUserDto newUser);
 
     void delete(long userId);
+
+    boolean isAdmin(long userId);
+
+    List<UserDto> getWorkingOnFacilityOrderedByOpenedTickets(long facilityId);
 }
