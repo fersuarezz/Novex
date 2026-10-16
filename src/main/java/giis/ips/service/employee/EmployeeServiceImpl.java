@@ -5,14 +5,17 @@ import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
+import giis.ips.domain.model.employee.UpdateEmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
+import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.service.workday.WorkdayValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -96,6 +99,25 @@ public class EmployeeServiceImpl implements EmployeeService {
                 .orElseThrow(() -> new NotFoundException("employee.notFound"));
 
         userDao.deactivate(employeeId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = ApplicationException.class)
+    public void update(long id, UpdateEmployeeDto employee) throws NotFoundException, ValidationException {
+        logger.info("Updating employee with ID: {}", id);
+
+        EmployeeDto employeeInDB = userDao.getActiveEmployeeById(id)
+                .orElseThrow(() -> new NotFoundException("employee.notFound"));
+
+        if (!employee.email().equalsIgnoreCase(employeeInDB.email()) && userDao.existsByEmail(employee.email())) {
+            throw new ValidationException("employee.duplicateEmail");
+        }
+
+        try {
+            userDao.update(id, new UpdateUserDto(employee.name(), employee.surname(), employee.email()));
+        } catch (DuplicateKeyException e) {
+            throw new ValidationException("employee.duplicateEmail");
+        }
     }
 
     private void validateNif(String nif) throws ValidationException {

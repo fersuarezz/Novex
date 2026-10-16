@@ -3,8 +3,10 @@ package giis.ips.controller.employee;
 import giis.ips.controller.MessageResponse;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
+import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
+import giis.ips.domain.model.employee.UpdateEmployeeDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.RequiresRole;
 import giis.ips.service.employee.EmployeeService;
@@ -39,6 +41,14 @@ public class EmployeeRestController {
         employeeService.createEmployee(employee);
         return new MessageResponse(messageSource.getMessage(
                 "employee.created", new Object[]{employee.name(), employee.surname()}, locale));
+    }
+
+    @PutMapping("/{id}")
+    public MessageResponse update(@PathVariable long id, @Valid @RequestBody UpdateEmployeeDto employee, Locale locale) throws ValidationException, NotFoundException {
+        employeeService.update(id, employee);
+        return new MessageResponse(messageSource.getMessage(
+                "employee.updated", new Object[]{employee.name(), employee.surname()}, locale
+        ));
     }
 
     @PostMapping("/{id}/deactivate")

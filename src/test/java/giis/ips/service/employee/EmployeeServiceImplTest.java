@@ -3,10 +3,13 @@ package giis.ips.service.employee;
 import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
+import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
+import giis.ips.domain.model.employee.UpdateEmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
+import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.user.UserDao;
@@ -18,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -31,7 +35,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -270,6 +276,74 @@ class EmployeeServiceImplTest {
 
         assertEquals("employee.notFound", error.getKey());
         verify(userDao, never()).deactivate(any(Long.class));
+    }
+
+    @Test
+    void actualizarGuardaNombreApellidosYEmail() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+
+        service.update(7L, edicion("Marta", "Pérez", "marta@example.com"));
+
+        verify(userDao).update(7L, new UpdateUserDto("Marta", "Pérez", "marta@example.com"));
+    }
+
+    @Test
+    void actualizarUnEmpleadoInexistenteONoActivoNoSeEncuentra() {
+        when(userDao.getActiveEmployeeById(99L)).thenReturn(Optional.empty());
+
+        NotFoundException error = assertThrows(NotFoundException.class,
+                () -> service.update(99L, edicion("Marta", "Pérez", "marta@example.com")));
+
+        assertEquals("employee.notFound", error.getKey());
+        verify(userDao, never()).update(anyLong(), any(UpdateUserDto.class));
+    }
+
+    @Test
+    void actualizarConElEmailDeOtroUsuarioEsInvalido() {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        when(userDao.existsByEmail("luis@example.com")).thenReturn(true);
+
+        ApplicationException error = assertThrows(ApplicationException.class,
+                () -> service.update(7L, edicion("Ana", "López", "luis@example.com")));
+
+        assertEquals("employee.duplicateEmail", error.getKey());
+        verify(userDao, never()).update(anyLong(), any(UpdateUserDto.class));
+    }
+
+    @Test
+    void actualizarSinCambiarElEmailNoLoComparaConLaBaseDeDatos() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+
+        service.update(7L, edicion("Marta", "Pérez", "ana@example.com"));
+
+        verify(userDao, never()).existsByEmail(any());
+        verify(userDao).update(7L, new UpdateUserDto("Marta", "Pérez", "ana@example.com"));
+    }
+
+    @Test
+    void cambiarSoloLasMayusculasDelEmailNoEsUnDuplicado() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+
+        service.update(7L, edicion("Ana", "López", "ANA@example.com"));
+
+        verify(userDao, never()).existsByEmail(any());
+        verify(userDao).update(7L, new UpdateUserDto("Ana", "López", "ANA@example.com"));
+    }
+
+    @Test
+    void siLaBaseDeDatosDetectaElEmailDuplicadoSeConvierteEnErrorDeValidacion() {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        doThrow(new DuplicateKeyException("uq_user_email")).when(userDao).update(eq(7L), any(UpdateUserDto.class));
+
+        ApplicationException error = assertThrows(ValidationException.class,
+                () -> service.update(7L, edicion("Ana", "López", "otro@example.com")));
+
+        assertEquals("employee.duplicateEmail", error.getKey());
+    }
+
+    private UpdateEmployeeDto edicion(String nombre, String apellidos, String email) {
+        return new UpdateEmployeeDto(nombre, apellidos, email,
+                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME);
     }
 
     private EmployeeDto empleadoSinJornada() {

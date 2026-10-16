@@ -2,6 +2,7 @@ package giis.ips.service.user;
 
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
+import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.user.UserDto;
 
 import java.util.List;
@@ -21,4 +22,6 @@ public interface UserDao {
     long create(NewUserDto newUser);
 
     void deactivate(long userId);
+
+    void update(long userId, UpdateUserDto user);
 }

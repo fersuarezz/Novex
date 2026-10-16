@@ -3,6 +3,7 @@ package giis.ips.repository.user;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
+import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.user.UserDao;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -28,6 +29,8 @@ public class JdbcUserDao implements UserDao {
             "INSERT INTO `user` (nif, name, surname, email, role, active) VALUES (?, ?, ?, ?, ?, ?)";
     private static final String DEACTIVATE_USER =
             "UPDATE `user` SET active = false WHERE id = ?";
+    private static final String UPDATE_USER =
+            "UPDATE `user` SET name = ?, surname = ?, email = ? WHERE id = ?";
 
     private static final RowMapper<UserEntity> ENTITY_MAPPER = (rs, rowNum) -> new UserEntity(
             rs.getLong("id"),
@@ -100,6 +103,11 @@ public class JdbcUserDao implements UserDao {
     @Override
     public void deactivate(long userId) {
         jdbc.update(DEACTIVATE_USER, userId);
+    }
+
+    @Override
+    public void update(long userId, UpdateUserDto user) {
+        jdbc.update(UPDATE_USER, user.name(), user.surname(), user.email(), userId);
     }
 
     @Override

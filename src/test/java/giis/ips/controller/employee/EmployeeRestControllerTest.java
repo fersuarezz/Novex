@@ -6,6 +6,7 @@ import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
+import giis.ips.domain.model.employee.UpdateEmployeeDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
@@ -33,12 +34,14 @@ import java.util.Set;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -57,6 +60,11 @@ class EmployeeRestControllerTest {
 
     private static final String EMPLEADO_JSON = """
             {"nif":"12345678Z","name":"Ana","surname":"Lopez","email":"ana@example.com",
+             "startTime":"08:00","activeDays":["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY"],
+             "contractStartDate":"2026-01-01","contractEndDate":"2026-12-31","workdayType":"FULL_TIME"}""";
+
+    private static final String EDICION_JSON = """
+            {"name":"Ana","surname":"Lopez","email":"ana@example.com",
              "startTime":"08:00","activeDays":["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY"],
              "contractStartDate":"2026-01-01","contractEndDate":"2026-12-31","workdayType":"FULL_TIME"}""";
 
@@ -130,6 +138,87 @@ class EmployeeRestControllerTest {
                         .content(EMPLEADO_JSON))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Ya existe un empleado con el mismo NIF"));
+    }
+
+    @Test
+    void actualizarUnEmpleadoDevuelveElMensaje() throws Exception {
+        mockMvc.perform(put("/api/employees/5")
+                        .header("Accept-Language", "es")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(EDICION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mensaje").value("Empleado 'Ana Lopez' actualizado correctamente"));
+
+        verify(employeeService).update(eq(5L), any(UpdateEmployeeDto.class));
+    }
+
+    @Test
+    void actualizarSinNombreDevuelve400SinLlamarAlServicio() throws Exception {
+        String sinNombre = EDICION_JSON.replace("\"name\":\"Ana\",", "");
+
+        mockMvc.perform(put("/api/employees/5")
+                        .header("Accept-Language", "es")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(sinNombre))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("name")));
+
+        verify(employeeService, never()).update(anyLong(), any());
+    }
+
+    @Test
+    void actualizarConUnEmailInvalidoDevuelve400SinLlamarAlServicio() throws Exception {
+        String emailInvalido = EDICION_JSON.replace("ana@example.com", "no-es-un-email");
+
+        mockMvc.perform(put("/api/employees/5")
+                        .header("Accept-Language", "es")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(emailInvalido))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("email")));
+
+        verify(employeeService, never()).update(anyLong(), any());
+    }
+
+    @Test
+    void actualizarUnEmpleadoInexistenteDevuelve404() throws Exception {
+        doThrow(new NotFoundException("employee.notFound"))
+                .when(employeeService).update(eq(99L), any(UpdateEmployeeDto.class));
+
+        mockMvc.perform(put("/api/employees/99")
+                        .header("Accept-Language", "es")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(EDICION_JSON))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("No existe el empleado"));
+    }
+
+    @Test
+    void actualizarConUnaReglaDeNegocioIncumplidaDevuelve400ConElDetalle() throws Exception {
+        doThrow(new ValidationException("employee.duplicateEmail"))
+                .when(employeeService).update(eq(5L), any(UpdateEmployeeDto.class));
+
+        mockMvc.perform(put("/api/employees/5")
+                        .header("Accept-Language", "es")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(EDICION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("Ya existe un empleado")));
+    }
+
+    @Test
+    void unEmpleadoNoPuedeActualizarEmpleados() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(post("/profile/change").param("userId", "2").session(session))
+                .andExpect(status().is3xxRedirection());
+
+        mockMvc.perform(put("/api/employees/5")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(EDICION_JSON))
+                .andExpect(status().isForbidden());
+
+        verify(employeeService, never()).update(anyLong(), any());
     }
 
     @Test
