@@ -15,6 +15,7 @@ import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.team.TeamService;
+import giis.ips.service.ticket.TicketService;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.service.workday.WorkdayService;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -41,6 +43,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -71,12 +74,15 @@ class EmployeeServiceImplTest {
     @Mock
     private TeamService teamService;
 
+    @Mock
+    private TicketService ticketService;
+
     private EmployeeServiceImpl service;
 
     @BeforeEach
     void setUp() {
         ClubHours club = new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0));
-        service = new EmployeeServiceImpl(userDao, workdayDao, new WorkdayValidator(club), workdayService, teamService);
+        service = new EmployeeServiceImpl(userDao, workdayDao, new WorkdayValidator(club), workdayService, teamService, ticketService);
     }
 
     @Test
@@ -372,6 +378,39 @@ class EmployeeServiceImplTest {
 
         assertEquals("team.notCoveredOn", error.getKey());
         verify(userDao, never()).deactivate(any(Long.class));
+    }
+
+    @Test
+    void desactivarReasignaSusIncidenciasDespuesDeDesactivarlo() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
+
+        service.deactivateEmployee(7L);
+
+        InOrder orden = inOrder(userDao, ticketService);
+        orden.verify(userDao).deactivate(7L);
+        orden.verify(ticketService).reassignOpenTicketsOf(7L);
+    }
+
+    @Test
+    void siElEquipoDejariaDeEstarCubiertoNoSeReasignanLasIncidencias() throws ValidationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
+        doThrow(new ValidationException("team.notCoveredOn", INICIO_CONTRATO))
+                .when(teamService).checkCoverageWithout(3L, 7L);
+
+        assertThrows(ValidationException.class, () -> service.deactivateEmployee(7L));
+
+        verifyNoInteractions(ticketService);
+    }
+
+    @Test
+    void siNoSePuedenReasignarLasIncidenciasSePropagaElError() throws ValidationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
+        doThrow(new ValidationException("ticket.noAvailableEmployee"))
+                .when(ticketService).reassignOpenTicketsOf(7L);
+
+        ApplicationException error = assertThrows(ValidationException.class, () -> service.deactivateEmployee(7L));
+
+        assertEquals("ticket.noAvailableEmployee", error.getKey());
     }
 
     @Test

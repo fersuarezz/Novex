@@ -45,6 +45,9 @@ public class TicketServiceImpl implements TicketService{
 
     private final static Logger logger = LoggerFactory.getLogger(TicketServiceImpl.class);
 
+    static final int ASSIGNMENT_WINDOW_HOURS = 24;
+    static final int REASSIGNMENT_WINDOW_HOURS = 72;
+
     private final TicketDao ticketDao;
     private final TicketEventDao ticketEventDao;
     private final UserDao userDao;
@@ -93,7 +96,7 @@ public class TicketServiceImpl implements TicketService{
         }
 
         if (ticket.assigneeId() == null) {
-            Optional<Long> newAssignee = getEmployeeForAssigningTo(newTicket.facilityId());
+            Optional<Long> newAssignee = getEmployeeForAssigningTo(newTicket.facilityId(), ASSIGNMENT_WINDOW_HOURS);
             long assigneeId = newAssignee.orElseThrow(() -> new ValidationException("ticket.noAvailableEmployee"));
             int rows = ticketDao.assignTo(ticketId, assigneeId);
             if (rows != 1) {
@@ -103,6 +106,23 @@ public class TicketServiceImpl implements TicketService{
             logger.info("Assigned ticket with ID: {} to employee with ID: {}", ticketId, assigneeId);
         }
         return ticketId;
+    }
+
+    @Override
+    @Transactional(rollbackFor = ValidationException.class)
+    public void reassignOpenTicketsOf(long employeeId) throws ValidationException {
+        logger.info("Reassigning open tickets of employee with ID: {}", employeeId);
+
+        for (TicketDto ticket : ticketDao.fetchOpenAssignedTo(employeeId)) {
+            long newAssigneeId = getEmployeeForAssigningTo(ticket.facilityId(), REASSIGNMENT_WINDOW_HOURS)
+                    .orElseThrow(() -> new ValidationException("ticket.noAvailableEmployee"));
+            int rows = ticketDao.assignTo(ticket.id(), newAssigneeId);
+            if (rows != 1) {
+                throw new IllegalStateException("Reasignar el ticket " + ticket.id() + " modificó " + rows + " filas en vez de 1");
+            }
+            ticketEventDao.newAssigned(new NewAssignedEventDto(ticket.id(), null, ticket.status(), employeeId, newAssigneeId));
+            logger.info("Reassigned ticket with ID: {} from employee {} to employee {}", ticket.id(), employeeId, newAssigneeId);
+        }
     }
 
     @Override
@@ -168,15 +188,15 @@ public class TicketServiceImpl implements TicketService{
         return ticket.orElseThrow(() -> new NotFoundException("notFound", ticketId)); // NotFound en vez de forbidden por seguridad
     }
 
-    private Optional<Long> getEmployeeForAssigningTo(long facilityId) {
+    private Optional<Long> getEmployeeForAssigningTo(long facilityId, int windowHours) {
         List<Long> workerIds = userDao.getWorkingOnFacilityOrderedByOpenedTickets(facilityId).stream()
                 .map(UserDto::id)
                 .toList();
 
         LocalDateTime now = LocalDateTime.now(clock);
-        LocalDateTime limit = now.plusHours(24);
+        LocalDateTime limit = now.plusHours(windowHours);
 
-        Set<Long> workingInNext24h = Stream.of(now.toLocalDate(), now.toLocalDate().plusDays(1))// Basta con hoy y mañana
+        Set<Long> workingInWindow = now.toLocalDate().datesUntil(limit.toLocalDate().plusDays(1)) // Días que toca la ventana
                 .flatMap(day -> {
                     // Trabajadores con permiso
                     Set<Long> absent = absenceDao.findApprovedCovering(day).stream()
@@ -187,7 +207,7 @@ public class TicketServiceImpl implements TicketService{
                     return workdayDao.getActiveOn(workerIds, day).stream() // Con contrato vigente
                             // Trabajan este día
                             .filter(w -> w.activeDays().contains(day.getDayOfWeek()))
-                            // trabajan en (ahora, ahora + 24h)
+                            // trabajan en (ahora, ahora + ventana)
                             .filter(w -> {
                                 LocalDateTime shiftStart = day.atTime(w.startHour());
                                 LocalDateTime shiftEnd = shiftStart.plusHours(w.type().getDailyHours());
@@ -200,7 +220,7 @@ public class TicketServiceImpl implements TicketService{
                 .collect(Collectors.toSet());
 
         return workerIds.stream()
-                .filter(workingInNext24h::contains)
+                .filter(workingInWindow::contains)
                 .findFirst();
     }
 }

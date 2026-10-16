@@ -10,6 +10,7 @@ import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.employee.UpdateEmployeeDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.team.TeamService;
+import giis.ips.service.ticket.TicketService;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.service.workday.WorkdayService;
@@ -35,14 +36,17 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final WorkdayValidator workdayValidator;
     private final WorkdayService workdayService;
     private final TeamService teamService;
+    private final TicketService ticketService;
 
     public EmployeeServiceImpl(UserDao userDao, WorkdayDao workdayDao, WorkdayValidator workdayValidator,
-                               WorkdayService workdayService, TeamService teamService) {
+                               WorkdayService workdayService, TeamService teamService,
+                               TicketService ticketService) {
         this.userDao = userDao;
         this.workdayDao = workdayDao;
         this.workdayValidator = workdayValidator;
         this.workdayService = workdayService;
         this.teamService = teamService;
+        this.ticketService = ticketService;
     }
 
     @Override
@@ -106,6 +110,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     @Override
+    @Transactional(rollbackFor = ApplicationException.class)
     public void deactivateEmployee(long employeeId) throws NotFoundException, ValidationException {
         logger.info("Deactivating employee with ID: {}", employeeId);
 
@@ -116,6 +121,7 @@ public class EmployeeServiceImpl implements EmployeeService {
             teamService.checkCoverageWithout(employee.teamId(), employeeId);
 
         userDao.deactivate(employeeId);
+        ticketService.reassignOpenTicketsOf(employeeId);
     }
 
     @Override
