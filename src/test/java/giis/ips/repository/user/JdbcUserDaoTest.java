@@ -114,21 +114,41 @@ class JdbcUserDaoTest {
     }
 
     @Test
-    void deleteEliminaElUsuario() {
-        dao.delete(2);
+    void deactivateDesactivaElUsuarioSinBorrarlo() {
+        dao.deactivate(2);
 
-        assertTrue(dao.getById(2).isEmpty());
-        assertTrue(dao.getById(1).isPresent());
+        assertFalse(dao.getById(2).orElseThrow().active());
+        assertTrue(dao.getAllActive().stream().noneMatch(u -> u.id() == 2));
     }
 
     @Test
-    void deleteEliminaTambienSusJornadas() {
+    void deactivateNoAfectaAOtrosUsuarios() {
+        dao.deactivate(2);
+
+        assertTrue(dao.getById(1).orElseThrow().active());
+    }
+
+    @Test
+    void deactivateConservaSusJornadas() {
         jdbc.update("INSERT INTO workday (type, contractStartDate, contractEndDate, startHour, activeDays, user_id) "
                 + "VALUES ('FULL_TIME', '2026-01-01', '2026-12-31', '08:00:00', 124, 2)");
 
-        dao.delete(2);
+        dao.deactivate(2);
 
         Integer jornadas = jdbc.queryForObject("SELECT COUNT(*) FROM workday WHERE user_id = 2", Integer.class);
-        assertEquals(0, jornadas);
+        assertEquals(1, jornadas);
+    }
+
+    @Test
+    void deactivateMantieneReservadosElNifYElEmail() {
+        dao.deactivate(2);
+
+        assertTrue(dao.existsByNif("11111111H"));
+        assertTrue(dao.existsByEmail("carlos@example.com"));
+    }
+
+    @Test
+    void deactivateDeUsuarioInexistenteNoFalla() {
+        assertDoesNotThrow(() -> dao.deactivate(999));
     }
 }

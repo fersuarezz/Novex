@@ -90,10 +90,10 @@ public class EmployeeServiceImpl implements EmployeeService {
 
         UserDto user = userDao.getById(employeeId)
                 .orElseThrow(() -> new ApplicationException("employee.notFound"));
-        if (user.role() != Role.EMPLOYEE)
+        if (user.role() != Role.EMPLOYEE || !user.active())
             throw new ApplicationException("employee.notFound");
 
-        userDao.delete(employeeId);
+        userDao.deactivate(employeeId);
     }
 
     private void checkEmployeeData(NewEmployeeDto newEmployee) throws ApplicationException {

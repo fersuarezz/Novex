@@ -20,5 +20,5 @@ public interface UserDao {
 
     long create(NewUserDto newUser);
 
-    void delete(long userId);
+    void deactivate(long userId);
 }

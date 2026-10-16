@@ -26,8 +26,8 @@ public class JdbcUserDao implements UserDao {
             "SELECT EXISTS(SELECT 1 FROM `user` WHERE %s = ?)";
     private static final String INSERT_USER =
             "INSERT INTO `user` (nif, name, surname, email, role, active) VALUES (?, ?, ?, ?, ?, ?)";
-    private static final String DELETE_USER =
-            "DELETE FROM `user` WHERE id = ?";
+    private static final String DEACTIVATE_USER =
+            "UPDATE `user` SET active = false WHERE id = ?";
 
     private static final RowMapper<UserEntity> ENTITY_MAPPER = (rs, rowNum) -> new UserEntity(
             rs.getLong("id"),
@@ -98,8 +98,8 @@ public class JdbcUserDao implements UserDao {
     }
 
     @Override
-    public void delete(long userId) {
-        jdbc.update(DELETE_USER, userId);
+    public void deactivate(long userId) {
+        jdbc.update(DEACTIVATE_USER, userId);
     }
 
     @Override

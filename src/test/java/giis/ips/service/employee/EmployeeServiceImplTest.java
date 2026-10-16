@@ -213,12 +213,21 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void eliminarUnEmpleadoExistenteLoBorra() throws ApplicationException {
+    void eliminarUnEmpleadoExistenteLoDesactiva() throws ApplicationException {
         when(userDao.getById(7L)).thenReturn(Optional.of(new UserDto(7L, "Ana", "López", Role.EMPLOYEE, true)));
 
         service.deleteEmployee(7L);
 
-        verify(userDao).delete(7L);
+        verify(userDao).deactivate(7L);
+    }
+
+    @Test
+    void eliminarUnEmpleadoNoBorraSusJornadas() throws ApplicationException {
+        when(userDao.getById(7L)).thenReturn(Optional.of(new UserDto(7L, "Ana", "López", Role.EMPLOYEE, true)));
+
+        service.deleteEmployee(7L);
+
+        verifyNoInteractions(workdayDao);
     }
 
     @Test
@@ -228,7 +237,7 @@ class EmployeeServiceImplTest {
         ApplicationException error = assertThrows(ApplicationException.class, () -> service.deleteEmployee(99L));
 
         assertEquals("employee.notFound", error.getKey());
-        verify(userDao, never()).delete(any(Long.class));
+        verify(userDao, never()).deactivate(any(Long.class));
     }
 
     @Test
@@ -238,7 +247,17 @@ class EmployeeServiceImplTest {
         ApplicationException error = assertThrows(ApplicationException.class, () -> service.deleteEmployee(1L));
 
         assertEquals("employee.notFound", error.getKey());
-        verify(userDao, never()).delete(any(Long.class));
+        verify(userDao, never()).deactivate(any(Long.class));
+    }
+
+    @Test
+    void eliminarUnEmpleadoYaDesactivadoEsInvalido() {
+        when(userDao.getById(7L)).thenReturn(Optional.of(new UserDto(7L, "Ana", "López", Role.EMPLOYEE, false)));
+
+        ApplicationException error = assertThrows(ApplicationException.class, () -> service.deleteEmployee(7L));
+
+        assertEquals("employee.notFound", error.getKey());
+        verify(userDao, never()).deactivate(any(Long.class));
     }
 
     private NewEmployeeDto empleadoValido() {

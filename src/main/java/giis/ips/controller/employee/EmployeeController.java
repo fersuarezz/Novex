@@ -77,6 +77,7 @@ public class EmployeeController {
         return "redirect:/employees";
     }
 
+    //TODO: Por qué un post? y no hay cosas de aquí que serían mejor como rest? Es decir, se sirve la vista y esto ya va a nivel de API, no de vista
     @PostMapping("/{id}/delete")
     public String delete(@PathVariable long id, RedirectAttributes redirectAttributes, Locale locale) {
         try {
