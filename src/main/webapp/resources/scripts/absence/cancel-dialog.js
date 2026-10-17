@@ -13,8 +13,8 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         form.action = button.dataset.cancelUrl + '#my-requests';
-        const item = button.closest('.request-item');
-        summary.textContent = item ? item.querySelector('.cell-primary').textContent.replace(/\s+/g, ' ').trim() : '';
+        const title = button.closest('.request-item')?.querySelector('.request-item__title');
+        summary.textContent = title ? title.textContent.replace(/\s+/g, ' ').trim() : '';
         dialog.showModal();
     });
 

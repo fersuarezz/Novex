@@ -36,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -153,7 +154,8 @@ class AbsenceRequestServiceImplTest {
         when(userDao.getActiveEmployeeById(CARLOS_ID)).thenReturn(Optional.empty());
 
         assertError("employee.notFound", solicitud(AbsenceType.VACATION, LUNES, VIERNES));
-        verifyNoInteractions(workdayDao, absenceRequestDao);
+        verifyNoInteractions(workdayDao);
+        verifyNoGuarda();
     }
 
     @Test
@@ -162,7 +164,7 @@ class AbsenceRequestServiceImplTest {
         when(workdayDao.getActiveBetween(List.of(CARLOS_ID), LUNES, VIERNES)).thenReturn(List.of());
 
         assertError("absencerequest.noWorkday", solicitud(AbsenceType.VACATION, LUNES, VIERNES));
-        verifyNoInteractions(absenceRequestDao);
+        verifyNoGuarda();
     }
 
     @Test
@@ -174,7 +176,7 @@ class AbsenceRequestServiceImplTest {
                 .thenReturn(List.of(contratoQueTerminaElMartes));
 
         assertError("absencerequest.outsideContract", solicitud(AbsenceType.VACATION, LUNES, VIERNES));
-        verifyNoInteractions(absenceRequestDao);
+        verifyNoGuarda();
     }
 
     @Test
@@ -183,7 +185,7 @@ class AbsenceRequestServiceImplTest {
         stubCarlos(CARLOS_SIN_EQUIPO, sabado, DOMINGO);
 
         assertError("absencerequest.noWorkingDays", solicitud(AbsenceType.VACATION, sabado, DOMINGO));
-        verifyNoInteractions(absenceRequestDao);
+        verifyNoGuarda();
     }
 
     // --- Solicitudes que se registran ---
@@ -215,14 +217,19 @@ class AbsenceRequestServiceImplTest {
     }
 
     @Test
-    void siSeSolapaConOtraSolicitudSeRegistraRechazada() throws ApplicationException {
-        NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
-        stubCarlos(CARLOS_CON_EQUIPO, LUNES, VIERNES);
+    void siSeSolapaConOtraSolicitudEsUnErrorYNoSeGuarda() {
         when(absenceRequestDao.existsOverlap(CARLOS_ID, LUNES, VIERNES)).thenReturn(true);
 
-        assertRechazada("absencerequest.existsOverlap", dto, 5);
-        verify(absenceRequestDao, never()).usedDays(anyLong(), any(), any());
-        verify(userDao, never()).findActiveTeammateIds(anyLong(), anyLong());
+        assertError("absencerequest.existsOverlap", solicitud(AbsenceType.VACATION, LUNES, VIERNES));
+        verifyNoInteractions(userDao, workdayDao);
+        verifyNoGuarda();
+    }
+
+    @Test
+    void lasFechasSeCompruebanAntesQueElSolapamiento() {
+        LocalDate ayer = LocalDate.of(2026, 10, 15);
+
+        assertErrorSinInteracciones("absencerequest.pastDate", solicitud(AbsenceType.PERSONAL, ayer, ayer));
     }
 
     @Test
@@ -611,6 +618,10 @@ class AbsenceRequestServiceImplTest {
     private void assertError(String clave, NewAbsenceRequestDto dto) {
         ApplicationException e = assertThrows(ApplicationException.class, () -> service.createAbsenceRequest(dto));
         assertEquals(clave, e.getKey());
+    }
+
+    private void verifyNoGuarda() {
+        verify(absenceRequestDao, never()).insert(any(), anyInt(), any(), any());
     }
 
     private void assertErrorSinInteracciones(String clave, NewAbsenceRequestDto dto) {
