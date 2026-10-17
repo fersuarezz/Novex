@@ -10,6 +10,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const enviar = modal.querySelector('button[form="employee-form"]');
     const urlAlta = formulario.action;
     let urlEdicion = null;
+    // 'empleado' (jornada vigente), 'jornada' (una jornada concreta) o 'nueva' (jornada en blanco)
+    let modo = 'empleado';
 
     function aJson(form) {
         const datos = new FormData(form);
@@ -23,9 +25,16 @@ document.addEventListener('DOMContentLoaded', function () {
         error.hidden = false;
     }
 
+    function tituloEdicion() {
+        if (modo === 'jornada') {
+            return textos.workdayEditTitle;
+        }
+        return modo === 'nueva' ? textos.workdayAddTitle : textos.editTitle;
+    }
+
     function prepararModal() {
         const editando = urlEdicion !== null;
-        titulo.textContent = editando ? textos.editTitle : textos.createTitle;
+        titulo.textContent = editando ? tituloEdicion() : textos.createTitle;
         enviar.textContent = editando ? textos.editSubmit : textos.createSubmit;
         error.hidden = true;
         enviar.disabled = false;
@@ -34,17 +43,17 @@ document.addEventListener('DOMContentLoaded', function () {
     function prepararAlta() {
         formulario.reset();
         urlEdicion = null;
+        modo = 'empleado';
         prepararModal();
     }
 
-    function rellenar(empleado) {
+    function rellenarDatos(empleado) {
         ['nif', 'name', 'surname', 'email'].forEach(function (campo) {
             formulario.elements[campo].value = empleado[campo];
         });
-        const jornada = empleado.workday;
-        if (!jornada) {
-            return;
-        }
+    }
+
+    function rellenarJornada(jornada) {
         formulario.elements['startTime'].value = jornada.startHour.slice(0, 5);
         formulario.elements['workdayType'].value = jornada.type;
         formulario.elements['contractStartDate'].value = jornada.contractStartDate;
@@ -52,6 +61,22 @@ document.addEventListener('DOMContentLoaded', function () {
         formulario.querySelectorAll('input[name="activeDays"]').forEach(function (dia) {
             dia.checked = jornada.activeDays.includes(dia.value);
         });
+    }
+
+    function modoDe(boton) {
+        if (boton.dataset.workdayId) {
+            return 'jornada';
+        }
+        return 'workdayNew' in boton.dataset ? 'nueva' : 'empleado';
+    }
+
+    function jornadaPara(empleado, boton, modoBoton) {
+        if (modoBoton === 'jornada') {
+            return empleado.workdays.find(function (w) {
+                return String(w.id) === boton.dataset.workdayId;
+            });
+        }
+        return modoBoton === 'nueva' ? null : empleado.workday;
     }
 
     async function prepararEdicion(boton) {
@@ -64,7 +89,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
             formulario.reset();
-            rellenar(body);
+            rellenarDatos(body);
+            const modoBoton = modoDe(boton);
+            const jornada = jornadaPara(body, boton, modoBoton);
+            if (jornada) {
+                rellenarJornada(jornada);
+            }
+            modo = modoBoton;
             urlEdicion = boton.dataset.editUrl;
             prepararModal();
             abrirModal('employee-modal');

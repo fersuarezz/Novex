@@ -14,6 +14,8 @@
     </div>
 
     <spring:message code="employee.list.edit" var="txtEdit"/>
+    <spring:message code="workday.add" var="txtAddWorkday"/>
+    <spring:message code="workday.edit" var="txtEditWorkday"/>
     <spring:message code="employee.list.delete" var="txtDelete"/>
     <spring:message code="employee.list.details" var="txtDetails"/>
 
@@ -63,6 +65,12 @@
                             <tr id="detail-${employee.id()}" class="detail-row" hidden>
                                 <td colspan="3">
                                     <div class="detail-panel">
+                                    <div class="detail-actions">
+                                        <button type="button" class="btn"
+                                                data-edit-url="<c:url value='/api/employees/${employee.id()}'/>" data-workday-new>
+                                            <i class="fa-solid fa-plus" aria-hidden="true"></i> ${txtAddWorkday}
+                                        </button>
+                                    </div>
                                     <c:choose>
                                         <c:when test="${empty employee.workdays()}">
                                             <span class="muted"><spring:message code="workday.empty"/></span>
@@ -77,6 +85,7 @@
                                                         <th><spring:message code="employee.form.daysOfWork"/></th>
                                                         <th><spring:message code="employee.form.contractStartDate"/></th>
                                                         <th><spring:message code="employee.form.contractEndDate"/></th>
+                                                        <th class="col-actions"></th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
@@ -105,6 +114,16 @@
                                                             </td>
                                                             <td class="nowrap">${w.contractStartDate()}</td>
                                                             <td class="nowrap">${w.contractEndDate()}</td>
+                                                            <td class="col-actions">
+                                                                <c:if test="${estado != 'past'}">
+                                                                    <button type="button" class="btn-icon"
+                                                                            data-edit-url="<c:url value='/api/employees/${employee.id()}'/>"
+                                                                            data-workday-id="${w.id()}"
+                                                                            aria-label="${txtEditWorkday}" title="${txtEditWorkday}">
+                                                                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                                                                    </button>
+                                                                </c:if>
+                                                            </td>
                                                         </tr>
                                                     </c:forEach>
                                                 </tbody>
@@ -146,7 +165,9 @@
                  data-create-title="<spring:message code='employee.form.title' htmlEscape='true'/>"
                  data-create-submit="<spring:message code='employee.form.submit' htmlEscape='true'/>"
                  data-edit-title="<spring:message code='employee.form.edit.title' htmlEscape='true'/>"
-                 data-edit-submit="<spring:message code='employee.form.edit.submit' htmlEscape='true'/>">
+                 data-edit-submit="<spring:message code='employee.form.edit.submit' htmlEscape='true'/>"
+                 data-workday-edit-title="<spring:message code='workday.edit' htmlEscape='true'/>"
+                 data-workday-add-title="<spring:message code='workday.add' htmlEscape='true'/>">
                 <div class="alert error" data-form-error hidden
                      data-default-msg="<spring:message code='error.unexpected' htmlEscape='true'/>"></div>
                 <e:employee-form id="employee-form" action="${createUrl}"/>

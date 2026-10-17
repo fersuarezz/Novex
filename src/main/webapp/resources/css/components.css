@@ -513,6 +513,12 @@
     color: var(--color-text);
 }
 
+.detail-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--space-2);
+}
+
 .workday-table th,
 .workday-table td {
     padding: var(--space-2) var(--space-3);
