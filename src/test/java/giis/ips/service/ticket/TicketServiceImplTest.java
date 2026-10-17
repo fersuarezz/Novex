@@ -348,7 +348,9 @@ public class TicketServiceImplTest {
     void alReasignarTampocoSeAdmiteAEmpleadosConAusenciaAprobada() throws Exception {
         when(ticketDao.fetchOpenAssignedTo(20L)).thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED)));
         trabajanTodosLosDias(empleado, marta);
-        when(absenceDao.findApprovedCovering(any())).thenAnswer(inv -> List.of(new AbsenceDto(2L, inv.getArgument(0), 1)));
+        when(absenceDao.findApprovedCovering(any())).thenAnswer(inv -> List.of(new AbsenceRequestDto(
+                null, AbsenceType.VACATION, inv.getArgument(0), inv.getArgument(0), 1,
+                AbsenceStatus.APPROVED, null, null, null, 2L, null)));
 
         service.reassignOpenTicketsOf(20L);
 
