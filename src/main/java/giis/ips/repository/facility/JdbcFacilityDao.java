@@ -6,8 +6,11 @@ import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
 import giis.ips.service.facility.FacilityDao;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
+import java.sql.PreparedStatement;
 import java.util.List;
 import java.util.Optional;
 
@@ -82,10 +85,27 @@ public class JdbcFacilityDao implements FacilityDao {
     }
 
     @Override
-    public void measurePoolLevels(PoolMeasurementDto m) {
-        jdbc.update(SQL_INSERT_MEASUREMENT,
-                m.ph(), m.freeChlorine(), m.alcalinity(), m.cyanuricAcid(),
-                m.calciumHardness(), m.measuredAt(), m.facilityId(), m.userId());
+    public long measurePoolLevels(PoolMeasurementDto m) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+
+        jdbc.update(con -> {
+            PreparedStatement ps = con.prepareStatement(SQL_INSERT_MEASUREMENT, new String[]{"id"});
+            ps.setObject(1, m.ph());
+            ps.setObject(2, m.freeChlorine());
+            ps.setObject(3, m.alcalinity());
+            ps.setObject(4, m.cyanuricAcid());
+            ps.setObject(5, m.calciumHardness());
+            ps.setObject(6, m.measuredAt());
+            ps.setObject(7, m.facilityId());
+            ps.setObject(8, m.userId());
+            return ps;
+        }, keyHolder);
+
+        Number key = keyHolder.getKey();
+        if (key == null) {
+            throw new IllegalStateException();
+        }
+        return key.longValue();
     }
 
     private FacilityDto toDto(FacilityEntity entity) {

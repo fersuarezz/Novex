@@ -7,6 +7,7 @@ import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityType;
 import giis.ips.domain.model.facility.pool.NewPoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
+import giis.ips.service.ticket.TicketService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +37,9 @@ class FacilityServiceImplTest {
     @Mock
     private FacilityDao facilityDao;
 
+    @Mock
+    private TicketService ticketService;
+
     private FacilityServiceImpl service;
 
     private final FacilityDto piscina = new FacilityDto(1, "Piscina Centro", FacilityType.POOL, 1L);
@@ -45,7 +49,7 @@ class FacilityServiceImplTest {
     void setUp() {
         ZoneId zona = ZoneId.systemDefault();
         Clock clock = Clock.fixed(AHORA.atZone(zona).toInstant(), zona);
-        service = new FacilityServiceImpl(facilityDao, clock);
+        service = new FacilityServiceImpl(facilityDao, ticketService, clock);
     }
 
     @Test

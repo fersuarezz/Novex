@@ -4,10 +4,13 @@ import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
-import lombok.RequiredArgsConstructor;
 import giis.ips.domain.model.facility.FacilityType;
 import giis.ips.domain.model.facility.pool.NewPoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
+import giis.ips.domain.model.ticket.NewTicketDto;
+import giis.ips.domain.model.ticket.TicketType;
+import giis.ips.service.ticket.TicketService;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -16,11 +19,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class FacilityServiceImpl implements FacilityService {
 
     private final static Logger logger = LoggerFactory.getLogger(FacilityServiceImpl.class);
@@ -29,14 +34,21 @@ public class FacilityServiceImpl implements FacilityService {
     private final static BigDecimal MAX_FREE_CHLORINE = new BigDecimal("999.99");
     private final static BigDecimal MAX_LEVEL = new BigDecimal("9999.99");
 
+    private final static BigDecimal PH_LOW_THRESHOLD = new BigDecimal("6.0");
+    private final static BigDecimal PH_HIGH_THRESHOLD = new BigDecimal("9.0");
+    private final static BigDecimal ALCHALINITY_LOW_THRESHOLD = new BigDecimal("40");
+    private final static BigDecimal ALCHALINITY_HIGH_THRESHOLD = new BigDecimal("200");
+    private final static BigDecimal CHLORINE_LOW_THRESHOLD = new BigDecimal("0");
+    private final static BigDecimal CHLORINE_HIGH_THRESHOLD = new BigDecimal("5.0");
+    private final static BigDecimal ACIDITY_LOW_THRESHOLD = new BigDecimal("0");
+    private final static BigDecimal ACIDITY_HIGH_THRESHOLD = new BigDecimal("75.0");
+    private final static BigDecimal CALCIUM_LOW_THRESHOLD = new BigDecimal("50");
+    private final static BigDecimal CALCIUM_HIGH_THRESHOLD = new BigDecimal("899");
+
     private final FacilityDao facilityDao;
+    private final TicketService ticketService;
 
     private final Clock clock;
-
-    public FacilityServiceImpl(FacilityDao facilityDao, Clock clock) {
-        this.facilityDao = facilityDao;
-        this.clock = clock;
-    }
 
     @Override
     @Transactional(readOnly = true)
@@ -59,7 +71,7 @@ public class FacilityServiceImpl implements FacilityService {
         checkPool(facilityId);
         checkMeasurement(measurement);
 
-        facilityDao.measurePoolLevels(new PoolMeasurementDto(
+        long id = facilityDao.measurePoolLevels(new PoolMeasurementDto(
                 null,
                 measurement.ph(),
                 measurement.freeChlorine(),
@@ -70,6 +82,8 @@ public class FacilityServiceImpl implements FacilityService {
                 facilityId,
                 userId
         ));
+
+        checkIfTicketIsRequired(measurement, facilityId, id, userId);
     }
 
     @Override
@@ -95,6 +109,40 @@ public class FacilityServiceImpl implements FacilityService {
                 || !inRange(m.cyanuricAcid(), MAX_LEVEL)
                 || !inRange(m.calciumHardness(), MAX_LEVEL))
             throw new ValidationException("measurement.invalidLevel");
+    }
+
+    private void checkIfTicketIsRequired(NewPoolMeasurementDto measurement, long facilityId, long measurementId,
+                                         long userId) throws ApplicationException {
+        List<String> problems = new ArrayList<>();
+
+        if (outOfRange(measurement.ph(), PH_LOW_THRESHOLD, PH_HIGH_THRESHOLD))
+            problems.add("pH fuera de rango (" + measurement.ph() + ")");
+
+        if (outOfRange(measurement.freeChlorine(), CHLORINE_LOW_THRESHOLD, CHLORINE_HIGH_THRESHOLD))
+            problems.add("cloro libre fuera de rango (" + measurement.freeChlorine() + ")");
+
+        if (outOfRange(measurement.alcalinity(), ALCHALINITY_LOW_THRESHOLD, ALCHALINITY_HIGH_THRESHOLD))
+            problems.add("alcalinidad fuera de rango (" + measurement.alcalinity() + ")");
+
+        if (outOfRange(measurement.cyanuricAcid(), ACIDITY_LOW_THRESHOLD, ACIDITY_HIGH_THRESHOLD))
+            problems.add("ácido cianúrico fuera de rango (" + measurement.cyanuricAcid() + ")");
+
+        if (outOfRange(measurement.calciumHardness(), CALCIUM_LOW_THRESHOLD, CALCIUM_HIGH_THRESHOLD))
+            problems.add("dureza cálcica fuera de rango (" + measurement.calciumHardness() + ")");
+
+        if (!problems.isEmpty()) {
+            logger.warn("Measurement {} on facility {} out of range: {}", measurementId, facilityId, problems);
+            ticketService.report(userId, new NewTicketDto(
+                    TicketType.WATER_QUALITY,
+                    facilityId,
+                    String.join("; ", problems),
+                    measurementId
+            ));
+        }
+    }
+
+    private static boolean outOfRange(BigDecimal value, BigDecimal low, BigDecimal high) {
+        return value.compareTo(low) < 0 || value.compareTo(high) > 0;
     }
 
     private static boolean inRange(BigDecimal value, BigDecimal max) {

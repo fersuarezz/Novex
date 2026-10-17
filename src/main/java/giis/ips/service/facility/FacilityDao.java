@@ -12,5 +12,5 @@ public interface FacilityDao {
     boolean exists(long facilityId);
     List<FacilityDto> getAllPools();
     Optional<FacilityDto> getById(long id);
-    void measurePoolLevels(PoolMeasurementDto measurement);
+    long measurePoolLevels(PoolMeasurementDto measurement);
 }
