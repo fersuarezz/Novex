@@ -5,10 +5,8 @@ import giis.ips.domain.model.workday.WorkdayDto;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 
 public interface WorkdayDao {
-
 
     /**
      * Jornadas de los usuarios indicados cuyo contrato esta vigente en la fecha dada.
@@ -16,6 +14,11 @@ public interface WorkdayDao {
     List<WorkdayDto> getActiveOn(Collection<Long> userIds, LocalDate date);
 
     List<WorkdayDto> getActiveOn(LocalDate date);
-    long create(WorkdayDto workday);
 
+    /**
+     * Jornadas de los usuarios indicados cuyo contrato se solapa con el rango [start, end].
+     */
+    List<WorkdayDto> getActiveBetween(Collection<Long> userIds, LocalDate start, LocalDate end);
+
+    long create(WorkdayDto workday);
 }

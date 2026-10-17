@@ -11,7 +11,8 @@ START TRANSACTION;
 INSERT INTO team (id, name) VALUES
                                 (1, 'Mantenimiento Norte'),
                                 (2, 'Mantenimiento Sur'),
-                                (3, 'Socorristas');
+                                (3, 'Socorristas'),
+                                (4, 'Recepción');
 
 -- ---------------------------------------------------------------------
 -- user
@@ -29,7 +30,10 @@ INSERT INTO `user` (id, nif, name, surname, email, role, active, team_id) VALUES
                                                                               (10, '99999999R', 'Diego',  'López Sanz',      'diego.lopez@example.com',     'EMPLOYEE', TRUE,  NULL),
                                                                               (11, '10101010P', 'Raúl',   'Gómez Prieto',    'raul.gomez@example.com',      'EMPLOYEE', TRUE,  NULL),
                                                                               (12, '20202020K', 'Sofía',  'Díaz Herrero',    'sofia.diaz@example.com',      'EMPLOYEE', TRUE,  NULL),
-                                                                              (13, '30303030V', 'Irene',  'Castro Muñoz',    'irene.castro@example.com',    'EMPLOYEE', TRUE,  NULL);
+                                                                              (13, '30303030V', 'Irene',  'Castro Muñoz',    'irene.castro@example.com',    'EMPLOYEE', TRUE,  NULL),
+                                                                              (14, '40404040W', 'Nuria',  'Prieto Lara',     'nuria.prieto@example.com',    'EMPLOYEE', TRUE,  4),
+                                                                              (15, '50505050X', 'Óscar',  'Vidal Campos',    'oscar.vidal@example.com',     'EMPLOYEE', TRUE,  4),
+                                                                              (16, '60606060Y', 'Teresa', 'Molina Rey',      'teresa.molina@example.com',   'EMPLOYEE', TRUE,  4);
 
 -- ---------------------------------------------------------------------
 -- facility
@@ -40,7 +44,8 @@ INSERT INTO facility (id, name, type, team_id) VALUES
                                                    (3, 'Piscina de Verano Sur',    'POOL',  2),
                                                    (4, 'Pabellón Polideportivo',   'OTHER', 2),
                                                    (5, 'Gimnasio Municipal',       'OTHER', NULL),
-                                                   (6, 'Pistas de Pádel',          'OTHER', NULL);
+                                                   (6, 'Pistas de Pádel',          'OTHER', NULL),
+                                                   (7, 'Recepción del Club',       'OTHER', 4);
 
 -- ---------------------------------------------------------------------
 -- workday
@@ -48,6 +53,8 @@ INSERT INTO facility (id, name, type, team_id) VALUES
 --   124 = lunes a viernes | 62 = martes a sábado | 84 = L, X, V | 30 = X a S | 2 = sábado
 --   Los empleados 9 a 12 no tienen equipo: juntos cubren de lunes a sábado de 07:00 a 22:00
 --   (jornada completa = 8 h, media jornada = 4 h)
+--   Equipo 4 (Recepción), para probar las ausencias: Nuria y Óscar trabajan de 08:00 a 16:00
+--   y se cubren el uno al otro; Teresa trabaja de 14:00 a 22:00 y nadie cubre sus horas de 16 a 22.
 -- ---------------------------------------------------------------------
 INSERT INTO workday (id, type, contractStartDate, contractEndDate, startHour, activeDays, user_id) VALUES
                                                                                                        (1, 'FULL_TIME', '2023-01-09', '2024-02-09',         '08:00:00', 124, 1),
@@ -62,17 +69,43 @@ INSERT INTO workday (id, type, contractStartDate, contractEndDate, startHour, ac
                                                                                                        (10, 'FULL_TIME', '2025-01-07', '2025-12-31',         '14:00:00', 124, 10),
                                                                                                        (11, 'FULL_TIME', '2025-04-01', '2025-09-30',         '07:00:00',  30, 11),
                                                                                                        (12, 'FULL_TIME', '2025-04-01', '2025-09-30',         '14:00:00',  30, 12),
-                                                                                                       (13, 'PART_TIME', '2026-02-01', '2026-07-31',         '09:00:00', 124, 13);
+                                                                                                       (13, 'PART_TIME', '2026-02-01', '2026-07-31',         '09:00:00', 124, 13),
+                                                                                                       (14, 'FULL_TIME', '2026-01-01', '2027-01-31',         '08:00:00', 124, 14),
+                                                                                                       (15, 'FULL_TIME', '2026-01-01', '2027-01-31',         '08:00:00', 124, 15),
+                                                                                                       (16, 'FULL_TIME', '2026-01-01', '2027-01-31',         '14:00:00', 124, 16);
 
 -- ---------------------------------------------------------------------
 -- absence_request
+--   Todas son coherentes, como si se hubieran creado desde la aplicación.
+--
+--   Equipo Recepción (Nuria y Óscar de 08 a 16, Teresa de 14 a 22):
+--   * Aprobar la 7 (Nuria, 16-20 nov) deniega automáticamente la 8 (Óscar, 18-19 nov):
+--     se solapan y Óscar se quedaría sin cobertura. La 9 (Óscar, 30 nov-1 dic) no se toca.
+--   * Rechazar la 7 no afecta a la 8: Nuria sigue trabajando y la 8 se puede aprobar después.
+--   * A Nuria le quedan 2 días de vacaciones: pedir 3 o más se deniega por saldo.
+--   * Si Nuria pide algo entre el 16 y el 20 de noviembre se deniega por solapamiento con la 7.
+--   * Cualquier solicitud nueva de Teresa se deniega: nadie cubre sus horas de 16 a 22.
+--   * Óscar puede cancelar la 9.
+--   Resto: Irene (sin equipo) no necesita cobertura; Pablo (Socorristas) solo tiene a Elena,
+--   que trabaja los sábados, así que entre semana nadie le cubre. Marta solo tiene a Carlos,
+--   que ya no tiene contrato.
 -- ---------------------------------------------------------------------
-INSERT INTO absence_request (id, type, startDate, days, status, requester_id, approver_id) VALUES
-                                                                                               (1, 'VACATION', '2026-08-03', 10, 'APPROVED',  2, 1),
-                                                                                               (2, 'PERSONAL', '2026-09-15',  2, 'APPROVED',  5, 1),
-                                                                                               (3, 'PERSONAL', '2026-10-09',  1, 'PENDING',   3, NULL),
-                                                                                               (4, 'VACATION', '2026-11-02',  5, 'CANCELLED', 6, NULL),
-                                                                                               (5, 'VACATION', '2026-12-21',  8, 'REJECTED',  4, 1);
+INSERT INTO absence_request (id, type, startDate, endDate, days, status, resolution_reason, requester_id, approver_id) VALUES
+                                                                                               (1,  'VACATION', '2026-07-06', '2026-07-10', 5,  'APPROVED',  NULL,                               13, 1),
+                                                                                               (2,  'PERSONAL', '2026-06-15', '2026-06-16', 2,  'APPROVED',  'Asuntos familiares',               13, 1),
+                                                                                               (3,  'PERSONAL', '2026-10-09', '2026-10-09', 1,  'REJECTED',  'absencerequest.noCoverage',        3,  NULL),
+                                                                                               (4,  'VACATION', '2026-05-04', '2026-05-08', 5,  'CANCELLED', NULL,                               13, NULL),
+                                                                                               (5,  'VACATION', '2026-10-20', '2026-10-23', 4,  'REJECTED',  'absencerequest.noCoverage',        6,  NULL),
+                                                                                               (6,  'VACATION', '2026-09-07', '2026-09-11', 5,  'APPROVED',  'Semana sin eventos en el club',    14, 1),
+                                                                                               (7,  'VACATION', '2026-11-16', '2026-11-20', 5,  'PENDING',   NULL,                               14, NULL),
+                                                                                               (8,  'VACATION', '2026-11-18', '2026-11-19', 2,  'PENDING',   NULL,                               15, NULL),
+                                                                                               (9,  'PERSONAL', '2026-11-30', '2026-12-01', 2,  'PENDING',   NULL,                               15, NULL),
+                                                                                               (10, 'VACATION', '2026-12-14', '2026-12-18', 5,  'APPROVED',  NULL,                               15, 1),
+                                                                                               (11, 'PERSONAL', '2026-12-16', '2026-12-16', 1,  'REJECTED',  'absencerequest.noCoverage',        14, NULL),
+                                                                                               (12, 'PERSONAL', '2026-10-02', '2026-10-02', 1,  'CANCELLED', NULL,                               15, NULL),
+                                                                                               (13, 'VACATION', '2026-10-26', '2026-10-30', 5,  'REJECTED',  'absencerequest.noCoverage',        16, NULL),
+                                                                                               (14, 'VACATION', '2026-08-17', '2026-08-21', 5,  'REJECTED',  'Coincide con el torneo de verano', 15, 1),
+                                                                                               (15, 'VACATION', '2026-03-02', '2026-03-13', 10, 'APPROVED',  NULL,                               14, 1);
 
 -- ---------------------------------------------------------------------
 -- pool_measurement

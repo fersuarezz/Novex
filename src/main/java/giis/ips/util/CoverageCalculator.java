@@ -59,6 +59,22 @@ public class CoverageCalculator {
         return new CoverageDto(days);
     }
 
+    /**
+     * Indica si las jornadas de {@code coverers} cubren todas las horas del turno {@code shift}
+     * en el dia indicado. Solo se tienen en cuenta las horas en las que el club esta abierto.
+     */
+    public boolean isShiftCovered(WorkdayDto shift, List<WorkdayDto> coverers, DayOfWeek day) {
+        if (!OPENING_DAYS.contains(day)) {
+            return true;
+        }
+        int[] target = shift(shift);
+        return getGaps(day, coverers).stream().noneMatch(gap -> overlaps(gap, target));
+    }
+
+    private static boolean overlaps(TimeRangeDto gap, int[] shift) {
+        return toMinutes(gap.start()) < shift[1] && toMinutes(gap.end()) > shift[0];
+    }
+
     private List<TimeRangeDto> getGaps(DayOfWeek day, List<WorkdayDto> workdays) {
         List<int[]> shifts = workdays.stream()
                 .filter(w -> w.activeDays().contains(day))

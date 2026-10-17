@@ -20,6 +20,8 @@ public interface UserDao {
 
     long create(NewUserDto newUser);
 
+    List<Long> findActiveTeammateIds(long teamId, long excludedUserId);
+
     void delete(long userId);
 
     boolean isAdmin(long userId);

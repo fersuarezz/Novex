@@ -28,6 +28,13 @@ public class JdbcWorkdayDao implements WorkdayDao {
     private static final String SELECT_WORKDAYS =
             "SELECT id, type, contractStartDate, contractEndDate, startHour, activeDays, user_id FROM workday";
 
+    private static final String SELECT_WORKDAYS_BETWEEN =
+            SELECT_WORKDAYS
+                    + " WHERE user_id IN (:userIds)"
+                    + " AND contractStartDate <= :end"
+                    + " AND contractEndDate >= :start"
+                    + " ORDER BY user_id, contractStartDate";
+
     private static final RowMapper<WorkdayEntity> ENTITY_MAPPER = (rs, rowNum) -> new WorkdayEntity(
             rs.getLong("id"),
             rs.getString("type"),
@@ -87,6 +94,21 @@ public class JdbcWorkdayDao implements WorkdayDao {
                         + " WHERE contractStartDate <= :date"
                         + " AND contractEndDate >= :date"
                         , params,ENTITY_MAPPER)
+                .stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    @Override
+    public List<WorkdayDto> getActiveBetween(Collection<Long> userIds, LocalDate start, LocalDate end) {
+        if (userIds.isEmpty()) {
+            return List.of();
+        }
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("userIds", userIds)
+                .addValue("start", start)
+                .addValue("end", end);
+        return namedJdbc.query(SELECT_WORKDAYS_BETWEEN, params, ENTITY_MAPPER)
                 .stream()
                 .map(this::toDto)
                 .toList();
