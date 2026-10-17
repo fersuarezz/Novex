@@ -115,11 +115,12 @@ class TeamControllerTest {
         mockMvc.perform(post("/teams")
                         .header("Accept-Language", "es")
                         .param("name", "Equipo Centro")
-                        .param("employeeIds", "9"))
+                        .param("employeeIds", "9")
+                        .param("facilityIds", "5"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("teams/new"))
                 .andExpect(model().attribute("error", "Un equipo debe tener al menos 2 empleados"))
-                .andExpect(model().attribute("team", new NewTeamDto("Equipo Centro", List.of(9L), List.of())));
+                .andExpect(model().attribute("team", new NewTeamDto("Equipo Centro", List.of(9L), List.of(5L))));
     }
 
     @Test
