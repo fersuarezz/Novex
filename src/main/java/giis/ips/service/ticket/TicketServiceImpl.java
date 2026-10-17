@@ -1,5 +1,6 @@
 package giis.ips.service.ticket;
 
+import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.absence.AbsenceDto;
@@ -7,11 +8,7 @@ import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
-import giis.ips.domain.model.ticket.event.NewAssignedEventDto;
-import giis.ips.domain.model.ticket.event.NewCommentedEventDto;
-import giis.ips.domain.model.ticket.event.NewCreatedEventDto;
-import giis.ips.domain.model.ticket.event.NewReportedEventDto;
-import giis.ips.domain.model.ticket.event.TicketEventDto;
+import giis.ips.domain.model.ticket.event.*;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.absence.AbsenceRequestDao;
@@ -136,6 +133,9 @@ public class TicketServiceImpl implements TicketService{
         }
 
         TicketDto dto = getVisibleTicket(employeeId, ticketId);
+        if (dto.status() == TicketStatus.CLOSED) {
+            throw new ValidationException("ticket.alreadyClosed");
+        }
 
         boolean isEmployeeTheCreator = ticketEventDao.getCreationEvent(ticketId)
                 .map(t -> Long.valueOf(employeeId).equals(t.actorId()))
@@ -143,12 +143,70 @@ public class TicketServiceImpl implements TicketService{
 
         if (dto.status().equals(TicketStatus.PENDING_RESPONSE) && isEmployeeTheCreator) {
             ticketEventDao.newCommented(new NewCommentedEventDto(ticketId, employeeId, dto.status(), TicketStatus.ASSIGNED, comment));
-            ticketDao.changeStatus(ticketId, TicketStatus.ASSIGNED);
+            if (ticketDao.changeStatus(ticketId, TicketStatus.ASSIGNED) == 0) {
+                throw new NotFoundException("notFound", ticketId);
+            }
             logger.info("Creator answered ticket with ID: {}, status changed from {} to {}",
                     ticketId, TicketStatus.PENDING_RESPONSE, TicketStatus.ASSIGNED);
         } else {
             ticketEventDao.newCommented(new NewCommentedEventDto(ticketId, employeeId, dto.status(), dto.status(), comment));
         }
+    }
+
+    @Override
+    public void close(long employeeId, long ticketId, String comment)
+            throws ForbiddenException, NotFoundException, ValidationException {
+        logger.info("Employee with ID: {} closing ticket with ID: {}", employeeId, ticketId);
+
+        if (comment == null || comment.isBlank()) {
+            throw new ValidationException("ticket.commentRequired");
+        }
+        if (!ticketDao.isAssignedTo(ticketId, employeeId)) {
+            throw new ForbiddenException("forbidden");
+        }
+
+        TicketStatus previous = ticketDao.fetchTicket(ticketId)
+                .orElseThrow(() -> new NotFoundException("notFound", ticketId))
+                .status();
+        if (previous == TicketStatus.CLOSED) {
+            throw new ValidationException("ticket.alreadyClosed");
+        }
+
+        if (ticketDao.changeStatus(ticketId, TicketStatus.CLOSED) == 0) {
+            throw new NotFoundException("notFound", ticketId);
+        }
+
+        ticketEventDao.newCommented(new NewCommentedEventDto(ticketId, employeeId, previous, previous, comment));
+        ticketEventDao.newClosed(new NewClosedEventDto(ticketId, employeeId, previous));
+        logger.info("Ticket with ID: {} closed, status changed from {} to {}", ticketId, previous, TicketStatus.CLOSED);
+    }
+
+    @Override
+    public void requestInfo(long employeeId, long ticketId, String comment)
+            throws ForbiddenException, NotFoundException, ValidationException {
+        logger.info("Employee with ID: {} requesting info on ticket with ID: {}", employeeId, ticketId);
+
+        if (comment == null || comment.isBlank()) {
+            throw new ValidationException("ticket.commentRequired");
+        }
+        if (!ticketDao.isAssignedTo(ticketId, employeeId)) {
+            throw new ForbiddenException("forbidden");
+        }
+
+        TicketStatus previous = ticketDao.fetchTicket(ticketId)
+                .orElseThrow(() -> new NotFoundException("notFound", ticketId))
+                .status();
+        if (previous == TicketStatus.CLOSED) {
+            throw new ValidationException("ticket.alreadyClosed");
+        }
+
+        if (ticketDao.changeStatus(ticketId, TicketStatus.PENDING_RESPONSE) == 0) {
+            throw new NotFoundException("notFound", ticketId);
+        }
+
+        ticketEventDao.newCommented(new NewCommentedEventDto(ticketId, employeeId, previous, previous, comment));
+        ticketEventDao.newInfoRequested(new NewInfoRequestedEventDto(ticketId, employeeId, previous));
+        logger.info("Info requested on ticket with ID: {}, status changed from {} to {}", ticketId, previous, TicketStatus.PENDING_RESPONSE);
     }
 
     private Map<Long, UserDto> getUsersInEvents(List<TicketEventDto> events) {

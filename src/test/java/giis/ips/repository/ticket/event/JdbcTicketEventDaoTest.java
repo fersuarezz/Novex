@@ -3,8 +3,10 @@ package giis.ips.repository.ticket.event;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.event.NewAssignedEventDto;
+import giis.ips.domain.model.ticket.event.NewClosedEventDto;
 import giis.ips.domain.model.ticket.event.NewCommentedEventDto;
 import giis.ips.domain.model.ticket.event.NewCreatedEventDto;
+import giis.ips.domain.model.ticket.event.NewInfoRequestedEventDto;
 import giis.ips.domain.model.ticket.event.NewReportedEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventType;
@@ -100,7 +102,7 @@ public class JdbcTicketEventDaoTest {
         long id = eventDao.newCreated(new NewCreatedEventDto(4, 5, "Nuevo", null));
 
         assertTrue(ids(eventDao.getLinkedTo(4)).contains(id));
-        assertFalse(Set.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 10L, 11L, 12L).contains(id));
+        assertFalse(Set.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 10L, 11L, 12L, 13L, 14L).contains(id));
     }
 
     @Test
@@ -169,9 +171,9 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newReportedHaceVisibleElTicket() {
-        eventDao.newReported(new NewReportedEventDto(4, 5, TicketStatus.OPEN, "Sigue rota", null));
+        eventDao.newReported(new NewReportedEventDto(4, 4, TicketStatus.ASSIGNED, "Sigue rota", null));
 
-        assertTrue(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(5, 4).isPresent());
+        assertTrue(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(4, 4).isPresent());
     }
 
     @Test
@@ -232,6 +234,55 @@ public class JdbcTicketEventDaoTest {
     void newAssignedConAsignadoInexistenteFalla() {
         assertThrows(DataIntegrityViolationException.class,
                 () -> eventDao.newAssigned(new NewAssignedEventDto(2, 1L, TicketStatus.ASSIGNED, 3L, 999)));
+    }
+
+    @Test
+    void newClosedGuardaCambioDeEstadoACerradoSinComentario() {
+        TicketEventDto evento = buscar(2, eventDao.newClosed(new NewClosedEventDto(2, 3, TicketStatus.ASSIGNED)));
+
+        assertEquals(TicketEventType.STATUS_CHANGED, evento.type());
+        assertEquals(3L, evento.actorId());
+        assertEquals(TicketStatus.ASSIGNED, evento.from());
+        assertEquals(TicketStatus.CLOSED, evento.to());
+        assertNull(evento.comment());
+    }
+
+    @Test
+    void newClosedNoTieneAsignadosNiMedicion() {
+        TicketEventDto evento = buscar(2, eventDao.newClosed(new NewClosedEventDto(2, 3, TicketStatus.ASSIGNED)));
+
+        assertNull(evento.previousAssigneeId());
+        assertNull(evento.newAssigneeId());
+        assertNull(evento.poolMeasurementId());
+    }
+
+    @Test
+    void newInfoRequestedGuardaCambioDeEstadoAPendingResponseSinComentario() {
+        TicketEventDto evento = buscar(2, eventDao.newInfoRequested(new NewInfoRequestedEventDto(2, 3, TicketStatus.ASSIGNED)));
+
+        assertEquals(TicketEventType.STATUS_CHANGED, evento.type());
+        assertEquals(3L, evento.actorId());
+        assertEquals(TicketStatus.ASSIGNED, evento.from());
+        assertEquals(TicketStatus.PENDING_RESPONSE, evento.to());
+        assertNull(evento.comment());
+    }
+
+    @Test
+    void newInfoRequestedNoTieneAsignadosNiMedicion() {
+        TicketEventDto evento = buscar(2, eventDao.newInfoRequested(new NewInfoRequestedEventDto(2, 3, TicketStatus.ASSIGNED)));
+
+        assertNull(evento.previousAssigneeId());
+        assertNull(evento.newAssigneeId());
+        assertNull(evento.poolMeasurementId());
+    }
+
+    @Test
+    void comentarioYCierreSeListanEnOrdenDeInsercion() {
+        long comentario = eventDao.newCommented(new NewCommentedEventDto(2, 3, TicketStatus.ASSIGNED, TicketStatus.ASSIGNED, "Arreglado"));
+        long cierre = eventDao.newClosed(new NewClosedEventDto(2, 3, TicketStatus.ASSIGNED));
+
+        List<Long> ids = ids(eventDao.getLinkedTo(2));
+        assertEquals(List.of(comentario, cierre), ids.subList(ids.size() - 2, ids.size()));
     }
 
     @Test

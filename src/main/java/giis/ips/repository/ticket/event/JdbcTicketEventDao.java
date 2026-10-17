@@ -1,12 +1,7 @@
 package giis.ips.repository.ticket.event;
 
 import giis.ips.domain.model.ticket.TicketStatus;
-import giis.ips.domain.model.ticket.event.NewAssignedEventDto;
-import giis.ips.domain.model.ticket.event.NewCommentedEventDto;
-import giis.ips.domain.model.ticket.event.NewCreatedEventDto;
-import giis.ips.domain.model.ticket.event.NewReportedEventDto;
-import giis.ips.domain.model.ticket.event.TicketEventDto;
-import giis.ips.domain.model.ticket.event.TicketEventType;
+import giis.ips.domain.model.ticket.event.*;
 import giis.ips.service.ticket.TicketEventDao;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -65,6 +60,18 @@ public class JdbcTicketEventDao implements TicketEventDao {
     public long newAssigned(NewAssignedEventDto event) {
         return insert(TicketEventType.ASSIGNED, event.from(), TicketStatus.ASSIGNED, null,
                 event.ticketId(), event.actorId(), event.previousAssigneeId(), event.newAssigneeId(), null);
+    }
+
+    @Override
+    public long newClosed(NewClosedEventDto event) {
+        return insert(TicketEventType.STATUS_CHANGED, event.from(), TicketStatus.CLOSED, null,
+                event.ticketId(), event.actorId(), null, null, null);
+    }
+
+    @Override
+    public long newInfoRequested(NewInfoRequestedEventDto event) {
+        return insert(TicketEventType.STATUS_CHANGED, event.from(), TicketStatus.PENDING_RESPONSE, null,
+                event.ticketId(), event.actorId(), null, null, null);
     }
 
     @Override

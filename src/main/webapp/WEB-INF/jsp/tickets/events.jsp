@@ -120,6 +120,8 @@
         </c:otherwise>
     </c:choose>
 
+    <%-- Una incidencia cerrada no admite comentarios ni cambios de estado --%>
+    <c:if test="${ticketStatus != 'CLOSED'}">
     <h2><spring:message code="ticket.comment.titulo"/></h2>
 
     <spring:hasBindErrors name="dto">
@@ -135,7 +137,17 @@
             <textarea id="comment" name="comment" rows="3" required><c:out value="${dto.comment()}"/></textarea>
         </div>
         <div class="actions actions--right">
+            <%-- Solo el asignado puede cerrar o pedir información --%>
+            <c:if test="${isAssignee}">
+                <button type="submit" class="btn" formaction="<c:url value='/tickets/${ticketId}/request-info'/>">
+                    <spring:message code="ticket.comment.requestInfo"/>
+                </button>
+                <button type="submit" class="btn" formaction="<c:url value='/tickets/${ticketId}/close'/>">
+                    <spring:message code="ticket.comment.close"/>
+                </button>
+            </c:if>
             <button type="submit" class="btn btn-primary"><spring:message code="ticket.comment.submit"/></button>
         </div>
     </form>
+    </c:if>
 </t:layout>

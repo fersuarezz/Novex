@@ -94,7 +94,7 @@ INSERT INTO ticket (id, type, status, opened_on, closed_at, facility_id, assigne
                                                                                           (2, 'INCIDENT',      'ASSIGNED',         '2026-09-28', NULL,                  4, 4),
                                                                                           (3, 'MAINTENANCE',   'PENDING_RESPONSE', '2026-09-29', NULL,                  3, 5),
                                                                                           (4, 'WATER_QUALITY', 'ASSIGNED',         '2026-10-01', NULL,                  2, 3),
-                                                                                          (5, 'INCIDENT',      'OPEN',             '2026-10-02', NULL,                  5, NULL);
+                                                                                          (5, 'INCIDENT',      'ASSIGNED',         '2026-10-02', NULL,                  2, 3);
 
 -- ---------------------------------------------------------------------
 -- ticket_event
@@ -134,9 +134,10 @@ INSERT INTO ticket_event
     (12, 'REPORTED',       NULL,       NULL,
       'Varios usuarios se quejan de picor de ojos y fuerte olor a cloro.',
       '2026-10-01 13:10:00', 4, 6,    NULL, NULL, NULL),
-    -- Ticket 5: incidencia en el Gimnasio Municipal (sin equipo, sigue abierta)
+    -- Ticket 5: incidencia en Piscina Cubierta Norte
     (13, 'CREATED',        NULL,       'OPEN',
-      'La cinta de correr número 3 se para sola a los pocos minutos.',
-      '2026-10-02 09:00:00', 5, 6,    NULL, NULL, NULL);
+      'Una de las duchas del vestuario femenino no tiene agua caliente.',
+      '2026-10-02 09:00:00', 5, 6,    NULL, NULL, NULL),
+    (14, 'ASSIGNED',       'OPEN',     'ASSIGNED',         NULL, '2026-10-02 09:00:01', 5, NULL, NULL, 3,    NULL);
 
 COMMIT;
