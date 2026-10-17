@@ -2,7 +2,9 @@ package giis.ips.service.ticket;
 
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
-import giis.ips.domain.model.absence.AbsenceDto;
+import giis.ips.domain.model.absence.AbsenceRequestDto;
+import giis.ips.domain.model.absence.AbsenceStatus;
+import giis.ips.domain.model.absence.AbsenceType;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityType;
 import giis.ips.domain.model.ticket.NewTicketDto;
@@ -188,7 +190,9 @@ public class TicketServiceImplTest {
     void noSeAsignaAEmpleadosConAusenciaAprobada() throws Exception {
         permiteCrearTicket();
         trabajanTodosLosDias(empleado, marta);
-        when(absenceDao.findApprovedCovering(any())).thenAnswer(inv -> List.of(new AbsenceDto(2L, inv.getArgument(0), 1)));
+        when(absenceDao.findApprovedCovering(any())).thenAnswer(inv -> List.of(new AbsenceRequestDto(
+                null, AbsenceType.VACATION, inv.getArgument(0), inv.getArgument(0), 1,
+                AbsenceStatus.APPROVED, null, null, null, 2L, null)));
 
         service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
 

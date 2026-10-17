@@ -137,6 +137,20 @@ class JdbcUserDaoTest {
     }
 
     @Test
+    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
+    void findActiveTeammateIdsExcluyeAlPropioEmpleado() {
+        assertEquals(List.of(3L), dao.findActiveTeammateIds(1, 2));
+    }
+
+    @Test
+    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
+    void findActiveTeammateIdsSoloDevuelveEmpleadosActivosDelEquipo() {
+        jdbc.update("UPDATE `user` SET team_id = 1 WHERE id IN (9, 11)");
+
+        assertEquals(List.of(3L, 9L), dao.findActiveTeammateIds(1, 2).stream().sorted().toList());
+    }
+
+    @Test
     void deleteEliminaElUsuario() {
         dao.delete(2);
 

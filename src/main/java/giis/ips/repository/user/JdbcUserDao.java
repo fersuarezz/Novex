@@ -31,7 +31,6 @@ public class JdbcUserDao implements UserDao {
     private static final String DELETE_USER =
             "DELETE FROM `user` WHERE id = ?";
 
-
     private static final String OPEN_ASSIGNED_TICKETS =
             "(SELECT COUNT(*) FROM ticket t WHERE t.assignee_id = `user`.id AND t.status <> 'CLOSED')";
     private static final String SELECT_WORKERS_FROM_FACILITY = SELECT_USERS
@@ -140,6 +139,12 @@ public class JdbcUserDao implements UserDao {
                 .stream()
                 .map(this::toEmployeeDto)
                 .findFirst();
+    }
+
+    @Override
+    public List<Long> findActiveTeammateIds(long teamId, long excludedUserId) {
+        return jdbc.queryForList(  "SELECT id from user WHERE role = 'EMPLOYEE'" +
+                " AND team_id=? AND active = true AND id<>?", Long.class, teamId, excludedUserId);
     }
 
     private EmployeeDto toEmployeeDto(UserEntity entity) {

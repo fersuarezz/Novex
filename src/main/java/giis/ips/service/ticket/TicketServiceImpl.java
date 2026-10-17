@@ -2,7 +2,7 @@ package giis.ips.service.ticket;
 
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
-import giis.ips.domain.model.absence.AbsenceDto;
+import giis.ips.domain.model.absence.AbsenceRequestDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
@@ -180,7 +180,7 @@ public class TicketServiceImpl implements TicketService{
                 .flatMap(day -> {
                     // Trabajadores con permiso
                     Set<Long> absent = absenceDao.findApprovedCovering(day).stream()
-                            .map(AbsenceDto::userId)
+                            .map(AbsenceRequestDto::userId)
                             .collect(Collectors.toSet());
 
 
