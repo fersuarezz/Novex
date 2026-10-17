@@ -110,9 +110,10 @@ INSERT INTO ticket_event
     ( 3, 'COMMENTED',      NULL,       NULL,
       'Añadido reductor de pH y cloro de choque. Mañana repito la medición.',
       '2026-09-21 12:40:00', 1, 2,    NULL, NULL, NULL),
-    ( 4, 'STATUS_CHANGED', 'ASSIGNED', 'CLOSED',
+    ( 4, 'COMMENTED',      'ASSIGNED', 'ASSIGNED',
       'Valores dentro de rango en la medición de hoy.',
       '2026-09-22 10:30:00', 1, 2,    NULL, NULL, NULL),
+    (15, 'CLOSED',         'ASSIGNED', 'CLOSED',           NULL, '2026-09-22 10:30:00', 1, 2,    NULL, NULL, NULL),
     -- Ticket 2: incidencia en el Pabellón Polideportivo
     ( 5, 'CREATED',        NULL,       'OPEN',
       'Una de las canastas de la pista central tiene el aro suelto.',

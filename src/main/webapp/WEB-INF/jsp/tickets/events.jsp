@@ -82,6 +82,7 @@
                                 <span class="timeline-icon timeline-icon--${e.type()}" aria-hidden="true">
                                     <c:choose>
                                         <c:when test="${e.type() == 'ASSIGNED'}"><i class="fa-solid fa-user-plus"></i></c:when>
+                                        <c:when test="${e.type() == 'CLOSED'}"><i class="fa-solid fa-check"></i></c:when>
                                         <c:otherwise><i class="fa-solid fa-arrow-right-arrow-left"></i></c:otherwise>
                                     </c:choose>
                                 </span>
@@ -100,7 +101,8 @@
                                                 </span>
                                             </c:if>
                                         </c:when>
-                                        <c:otherwise>
+                                        <%-- El cierre ya se explica con su texto, sin chips de estado --%>
+                                        <c:when test="${e.type() == 'STATUS_CHANGED'}">
                                             <c:if test="${not empty e.from()}">
                                                 <span class="chip"><spring:message code="ticket.status.${e.from()}"/></span>
                                                 &rarr;
@@ -108,7 +110,7 @@
                                             <c:if test="${not empty e.to()}">
                                                 <span class="chip chip--primary"><spring:message code="ticket.status.${e.to()}"/></span>
                                             </c:if>
-                                        </c:otherwise>
+                                        </c:when>
                                     </c:choose>
                                     <span class="muted">· <t:datetime-label value="${e.createdAt()}"/></span>
                                 </p>

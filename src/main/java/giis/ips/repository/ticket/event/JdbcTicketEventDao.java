@@ -64,7 +64,7 @@ public class JdbcTicketEventDao implements TicketEventDao {
 
     @Override
     public long newClosed(NewClosedEventDto event) {
-        return insert(TicketEventType.STATUS_CHANGED, event.from(), TicketStatus.CLOSED, null,
+        return insert(TicketEventType.CLOSED, event.from(), TicketStatus.CLOSED, null,
                 event.ticketId(), event.actorId(), null, null, null);
     }
 

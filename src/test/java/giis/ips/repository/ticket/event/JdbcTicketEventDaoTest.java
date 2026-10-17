@@ -237,10 +237,10 @@ public class JdbcTicketEventDaoTest {
     }
 
     @Test
-    void newClosedGuardaCambioDeEstadoACerradoSinComentario() {
+    void newClosedGuardaEventoCerradoSinComentario() {
         TicketEventDto evento = buscar(2, eventDao.newClosed(new NewClosedEventDto(2, 3, TicketStatus.ASSIGNED)));
 
-        assertEquals(TicketEventType.STATUS_CHANGED, evento.type());
+        assertEquals(TicketEventType.CLOSED, evento.type());
         assertEquals(3L, evento.actorId());
         assertEquals(TicketStatus.ASSIGNED, evento.from());
         assertEquals(TicketStatus.CLOSED, evento.to());
