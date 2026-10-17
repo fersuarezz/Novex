@@ -36,8 +36,9 @@
         <c:set var="generalError" value="${true}"/>
     </c:otherwise>
 </c:choose>
-<%-- Estas dos se guardan como denegadas; las demas no llegan a guardarse --%>
+<%-- Estas tres se guardan como denegadas; las demas no llegan a guardarse --%>
 <c:set var="denied" value="${errorKey == 'error.absencerequest.insufficientBalance'
+        or errorKey == 'error.absencerequest.existsOverlap'
         or errorKey == 'error.absencerequest.noCoverage'}"/>
 
 <t:layout titleKey="absencerequest.page.title" wide="true">

@@ -48,7 +48,6 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
                 dto.startDate(),dto.endDate());
 
         validateDates(dto);
-        validateNoOverlap(dto);
         EmployeeDto employee = getEmployee(dto.userId());
 
         List<WorkdayDto> workdays = getWorkdays(dto.userId(), dto.startDate(), dto.endDate());
@@ -208,13 +207,8 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
     }
 
 
-    private void validateNoOverlap(NewAbsenceRequestDto dto) throws ApplicationException {
-        if (absenceRequestDao.existsOverlap(dto.userId(), dto.startDate(), dto.endDate()))
-            throw new ApplicationException("absencerequest.existsOverlap");
-    }
-
     /**
-     * Comprueba saldo y cobertura del equipo, y devuelve el primer motivo de denegación.
+     * Comprueba solapamiento, saldo y cobertura del equipo, y devuelve el primer motivo de denegación.
      *
      * @param dto      datos de la solicitud
      * @param employee empleado que la solicita
@@ -224,6 +218,8 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
      */
     private String findDenialReason(NewAbsenceRequestDto dto, EmployeeDto employee,
                                     List<WorkdayDto> workdays, int days) {
+        if (absenceRequestDao.existsOverlap(dto.userId(), dto.startDate(), dto.endDate()))
+            return "absencerequest.existsOverlap";
         if (!hasEnoughBalance(dto, days))
             return "absencerequest.insufficientBalance";
         if (!hasTeamCoverage(employee, workdays, dto.startDate(), dto.endDate()))
