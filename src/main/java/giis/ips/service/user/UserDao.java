@@ -19,6 +19,8 @@ public interface UserDao {
     boolean existsByNif(String nif);
     boolean existsByEmail(String email);
 
+    List<Long> findActiveTeammateIds(long teamId, long excludedUserId);
+
     boolean isAdmin(long userId);
 
     long create(NewUserDto newUser);

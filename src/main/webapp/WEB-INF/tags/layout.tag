@@ -1,6 +1,7 @@
 <%@ tag pageEncoding="UTF-8" trimDirectiveWhitespaces="true" %>
 
 <%@ attribute name="titleKey" required="true" %>
+<%@ attribute name="wide" required="false" type="java.lang.Boolean" %>
 
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
@@ -31,6 +32,12 @@
             <c:if test="${currentProfile.role() == 'ADMIN' or currentProfile.role() == 'EMPLOYEE'}">
                 <a href="<c:url value='/tickets'/>"><spring:message code="nav.tickets"/></a>
             </c:if>
+            <c:if test="${currentProfile.role() == 'ADMIN'}">
+                <a href="<c:url value='/absencerequest/pending'/>"><spring:message code="nav.absenceAdmin"/></a>
+            </c:if>
+            <c:if test="${currentProfile.role() == 'EMPLOYEE'}">
+                <a href="<c:url value='/absencerequest'/>"><spring:message code="nav.absenceRequest"/></a>
+            </c:if>
             <form method="post" action="<c:url value='/profile/change'/>" class="profile-selector">
                 <select id="profile-select" name="userId" aria-label="<spring:message code='profile.selector.label'/>" onchange="this.form.submit()">
                     <c:forEach var="p" items="${activeProfiles}">
@@ -46,7 +53,7 @@
             </form>
         </nav>
     </header>
-    <main class="container">
+    <main class="container${wide ? ' container--wide' : ''}">
         <jsp:doBody/>
     </main>
     <footer class="site-footer">

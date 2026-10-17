@@ -118,6 +118,54 @@ class CoverageCalculatorTest {
         assertTrue(cobertura.days().stream().noneMatch(d -> d.day() == DayOfWeek.SUNDAY));
     }
 
+    // --- isShiftCovered ---
+
+    @Test
+    void unTurnoQueContieneAlOtroLoCubre() {
+        WorkdayDto turno = jornada(WorkdayType.PART_TIME, 9, LUNES_A_VIERNES);
+
+        assertTrue(calculator.isShiftCovered(turno,
+                List.of(jornada(WorkdayType.FULL_TIME, 7, LUNES_A_VIERNES)), DayOfWeek.MONDAY));
+    }
+
+    @Test
+    void unTurnoQueSoloSolapaEnParteNoLoCubre() {
+        WorkdayDto turno = jornada(WorkdayType.PART_TIME, 9, LUNES_A_VIERNES);
+
+        assertFalse(calculator.isShiftCovered(turno,
+                List.of(jornada(WorkdayType.PART_TIME, 7, LUNES_A_VIERNES)), DayOfWeek.MONDAY));
+    }
+
+    @Test
+    void variosTurnosEncadenadosCubrenElTurno() {
+        WorkdayDto turno = jornada(WorkdayType.PART_TIME, 9, LUNES_A_VIERNES);
+
+        assertTrue(calculator.isShiftCovered(turno, List.of(
+                jornada(WorkdayType.PART_TIME, 7, LUNES_A_VIERNES),
+                jornada(WorkdayType.PART_TIME, 11, LUNES_A_VIERNES)), DayOfWeek.MONDAY));
+    }
+
+    @Test
+    void sinCompanerosElTurnoNoEstaCubierto() {
+        WorkdayDto turno = jornada(WorkdayType.FULL_TIME, 8, LUNES_A_VIERNES);
+
+        assertFalse(calculator.isShiftCovered(turno, List.of(), DayOfWeek.MONDAY));
+    }
+
+    @Test
+    void lasHorasConElClubCerradoNoNecesitanCobertura() {
+        WorkdayDto turno = jornada(WorkdayType.PART_TIME, 0, LUNES_A_VIERNES);   // de 0 a 4
+
+        assertTrue(calculator.isShiftCovered(turno, List.of(), DayOfWeek.MONDAY));
+    }
+
+    @Test
+    void elDomingoSiempreEstaCubierto() {
+        WorkdayDto turno = jornada(WorkdayType.FULL_TIME, 8, EnumSet.of(DayOfWeek.SUNDAY));
+
+        assertTrue(calculator.isShiftCovered(turno, List.of(), DayOfWeek.SUNDAY));
+    }
+
     @Test
     void seConfiguraDesdeTexto() {
         CoverageCalculator desdeTexto = new CoverageCalculator("08:30", "20:00");

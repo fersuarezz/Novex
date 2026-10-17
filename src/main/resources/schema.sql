@@ -127,22 +127,31 @@ CREATE TABLE pool_measurement (
 ) ENGINE = InnoDB;
 
 CREATE TABLE absence_request (
-                                 id            BIGINT   NOT NULL AUTO_INCREMENT,
-                                 type          ENUM('VACATION', 'PERSONAL') NOT NULL,
-                                 startDate     DATE     NOT NULL,
-                                 days          INTEGER  NOT NULL,
-                                 status        ENUM('PENDING', 'APPROVED', 'REJECTED', 'CANCELLED') NOT NULL
-                DEFAULT 'PENDING',
-                                 requester_id  BIGINT   NOT NULL,
-                                 approver_id   BIGINT   NULL,
-                                 PRIMARY KEY (id),
-                                 CONSTRAINT fk_absence_request_requester
-                                     FOREIGN KEY (requester_id) REFERENCES `user` (id)
-                                         ON DELETE RESTRICT ON UPDATE CASCADE,
-                                 CONSTRAINT fk_absence_request_approver
-                                     FOREIGN KEY (approver_id) REFERENCES `user` (id)
-                                         ON DELETE SET NULL ON UPDATE CASCADE,
-                                 CONSTRAINT chk_absence_request_days CHECK (days > 0)
+    id                 BIGINT    NOT NULL AUTO_INCREMENT,
+    type               ENUM('VACATION', 'PERSONAL') NOT NULL,
+    startDate          DATE      NOT NULL,
+    endDate            DATE      NOT NULL,
+    days               INTEGER   NOT NULL,
+    status             ENUM('PENDING', 'APPROVED', 'REJECTED', 'CANCELLED') NOT NULL
+                       DEFAULT 'PENDING',
+    resolution_reason  TEXT      NULL,
+    created_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_at        TIMESTAMP NULL DEFAULT NULL,
+    requester_id       BIGINT    NOT NULL,
+    approver_id        BIGINT    NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_absence_request_requester
+        FOREIGN KEY (requester_id) REFERENCES `user` (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_absence_request_approver
+        FOREIGN KEY (approver_id) REFERENCES `user` (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT chk_absence_request_days CHECK (days > 0),
+    CONSTRAINT chk_absence_request_dates CHECK (endDate >= startDate),
+    CONSTRAINT chk_absence_request_reason CHECK (
+        status <> 'REJECTED' OR resolution_reason IS NOT NULL
+    ),
+    INDEX idx_absence_requester_dates (requester_id, startDate, endDate)
 ) ENGINE = InnoDB;
 
 CREATE TABLE workday (
@@ -160,7 +169,7 @@ CREATE TABLE workday (
                                  ON DELETE CASCADE ON UPDATE CASCADE,
                          CONSTRAINT chk_workday_active_days CHECK (activeDays <= 127),
                          CONSTRAINT chk_workday_contract_dates CHECK (
-                             contractEndDate IS NULL OR contractEndDate >= contractStartDate
+                             contractEndDate >= contractStartDate
                              )
 ) ENGINE = InnoDB;
 

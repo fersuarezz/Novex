@@ -8,13 +8,18 @@ import java.util.List;
 
 public interface WorkdayDao {
 
-
     /**
      * Jornadas de los usuarios indicados cuyo contrato esta vigente en la fecha dada.
      */
     List<WorkdayDto> getActiveOn(Collection<Long> userIds, LocalDate date);
     List<WorkdayDto> getActiveOn(long userId, LocalDate date);
     List<WorkdayDto> getActiveOn(LocalDate date);
+
+    /**
+     * Jornadas de los usuarios indicados cuyo contrato se solapa con el rango [start, end].
+     */
+    List<WorkdayDto> getActiveBetween(Collection<Long> userIds, LocalDate start, LocalDate end);
+
 
     /**
      * Todas las jornadas (pasadas, vigentes y futuras) de los usuarios indicados, ordenadas por usuario y fecha de inicio.

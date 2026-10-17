@@ -269,6 +269,32 @@ class JdbcWorkdayDaoTest {
     }
 
     @Test
+    void getActiveBetweenDevuelveLasJornadasQueSeSolapanConElRango() {
+        assertEquals(List.of(1L, 2L, 3L), idsEntre(List.of(9L, 10L), LocalDate.of(2025, 12, 1), LocalDate.of(2026, 1, 15)));
+        assertEquals(List.of(3L), idsEntre(List.of(9L, 10L), LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30)));
+    }
+
+    @Test
+    void getActiveBetweenIncluyeLosContratosQueEmpiezanOTerminanEnLosExtremos() {
+        assertEquals(List.of(1L, 2L), idsEntre(List.of(9L, 10L), LocalDate.of(2025, 12, 31), LocalDate.of(2025, 12, 31)));
+        assertEquals(List.of(3L), idsEntre(List.of(10L), LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 1)));
+    }
+
+    @Test
+    void getActiveBetweenSoloDevuelveLasJornadasDeLosUsuariosIndicados() {
+        assertEquals(List.of(1L), idsEntre(List.of(9L), LocalDate.of(2025, 12, 1), LocalDate.of(2026, 1, 15)));
+    }
+
+    @Test
+    void getActiveBetweenSinUsuariosDevuelveListaVacia() {
+        assertTrue(dao.getActiveBetween(List.of(), LocalDate.of(2025, 1, 1), LocalDate.of(2027, 12, 31)).isEmpty());
+    }
+
+    private List<Long> idsEntre(List<Long> usuarios, LocalDate inicio, LocalDate fin) {
+        return dao.getActiveBetween(usuarios, inicio, fin).stream().map(WorkdayDto::id).sorted().toList();
+    }
+
+    @Test
     void convierteElMapaDeBitsDeDias() {
         assertEquals(EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY), JdbcWorkdayDao.toDays(124));
         assertEquals(EnumSet.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), JdbcWorkdayDao.toDays(84));

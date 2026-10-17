@@ -633,6 +633,485 @@
     margin: 0;
 }
 
+/* Formulario de solicitud de ausencia */
+.absence-form {
+    padding: var(--space-8);
+}
+
+.absence-form fieldset {
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    border: 0;
+}
+
+.absence-form legend,
+.absence-form .form-field {
+    font-weight: 600;
+}
+
+.absence-form .form-field > input {
+    padding: var(--space-3);
+    font-weight: normal;
+}
+
+.absence-types {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: var(--space-4);
+    margin-top: var(--space-2);
+}
+
+.absence-type {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font-weight: normal;
+    cursor: pointer;
+}
+
+.absence-type input {
+    margin: .3em 0 0;
+}
+
+.absence-type small {
+    display: block;
+    color: var(--color-text-muted);
+}
+
+.absence-type:has(input:checked) {
+    border-color: var(--color-primary);
+    background: var(--color-blue-50);
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: var(--space-6);
+}
+
+.absence-actions {
+    align-items: center;
+    justify-content: flex-end;
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-gray-200);
+}
+
+.absence-actions p {
+    margin: 0 auto 0 0;
+}
+
+/* Utilidades */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.section-title {
+    margin: var(--space-8) 0 var(--space-2);
+    font-size: 1.15rem;
+    font-weight: 500;
+}
+
+.form-field > textarea {
+    display: block;
+    width: 100%;
+    margin-top: var(--space-1);
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-weight: normal;
+    resize: vertical;
+    box-sizing: border-box;
+}
+
+/* Estado de las solicitudes de ausencia */
+.badge-PENDING {
+    background: var(--color-warning-bg);
+    border-color: var(--color-warning-border);
+    color: var(--color-warning);
+}
+
+.badge-APPROVED {
+    background: var(--color-success-bg);
+    border-color: var(--color-success-border);
+    color: var(--color-success);
+}
+
+.badge-REJECTED {
+    background: var(--color-danger-bg);
+    border-color: var(--color-danger-border);
+    color: var(--color-danger);
+}
+
+.badge-CANCELLED {
+    background: var(--color-surface-alt);
+    border-color: var(--color-border);
+    color: var(--color-text-muted);
+}
+
+/* Pagina de ausencias del empleado */
+.absence-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 32rem) minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+}
+
+.absence-layout .absence-form {
+    padding: var(--space-6);
+}
+
+.absence-layout .absence-types {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+}
+
+.absence-layout .absence-type {
+    padding: var(--space-3);
+}
+
+.absence-layout .form-row {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+}
+
+.absence-layout .absence-actions {
+    flex-wrap: wrap;
+}
+
+.section-title--card,
+.section-title--list {
+    margin-top: 0;
+}
+
+.absence-form__help {
+    margin: 0 0 var(--space-4);
+    font-size: .9rem;
+}
+
+.absence-type__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.balance-bar {
+    display: block;
+    height: 4px;
+    margin-top: var(--space-1);
+    background: var(--color-gray-200);
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+}
+
+.balance-bar span {
+    display: block;
+    max-width: 100%;
+    height: 100%;
+    background: var(--color-primary);
+}
+
+.request-items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.request-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-4);
+    border-left: 3px solid transparent;
+}
+
+.request-item + .request-item {
+    border-top: 1px solid var(--color-gray-100);
+}
+
+/* El display: flex anularia el atributo hidden que pone el filtro */
+.request-item[hidden] {
+    display: none;
+}
+
+.request-item--PENDING   { border-left-color: var(--color-warning-border); }
+.request-item--APPROVED  { border-left-color: var(--color-success-border); }
+.request-item--REJECTED  { border-left-color: var(--color-danger-border); }
+.request-item--CANCELLED { border-left-color: var(--color-border); }
+
+.request-item--CANCELLED .request-item__title {
+    color: var(--color-text-muted);
+}
+
+.request-item__title {
+    display: block;
+    font-weight: 600;
+}
+
+.request-item__main {
+    min-width: 0;
+}
+
+.request-item__dates {
+    margin-left: var(--space-2);
+    font-weight: normal;
+    color: var(--color-text-muted);
+}
+
+.reason {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
+    margin-top: var(--space-1);
+    font-size: .875rem;
+}
+
+.reason i {
+    flex-shrink: 0;
+    color: var(--color-text-muted);
+    font-size: .8rem;
+}
+
+.request-list-card {
+    padding: 0;
+    overflow: hidden;
+}
+
+.request-list-card__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-4) var(--space-3);
+    border-bottom: 1px solid var(--color-gray-100);
+}
+
+.filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+}
+
+.filter-chip {
+    padding: 2px var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: .8rem;
+    cursor: pointer;
+}
+
+.filter-chip span {
+    margin-left: 2px;
+    color: var(--color-text-muted);
+}
+
+.filter-chip:hover {
+    background: var(--color-surface-alt);
+}
+
+.filter-chip[aria-pressed="true"] {
+    border-color: var(--color-primary);
+    background: var(--color-blue-50);
+    color: var(--color-primary);
+}
+
+.empty-state__icon--muted {
+    color: var(--color-text-muted);
+}
+
+.request-item__side {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.request-item__side form {
+    margin: 0;
+}
+
+@media (max-width: 62rem) {
+    .absence-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Solicitudes pendientes (administrador) */
+.page-header h1 .chip {
+    margin-left: var(--space-2);
+    vertical-align: middle;
+}
+
+.data-table .col-number {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.data-table .col-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    white-space: nowrap;
+}
+
+.btn-danger[aria-expanded="true"] {
+    background: var(--color-danger-border);
+}
+
+.btn-primary[aria-expanded="true"] {
+    background: var(--color-primary-hover);
+}
+
+.detail-panel--danger {
+    border-left-color: var(--color-danger);
+}
+
+.detail-panel--success {
+    border-left-color: var(--color-success);
+}
+
+.resolve-form {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-3);
+}
+
+.resolve-form .form-field {
+    flex: 1;
+    margin-bottom: 0;
+    font-weight: 600;
+}
+
+.empty-state__icon {
+    display: block;
+    margin-bottom: var(--space-2);
+    font-size: 2rem;
+    color: var(--color-success);
+}
+
+@media (max-width: 40rem) {
+    .resolve-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+/* Dialogo de confirmacion */
+.confirm-dialog {
+    width: min(26rem, calc(100vw - 2rem));
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-2);
+    color: var(--color-text);
+}
+
+.confirm-dialog::backdrop {
+    background: rgba(0, 0, 0, .4);
+}
+
+.confirm-dialog[open] {
+    animation: dialog-in .15s ease-out;
+}
+
+@keyframes dialog-in {
+    from { transform: translateY(8px); opacity: 0; }
+    to   { transform: translateY(0); opacity: 1; }
+}
+
+.confirm-dialog__body {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-4);
+    margin: 0;
+    padding: var(--space-6);
+}
+
+.confirm-dialog__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    background: var(--color-danger-bg);
+    color: var(--color-danger);
+}
+
+.confirm-dialog__title {
+    margin: 0 0 var(--space-1);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.confirm-dialog__summary {
+    margin: 0 0 var(--space-2);
+    font-weight: 500;
+}
+
+.confirm-dialog__body p.muted {
+    margin: 0;
+    font-size: .9rem;
+}
+
+.confirm-dialog__actions {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    gap: var(--space-2);
+}
+
+/* Al volver de enviar un formulario, el ancla deja un poco de margen por encima */
+.absence-layout > section {
+    scroll-margin-top: var(--space-4);
+}
+
+/* Errores junto al campo que los provoca */
+.field-error {
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-start;
+    margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+    color: var(--color-danger);
+    font-size: .9rem;
+}
+
+.field-error i {
+    margin-top: .2em;
+}
+
+.field-error__note {
+    display: block;
+    color: var(--color-text-muted);
+}
+
+.form-row.is-invalid input,
+.absence-types.is-invalid .absence-type:has(input:checked) {
+    border-color: var(--color-danger);
+}
+
+.absence-types.is-invalid .absence-type:has(input:checked) {
+    background: var(--color-danger-bg);
+}
+
+.absence-actions .field-error {
+    margin: 0 auto 0 0;
+}
+
 /* Historial de incidencias (línea de tiempo) */
 .timeline {
     position: relative;
