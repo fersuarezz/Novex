@@ -13,4 +13,5 @@ public interface FacilityDao {
     List<FacilityDto> getAllPools();
     Optional<FacilityDto> getById(long id);
     long measurePoolLevels(PoolMeasurementDto measurement);
+    List<PoolMeasurementDto> getPoolMeasurements(long facilityId);
 }

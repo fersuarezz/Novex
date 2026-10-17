@@ -29,6 +29,7 @@
     </div>
 
     <spring:message code="facility.list.measure" var="txtMeasure"/>
+    <spring:message code="facility.list.history" var="txtHistory"/>
 
     <div class="table-card">
         <c:choose>
@@ -55,6 +56,10 @@
                                 </td>
                                 <td class="col-actions">
                                     <c:if test="${facility.type() == 'POOL'}">
+                                        <a class="btn-icon" href="<c:url value='/facilities/${facility.id()}/measurements'/>"
+                                           aria-label="${txtHistory}" title="${txtHistory}">
+                                            <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+                                        </a>
                                         <button type="button" class="btn-icon" data-measure
                                                 data-facility-id="${facility.id()}"
                                                 data-facility-name="<c:out value='${facility.name()}'/>"

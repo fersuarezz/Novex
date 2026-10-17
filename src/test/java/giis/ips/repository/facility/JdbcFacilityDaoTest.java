@@ -76,6 +76,32 @@ class JdbcFacilityDaoTest {
     }
 
     @Test
+    void getPoolMeasurementsDevuelveLasMedicionesDeLaPiscinaDeMasRecienteAMasAntigua() {
+        jdbc.update("""
+                INSERT INTO pool_measurement (id, ph, free_chlorine, alcalinity, cyanuric_acid, calcium_hardness,
+                                              measured_at, facility_id, user_id) VALUES
+                    (1, 7.40, 1.20, 105.00, 40.00, 250.00, '2026-10-01 09:00:00', 1, 2),
+                    (2, 9.50, 1.20, 105.00, 40.00, 250.00, '2026-10-02 09:00:00', 1, 3)
+                """);
+
+        List<PoolMeasurementDto> mediciones = dao.getPoolMeasurements(1);
+
+        assertEquals(2, mediciones.size());
+        PoolMeasurementDto ultima = mediciones.get(0);
+        assertEquals(2L, ultima.id());
+        assertEquals(0, new BigDecimal("9.50").compareTo(ultima.ph()));
+        assertEquals(LocalDateTime.of(2026, 10, 2, 9, 0), ultima.measuredAt());
+        assertEquals(1L, ultima.facilityId());
+        assertEquals(3L, ultima.userId());
+        assertEquals(1L, mediciones.get(1).id());
+    }
+
+    @Test
+    void getPoolMeasurementsDeOtraInstalacionDevuelveVacio() {
+        assertTrue(dao.getPoolMeasurements(5).isEmpty());
+    }
+
+    @Test
     void existsDevuelveTrueSiLaInstalacionExiste() {
         assertTrue(dao.exists(5));
     }

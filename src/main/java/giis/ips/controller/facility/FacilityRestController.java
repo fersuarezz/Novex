@@ -18,8 +18,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/facilities")
@@ -46,8 +48,12 @@ public class FacilityRestController {
         UserDto user = profileSession.getCurrentUser()
                 .orElseThrow(() -> new ForbiddenException("forbidden"));
 
-        facilityService.registerMeasurement(id, user.id(), measurement);
+        Optional<Long> ticketId = facilityService.registerMeasurement(id, user.id(), measurement);
 
-        return Map.of("mensaje", messageSource.getMessage("measurement.created", null, locale));
+        Map<String, String> respuesta = new HashMap<>();
+        respuesta.put("mensaje", messageSource.getMessage("measurement.created", null, locale));
+        ticketId.ifPresent(ticket -> respuesta.put("ticket",
+                messageSource.getMessage("measurement.ticketCreated", new Object[]{String.valueOf(ticket)}, locale)));
+        return respuesta;
     }
 }

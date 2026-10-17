@@ -7,25 +7,41 @@ import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityType;
 import giis.ips.domain.model.facility.pool.NewPoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
+import giis.ips.domain.model.facility.pool.PoolMeasurementHistoryDto;
+import giis.ips.domain.model.ticket.NewTicketDto;
+import giis.ips.domain.model.ticket.TicketType;
+import giis.ips.domain.model.ticket.TicketDto;
+import giis.ips.domain.model.ticket.TicketStatus;
+import giis.ips.domain.model.user.Role;
+import giis.ips.domain.model.user.UserDto;
+import giis.ips.service.ticket.TicketDao;
 import giis.ips.service.ticket.TicketService;
+import giis.ips.service.user.UserDao;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.context.support.ResourceBundleMessageSource;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -40,6 +56,12 @@ class FacilityServiceImplTest {
     @Mock
     private TicketService ticketService;
 
+    @Mock
+    private UserDao userDao;
+
+    @Mock
+    private TicketDao ticketDao;
+
     private FacilityServiceImpl service;
 
     private final FacilityDto piscina = new FacilityDto(1, "Piscina Centro", FacilityType.POOL, 1L);
@@ -49,7 +71,16 @@ class FacilityServiceImplTest {
     void setUp() {
         ZoneId zona = ZoneId.systemDefault();
         Clock clock = Clock.fixed(AHORA.atZone(zona).toInstant(), zona);
-        service = new FacilityServiceImpl(facilityDao, ticketService, clock);
+        ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
+        messageSource.setBasename("messages");
+        messageSource.setDefaultEncoding("UTF-8");
+        messageSource.setFallbackToSystemLocale(false);
+        service = new FacilityServiceImpl(facilityDao, userDao, ticketService, ticketDao, messageSource, clock);
+    }
+
+    @AfterEach
+    void tearDown() {
+        LocaleContextHolder.resetLocaleContext();
     }
 
     @Test
@@ -133,6 +164,72 @@ class FacilityServiceImplTest {
         ValidationException e = assertThrows(ValidationException.class,
                 () -> service.registerMeasurement(1, 2, medicion("7.4", "-0.1")));
         assertEquals("measurement.invalidLevel", e.getKey());
+    }
+
+    @Test
+    void medicionFueraDeRangoAbreTicketConDescripcionTraducida() throws ApplicationException {
+        when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
+        when(facilityDao.measurePoolLevels(any())).thenReturn(10L);
+        when(ticketService.report(eq(2L), any())).thenReturn(7L);
+        LocaleContextHolder.setLocale(new Locale("es"));
+
+        assertEquals(Optional.of(7L), service.registerMeasurement(1, 2, medicion("9.5", "6.0")));
+
+        verify(ticketService).report(2L, new NewTicketDto(TicketType.WATER_QUALITY, 1L,
+                "pH fuera de rango (9.5); cloro libre fuera de rango (6.0)", 10L));
+    }
+
+    @Test
+    void laDescripcionDelTicketRespetaElIdiomaDelUsuario() throws ApplicationException {
+        when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
+        when(facilityDao.measurePoolLevels(any())).thenReturn(10L);
+        LocaleContextHolder.setLocale(Locale.ENGLISH);
+
+        service.registerMeasurement(1, 2, medicion("9.5", "1.2"));
+
+        verify(ticketService).report(2L, new NewTicketDto(TicketType.WATER_QUALITY, 1L,
+                "pH out of range (9.5)", 10L));
+    }
+
+    @Test
+    void medicionCorrectaNoAbreTicket() throws ApplicationException {
+        when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
+
+        assertEquals(Optional.empty(), service.registerMeasurement(1, 2, medicion("7.4", "1.2")));
+        verify(ticketService, never()).report(anyLong(), any());
+    }
+
+    @Test
+    void devuelveElHistorialDeMedicionesConElNombreDeQuienLasTomo() throws ApplicationException {
+        PoolMeasurementDto reciente = new PoolMeasurementDto(4L, new BigDecimal("9.5"), new BigDecimal("1.2"),
+                new BigDecimal("100"), new BigDecimal("40"), new BigDecimal("250"), AHORA, 1L, 2L);
+        PoolMeasurementDto anterior = new PoolMeasurementDto(3L, new BigDecimal("7.4"), new BigDecimal("1.2"),
+                new BigDecimal("100"), new BigDecimal("40"), new BigDecimal("250"), AHORA.minusDays(1), 1L, 2L);
+        when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
+        when(facilityDao.getPoolMeasurements(1)).thenReturn(List.of(reciente, anterior));
+        when(ticketDao.findByPoolMeasurement(4)).thenReturn(Optional.of(new TicketDto(7, TicketType.WATER_QUALITY,
+                TicketStatus.OPEN, AHORA.toLocalDate(), null, 1, null)));
+        when(ticketDao.findByPoolMeasurement(3)).thenReturn(Optional.empty());
+        when(userDao.getById(2)).thenReturn(Optional.of(new UserDto(2, "Carlos", "Martinez Ruiz", Role.EMPLOYEE, true)));
+
+        List<PoolMeasurementHistoryDto> historial = service.getMeasurementHistory(1);
+
+        assertEquals(List.of(
+                new PoolMeasurementHistoryDto(4, new BigDecimal("9.5"), new BigDecimal("1.2"), new BigDecimal("100"),
+                        new BigDecimal("40"), new BigDecimal("250"), AHORA, "Carlos Martinez Ruiz", 7L),
+                new PoolMeasurementHistoryDto(3, new BigDecimal("7.4"), new BigDecimal("1.2"), new BigDecimal("100"),
+                        new BigDecimal("40"), new BigDecimal("250"), AHORA.minusDays(1), "Carlos Martinez Ruiz", null)
+        ), historial);
+        verify(userDao, times(1)).getById(2);
+    }
+
+    @Test
+    void noHayHistorialDeMedicionesSiNoEsPiscina() {
+        when(facilityDao.getById(5)).thenReturn(Optional.of(gimnasio));
+
+        ApplicationException e = assertThrows(ApplicationException.class, () -> service.getMeasurementHistory(5));
+        assertEquals("facility.notPool", e.getKey());
+        verify(facilityDao, never()).getPoolMeasurements(5);
     }
 
     private static NewPoolMeasurementDto medicion(String ph, String cloro) {

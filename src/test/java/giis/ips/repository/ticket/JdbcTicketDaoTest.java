@@ -63,6 +63,16 @@ public class JdbcTicketDaoTest {
     }
 
     @Test
+    void findByPoolMeasurementDevuelveElTicketQueOriginoLaMedicion() {
+        assertEquals(3L, ticketDao.findByPoolMeasurement(1).orElseThrow().id());
+    }
+
+    @Test
+    void findByPoolMeasurementSinTicketDevuelveVacio() {
+        assertTrue(ticketDao.findByPoolMeasurement(999).isEmpty());
+    }
+
+    @Test
     void findIfAlreadyReportedConInstalacionInexistenteDevuelveVacio() {
         assertTrue(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 999).isEmpty());
     }

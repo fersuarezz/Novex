@@ -11,6 +11,7 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import java.sql.PreparedStatement;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,6 +32,25 @@ public class JdbcFacilityDao implements FacilityDao {
             calcium_hardness, measured_at, facility_id, user_id
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """;
+
+    private static final String SQL_FIND_MEASUREMENTS = """
+        SELECT id, ph, free_chlorine, alcalinity, cyanuric_acid, calcium_hardness, measured_at, facility_id, user_id
+        FROM pool_measurement
+        WHERE facility_id = ?
+        ORDER BY measured_at DESC, id DESC
+        """;
+
+    private static final RowMapper<PoolMeasurementDto> MEASUREMENT_MAPPER = (rs, rowNum) -> new PoolMeasurementDto(
+            rs.getLong("id"),
+            rs.getBigDecimal("ph"),
+            rs.getBigDecimal("free_chlorine"),
+            rs.getBigDecimal("alcalinity"),
+            rs.getBigDecimal("cyanuric_acid"),
+            rs.getBigDecimal("calcium_hardness"),
+            rs.getObject("measured_at", LocalDateTime.class),
+            rs.getLong("facility_id"),
+            rs.getLong("user_id")
+    );
 
     private static final RowMapper<FacilityEntity> ENTITY_MAPPER = (rs, rowNum) -> new FacilityEntity(
             rs.getLong("id"),
@@ -106,6 +126,11 @@ public class JdbcFacilityDao implements FacilityDao {
             throw new IllegalStateException();
         }
         return key.longValue();
+    }
+
+    @Override
+    public List<PoolMeasurementDto> getPoolMeasurements(long facilityId) {
+        return jdbc.query(SQL_FIND_MEASUREMENTS, MEASUREMENT_MAPPER, facilityId);
     }
 
     private FacilityDto toDto(FacilityEntity entity) {

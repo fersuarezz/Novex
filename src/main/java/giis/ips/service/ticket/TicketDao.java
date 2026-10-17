@@ -10,6 +10,7 @@ import java.util.Optional;
 
 public interface TicketDao {
     Optional<TicketDto> findIfAlreadyReported(TicketType type, long facilityId);
+    Optional<TicketDto> findByPoolMeasurement(long poolMeasurementId);
     long create(TicketType type, long facilityId);
     List<TicketDto> fetchTicketsCreatedReportedOrAssignedTo(long employeeId);
     List<TicketDto> fetchAllTickets();

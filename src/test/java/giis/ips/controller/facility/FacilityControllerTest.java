@@ -3,7 +3,9 @@ package giis.ips.controller.facility;
 import giis.ips.config.WebConfig;
 import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.facility.FacilityType;
+import giis.ips.domain.model.facility.pool.PoolMeasurementHistoryDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
@@ -19,9 +21,12 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -92,6 +97,37 @@ class FacilityControllerTest {
         mockMvc.perform(get("/facilities").session(session)).andExpect(status().isForbidden());
 
         verify(facilityService, never()).getFacilities(any());
+    }
+
+    @Test
+    void muestraElHistorialDeMedicionesDeUnaPiscina() throws Exception {
+        PoolMeasurementHistoryDto medicion = new PoolMeasurementHistoryDto(3, new BigDecimal("7.4"),
+                new BigDecimal("1.2"), new BigDecimal("100"), new BigDecimal("40"), new BigDecimal("250"),
+                LocalDateTime.of(2026, 10, 14, 9, 30), "Carlos Martinez Ruiz", 7L);
+        when(facilityService.getPool(1)).thenReturn(piscina);
+        when(facilityService.getMeasurementHistory(1)).thenReturn(List.of(medicion));
+
+        mockMvc.perform(get("/facilities/1/measurements").session(sesionDe(2)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("facility/measurements"))
+                .andExpect(model().attribute("facility", piscina))
+                .andExpect(model().attribute("measurements", List.of(medicion)));
+    }
+
+    @Test
+    void elHistorialDeUnaInstalacionInexistenteDa404() throws Exception {
+        when(facilityService.getPool(99)).thenThrow(new NotFoundException("facility.notFound"));
+
+        mockMvc.perform(get("/facilities/99/measurements").session(sesionDe(2)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void unUsuarioNoPuedeVerElHistorialDeMediciones() throws Exception {
+        mockMvc.perform(get("/facilities/1/measurements").session(sesionDe(8)))
+                .andExpect(status().isForbidden());
+
+        verify(facilityService, never()).getMeasurementHistory(anyLong());
     }
 
     private MockHttpSession sesionDe(long userId) throws Exception {

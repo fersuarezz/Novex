@@ -103,6 +103,12 @@
     border-color: var(--color-success-border);
 }
 
+.alert.warning {
+    background: var(--color-warning-bg);
+    border-color: var(--color-warning-border);
+    color: var(--color-warning);
+}
+
 .toast {
     position: fixed;
     top: var(--space-4);
@@ -361,6 +367,12 @@
 .chip--primary {
     background: var(--color-blue-50);
     color: var(--color-primary);
+}
+
+.chip--warning {
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+    text-decoration: none;
 }
 
 .chip-group {

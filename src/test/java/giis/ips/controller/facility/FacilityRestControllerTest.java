@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -76,6 +77,16 @@ class FacilityRestControllerTest {
         verify(facilityService).registerMeasurement(1, 2, new NewPoolMeasurementDto(
                 new BigDecimal("7.40"), new BigDecimal("1.20"), new BigDecimal("105"),
                 new BigDecimal("40"), new BigDecimal("250")));
+    }
+
+    @Test
+    void siLaMedicionAbreUnTicketLaRespuestaLoNotifica() throws Exception {
+        when(facilityService.registerMeasurement(eq(1L), anyLong(), any())).thenReturn(Optional.of(7L));
+
+        mockMvc.perform(medicion(MEDICION_VALIDA).session(sesionDe(2)).header("Accept-Language", "es"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.mensaje").value("Medición registrada correctamente"))
+                .andExpect(jsonPath("$.ticket").value("Se ha abierto la incidencia #7 por valores fuera de rango"));
     }
 
     @Test

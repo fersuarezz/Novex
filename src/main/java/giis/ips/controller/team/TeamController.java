@@ -5,6 +5,7 @@ import giis.ips.domain.model.team.NewTeamDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.RequiresRole;
 import giis.ips.service.team.TeamService;
+import jakarta.validation.Valid;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -44,8 +45,8 @@ public class TeamController {
     }
 
     @PostMapping
-    public String createTeam(@ModelAttribute NewTeamDto team, Model model,
-                         RedirectAttributes redirectAttributes, Locale locale) {
+    public String createTeam(@Valid @ModelAttribute NewTeamDto team, Model model,
+                             RedirectAttributes redirectAttributes, Locale locale) {
         try {
             teamService.createTeam(team);
         } catch (ValidationException e) {

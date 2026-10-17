@@ -52,6 +52,16 @@ public class JdbcTicketDao implements TicketDao {
     }
 
     @Override
+    public Optional<TicketDto> findByPoolMeasurement(long poolMeasurementId) {
+        return jdbc.query(SELECT_TICKETS + " WHERE id = (SELECT MIN(e.ticket_id) FROM ticket_event e"
+                                + " WHERE e.pool_measurement_id = ?)",
+                        ENTITY_MAPPER, poolMeasurementId)
+                .stream()
+                .map(this::toDto)
+                .findFirst();
+    }
+
+    @Override
     public long create(TicketType type, long facilityId) {
         Long id = jdbc.queryForObject("INSERT INTO ticket (type, facility_id) values (?, ?) RETURNING id",
                 Long.class, type.name(), facilityId);

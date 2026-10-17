@@ -40,6 +40,9 @@ document.addEventListener('DOMContentLoaded', function () {
             if (response.ok) {
                 modal.close();
                 mostrarToast('ok', body.mensaje);
+                if (body.ticket) {
+                    mostrarToast('warning', body.ticket);
+                }
             } else {
                 // ProblemDetail del RestExceptionHandler
                 mostrarError(body.detail || textos.errorMsg);
