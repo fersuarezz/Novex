@@ -132,9 +132,12 @@
         <div class="actions actions--right">
             <%-- Solo el asignado puede cerrar o pedir información --%>
             <c:if test="${isAssignee}">
-                <button type="submit" class="btn" formaction="<c:url value='/tickets/${ticketId}/request-info'/>">
-                    <spring:message code="ticket.comment.requestInfo"/>
-                </button>
+                <%-- Si ya se está esperando respuesta, no tiene sentido volver a pedirla --%>
+                <c:if test="${ticketStatus != 'PENDING_RESPONSE'}">
+                    <button type="submit" class="btn" formaction="<c:url value='/tickets/${ticketId}/request-info'/>">
+                        <spring:message code="ticket.comment.requestInfo"/>
+                    </button>
+                </c:if>
                 <button type="submit" class="btn" formaction="<c:url value='/tickets/${ticketId}/close'/>">
                     <spring:message code="ticket.comment.close"/>
                 </button>
