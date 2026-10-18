@@ -13,6 +13,8 @@ import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.util.CoverageCalculator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -21,10 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -32,8 +31,12 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class TeamServiceImpl implements TeamService {
 
+    private static final Logger logger = LoggerFactory.getLogger(TeamServiceImpl.class);
+
     static final int MIN_MEMBERS = 2;
     static final int MAX_NAME_LENGTH = 100;
+
+    private static final int COVERAGE_WINDOW_DAYS = 90;
 
     private final TeamDao teamDao;
     private final UserDao userDao;
@@ -43,13 +46,18 @@ public class TeamServiceImpl implements TeamService {
     private final Clock clock;
 
     @Override
+    @Transactional(readOnly = true)
     public List<TeamDto> listTeams() {
+        logger.info("Listing all teams");
+
         return teamDao.getAll();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<EmployeeScheduleDto> listAvailableEmployees() {
+        logger.info("Listing available employee schedules");
+
         List<UserDto> employees = userDao.getActiveEmployeesWithoutTeam();
         Map<Long, List<WorkdayDto>> workdaysByUser = activeWorkdays(employees.stream().map(UserDto::id).toList())
                 .stream()
@@ -62,27 +70,37 @@ public class TeamServiceImpl implements TeamService {
     @Override
     @Transactional(readOnly = true)
     public List<FacilityDto> listAvailableFacilities() {
+        logger.info("Listing availability facilities");
+
         return facilityDao.getAvailableFacilities();
     }
 
     @Override
     public List<DayOfWeek> openingDays() {
+        logger.info("Listing opening days for facilities");
+
         return coverageCalculator.openingDays();
     }
 
     @Override
     public TimeRangeDto openingHours() {
+        logger.info("Listing opening hours for facilities");
+
         return coverageCalculator.openingHours();
     }
 
     @Override
     public CoverageDto calculateCoverage(List<Long> employeeIds) {
+        logger.info("Calculating coverage for facilities");
+
         return coverageCalculator.calculate(activeWorkdays(distinct(employeeIds)));
     }
 
     @Override
     @Transactional(rollbackFor = ValidationException.class)
     public long createTeam(NewTeamDto team) throws ValidationException {
+        logger.info("Creating team {}", team.name());
+
         List<Long> employeeIds = distinct(team.employeeIds());
         List<Long> facilityIds = distinct(team.facilityIds());
 
@@ -103,6 +121,49 @@ public class TeamServiceImpl implements TeamService {
         teamDao.assignFacilities(teamId, facilityIds);
         return teamId;
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void checkCoverageWithout(long teamId, long userId) throws ValidationException {
+        LocalDate from = LocalDate.now(clock);
+        LocalDate to = from.plusDays(COVERAGE_WINDOW_DAYS);
+
+        List<WorkdayDto> scenario = workdayDao.getOverlapping(activeMemberIdsExcept(teamId, userId), from, to);
+
+        checkCovered(scenario, from, to);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void checkCoverageReplacing(long teamId, long userId, WorkdayDto newWorkday) throws ValidationException {
+        LocalDate from = LocalDate.now(clock);
+        LocalDate to = from.plusDays(COVERAGE_WINDOW_DAYS);
+
+        List<WorkdayDto> scenario =
+                new ArrayList<>(workdayDao.getOverlapping(activeMemberIdsExcept(teamId, userId), from, to));
+        workdayDao.getOverlapping(userId, from, to).stream()
+                .filter(w -> !w.overlaps(newWorkday.contractStartDate(), newWorkday.contractEndDate()))
+                .forEach(scenario::add);
+        scenario.add(newWorkday);
+
+        checkCovered(scenario, from, to);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void checkCoverageWithoutWorkday(long teamId, long userId, long workdayId) throws ValidationException {
+        LocalDate from = LocalDate.now(clock);
+        LocalDate to = from.plusDays(COVERAGE_WINDOW_DAYS);
+
+        List<WorkdayDto> scenario =
+                new ArrayList<>(workdayDao.getOverlapping(activeMemberIdsExcept(teamId, userId), from, to));
+        workdayDao.getOverlapping(userId, from, to).stream()
+                .filter(w -> w.id() != workdayId)
+                .forEach(scenario::add);
+
+        checkCovered(scenario, from, to);
+    }
+
 
     private void validateName(String name) throws ValidationException {
         if (name.isBlank()) {
@@ -149,5 +210,22 @@ public class TeamServiceImpl implements TeamService {
 
     private static List<Long> distinct(List<Long> ids) {
         return List.copyOf(new LinkedHashSet<>(ids));
+    }
+
+    private List<Long> activeMemberIdsExcept(long teamId, long userId) {
+        TeamDto team = teamDao.findById(teamId)
+                .orElseThrow(() -> new IllegalStateException("Team not found: " + teamId));
+        return team.members().stream()
+                .filter(UserDto::active)
+                .map(UserDto::id)
+                .filter(id -> id != userId)
+                .toList();
+    }
+
+    private void checkCovered(List<WorkdayDto> workdays, LocalDate from, LocalDate to) throws ValidationException {
+        Optional<LocalDate> gap = coverageCalculator.firstUncoveredDate(workdays, from, to);
+        if (gap.isPresent()) {
+            throw new ValidationException("team.notCoveredOn", gap.get());
+        }
     }
 }

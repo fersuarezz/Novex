@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -117,10 +118,139 @@ class CoverageCalculatorTest {
         assertTrue(cobertura.days().stream().noneMatch(d -> d.day() == DayOfWeek.SUNDAY));
     }
 
+    // --- isShiftCovered ---
+
+    @Test
+    void unTurnoQueContieneAlOtroLoCubre() {
+        WorkdayDto turno = jornada(WorkdayType.PART_TIME, 9, LUNES_A_VIERNES);
+
+        assertTrue(calculator.isShiftCovered(turno,
+                List.of(jornada(WorkdayType.FULL_TIME, 7, LUNES_A_VIERNES)), DayOfWeek.MONDAY));
+    }
+
+    @Test
+    void unTurnoQueSoloSolapaEnParteNoLoCubre() {
+        WorkdayDto turno = jornada(WorkdayType.PART_TIME, 9, LUNES_A_VIERNES);
+
+        assertFalse(calculator.isShiftCovered(turno,
+                List.of(jornada(WorkdayType.PART_TIME, 7, LUNES_A_VIERNES)), DayOfWeek.MONDAY));
+    }
+
+    @Test
+    void variosTurnosEncadenadosCubrenElTurno() {
+        WorkdayDto turno = jornada(WorkdayType.PART_TIME, 9, LUNES_A_VIERNES);
+
+        assertTrue(calculator.isShiftCovered(turno, List.of(
+                jornada(WorkdayType.PART_TIME, 7, LUNES_A_VIERNES),
+                jornada(WorkdayType.PART_TIME, 11, LUNES_A_VIERNES)), DayOfWeek.MONDAY));
+    }
+
+    @Test
+    void sinCompanerosElTurnoNoEstaCubierto() {
+        WorkdayDto turno = jornada(WorkdayType.FULL_TIME, 8, LUNES_A_VIERNES);
+
+        assertFalse(calculator.isShiftCovered(turno, List.of(), DayOfWeek.MONDAY));
+    }
+
+    @Test
+    void lasHorasConElClubCerradoNoNecesitanCobertura() {
+        WorkdayDto turno = jornada(WorkdayType.PART_TIME, 0, LUNES_A_VIERNES);   // de 0 a 4
+
+        assertTrue(calculator.isShiftCovered(turno, List.of(), DayOfWeek.MONDAY));
+    }
+
+    @Test
+    void elDomingoSiempreEstaCubierto() {
+        WorkdayDto turno = jornada(WorkdayType.FULL_TIME, 8, EnumSet.of(DayOfWeek.SUNDAY));
+
+        assertTrue(calculator.isShiftCovered(turno, List.of(), DayOfWeek.SUNDAY));
+    }
+
     @Test
     void seConfiguraDesdeTexto() {
         CoverageCalculator desdeTexto = new CoverageCalculator("08:30", "20:00");
 
         assertEquals(new TimeRangeDto(LocalTime.of(8, 30), LocalTime.of(20, 0)), desdeTexto.openingHours());
+    }
+
+    private static final LocalDate DESDE = LocalDate.of(2026, 10, 4);
+    private static final LocalDate HASTA = DESDE.plusDays(90);
+    private static final LocalDate INICIO_CONTRATO = LocalDate.of(2026, 1, 1);
+    private static final LocalDate FIN_CONTRATO = LocalDate.of(2027, 12, 31);
+
+    private static WorkdayDto contrato(int hora, LocalDate inicio, LocalDate fin) {
+        return new WorkdayDto(1L, WorkdayType.FULL_TIME, inicio, fin, LocalTime.of(hora, 0), LUNES_A_SABADO, 1L);
+    }
+
+    @Test
+    void siTodaLaVentanaEstaCubiertaNoHayPrimerDiaSinCubrir() {
+        List<WorkdayDto> jornadas = List.of(
+                contrato(7, INICIO_CONTRATO, FIN_CONTRATO),
+                contrato(14, INICIO_CONTRATO, FIN_CONTRATO));
+
+        assertEquals(Optional.empty(), calculator.firstUncoveredDate(jornadas, DESDE, HASTA));
+    }
+
+    @Test
+    void sinJornadasElPrimerDiaDeLaVentanaYaNoEstaCubierto() {
+        assertEquals(Optional.of(DESDE), calculator.firstUncoveredDate(List.of(), DESDE, HASTA));
+    }
+
+    @Test
+    void devuelveElDiaSiguienteAlFinDelContratoQueDejaElHueco() {
+        List<WorkdayDto> jornadas = List.of(
+                contrato(7, INICIO_CONTRATO, FIN_CONTRATO),
+                contrato(14, INICIO_CONTRATO, LocalDate.of(2026, 10, 20)));
+
+        assertEquals(Optional.of(LocalDate.of(2026, 10, 21)), calculator.firstUncoveredDate(jornadas, DESDE, HASTA));
+    }
+
+    @Test
+    void unHuecoQueEmpiezaJustoDespuesDeLaVentanaNoCuenta() {
+        List<WorkdayDto> jornadas = List.of(
+                contrato(7, INICIO_CONTRATO, FIN_CONTRATO),
+                contrato(14, INICIO_CONTRATO, HASTA));
+
+        assertEquals(Optional.empty(), calculator.firstUncoveredDate(jornadas, DESDE, HASTA));
+    }
+
+    @Test
+    void unHuecoEnElUltimoDiaDeLaVentanaCuenta() {
+        List<WorkdayDto> jornadas = List.of(
+                contrato(7, INICIO_CONTRATO, FIN_CONTRATO),
+                contrato(14, INICIO_CONTRATO, HASTA.minusDays(1)));
+
+        assertEquals(Optional.of(HASTA), calculator.firstUncoveredDate(jornadas, DESDE, HASTA));
+    }
+
+    @Test
+    void unContratoQueEmpiezaDentroDeLaVentanaDejaHuecoHastaQueEmpieza() {
+        List<WorkdayDto> jornadas = List.of(
+                contrato(7, INICIO_CONTRATO, FIN_CONTRATO),
+                contrato(14, LocalDate.of(2026, 10, 10), FIN_CONTRATO));
+
+        assertEquals(Optional.of(DESDE), calculator.firstUncoveredDate(jornadas, DESDE, HASTA));
+        assertEquals(Optional.empty(),
+                calculator.firstUncoveredDate(jornadas, LocalDate.of(2026, 10, 10), HASTA));
+    }
+
+    @Test
+    void unContratoYaTerminadoNoCuentaParaLaCobertura() {
+        List<WorkdayDto> jornadas = List.of(
+                contrato(7, INICIO_CONTRATO, LocalDate.of(2026, 10, 3)),
+                contrato(14, INICIO_CONTRATO, FIN_CONTRATO));
+
+        assertEquals(Optional.of(DESDE), calculator.firstUncoveredDate(jornadas, DESDE, HASTA));
+    }
+
+    @Test
+    void conUnaVentanaDeUnSoloDiaSoloSeEvaluaEseDia() {
+        List<WorkdayDto> jornadas = List.of(
+                contrato(7, INICIO_CONTRATO, FIN_CONTRATO),
+                contrato(14, INICIO_CONTRATO, LocalDate.of(2026, 10, 20)));
+
+        assertEquals(Optional.empty(), calculator.firstUncoveredDate(jornadas, DESDE, DESDE));
+        assertEquals(Optional.of(LocalDate.of(2026, 10, 21)),
+                calculator.firstUncoveredDate(jornadas, LocalDate.of(2026, 10, 21), LocalDate.of(2026, 10, 21)));
     }
 }

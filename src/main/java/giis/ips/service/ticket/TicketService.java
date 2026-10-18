@@ -16,4 +16,5 @@ public interface TicketService {
     void comment(long employeeId, long ticketId, String comment) throws NotFoundException, ValidationException;
     void close(long employeeId, long ticketId, String comment) throws ForbiddenException, NotFoundException, ValidationException;
     void requestInfo(long employeeId, long ticketId, String comment) throws ForbiddenException, NotFoundException, ValidationException;
+    void reassignOpenTicketsOf(long employeeId) throws ValidationException;
 }

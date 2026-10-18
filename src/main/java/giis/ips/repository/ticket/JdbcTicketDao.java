@@ -51,6 +51,16 @@ public class JdbcTicketDao implements TicketDao {
     }
 
     @Override
+    public Optional<TicketDto> findByPoolMeasurement(long poolMeasurementId) {
+        return jdbc.query(SELECT_TICKETS + " WHERE id = (SELECT MIN(e.ticket_id) FROM ticket_event e"
+                                + " WHERE e.pool_measurement_id = ?)",
+                        ENTITY_MAPPER, poolMeasurementId)
+                .stream()
+                .map(this::toDto)
+                .findFirst();
+    }
+
+    @Override
     public long create(TicketType type, long facilityId) {
         Long id = jdbc.queryForObject("INSERT INTO ticket (type, facility_id) values (?, ?) RETURNING id",
                 Long.class, type.name(), facilityId);
@@ -69,6 +79,15 @@ public class JdbcTicketDao implements TicketDao {
     @Override
     public List<TicketDto> fetchAllTickets() {
         return jdbc.query(SELECT_TICKETS + " ORDER BY opened_on DESC, id DESC", ENTITY_MAPPER)
+                .stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    @Override
+    public List<TicketDto> fetchOpenAssignedTo(long employeeId) {
+        return jdbc.query(SELECT_TICKETS + " WHERE assignee_id = ? AND status <> '" + TicketStatus.CLOSED.name()
+                        + "' ORDER BY id", ENTITY_MAPPER, employeeId)
                 .stream()
                 .map(this::toDto)
                 .toList();

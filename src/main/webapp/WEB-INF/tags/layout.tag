@@ -1,6 +1,7 @@
 <%@ tag pageEncoding="UTF-8" trimDirectiveWhitespaces="true" %>
 
 <%@ attribute name="titleKey" required="true" %>
+<%@ attribute name="wide" required="false" type="java.lang.Boolean" %>
 
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
@@ -29,7 +30,16 @@
             <a href="<c:url value='/availability/facilities'/>"><spring:message code="nav.availability"/></a>
             </c:if>
             <c:if test="${currentProfile.role() == 'ADMIN' or currentProfile.role() == 'EMPLOYEE'}">
+                <a href="<c:url value='/facilities'/>"><spring:message code="nav.facilities"/></a>
+            </c:if>
+            <c:if test="${currentProfile.role() == 'ADMIN' or currentProfile.role() == 'EMPLOYEE'}">
                 <a href="<c:url value='/tickets'/>"><spring:message code="nav.tickets"/></a>
+            </c:if>
+            <c:if test="${currentProfile.role() == 'ADMIN'}">
+                <a href="<c:url value='/absencerequest/pending'/>"><spring:message code="nav.absenceAdmin"/></a>
+            </c:if>
+            <c:if test="${currentProfile.role() == 'EMPLOYEE'}">
+                <a href="<c:url value='/absencerequest'/>"><spring:message code="nav.absenceRequest"/></a>
             </c:if>
             <form method="post" action="<c:url value='/profile/change'/>" class="profile-selector">
                 <select id="profile-select" name="userId" aria-label="<spring:message code='profile.selector.label'/>" onchange="this.form.submit()">
@@ -46,13 +56,12 @@
             </form>
         </nav>
     </header>
-    <main class="container">
+    <main class="container${wide ? ' container--wide' : ''}">
         <jsp:doBody/>
     </main>
     <footer class="site-footer">
         <div class="container">IPS2026-PL41</div>
     </footer>
     <script src="<c:url value='/resources/scripts/toast.js'/>"></script>
-    <script src="<c:url value='/resources/scripts/expandable-rows.js'/>"></script>
 </body>
 </html>

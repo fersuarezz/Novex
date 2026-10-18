@@ -2,7 +2,7 @@ package giis.ips.service.availability;
 
 import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.NotFoundException;
-import giis.ips.domain.model.absence.AbsenceDto;
+import giis.ips.domain.model.absence.AbsenceRequestDto;
 import giis.ips.domain.model.availability.*;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.team.TeamDto;
@@ -32,9 +32,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
     private final static Logger logger = LoggerFactory.getLogger(AvailabilityServiceImpl.class);
 
     private record DaySnapshot(Map<Long, WorkdayDto> workdaysByUserId, Set<Long> absentUserIds) {}
-
-
-
+    
 
     private final UserDao userDao;
     private final TeamDao teamDao;
@@ -50,7 +48,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
                                 WorkdayDto::userId, Function.identity(),
                                 (first, second) -> first)),
                 absenceRequestDao.findApprovedCovering(date).stream()
-                        .map(AbsenceDto::userId).collect(Collectors.toSet()));
+                        .map(AbsenceRequestDto::userId).collect(Collectors.toSet()));
     }
 
     private EmployeeStatusDto statusOf(EmployeeDto employee, DaySnapshot daySnapshot, LocalDateTime instant) {

@@ -1,10 +1,14 @@
 package giis.ips.repository.user;
 
+import giis.ips.domain.exception.DuplicateEmailException;
+import giis.ips.domain.exception.DuplicateNifException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
+import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.user.UserDao;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -28,9 +32,12 @@ public class JdbcUserDao implements UserDao {
             "SELECT EXISTS(SELECT 1 FROM `user` WHERE id = ? AND role = ? AND active = true)";
     private static final String INSERT_USER =
             "INSERT INTO `user` (nif, name, surname, email, role, active) VALUES (?, ?, ?, ?, ?, ?)";
-    private static final String DELETE_USER =
-            "DELETE FROM `user` WHERE id = ?";
+    private static final String DEACTIVATE_USER =
+            "UPDATE `user` SET active = false WHERE id = ?";
+    private static final String UPDATE_USER =
+            "UPDATE `user` SET nif = ?, name = ?, surname = ?, email = ? WHERE id = ?";
 
+    private static final String NIF_CONSTRAINT = "uq_user_nif";
 
     private static final String OPEN_ASSIGNED_TICKETS =
             "(SELECT COUNT(*) FROM ticket t WHERE t.assignee_id = `user`.id AND t.status <> 'CLOSED')";
@@ -94,22 +101,35 @@ public class JdbcUserDao implements UserDao {
     @Override
     public long create(NewUserDto newUser) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbc.update(connection -> {
-            PreparedStatement ps = connection.prepareStatement(INSERT_USER, Statement.RETURN_GENERATED_KEYS);
-            ps.setString(1, newUser.nif());
-            ps.setString(2, newUser.name());
-            ps.setString(3, newUser.surname());
-            ps.setString(4, newUser.email());
-            ps.setString(5, newUser.role().name());
-            ps.setBoolean(6, newUser.active());
-            return ps;
-        }, keyHolder);
+        try {
+            jdbc.update(connection -> {
+                PreparedStatement ps = connection.prepareStatement(INSERT_USER, Statement.RETURN_GENERATED_KEYS);
+                ps.setString(1, newUser.nif());
+                ps.setString(2, newUser.name());
+                ps.setString(3, newUser.surname());
+                ps.setString(4, newUser.email());
+                ps.setString(5, newUser.role().name());
+                ps.setBoolean(6, newUser.active());
+                return ps;
+            }, keyHolder);
+        } catch (DuplicateKeyException e) {
+            throw translate(e);
+        }
         return Objects.requireNonNull(keyHolder.getKey()).longValue();
     }
 
     @Override
-    public void delete(long userId) {
-        jdbc.update(DELETE_USER, userId);
+    public void deactivate(long userId) {
+        jdbc.update(DEACTIVATE_USER, userId);
+    }
+
+    @Override
+    public void update(long userId, UpdateUserDto user) {
+        try {
+            jdbc.update(UPDATE_USER, user.nif(), user.name(), user.surname(), user.email(), userId);
+        } catch (DuplicateKeyException e) {
+            throw translate(e);
+        }
     }
 
     @Override
@@ -140,6 +160,19 @@ public class JdbcUserDao implements UserDao {
                 .stream()
                 .map(this::toEmployeeDto)
                 .findFirst();
+    }
+
+    @Override
+    public List<Long> findActiveTeammateIds(long teamId, long excludedUserId) {
+        return jdbc.queryForList(  "SELECT id from user WHERE role = 'EMPLOYEE'" +
+                " AND team_id=? AND active = true AND id<>?", Long.class, teamId, excludedUserId);
+    }
+
+    private RuntimeException translate(DuplicateKeyException e) {
+        String message = e.getMessage();
+        if (message != null && message.contains(NIF_CONSTRAINT))
+            return new DuplicateNifException(e);
+        return new DuplicateEmailException(e);
     }
 
     private EmployeeDto toEmployeeDto(UserEntity entity) {

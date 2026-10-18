@@ -2,7 +2,9 @@ package giis.ips.service.availability;
 
 import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.NotFoundException;
-import giis.ips.domain.model.absence.AbsenceDto;
+import giis.ips.domain.model.absence.AbsenceRequestDto;
+import giis.ips.domain.model.absence.AbsenceStatus;
+import giis.ips.domain.model.absence.AbsenceType;
 import giis.ips.domain.model.availability.*;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
@@ -67,7 +69,7 @@ class AvailabilityServiceImplTest {
     private void stubDaySnapshot() {
         when(userDao.getAllActiveEmployees()).thenReturn(List.of(ANA, LUIS, EVA_WITHOUT_TEAM));
         when(workdayDao.getActiveOn(DATE)).thenReturn(List.of(ANA_WORKDAY, LUIS_WORKDAY));
-        when(absenceRequestDao.findApprovedCovering(DATE)).thenReturn(List.of(new AbsenceDto(2, DATE, 3)));
+        when(absenceRequestDao.findApprovedCovering(DATE)).thenReturn(List.of(approvedAbsence(2L, DATE, DATE.plusDays(2))));
     }
 
     // --- Equipos e instalaciones ---
@@ -220,4 +222,9 @@ class AvailabilityServiceImplTest {
         assertEquals(0, availabilityService.getAvailabilityByTeams(sunday10).get(0).availableCount());
     }
 
+    private static AbsenceRequestDto approvedAbsence(long userId, LocalDate start, LocalDate end) {
+        int days = (int) start.datesUntil(end.plusDays(1)).count();
+        return new AbsenceRequestDto(null, AbsenceType.VACATION, start, end, days,
+                AbsenceStatus.APPROVED, null, null, null, userId, 1L);
+    }
 }

@@ -21,10 +21,14 @@ a {
 
 .container {
     width: 100%;
-    max-width: 60rem;
+    max-width: 72rem;
     margin-inline: auto;
     padding-inline: var(--space-6);
     box-sizing: border-box;
+}
+
+.container--wide {
+    max-width: 76rem;
 }
 
 .site-header {
