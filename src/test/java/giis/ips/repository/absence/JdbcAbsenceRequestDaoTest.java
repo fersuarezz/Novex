@@ -242,6 +242,17 @@ class JdbcAbsenceRequestDaoTest {
     }
 
     @Test
+    void findPendingNoIncluyeLasSolicitudesDeEmpleadosDesactivados() {
+        dao.insert(new NewAbsenceRequestDto(
+                AbsenceType.PERSONAL, LocalDate.of(2026, 10, 20), LocalDate.of(2026, 10, 20), 11), 1,
+                AbsenceStatus.PENDING, null);   // Raul esta desactivado
+
+        List<PendingAbsenceDto> pendientes = dao.findPending();
+
+        assertEquals(List.of(3L), pendientes.stream().map(p -> p.request().id()).toList());
+    }
+
+    @Test
     void findPendingSinPendientesEstaVacia() {
         dao.cancel(3, 3);   // la unica pendiente de los datos de prueba
 

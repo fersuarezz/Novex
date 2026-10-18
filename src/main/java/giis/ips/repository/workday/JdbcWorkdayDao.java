@@ -86,8 +86,8 @@ public class JdbcWorkdayDao implements WorkdayDao {
     }
 
     @Override
-    public void delete(long id) {
-        jdbc.update(DELETE_WORKDAY, id);
+    public boolean delete(long id) {
+        return jdbc.update(DELETE_WORKDAY, id) == 1;
     }
 
     @Override

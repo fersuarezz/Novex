@@ -173,7 +173,8 @@ public class EmployeeServiceImpl implements EmployeeService {
         if (employee.teamId() != null)
             teamService.checkCoverageWithoutWorkday(employee.teamId(), employeeId, workdayId);
 
-        workdayDao.delete(workdayId);
+        if (!workdayDao.delete(workdayId))
+            throw new NotFoundException("workday.notFound");
     }
 
     private void validateNif(String nif) throws ValidationException {

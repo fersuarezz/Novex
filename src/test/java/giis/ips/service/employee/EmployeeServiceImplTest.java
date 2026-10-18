@@ -651,6 +651,7 @@ class EmployeeServiceImplTest {
     void eliminarUnaJornadaFuturaDeUnEmpleadoSinEquipoLaBorra() throws ApplicationException {
         when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
         when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(jornadaConId(50L, INICIO_CONTRATO, FIN_CONTRATO)));
+        when(workdayDao.delete(50L)).thenReturn(true);
 
         service.deleteWorkday(7L, 50L);
 
@@ -662,6 +663,7 @@ class EmployeeServiceImplTest {
     void eliminarUnaJornadaFuturaDeUnEmpleadoDeEquipoCompruebaLaCoberturaAntesDeBorrar() throws ApplicationException {
         when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
         when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(jornadaConId(50L, INICIO_CONTRATO, FIN_CONTRATO)));
+        when(workdayDao.delete(50L)).thenReturn(true);
 
         service.deleteWorkday(7L, 50L);
 
@@ -727,6 +729,17 @@ class EmployeeServiceImplTest {
 
         assertEquals("workday.notFound", error.getKey());
         verify(workdayDao, never()).delete(anyLong());
+    }
+
+    @Test
+    void siLaJornadaDesapareceAntesDeBorrarlaDaNoEncontrada() {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(jornadaConId(50L, INICIO_CONTRATO, FIN_CONTRATO)));
+        when(workdayDao.delete(50L)).thenReturn(false);
+
+        NotFoundException error = assertThrows(NotFoundException.class, () -> service.deleteWorkday(7L, 50L));
+
+        assertEquals("workday.notFound", error.getKey());
     }
 
     @Test

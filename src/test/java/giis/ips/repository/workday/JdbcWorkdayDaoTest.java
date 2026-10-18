@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -210,7 +211,7 @@ class JdbcWorkdayDaoTest {
 
     @Test
     void deleteBorraSoloLaJornadaIndicada() {
-        dao.delete(3L);
+        assertTrue(dao.delete(3L));
 
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM workday WHERE id = 3", Integer.class));
         assertEquals(List.of(1L, 4L, 2L),
@@ -218,10 +219,10 @@ class JdbcWorkdayDaoTest {
     }
 
     @Test
-    void deleteDeUnaJornadaInexistenteNoHaceNada() {
+    void deleteDeUnaJornadaInexistenteDevuelveFalseYNoHaceNada() {
         int antes = jdbc.queryForObject("SELECT COUNT(*) FROM workday", Integer.class);
 
-        dao.delete(9999L);
+        assertFalse(dao.delete(9999L));
 
         assertEquals(antes, jdbc.queryForObject("SELECT COUNT(*) FROM workday", Integer.class));
     }

@@ -33,6 +33,6 @@ public interface WorkdayDao {
 
     void update(WorkdayDto workday);
 
-    void delete(long id);
+    boolean delete(long id);
 
 }
