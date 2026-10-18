@@ -1,0 +1,14 @@
+# Ficheros que no se copian al construir la imagen (la hacen mas rapida y pequena)
+target/
+.git/
+.github/
+.idea/
+.vscode/
+.settings/
+.classpath
+.project
+*.iml
+*.db
+logs/
+Dockerfile
+docker-compose.yml

@@ -1,0 +1,135 @@
+package giis.ips.controller.ticket;
+
+import giis.ips.domain.exception.ForbiddenException;
+import giis.ips.domain.exception.NotFoundException;
+import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.ticket.NewTicketDto;
+import giis.ips.domain.model.ticket.TicketDetailDto;
+import giis.ips.domain.model.ticket.TicketType;
+import giis.ips.controller.ticket.dto.NewCommentDto;
+import giis.ips.domain.model.user.Role;
+import giis.ips.security.ProfileSession;
+import giis.ips.security.RequiresRole;
+import giis.ips.service.facility.FacilityService;
+import giis.ips.service.ticket.TicketService;
+import jakarta.validation.Valid;
+import org.springframework.stereotype.Controller;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.ui.Model;
+
+import java.util.stream.Collectors;
+
+
+@Controller
+@RequestMapping("/tickets")
+@RequiresRole({Role.ADMIN, Role.EMPLOYEE})
+public class TicketController {
+
+    private final TicketService ticketService;
+    private final FacilityService facilityService;
+    private final ProfileSession profileSession;
+
+    public TicketController(TicketService ticketService, FacilityService facilityService, ProfileSession profileSession){
+        this.ticketService = ticketService;
+        this.facilityService = facilityService;
+        this.profileSession = profileSession;
+    }
+
+    @PostMapping("/new")
+    public String newTicket(@Valid @ModelAttribute("dto") NewTicketDto dto, BindingResult result, Model model) throws ForbiddenException {
+        if (result.hasErrors()) return showTicketForm(model);
+
+        long employeeId = getEmployeeId();
+        try {
+            long id = ticketService.report(employeeId, dto);
+            return "redirect:/tickets/" + id;
+        } catch (ValidationException e) {
+            result.reject("error." + e.getKey(), e.getArgs(), null);
+            return showTicketForm(model);
+        }
+    }
+
+    @GetMapping("/new")
+    public String newTicketForm(Model model){
+        model.addAttribute("dto", new NewTicketDto(null, null, null, null));
+        return showTicketForm(model);
+    }
+
+    private String showTicketForm(Model model){
+        model.addAttribute("ticketTypes", TicketType.values());
+        model.addAttribute("facilities", facilityService.listFacilities());
+        return "tickets/new";
+    }
+
+    @GetMapping
+    public String getTickets(Model model) throws ForbiddenException {
+        long employeeId = getEmployeeId();
+
+        model.addAttribute("tickets", ticketService.getTicketsVisibleTo(employeeId));
+        model.addAttribute("facilityNames", facilityService.listFacilities().stream()
+                .collect(Collectors.toMap(FacilityDto::id, FacilityDto::name)));
+
+        return "tickets/index";
+    }
+
+    @GetMapping("/{id}")
+    public String getEventsFromTicket(@PathVariable long id, Model model) throws ForbiddenException, NotFoundException {
+        model.addAttribute("dto", new NewCommentDto(null));
+        return showTicketDetail(id, model);
+    }
+
+    @PostMapping("/{id}/comment")
+    public String comment(@PathVariable long id, @Valid @ModelAttribute("dto") NewCommentDto dto, BindingResult result, Model model) throws ForbiddenException, NotFoundException, ValidationException {
+        if (result.hasErrors()) return showTicketDetail(id, model);
+
+        long employeeId = getEmployeeId();
+
+        ticketService.comment(employeeId, id, dto.comment());
+
+        return "redirect:/tickets/" + id;
+    }
+
+    @PostMapping("/{id}/close")
+    public String close(@PathVariable long id, @Valid @ModelAttribute("dto") NewCommentDto dto, BindingResult result, Model model) throws ForbiddenException, NotFoundException, ValidationException {
+        if (result.hasErrors()) return showTicketDetail(id, model);
+
+        long employeeId = getEmployeeId();
+
+        ticketService.close(employeeId, id, dto.comment());
+
+        return "redirect:/tickets/" + id;
+    }
+
+    @PostMapping("/{id}/request-info")
+    public String requestInfo(@PathVariable long id, @Valid @ModelAttribute("dto") NewCommentDto dto, BindingResult result, Model model) throws ForbiddenException, NotFoundException, ValidationException {
+        if (result.hasErrors()) return showTicketDetail(id, model);
+
+        long employeeId = getEmployeeId();
+
+        ticketService.requestInfo(employeeId, id, dto.comment());
+
+        return "redirect:/tickets/" + id;
+    }
+
+    private String showTicketDetail(long id, Model model) throws ForbiddenException, NotFoundException {
+        long employeeId = getEmployeeId();
+
+        TicketDetailDto detail = ticketService.getEventsFromTicket(employeeId, id);
+
+        model.addAttribute("ticketId", id);
+        model.addAttribute("ticketStatus", detail.ticket().status());
+        model.addAttribute("isAssignee", Long.valueOf(employeeId).equals(detail.ticket().assigneeId()));
+        model.addAttribute("events", detail.events());
+        model.addAttribute("users", detail.users());
+
+        return "tickets/events";
+    }
+
+    private long getEmployeeId() throws ForbiddenException {
+        return profileSession.getCurrentUser()
+                .orElseThrow(() -> new ForbiddenException("forbidden"))
+                .id();
+    }
+}

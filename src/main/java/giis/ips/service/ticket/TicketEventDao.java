@@ -1,0 +1,18 @@
+package giis.ips.service.ticket;
+
+import giis.ips.domain.model.ticket.event.*;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface TicketEventDao {
+    long newCreated(NewCreatedEventDto event);
+    long newReported(NewReportedEventDto event);
+    long newCommented(NewCommentedEventDto event);
+    long newAssigned(NewAssignedEventDto event);
+    long newClosed(NewClosedEventDto event);
+    long newInfoRequested(NewInfoRequestedEventDto event);
+    long newInfoAnswered(NewInfoAnsweredEventDto event);
+    List<TicketEventDto> getLinkedTo(long ticketId);
+    Optional<TicketEventDto> getCreationEvent(long ticketId);
+}

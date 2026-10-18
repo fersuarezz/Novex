@@ -1,0 +1,826 @@
+package giis.ips.service.ticket;
+
+import giis.ips.domain.exception.ForbiddenException;
+import giis.ips.domain.exception.NotFoundException;
+import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.absence.AbsenceRequestDto;
+import giis.ips.domain.model.absence.AbsenceStatus;
+import giis.ips.domain.model.absence.AbsenceType;
+import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.facility.FacilityType;
+import giis.ips.domain.model.ticket.NewTicketDto;
+import giis.ips.domain.model.ticket.TicketDetailDto;
+import giis.ips.domain.model.ticket.TicketDto;
+import giis.ips.domain.model.ticket.TicketStatus;
+import giis.ips.domain.model.ticket.TicketType;
+import giis.ips.domain.model.ticket.event.NewAssignedEventDto;
+import giis.ips.domain.model.ticket.event.NewClosedEventDto;
+import giis.ips.domain.model.ticket.event.NewCommentedEventDto;
+import giis.ips.domain.model.ticket.event.NewCreatedEventDto;
+import giis.ips.domain.model.ticket.event.NewInfoAnsweredEventDto;
+import giis.ips.domain.model.ticket.event.NewInfoRequestedEventDto;
+import giis.ips.domain.model.ticket.event.NewReportedEventDto;
+import giis.ips.domain.model.ticket.event.TicketEventDto;
+import giis.ips.domain.model.ticket.event.TicketEventType;
+import giis.ips.domain.model.user.Role;
+import giis.ips.domain.model.user.UserDto;
+import giis.ips.domain.model.workday.WorkdayDto;
+import giis.ips.domain.model.workday.WorkdayType;
+import giis.ips.service.absence.AbsenceRequestDao;
+import giis.ips.service.facility.FacilityDao;
+import giis.ips.service.pool.PoolMeasurementDao;
+import giis.ips.service.user.UserDao;
+import giis.ips.service.workday.WorkdayDao;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+public class TicketServiceImplTest {
+    @Mock private TicketDao ticketDao;
+    @Mock private TicketEventDao ticketEventDao;
+    @Mock private UserDao userDao;
+    @Mock private FacilityDao facilityDao;
+    @Mock private PoolMeasurementDao poolDao;
+    @Mock private WorkdayDao workdayDao;
+    @Mock private AbsenceRequestDao absenceDao;
+    private TicketService service;
+
+    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
+    private final UserDto marta = new UserDto(3, "Marta", "Sánchez Díaz", Role.EMPLOYEE, true);
+    private final FacilityDto piscina = new FacilityDto(5L, "Piscina", FacilityType.POOL, null);
+
+    private static final LocalDateTime LUNES_10H = LocalDateTime.of(2026, 10, 12, 10, 0);
+
+    @BeforeEach
+    void setUp(){
+        service = servicioA(LUNES_10H);
+        lenient().when(facilityDao.exists(piscina.id())).thenReturn(true);
+        lenient().when(ticketDao.assignTo(anyLong(), anyLong())).thenReturn(1);
+        lenient().when(ticketDao.changeStatus(anyLong(), any())).thenReturn(1);
+    }
+
+    private TicketService servicioA(LocalDateTime ahora) {
+        Clock clock = Clock.fixed(ahora.atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
+        return new TicketServiceImpl(ticketDao, ticketEventDao, userDao, facilityDao, poolDao, workdayDao, absenceDao, clock);
+    }
+
+    private static TicketDto ticket(long id, TicketStatus status) {
+        Long assigneeId = status == TicketStatus.OPEN ? null : 20L;
+        return new TicketDto(id, TicketType.INCIDENT, status, LocalDate.of(2026, 10, 12), null, 5L, assigneeId);
+    }
+
+    private void permiteCrearTicket() {
+        lenient().when(ticketDao.create(any(), anyLong())).thenReturn(1L);
+        lenient().when(ticketDao.fetchTicket(1L)).thenReturn(Optional.of(ticket(1L, TicketStatus.OPEN)));
+    }
+
+    private void ticketVisible(TicketStatus status) {
+        lenient().when(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(9L, 3L)).thenReturn(Optional.of(ticket(3L, status)));
+    }
+
+    private static WorkdayDto jornada(UserDto empleado, Set<DayOfWeek> dias) {
+        return jornada(empleado, WorkdayType.FULL_TIME, LocalTime.of(8, 0), dias);
+    }
+
+    private static WorkdayDto jornada(UserDto empleado, WorkdayType tipo, LocalTime inicio, Set<DayOfWeek> dias) {
+        return new WorkdayDto(null, tipo, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
+                inicio, dias, empleado.id());
+    }
+
+    private void trabajanTodosLosDias(UserDto... empleados) {
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleados));
+        lenient().when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(Stream.of(empleados)
+                .map(e -> jornada(e, EnumSet.allOf(DayOfWeek.class)))
+                .toList());
+    }
+
+    private void creadoPor(long employeeId) {
+        lenient().when(ticketEventDao.getCreationEvent(3L)).thenReturn(Optional.of(
+                new TicketEventDto(1L, TicketEventType.CREATED, null, TicketStatus.OPEN, "Desc",
+                        LocalDateTime.of(2026, 10, 12, 9, 0), 3L, employeeId, null, null, null)));
+    }
+
+    // ---------- Reportar ----------
+
+    @Test
+    void reportaTicketQueNoExiste() throws Exception {
+        permiteCrearTicket();
+        trabajanTodosLosDias(empleado);
+
+        long id = service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        assertEquals(1L, id);
+        verify(ticketDao).create(TicketType.INCIDENT, 5L);
+        verify(ticketEventDao).newCreated(new NewCreatedEventDto(1L, 9L, "Desc", null));
+        verify(ticketEventDao, never()).newReported(any());
+    }
+
+    @Test
+    void reportaTicketQueYaExiste() throws Exception {
+        when(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 5L))
+                .thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
+        when(poolDao.belongsToFacility(7L, 5L)).thenReturn(true);
+
+        long id = service.report(10L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", 7L));
+
+        assertEquals(3L, id);
+        verify(ticketEventDao).newReported(new NewReportedEventDto(3L, 10L, TicketStatus.ASSIGNED, "Desc", 7L));
+        verify(ticketDao, never()).create(any(), anyLong());
+        verify(ticketEventDao, never()).newCreated(any());
+    }
+
+    @Test
+    void reportaTicketNuevoLoAsignaAlEmpleadoConMenosAsignaciones() throws Exception {
+        permiteCrearTicket();
+        trabajanTodosLosDias(empleado, marta);   // empleado es el primero: menos tickets abiertos
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketDao).assignTo(1L, 2L);
+        verify(ticketEventDao).newAssigned(new NewAssignedEventDto(1L, null, TicketStatus.OPEN, null, 2L));
+    }
+
+    @Test
+    void reportaTicketNuevoSinEmpleadosDisponiblesFalla() {
+        permiteCrearTicket();
+        trabajanTodosLosDias();
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null)));
+
+        assertEquals("ticket.noAvailableEmployee", e.getKey());
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(any());
+    }
+
+    @Test
+    void noSeAsignaAEmpleadosQueNoTrabajanHoyNiManana() throws Exception {
+        permiteCrearTicket();
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado, marta));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of(
+                jornada(empleado, EnumSet.noneOf(DayOfWeek.class)),   // contrato vigente pero ningún día laborable
+                jornada(marta, EnumSet.allOf(DayOfWeek.class))));
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketDao).assignTo(1L, 3L);
+    }
+
+    @Test
+    void noSeAsignaAEmpleadosConAusenciaAprobada() throws Exception {
+        permiteCrearTicket();
+        trabajanTodosLosDias(empleado, marta);
+        when(absenceDao.findApprovedCovering(any())).thenAnswer(inv -> List.of(new AbsenceRequestDto(
+                null, AbsenceType.VACATION, inv.getArgument(0), inv.getArgument(0), 1,
+                AbsenceStatus.APPROVED, null, null, null, 2L, null)));
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketDao).assignTo(1L, 3L);
+    }
+
+    @Test
+    void seAsignaAEmpleadosQueSoloTrabajanManana() throws Exception {
+        permiteCrearTicket();
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class)))
+                .thenReturn(List.of())                                                       // hoy
+                .thenReturn(List.of(jornada(empleado, EnumSet.allOf(DayOfWeek.class))));    // mañana
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketDao).assignTo(1L, 2L);
+    }
+
+    @Test
+    void noSeAsignaAEmpleadosCuyoTurnoDeHoyYaTermino() throws Exception {
+        service = servicioA(LUNES_10H.withHour(20));
+        permiteCrearTicket();
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado, marta));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of(
+                jornada(empleado, EnumSet.of(DayOfWeek.MONDAY)),   // lunes de 8 a 16, ya terminó
+                jornada(marta, EnumSet.allOf(DayOfWeek.class))));
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketDao).assignTo(1L, 3L);
+    }
+
+    @Test
+    void noSeAsignaAEmpleadosCuyoTurnoDeMananaEmpiezaDespuesDe24h() throws Exception {
+        service = servicioA(LUNES_10H.withHour(6));
+        permiteCrearTicket();
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado, marta));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of(
+                jornada(empleado, EnumSet.of(DayOfWeek.TUESDAY)),  // martes a las 8, dentro de 26 h
+                jornada(marta, EnumSet.allOf(DayOfWeek.class))));
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketDao).assignTo(1L, 3L);
+    }
+
+    @Test
+    void laDuracionDelTurnoDependeDelTipoDeJornada() throws Exception {
+        service = servicioA(LUNES_10H.withHour(13));
+        permiteCrearTicket();
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado, marta));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of(
+                jornada(empleado, WorkdayType.PART_TIME, LocalTime.of(8, 0), EnumSet.of(DayOfWeek.MONDAY)),  // de 8 a 12
+                jornada(marta, WorkdayType.FULL_TIME, LocalTime.of(8, 0), EnumSet.of(DayOfWeek.MONDAY))));   // de 8 a 16
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketDao).assignTo(1L, 3L);
+    }
+
+    // ---------- Reasignar al desactivar un empleado ----------
+
+    @Test
+    void reasignaCadaIncidenciaAbiertaAlEmpleadoDisponibleYRegistraElEvento() throws Exception {
+        when(ticketDao.fetchOpenAssignedTo(20L))
+                .thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED), ticket(4L, TicketStatus.PENDING_RESPONSE)));
+        trabajanTodosLosDias(empleado);
+
+        service.reassignOpenTicketsOf(20L);
+
+        verify(ticketDao).assignTo(3L, 2L);
+        verify(ticketDao).assignTo(4L, 2L);
+        verify(ticketEventDao).newAssigned(new NewAssignedEventDto(3L, null, TicketStatus.ASSIGNED, 20L, 2L));
+        verify(ticketEventDao).newAssigned(new NewAssignedEventDto(4L, null, TicketStatus.PENDING_RESPONSE, 20L, 2L));
+    }
+
+    @Test
+    void sinIncidenciasAbiertasNoReasignaNada() throws Exception {
+        when(ticketDao.fetchOpenAssignedTo(20L)).thenReturn(List.of());
+
+        service.reassignOpenTicketsOf(20L);
+
+        verify(userDao, never()).getWorkingOnFacilityOrderedByOpenedTickets(anyLong());
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(any());
+    }
+
+    @Test
+    void alReasignarSeBuscaUnCandidatoPorCadaIncidenciaParaRepartirLaCarga() throws Exception {
+        when(ticketDao.fetchOpenAssignedTo(20L))
+                .thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED), ticket(4L, TicketStatus.ASSIGNED)));
+        trabajanTodosLosDias(empleado);
+
+        service.reassignOpenTicketsOf(20L);
+
+        verify(userDao, times(2)).getWorkingOnFacilityOrderedByOpenedTickets(5L);
+    }
+
+    @Test
+    void siNadieEstaDisponibleNoSeReasignaYSeInformaDelError() {
+        when(ticketDao.fetchOpenAssignedTo(20L)).thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED)));
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of());
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.reassignOpenTicketsOf(20L));
+
+        assertEquals("ticket.noAvailableEmployee", e.getKey());
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(any());
+    }
+
+    @Test
+    void alReasignarSeAdmiteAQuienEmpiezaATrabajarDentroDeLas72Horas() throws Exception {
+        when(ticketDao.fetchOpenAssignedTo(20L)).thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED)));
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado, marta));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of(
+                jornada(empleado, EnumSet.of(DayOfWeek.THURSDAY)),  // jueves a las 8, dentro de 70 h
+                jornada(marta, EnumSet.allOf(DayOfWeek.class))));
+
+        service.reassignOpenTicketsOf(20L);
+
+        verify(ticketDao).assignTo(3L, 2L);
+    }
+
+    @Test
+    void alAsignarUnTicketNuevoLaVentanaSigueSiendoDe24Horas() throws Exception {
+        permiteCrearTicket();
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado, marta));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of(
+                jornada(empleado, EnumSet.of(DayOfWeek.THURSDAY)),  // jueves a las 8, fuera de las 24 h
+                jornada(marta, EnumSet.allOf(DayOfWeek.class))));
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketDao).assignTo(1L, 3L);
+    }
+
+    @Test
+    void alReasignarNoSeAdmiteAQuienEmpiezaDespuesDeLas72Horas() throws Exception {
+        service = servicioA(LUNES_10H.withHour(6));
+        when(ticketDao.fetchOpenAssignedTo(20L)).thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED)));
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado, marta));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of(
+                jornada(empleado, EnumSet.of(DayOfWeek.THURSDAY)),  // jueves a las 8, a 74 h: fuera de la ventana
+                jornada(marta, EnumSet.allOf(DayOfWeek.class))));
+
+        service.reassignOpenTicketsOf(20L);
+
+        verify(ticketDao).assignTo(3L, 3L);
+    }
+
+    @Test
+    void alReasignarTampocoSeAdmiteAEmpleadosConAusenciaAprobada() throws Exception {
+        when(ticketDao.fetchOpenAssignedTo(20L)).thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED)));
+        trabajanTodosLosDias(empleado, marta);
+        when(absenceDao.findApprovedCovering(any())).thenAnswer(inv -> List.of(new AbsenceRequestDto(
+                null, AbsenceType.VACATION, inv.getArgument(0), inv.getArgument(0), 1,
+                AbsenceStatus.APPROVED, null, null, null, 2L, null)));
+
+        service.reassignOpenTicketsOf(20L);
+
+        verify(ticketDao).assignTo(3L, 3L);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 2})
+    void siAlReasignarNoSeModificaExactamenteUnaFilaFallaConIllegalState(int filas) {
+        when(ticketDao.fetchOpenAssignedTo(20L)).thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED)));
+        trabajanTodosLosDias(empleado);
+        when(ticketDao.assignTo(3L, 2L)).thenReturn(filas);
+
+        assertThrows(IllegalStateException.class, () -> service.reassignOpenTicketsOf(20L));
+
+        verify(ticketEventDao, never()).newAssigned(any());
+    }
+
+    @Test
+    void reportaTicketQueYaExisteNoLoReasigna() throws Exception {
+        when(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 5L))
+                .thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
+
+        service.report(10L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(userDao, never()).getWorkingOnFacilityOrderedByOpenedTickets(anyLong());
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(any());
+    }
+
+    @Test
+    void reportaTicketQueYaExisteSinAsignarLoAsigna() throws Exception {
+        when(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 5L))
+                .thenReturn(Optional.of(ticket(3L, TicketStatus.OPEN)));
+        trabajanTodosLosDias(empleado);
+
+        service.report(10L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketEventDao).newReported(new NewReportedEventDto(3L, 10L, TicketStatus.OPEN, "Desc", null));
+        verify(ticketDao).assignTo(3L, 2L);
+        verify(ticketEventDao).newAssigned(new NewAssignedEventDto(3L, null, TicketStatus.OPEN, null, 2L));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 2})
+    void siAlAsignarNoSeModificaExactamenteUnaFilaFallaConIllegalState(int filas) {
+        permiteCrearTicket();
+        trabajanTodosLosDias(empleado);
+        when(ticketDao.assignTo(1L, 2L)).thenReturn(filas);
+
+        assertThrows(IllegalStateException.class, () -> service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null)));
+
+        verify(ticketEventDao, never()).newAssigned(any());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void noSeReportaSinDescripcion(String descripcion) {
+        permiteCrearTicket();
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, descripcion, null)));
+
+        assertEquals("ticket.descriptionRequired", e.getKey());
+        verify(ticketDao, never()).create(any(), anyLong());
+        verify(ticketEventDao, never()).newCreated(any());
+        verify(ticketEventDao, never()).newReported(any());
+    }
+
+    @Test
+    void noSeReportaSinTipo() {
+        permiteCrearTicket();
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.report(9L, new NewTicketDto(null, 5L, "Desc", null)));
+
+        assertEquals("ticket.typeRequired", e.getKey());
+        verify(ticketDao, never()).create(any(), anyLong());
+        verify(ticketEventDao, never()).newCreated(any());
+    }
+
+    @Test
+    void noSeReportaEnInstalacionQueNoExiste() {
+        permiteCrearTicket();
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.report(9L, new NewTicketDto(TicketType.INCIDENT, 99L, "Desc", null)));
+
+        assertEquals("ticket.facilityNotFound", e.getKey());
+        verify(ticketDao, never()).create(any(), anyLong());
+        verify(ticketEventDao, never()).newCreated(any());
+        verify(ticketEventDao, never()).newReported(any());
+    }
+
+    @Test
+    void reportaTicketConMedicionDeLaInstalacion() throws Exception {
+        permiteCrearTicket();
+        trabajanTodosLosDias(empleado);
+        when(poolDao.belongsToFacility(7L, 5L)).thenReturn(true);
+
+        long id = service.report(9L, new NewTicketDto(TicketType.WATER_QUALITY, 5L, "Desc", 7L));
+
+        assertEquals(1L, id);
+        verify(ticketEventDao).newCreated(new NewCreatedEventDto(1L, 9L, "Desc", 7L));
+    }
+
+    @Test
+    void noSeReportaConMedicionQueNoEsDeLaInstalacion() {
+        permiteCrearTicket();
+        when(poolDao.belongsToFacility(7L, 5L)).thenReturn(false);
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.report(9L, new NewTicketDto(TicketType.WATER_QUALITY, 5L, "Desc", 7L)));
+
+        assertEquals("ticket.poolMeasurementNotFound", e.getKey());
+        verify(ticketDao, never()).create(any(), anyLong());
+        verify(ticketEventDao, never()).newCreated(any());
+        verify(ticketEventDao, never()).newReported(any());
+    }
+
+    @Test
+    void sinMedicionNoSeConsultaLaMedicion() throws Exception {
+        permiteCrearTicket();
+        trabajanTodosLosDias(empleado);
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(poolDao, never()).belongsToFacility(anyLong(), anyLong());
+    }
+
+    // ---------- Listar ----------
+
+    @Test
+    void adminVeTodosLosTickets() {
+        List<TicketDto> todos = List.of(ticket(1L, TicketStatus.OPEN), ticket(3L, TicketStatus.ASSIGNED));
+        when(userDao.isAdmin(1L)).thenReturn(true);
+        when(ticketDao.fetchAllTickets()).thenReturn(todos);
+
+        assertEquals(todos, service.getTicketsVisibleTo(1L));
+        verify(ticketDao, never()).fetchTicketsCreatedReportedOrAssignedTo(anyLong());
+    }
+
+    @Test
+    void empleadoSoloVeSusTickets() {
+        List<TicketDto> suyos = List.of(ticket(3L, TicketStatus.ASSIGNED));
+        when(userDao.isAdmin(9L)).thenReturn(false);
+        when(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(9L)).thenReturn(suyos);
+
+        assertEquals(suyos, service.getTicketsVisibleTo(9L));
+        verify(ticketDao, never()).fetchAllTickets();
+    }
+
+    // ---------- Usuarios del historial ----------
+
+    @Test
+    void detalleDevuelveAutoresYAsignadosSinRepetir() throws Exception {
+        UserDto marta = new UserDto(3, "Marta", "Sánchez Díaz", Role.EMPLOYEE, true);
+        UserDto laura = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
+        when(userDao.getById(2L)).thenReturn(Optional.of(empleado));
+        when(userDao.getById(3L)).thenReturn(Optional.of(marta));
+        when(userDao.getById(1L)).thenReturn(Optional.of(laura));
+        ticketVisible(TicketStatus.ASSIGNED);
+        when(ticketEventDao.getLinkedTo(3L)).thenReturn(List.of(
+                evento(TicketEventType.CREATED, 2L, null, null),
+                evento(TicketEventType.ASSIGNED, 2L, 1L, 3L),
+                evento(TicketEventType.COMMENTED, 3L, null, null)));
+
+        Map<Long, UserDto> usuarios = service.getEventsFromTicket(9L, 3L).users();
+
+        assertEquals(Map.of(1L, laura, 2L, empleado, 3L, marta), usuarios);
+        verify(userDao, times(1)).getById(2L);
+        verify(userDao, times(1)).getById(3L);
+    }
+
+    @Test
+    void detalleIgnoraEventosSinAutorYUsuariosInexistentes() throws Exception {
+        when(userDao.getById(99L)).thenReturn(Optional.empty());
+        ticketVisible(TicketStatus.ASSIGNED);
+        when(ticketEventDao.getLinkedTo(3L)).thenReturn(List.of(
+                evento(TicketEventType.STATUS_CHANGED, null, null, null),
+                evento(TicketEventType.COMMENTED, 99L, null, null)));
+
+        assertTrue(service.getEventsFromTicket(9L, 3L).users().isEmpty());
+    }
+
+    private static TicketEventDto evento(TicketEventType tipo, Long actorId, Long previousAssigneeId, Long newAssigneeId) {
+        return new TicketEventDto(1L, tipo, null, null, null, LocalDateTime.of(2026, 10, 12, 9, 0),
+                3L, actorId, previousAssigneeId, newAssigneeId, null);
+    }
+
+    // ---------- Comentar ----------
+
+    @Test
+    void comentaUnPendingResponse() throws Exception {
+        ticketVisible(TicketStatus.PENDING_RESPONSE);
+        creadoPor(9L);
+
+        service.comment(9L, 3L, "Desc");
+
+        InOrder orden = inOrder(ticketEventDao);
+        orden.verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, TicketStatus.PENDING_RESPONSE, TicketStatus.PENDING_RESPONSE, "Desc"));
+        orden.verify(ticketEventDao).newInfoAnswered(new NewInfoAnsweredEventDto(3L, null, TicketStatus.PENDING_RESPONSE));
+        verify(ticketDao).changeStatus(3L, TicketStatus.ASSIGNED);
+    }
+
+    @Test
+    void comentaUnPendingResponseQueNoEsSuyoNoCambiaElEstado() throws Exception {
+        ticketVisible(TicketStatus.PENDING_RESPONSE);
+        creadoPor(10L);   // lo creó otro, comenta el 9
+
+        service.comment(9L, 3L, "Desc");
+
+        verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, TicketStatus.PENDING_RESPONSE, TicketStatus.PENDING_RESPONSE, "Desc"));
+        verify(ticketEventDao, never()).newInfoAnswered(any());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = TicketStatus.class, names = {"PENDING_RESPONSE", "CLOSED"}, mode = EnumSource.Mode.EXCLUDE)
+    void comentaUnNoPendingResponseNoCambiaElEstado(TicketStatus estado) throws Exception {
+        ticketVisible(estado);
+        creadoPor(9L);
+
+        service.comment(9L, 3L, "Desc");
+
+        verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, estado, estado, "Desc"));
+        verify(ticketEventDao, never()).newInfoAnswered(any());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+    }
+
+    @Test
+    void comentaTicketPropioAunqueEsteAsignadoAOtro() throws Exception {
+        ticketVisible(TicketStatus.ASSIGNED);   // asignado al 20, comenta el 9
+        creadoPor(9L);
+
+        service.comment(9L, 3L, "Desc");
+
+        verify(ticketEventDao).newCommented(argThat(e -> e.ticketId() == 3L && e.actorId() == 9L && "Desc".equals(e.comment())));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void noSeGuardaUnComentarioVacio(String comentario) {
+        ticketVisible(TicketStatus.PENDING_RESPONSE);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.comment(9L, 3L, comentario));
+
+        assertEquals("ticket.commentRequired", e.getKey());
+        verify(ticketEventDao, never()).newCommented(any());
+    }
+
+    @Test
+    void comentarTicketCerradoFalla() {
+        ticketVisible(TicketStatus.CLOSED);
+        creadoPor(9L);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.comment(9L, 3L, "Hola"));
+
+        assertEquals("ticket.alreadyClosed", e.getKey());
+        verify(ticketEventDao, never()).newCommented(any());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+    }
+
+    @Test
+    void comentaTicketNoVisibleOQueNoExiste() {
+        when(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(9L, 3L)).thenReturn(Optional.empty());
+
+        NotFoundException e = assertThrows(NotFoundException.class, () -> service.comment(9L, 3L, "Hola"));
+
+        assertEquals("notFound", e.getKey());
+        verify(ticketEventDao, never()).newCommented(any());
+    }
+
+    // ---------- Consultar eventos ----------
+
+    @Test
+    void fetchEventosDeTicketVisible() throws Exception {
+        TicketDto visible = ticket(3L, TicketStatus.OPEN);
+        List<TicketEventDto> eventos = List.of(new TicketEventDto(1L, TicketEventType.CREATED, null, TicketStatus.OPEN,
+                "Desc", LocalDateTime.of(2026, 10, 12, 9, 0), 3L, 9L, null, null, null));
+        when(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(9L, 3L)).thenReturn(Optional.of(visible));
+        when(ticketEventDao.getLinkedTo(3L)).thenReturn(eventos);
+
+        TicketDetailDto detalle = service.getEventsFromTicket(9L, 3L);
+
+        assertEquals(visible, detalle.ticket());
+        assertEquals(eventos, detalle.events());
+    }
+
+    @Test
+    void fetchEventosTicketNoVisibleOQueNoExiste() {
+        when(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(9L, 3L)).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class, () -> service.getEventsFromTicket(9L, 3L));
+        verify(ticketEventDao, never()).getLinkedTo(anyLong());
+    }
+
+    @Test
+    void adminVeEventosDeCualquierTicket() throws Exception {
+        TicketDto ajeno = ticket(3L, TicketStatus.ASSIGNED);
+        when(userDao.isAdmin(1L)).thenReturn(true);
+        when(ticketDao.fetchTicket(3L)).thenReturn(Optional.of(ajeno));
+
+        assertEquals(ajeno, service.getEventsFromTicket(1L, 3L).ticket());
+        verify(ticketDao, never()).fetchTicketIfCreatedReportedOrAssignedTo(anyLong(), anyLong());
+    }
+
+    @Test
+    void adminTicketQueNoExisteDaNotFound() {
+        when(userDao.isAdmin(1L)).thenReturn(true);
+        when(ticketDao.fetchTicket(999L)).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class, () -> service.getEventsFromTicket(1L, 999L));
+    }
+
+    @Test
+    void adminComentaTicketAjeno() throws Exception {
+        when(userDao.isAdmin(1L)).thenReturn(true);
+        when(ticketDao.fetchTicket(3L)).thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
+        creadoPor(9L);
+
+        service.comment(1L, 3L, "Desc");
+
+        verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 1L, TicketStatus.ASSIGNED, TicketStatus.ASSIGNED, "Desc"));
+    }
+
+    // ---------- Cerrar ----------
+
+    private void asignadoA(long employeeId, TicketStatus status) {
+        lenient().when(ticketDao.isAssignedTo(3L, employeeId)).thenReturn(true);
+        lenient().when(ticketDao.fetchTicket(3L)).thenReturn(Optional.of(
+                new TicketDto(3L, TicketType.INCIDENT, status, LocalDate.of(2026, 10, 12), null, 5L, employeeId)));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = TicketStatus.class, names = "CLOSED", mode = EnumSource.Mode.EXCLUDE)
+    void cerrarComentaYLuegoCierra(TicketStatus estado) throws Exception {
+        asignadoA(9L, estado);
+
+        service.close(9L, 3L, "Arreglado");
+
+        InOrder orden = inOrder(ticketEventDao);
+        orden.verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, estado, estado, "Arreglado"));
+        orden.verify(ticketEventDao).newClosed(new NewClosedEventDto(3L, 9L, estado));
+        verify(ticketDao).changeStatus(3L, TicketStatus.CLOSED);
+    }
+
+    @Test
+    void cerrarNoAsignadoDaForbidden() {
+        when(ticketDao.isAssignedTo(3L, 9L)).thenReturn(false);
+
+        ForbiddenException e = assertThrows(ForbiddenException.class, () -> service.close(9L, 3L, "Arreglado"));
+
+        assertEquals("forbidden", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @Test
+    void cerrarTicketYaCerradoFalla() {
+        asignadoA(9L, TicketStatus.CLOSED);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.close(9L, 3L, "Otra vez"));
+
+        assertEquals("ticket.alreadyClosed", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void cerrarSinComentarioFalla(String comentario) {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.close(9L, 3L, comentario));
+
+        assertEquals("ticket.commentRequired", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @Test
+    void cerrarSinModificarFilasDaNotFound() {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+        when(ticketDao.changeStatus(3L, TicketStatus.CLOSED)).thenReturn(0);
+
+        NotFoundException e = assertThrows(NotFoundException.class, () -> service.close(9L, 3L, "Arreglado"));
+
+        assertEquals("notFound", e.getKey());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    // ---------- Solicitar información ----------
+
+    @ParameterizedTest
+    @EnumSource(value = TicketStatus.class, names = {"CLOSED", "PENDING_RESPONSE"}, mode = EnumSource.Mode.EXCLUDE)
+    void solicitarInfoComentaYLuegoPasaAPendingResponse(TicketStatus estado) throws Exception {
+        asignadoA(9L, estado);
+
+        service.requestInfo(9L, 3L, "¿Qué vestuario?");
+
+        InOrder orden = inOrder(ticketEventDao);
+        orden.verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, estado, estado, "¿Qué vestuario?"));
+        orden.verify(ticketEventDao).newInfoRequested(new NewInfoRequestedEventDto(3L, 9L, estado));
+        verify(ticketDao).changeStatus(3L, TicketStatus.PENDING_RESPONSE);
+    }
+
+    @Test
+    void solicitarInfoDeTicketYaPendienteSoloComenta() throws Exception {
+        asignadoA(9L, TicketStatus.PENDING_RESPONSE);
+
+        service.requestInfo(9L, 3L, "¿Y el otro vestuario?");
+
+        verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, TicketStatus.PENDING_RESPONSE, TicketStatus.PENDING_RESPONSE, "¿Y el otro vestuario?"));
+        verify(ticketEventDao, never()).newInfoRequested(any());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+    }
+
+    @Test
+    void solicitarInfoNoAsignadoDaForbidden() {
+        when(ticketDao.isAssignedTo(3L, 9L)).thenReturn(false);
+
+        ForbiddenException e = assertThrows(ForbiddenException.class, () -> service.requestInfo(9L, 3L, "¿Qué vestuario?"));
+
+        assertEquals("forbidden", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @Test
+    void solicitarInfoDeTicketCerradoFalla() {
+        asignadoA(9L, TicketStatus.CLOSED);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.requestInfo(9L, 3L, "¿Qué vestuario?"));
+
+        assertEquals("ticket.alreadyClosed", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void solicitarInfoSinComentarioFalla(String comentario) {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.requestInfo(9L, 3L, comentario));
+
+        assertEquals("ticket.commentRequired", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @Test
+    void solicitarInfoSinModificarFilasDaNotFound() {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+        when(ticketDao.changeStatus(3L, TicketStatus.PENDING_RESPONSE)).thenReturn(0);
+
+        NotFoundException e = assertThrows(NotFoundException.class, () -> service.requestInfo(9L, 3L, "¿Qué vestuario?"));
+
+        assertEquals("notFound", e.getKey());
+        verifyNoInteractions(ticketEventDao);
+    }
+}
