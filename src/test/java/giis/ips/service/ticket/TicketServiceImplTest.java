@@ -1,5 +1,6 @@
 package giis.ips.service.ticket;
 
+import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.absence.AbsenceRequestDto;
@@ -13,8 +14,11 @@ import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.ticket.event.NewAssignedEventDto;
+import giis.ips.domain.model.ticket.event.NewClosedEventDto;
 import giis.ips.domain.model.ticket.event.NewCommentedEventDto;
 import giis.ips.domain.model.ticket.event.NewCreatedEventDto;
+import giis.ips.domain.model.ticket.event.NewInfoAnsweredEventDto;
+import giis.ips.domain.model.ticket.event.NewInfoRequestedEventDto;
 import giis.ips.domain.model.ticket.event.NewReportedEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventType;
@@ -34,6 +38,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -77,6 +82,7 @@ public class TicketServiceImplTest {
         service = servicioA(LUNES_10H);
         lenient().when(facilityDao.exists(piscina.id())).thenReturn(true);
         lenient().when(ticketDao.assignTo(anyLong(), anyLong())).thenReturn(1);
+        lenient().when(ticketDao.changeStatus(anyLong(), any())).thenReturn(1);
     }
 
     private TicketService servicioA(LocalDateTime ahora) {
@@ -551,7 +557,9 @@ public class TicketServiceImplTest {
 
         service.comment(9L, 3L, "Desc");
 
-        verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, TicketStatus.PENDING_RESPONSE, TicketStatus.ASSIGNED, "Desc"));
+        InOrder orden = inOrder(ticketEventDao);
+        orden.verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, TicketStatus.PENDING_RESPONSE, TicketStatus.PENDING_RESPONSE, "Desc"));
+        orden.verify(ticketEventDao).newInfoAnswered(new NewInfoAnsweredEventDto(3L, null, TicketStatus.PENDING_RESPONSE));
         verify(ticketDao).changeStatus(3L, TicketStatus.ASSIGNED);
     }
 
@@ -563,11 +571,12 @@ public class TicketServiceImplTest {
         service.comment(9L, 3L, "Desc");
 
         verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, TicketStatus.PENDING_RESPONSE, TicketStatus.PENDING_RESPONSE, "Desc"));
+        verify(ticketEventDao, never()).newInfoAnswered(any());
         verify(ticketDao, never()).changeStatus(anyLong(), any());
     }
 
     @ParameterizedTest
-    @EnumSource(value = TicketStatus.class, names = "PENDING_RESPONSE", mode = EnumSource.Mode.EXCLUDE)
+    @EnumSource(value = TicketStatus.class, names = {"PENDING_RESPONSE", "CLOSED"}, mode = EnumSource.Mode.EXCLUDE)
     void comentaUnNoPendingResponseNoCambiaElEstado(TicketStatus estado) throws Exception {
         ticketVisible(estado);
         creadoPor(9L);
@@ -575,6 +584,7 @@ public class TicketServiceImplTest {
         service.comment(9L, 3L, "Desc");
 
         verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, estado, estado, "Desc"));
+        verify(ticketEventDao, never()).newInfoAnswered(any());
         verify(ticketDao, never()).changeStatus(anyLong(), any());
     }
 
@@ -598,6 +608,18 @@ public class TicketServiceImplTest {
 
         assertEquals("ticket.commentRequired", e.getKey());
         verify(ticketEventDao, never()).newCommented(any());
+    }
+
+    @Test
+    void comentarTicketCerradoFalla() {
+        ticketVisible(TicketStatus.CLOSED);
+        creadoPor(9L);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.comment(9L, 3L, "Hola"));
+
+        assertEquals("ticket.alreadyClosed", e.getKey());
+        verify(ticketEventDao, never()).newCommented(any());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
     }
 
     @Test
@@ -661,5 +683,144 @@ public class TicketServiceImplTest {
         service.comment(1L, 3L, "Desc");
 
         verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 1L, TicketStatus.ASSIGNED, TicketStatus.ASSIGNED, "Desc"));
+    }
+
+    // ---------- Cerrar ----------
+
+    private void asignadoA(long employeeId, TicketStatus status) {
+        lenient().when(ticketDao.isAssignedTo(3L, employeeId)).thenReturn(true);
+        lenient().when(ticketDao.fetchTicket(3L)).thenReturn(Optional.of(
+                new TicketDto(3L, TicketType.INCIDENT, status, LocalDate.of(2026, 10, 12), null, 5L, employeeId)));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = TicketStatus.class, names = "CLOSED", mode = EnumSource.Mode.EXCLUDE)
+    void cerrarComentaYLuegoCierra(TicketStatus estado) throws Exception {
+        asignadoA(9L, estado);
+
+        service.close(9L, 3L, "Arreglado");
+
+        InOrder orden = inOrder(ticketEventDao);
+        orden.verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, estado, estado, "Arreglado"));
+        orden.verify(ticketEventDao).newClosed(new NewClosedEventDto(3L, 9L, estado));
+        verify(ticketDao).changeStatus(3L, TicketStatus.CLOSED);
+    }
+
+    @Test
+    void cerrarNoAsignadoDaForbidden() {
+        when(ticketDao.isAssignedTo(3L, 9L)).thenReturn(false);
+
+        ForbiddenException e = assertThrows(ForbiddenException.class, () -> service.close(9L, 3L, "Arreglado"));
+
+        assertEquals("forbidden", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @Test
+    void cerrarTicketYaCerradoFalla() {
+        asignadoA(9L, TicketStatus.CLOSED);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.close(9L, 3L, "Otra vez"));
+
+        assertEquals("ticket.alreadyClosed", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void cerrarSinComentarioFalla(String comentario) {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.close(9L, 3L, comentario));
+
+        assertEquals("ticket.commentRequired", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @Test
+    void cerrarSinModificarFilasDaNotFound() {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+        when(ticketDao.changeStatus(3L, TicketStatus.CLOSED)).thenReturn(0);
+
+        NotFoundException e = assertThrows(NotFoundException.class, () -> service.close(9L, 3L, "Arreglado"));
+
+        assertEquals("notFound", e.getKey());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    // ---------- Solicitar información ----------
+
+    @ParameterizedTest
+    @EnumSource(value = TicketStatus.class, names = {"CLOSED", "PENDING_RESPONSE"}, mode = EnumSource.Mode.EXCLUDE)
+    void solicitarInfoComentaYLuegoPasaAPendingResponse(TicketStatus estado) throws Exception {
+        asignadoA(9L, estado);
+
+        service.requestInfo(9L, 3L, "¿Qué vestuario?");
+
+        InOrder orden = inOrder(ticketEventDao);
+        orden.verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, estado, estado, "¿Qué vestuario?"));
+        orden.verify(ticketEventDao).newInfoRequested(new NewInfoRequestedEventDto(3L, 9L, estado));
+        verify(ticketDao).changeStatus(3L, TicketStatus.PENDING_RESPONSE);
+    }
+
+    @Test
+    void solicitarInfoDeTicketYaPendienteSoloComenta() throws Exception {
+        asignadoA(9L, TicketStatus.PENDING_RESPONSE);
+
+        service.requestInfo(9L, 3L, "¿Y el otro vestuario?");
+
+        verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, TicketStatus.PENDING_RESPONSE, TicketStatus.PENDING_RESPONSE, "¿Y el otro vestuario?"));
+        verify(ticketEventDao, never()).newInfoRequested(any());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+    }
+
+    @Test
+    void solicitarInfoNoAsignadoDaForbidden() {
+        when(ticketDao.isAssignedTo(3L, 9L)).thenReturn(false);
+
+        ForbiddenException e = assertThrows(ForbiddenException.class, () -> service.requestInfo(9L, 3L, "¿Qué vestuario?"));
+
+        assertEquals("forbidden", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @Test
+    void solicitarInfoDeTicketCerradoFalla() {
+        asignadoA(9L, TicketStatus.CLOSED);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.requestInfo(9L, 3L, "¿Qué vestuario?"));
+
+        assertEquals("ticket.alreadyClosed", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void solicitarInfoSinComentarioFalla(String comentario) {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.requestInfo(9L, 3L, comentario));
+
+        assertEquals("ticket.commentRequired", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @Test
+    void solicitarInfoSinModificarFilasDaNotFound() {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+        when(ticketDao.changeStatus(3L, TicketStatus.PENDING_RESPONSE)).thenReturn(0);
+
+        NotFoundException e = assertThrows(NotFoundException.class, () -> service.requestInfo(9L, 3L, "¿Qué vestuario?"));
+
+        assertEquals("notFound", e.getKey());
+        verifyNoInteractions(ticketEventDao);
     }
 }

@@ -62,15 +62,6 @@
                                                 <spring:message code="ticket.event.poolMeasurement" arguments="${e.poolMeasurementId()}"/>
                                             </p>
                                         </c:if>
-                                        <c:if test="${e.type() == 'COMMENTED' and not empty e.from() and e.from() != e.to()}">
-                                            <p class="timeline-meta">
-                                                <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>
-                                                <spring:message code="ticket.event.statusChangedFrom"/>
-                                                <span class="chip"><spring:message code="ticket.status.${e.from()}"/></span>
-                                                &rarr;
-                                                <span class="chip chip--primary"><spring:message code="ticket.status.${e.to()}"/></span>
-                                            </p>
-                                        </c:if>
                                     </div>
                                 </article>
                             </li>
@@ -82,6 +73,7 @@
                                 <span class="timeline-icon timeline-icon--${e.type()}" aria-hidden="true">
                                     <c:choose>
                                         <c:when test="${e.type() == 'ASSIGNED'}"><i class="fa-solid fa-user-plus"></i></c:when>
+                                        <c:when test="${e.type() == 'CLOSED'}"><i class="fa-solid fa-check"></i></c:when>
                                         <c:otherwise><i class="fa-solid fa-arrow-right-arrow-left"></i></c:otherwise>
                                     </c:choose>
                                 </span>
@@ -100,7 +92,8 @@
                                                 </span>
                                             </c:if>
                                         </c:when>
-                                        <c:otherwise>
+                                        <%-- El cierre ya se explica con su texto, sin chips de estado --%>
+                                        <c:when test="${e.type() == 'STATUS_CHANGED'}">
                                             <c:if test="${not empty e.from()}">
                                                 <span class="chip"><spring:message code="ticket.status.${e.from()}"/></span>
                                                 &rarr;
@@ -108,7 +101,7 @@
                                             <c:if test="${not empty e.to()}">
                                                 <span class="chip chip--primary"><spring:message code="ticket.status.${e.to()}"/></span>
                                             </c:if>
-                                        </c:otherwise>
+                                        </c:when>
                                     </c:choose>
                                     <span class="muted">· <t:datetime-label value="${e.createdAt()}"/></span>
                                 </p>
@@ -120,6 +113,8 @@
         </c:otherwise>
     </c:choose>
 
+    <%-- Una incidencia cerrada no admite comentarios ni cambios de estado --%>
+    <c:if test="${ticketStatus != 'CLOSED'}">
     <h2><spring:message code="ticket.comment.titulo"/></h2>
 
     <spring:hasBindErrors name="dto">
@@ -135,7 +130,20 @@
             <textarea id="comment" name="comment" rows="3" required><c:out value="${dto.comment()}"/></textarea>
         </div>
         <div class="actions actions--right">
+            <%-- Solo el asignado puede cerrar o pedir información --%>
+            <c:if test="${isAssignee}">
+                <%-- Si ya se está esperando respuesta, no tiene sentido volver a pedirla --%>
+                <c:if test="${ticketStatus != 'PENDING_RESPONSE'}">
+                    <button type="submit" class="btn" formaction="<c:url value='/tickets/${ticketId}/request-info'/>">
+                        <spring:message code="ticket.comment.requestInfo"/>
+                    </button>
+                </c:if>
+                <button type="submit" class="btn" formaction="<c:url value='/tickets/${ticketId}/close'/>">
+                    <spring:message code="ticket.comment.close"/>
+                </button>
+            </c:if>
             <button type="submit" class="btn btn-primary"><spring:message code="ticket.comment.submit"/></button>
         </div>
     </form>
+    </c:if>
 </t:layout>

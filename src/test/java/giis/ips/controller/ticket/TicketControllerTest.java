@@ -1,0 +1,172 @@
+package giis.ips.controller.ticket;
+
+import giis.ips.config.WebConfig;
+import giis.ips.controller.profile.ProfileController;
+import giis.ips.domain.exception.ForbiddenException;
+import giis.ips.domain.exception.NotFoundException;
+import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.ticket.TicketDetailDto;
+import giis.ips.domain.model.ticket.TicketDto;
+import giis.ips.domain.model.ticket.TicketStatus;
+import giis.ips.domain.model.ticket.TicketType;
+import giis.ips.domain.model.user.Role;
+import giis.ips.domain.model.user.UserDto;
+import giis.ips.security.ProfileSession;
+import giis.ips.security.RoleInterceptor;
+import giis.ips.service.facility.FacilityService;
+import giis.ips.service.ticket.TicketService;
+import giis.ips.service.user.UserService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+@WebMvcTest(controllers = {TicketController.class, ProfileController.class})
+@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class})
+class TicketControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private UserService userService;
+
+    @MockitoBean
+    private TicketService ticketService;
+
+    @MockitoBean
+    private FacilityService facilityService;
+
+    // Sin perfil elegido, la sesión usa al primer administrador
+    private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
+
+    @BeforeEach
+    void setUp() throws NotFoundException {
+        when(userService.listActiveUsers()).thenReturn(List.of(admin));
+        when(userService.changeToUser(1)).thenReturn(admin);
+    }
+
+    private void detalle(TicketStatus status, Long assigneeId) throws NotFoundException {
+        TicketDto ticket = new TicketDto(3L, TicketType.INCIDENT, status, LocalDate.of(2026, 10, 12), null, 5L, assigneeId);
+        when(ticketService.getEventsFromTicket(1L, 3L)).thenReturn(new TicketDetailDto(ticket, List.of(), Map.of()));
+    }
+
+    // --- Detalle ---
+
+    @Test
+    void elAsignadoVeLasAccionesDeAsignado() throws Exception {
+        detalle(TicketStatus.ASSIGNED, 1L);
+
+        mockMvc.perform(get("/tickets/3"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("tickets/events"))
+                .andExpect(model().attribute("isAssignee", true))
+                .andExpect(model().attribute("ticketStatus", TicketStatus.ASSIGNED));
+    }
+
+    @Test
+    void quienNoEsElAsignadoNoVeLasAccionesDeAsignado() throws Exception {
+        detalle(TicketStatus.ASSIGNED, 20L);
+
+        mockMvc.perform(get("/tickets/3"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("isAssignee", false));
+    }
+
+    @Test
+    void unTicketSinAsignarNoTieneAsignado() throws Exception {
+        detalle(TicketStatus.OPEN, null);
+
+        mockMvc.perform(get("/tickets/3"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("isAssignee", false));
+    }
+
+    // --- Cerrar ---
+
+    @Test
+    void cerrarRedirigeAlDetalle() throws Exception {
+        mockMvc.perform(post("/tickets/3/close").param("comment", "Arreglado"))
+                .andExpect(redirectedUrl("/tickets/3"));
+
+        verify(ticketService).close(1L, 3L, "Arreglado");
+    }
+
+    @Test
+    void cerrarSinComentarioVuelveAlDetalleSinCerrar() throws Exception {
+        detalle(TicketStatus.ASSIGNED, 1L);
+
+        mockMvc.perform(post("/tickets/3/close").param("comment", " "))
+                .andExpect(status().isOk())
+                .andExpect(view().name("tickets/events"))
+                .andExpect(model().attributeHasFieldErrors("dto", "comment"));
+
+        verify(ticketService, never()).close(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void cerrarSinSerElAsignadoDa403() throws Exception {
+        doThrow(new ForbiddenException("forbidden")).when(ticketService).close(1L, 3L, "Arreglado");
+
+        mockMvc.perform(post("/tickets/3/close").param("comment", "Arreglado"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void cerrarTicketCerradoDa400() throws Exception {
+        doThrow(new ValidationException("ticket.alreadyClosed")).when(ticketService).close(1L, 3L, "Arreglado");
+
+        mockMvc.perform(post("/tickets/3/close").param("comment", "Arreglado"))
+                .andExpect(status().isBadRequest());
+    }
+
+    // --- Solicitar información ---
+
+    @Test
+    void solicitarInfoRedirigeAlDetalle() throws Exception {
+        mockMvc.perform(post("/tickets/3/request-info").param("comment", "¿Qué vestuario?"))
+                .andExpect(redirectedUrl("/tickets/3"));
+
+        verify(ticketService).requestInfo(1L, 3L, "¿Qué vestuario?");
+    }
+
+    @Test
+    void solicitarInfoSinComentarioVuelveAlDetalleSinSolicitar() throws Exception {
+        detalle(TicketStatus.ASSIGNED, 1L);
+
+        mockMvc.perform(post("/tickets/3/request-info").param("comment", ""))
+                .andExpect(status().isOk())
+                .andExpect(view().name("tickets/events"))
+                .andExpect(model().attributeHasFieldErrors("dto", "comment"));
+
+        verify(ticketService, never()).requestInfo(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void solicitarInfoSinSerElAsignadoDa403() throws Exception {
+        doThrow(new ForbiddenException("forbidden")).when(ticketService).requestInfo(1L, 3L, "¿Qué vestuario?");
+
+        mockMvc.perform(post("/tickets/3/request-info").param("comment", "¿Qué vestuario?"))
+                .andExpect(status().isForbidden());
+    }
+}

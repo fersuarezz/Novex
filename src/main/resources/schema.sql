@@ -74,7 +74,7 @@ CREATE TABLE ticket (
 
 CREATE TABLE ticket_event (
                               id                    BIGINT     NOT NULL AUTO_INCREMENT,
-                              type                  ENUM('CREATED', 'STATUS_CHANGED', 'ASSIGNED', 'COMMENTED', 'REPORTED') NOT NULL,
+                              type                  ENUM('CREATED', 'STATUS_CHANGED', 'ASSIGNED', 'COMMENTED', 'REPORTED', 'CLOSED') NOT NULL,
                               from_status           ENUM('OPEN', 'ASSIGNED', 'PENDING_RESPONSE', 'CLOSED') NULL,
                               to_status             ENUM('OPEN', 'ASSIGNED', 'PENDING_RESPONSE', 'CLOSED') NULL,
                               comment               TEXT       NULL,

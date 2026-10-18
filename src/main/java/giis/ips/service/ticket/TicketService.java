@@ -1,5 +1,6 @@
 package giis.ips.service.ticket;
 
+import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.ticket.NewTicketDto;
@@ -13,10 +14,7 @@ public interface TicketService {
     List<TicketDto> getTicketsVisibleTo(long employeeId);
     TicketDetailDto getEventsFromTicket(long employeeId, long ticketId) throws NotFoundException;
     void comment(long employeeId, long ticketId, String comment) throws NotFoundException, ValidationException;
-
-    /**
-     * Reasigna las incidencias abiertas del empleado entre los demás empleados disponibles de la instalación.
-     * El empleado ya no debe contar como activo cuando se llama, para no ser elegido de nuevo.
-     */
+    void close(long employeeId, long ticketId, String comment) throws ForbiddenException, NotFoundException, ValidationException;
+    void requestInfo(long employeeId, long ticketId, String comment) throws ForbiddenException, NotFoundException, ValidationException;
     void reassignOpenTicketsOf(long employeeId) throws ValidationException;
 }

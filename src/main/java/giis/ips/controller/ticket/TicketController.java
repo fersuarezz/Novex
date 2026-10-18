@@ -91,12 +91,36 @@ public class TicketController {
         return "redirect:/tickets/" + id;
     }
 
+    @PostMapping("/{id}/close")
+    public String close(@PathVariable long id, @Valid @ModelAttribute("dto") NewCommentDto dto, BindingResult result, Model model) throws ForbiddenException, NotFoundException, ValidationException {
+        if (result.hasErrors()) return showTicketDetail(id, model);
+
+        long employeeId = getEmployeeId();
+
+        ticketService.close(employeeId, id, dto.comment());
+
+        return "redirect:/tickets/" + id;
+    }
+
+    @PostMapping("/{id}/request-info")
+    public String requestInfo(@PathVariable long id, @Valid @ModelAttribute("dto") NewCommentDto dto, BindingResult result, Model model) throws ForbiddenException, NotFoundException, ValidationException {
+        if (result.hasErrors()) return showTicketDetail(id, model);
+
+        long employeeId = getEmployeeId();
+
+        ticketService.requestInfo(employeeId, id, dto.comment());
+
+        return "redirect:/tickets/" + id;
+    }
+
     private String showTicketDetail(long id, Model model) throws ForbiddenException, NotFoundException {
         long employeeId = getEmployeeId();
 
         TicketDetailDto detail = ticketService.getEventsFromTicket(employeeId, id);
 
         model.addAttribute("ticketId", id);
+        model.addAttribute("ticketStatus", detail.ticket().status());
+        model.addAttribute("isAssignee", Long.valueOf(employeeId).equals(detail.ticket().assigneeId()));
         model.addAttribute("events", detail.events());
         model.addAttribute("users", detail.users());
 
