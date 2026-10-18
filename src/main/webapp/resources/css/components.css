@@ -103,6 +103,12 @@
     border-color: var(--color-success-border);
 }
 
+.alert.warning {
+    background: var(--color-warning-bg);
+    border-color: var(--color-warning-border);
+    color: var(--color-warning);
+}
+
 .toast {
     position: fixed;
     top: var(--space-4);
@@ -409,6 +415,12 @@
     color: var(--color-primary);
 }
 
+.chip--warning {
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+    text-decoration: none;
+}
+
 .chip-group {
     display: flex;
     gap: var(--space-1);
@@ -631,6 +643,32 @@
 
 .detail-list dd {
     margin: 0;
+}
+
+.modal {
+    width: min(32rem, calc(100% - 2 * var(--space-4)));
+    padding: var(--space-6);
+    border: none;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--shadow-2);
+}
+
+.modal::backdrop {
+    background: rgba(0, 0, 0, .4);
+}
+
+.modal-header {
+    margin-bottom: var(--space-4);
+}
+
+.modal-header h2 {
+    margin: 0;
+}
+
+.modal-header p {
+    margin: var(--space-1) 0 0;
 }
 
 /* Formulario de solicitud de ausencia */

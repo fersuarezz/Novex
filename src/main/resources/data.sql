@@ -53,26 +53,29 @@ INSERT INTO facility (id, name, type, team_id) VALUES
 --   124 = lunes a viernes | 62 = martes a sábado | 84 = L, X, V | 30 = X a S | 2 = sábado
 --   Los empleados 9 a 12 no tienen equipo: juntos cubren de lunes a sábado de 07:00 a 22:00
 --   (jornada completa = 8 h, media jornada = 4 h)
+--   Fechas relativas a CURDATE(): todos los contratos están vigentes hoy y vencen dentro de un año
+--   (el contrato 3 es un contrato anterior ya finalizado del empleado 3)
 --   Equipo 4 (Recepción), para probar las ausencias: Nuria y Óscar trabajan de 08:00 a 16:00
 --   y se cubren el uno al otro; Teresa trabaja de 14:00 a 22:00 y nadie cubre sus horas de 16 a 22.
 -- ---------------------------------------------------------------------
 INSERT INTO workday (id, type, contractStartDate, contractEndDate, startHour, activeDays, user_id) VALUES
-                                                                                                       (1, 'FULL_TIME', '2023-01-09', '2024-02-09',         '08:00:00', 124, 1),
-                                                                                                       (2, 'FULL_TIME', '2024-03-01', '2025-03-01',         '07:00:00', 124, 2),
-                                                                                                       (3, 'PART_TIME', '2025-06-01', '2025-12-31', '09:00:00',  84, 3),
-                                                                                                       (4, 'FULL_TIME', '2026-01-01', '2026-12-31',         '07:00:00', 124, 3),
-                                                                                                       (5, 'FULL_TIME', '2024-09-16', '2025-09-16',         '08:00:00',  62, 4),
-                                                                                                       (6, 'FULL_TIME', '2025-02-03', '2025-02-03',         '14:00:00', 124, 5),
-                                                                                                       (7, 'FULL_TIME', '2026-05-15', '2026-10-31', '10:00:00',  62, 6),
-                                                                                                       (8, 'PART_TIME', '2026-05-15', '2026-10-31', '10:00:00',   2, 7),
-                                                                                                       ( 9, 'FULL_TIME', '2025-01-07', '2025-12-31',         '07:00:00', 124, 9),
-                                                                                                       (10, 'FULL_TIME', '2025-01-07', '2025-12-31',         '14:00:00', 124, 10),
-                                                                                                       (11, 'FULL_TIME', '2025-04-01', '2025-09-30',         '07:00:00',  30, 11),
-                                                                                                       (12, 'FULL_TIME', '2025-04-01', '2025-09-30',         '14:00:00',  30, 12),
-                                                                                                       (13, 'PART_TIME', '2026-02-01', '2026-07-31',         '09:00:00', 124, 13),
+                                                                                                       ( 1, 'FULL_TIME', CURDATE() - INTERVAL 3 YEAR,   CURDATE() + INTERVAL 1 YEAR,                   '08:00:00', 124,  1),
+                                                                                                       ( 2, 'FULL_TIME', CURDATE() - INTERVAL 2 YEAR,   CURDATE() + INTERVAL 1 YEAR,                   '07:00:00', 124,  2),
+                                                                                                       ( 3, 'PART_TIME', CURDATE() - INTERVAL 1 YEAR,   CURDATE() - INTERVAL 3 MONTH - INTERVAL 1 DAY, '09:00:00',  84,  3),
+                                                                                                       ( 4, 'FULL_TIME', CURDATE() - INTERVAL 3 MONTH,  CURDATE() + INTERVAL 1 YEAR,                   '07:00:00', 124,  3),
+                                                                                                       ( 5, 'FULL_TIME', CURDATE() - INTERVAL 18 MONTH, CURDATE() + INTERVAL 1 YEAR,                   '08:00:00',  62,  4),
+                                                                                                       ( 6, 'FULL_TIME', CURDATE() - INTERVAL 1 YEAR,   CURDATE() + INTERVAL 1 YEAR,                   '14:00:00', 124,  5),
+                                                                                                       ( 7, 'FULL_TIME', CURDATE() - INTERVAL 5 MONTH,  CURDATE() + INTERVAL 1 YEAR,                   '10:00:00',  62,  6),
+                                                                                                       ( 8, 'PART_TIME', CURDATE() - INTERVAL 5 MONTH,  CURDATE() + INTERVAL 1 YEAR,                   '10:00:00',   2,  7),
+                                                                                                       ( 9, 'FULL_TIME', CURDATE() - INTERVAL 9 MONTH,  CURDATE() + INTERVAL 1 YEAR,                   '07:00:00', 124,  9),
+                                                                                                       (10, 'FULL_TIME', CURDATE() - INTERVAL 9 MONTH,  CURDATE() + INTERVAL 1 YEAR,                   '14:00:00', 124, 10),
+                                                                                                       (11, 'FULL_TIME', CURDATE() - INTERVAL 6 MONTH,  CURDATE() + INTERVAL 1 YEAR,                   '07:00:00',  30, 11),
+                                                                                                       (12, 'FULL_TIME', CURDATE() - INTERVAL 6 MONTH,  CURDATE() + INTERVAL 1 YEAR,                   '14:00:00',  30, 12),
+                                                                                                       (13, 'PART_TIME', CURDATE() - INTERVAL 1 MONTH,  CURDATE() + INTERVAL 1 YEAR,                   '09:00:00', 124, 13),
                                                                                                        (14, 'FULL_TIME', '2026-01-01', '2027-01-31',         '08:00:00', 124, 14),
                                                                                                        (15, 'FULL_TIME', '2026-01-01', '2027-01-31',         '08:00:00', 124, 15),
                                                                                                        (16, 'FULL_TIME', '2026-01-01', '2027-01-31',         '14:00:00', 124, 16);
+
 
 -- ---------------------------------------------------------------------
 -- absence_request

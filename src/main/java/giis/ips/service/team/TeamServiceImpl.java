@@ -13,6 +13,8 @@ import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.util.CoverageCalculator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -29,6 +31,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class TeamServiceImpl implements TeamService {
 
+    private static final Logger logger = LoggerFactory.getLogger(TeamServiceImpl.class);
+
     static final int MIN_MEMBERS = 2;
     static final int MAX_NAME_LENGTH = 100;
 
@@ -42,13 +46,18 @@ public class TeamServiceImpl implements TeamService {
     private final Clock clock;
 
     @Override
+    @Transactional(readOnly = true)
     public List<TeamDto> listTeams() {
+        logger.info("Listing all teams");
+
         return teamDao.getAll();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<EmployeeScheduleDto> listAvailableEmployees() {
+        logger.info("Listing available employee schedules");
+
         List<UserDto> employees = userDao.getActiveEmployeesWithoutTeam();
         Map<Long, List<WorkdayDto>> workdaysByUser = activeWorkdays(employees.stream().map(UserDto::id).toList())
                 .stream()
@@ -61,27 +70,37 @@ public class TeamServiceImpl implements TeamService {
     @Override
     @Transactional(readOnly = true)
     public List<FacilityDto> listAvailableFacilities() {
+        logger.info("Listing availability facilities");
+
         return facilityDao.getAvailableFacilities();
     }
 
     @Override
     public List<DayOfWeek> openingDays() {
+        logger.info("Listing opening days for facilities");
+
         return coverageCalculator.openingDays();
     }
 
     @Override
     public TimeRangeDto openingHours() {
+        logger.info("Listing opening hours for facilities");
+
         return coverageCalculator.openingHours();
     }
 
     @Override
     public CoverageDto calculateCoverage(List<Long> employeeIds) {
+        logger.info("Calculating coverage for facilities");
+
         return coverageCalculator.calculate(activeWorkdays(distinct(employeeIds)));
     }
 
     @Override
     @Transactional(rollbackFor = ValidationException.class)
     public long createTeam(NewTeamDto team) throws ValidationException {
+        logger.info("Creating team {}", team.name());
+
         List<Long> employeeIds = distinct(team.employeeIds());
         List<Long> facilityIds = distinct(team.facilityIds());
 
