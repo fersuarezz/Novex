@@ -48,7 +48,7 @@ public class TeamServiceImpl implements TeamService {
     @Override
     @Transactional(readOnly = true)
     public List<TeamDto> listTeams() {
-        logger.debug("Listing all teams");
+        logger.info("Listing all teams");
 
         return teamDao.getAll();
     }
@@ -56,7 +56,7 @@ public class TeamServiceImpl implements TeamService {
     @Override
     @Transactional(readOnly = true)
     public List<EmployeeScheduleDto> listAvailableEmployees() {
-        logger.debug("Listing available employee schedules");
+        logger.info("Listing available employee schedules");
 
         List<UserDto> employees = userDao.getActiveEmployeesWithoutTeam();
         Map<Long, List<WorkdayDto>> workdaysByUser = activeWorkdays(employees.stream().map(UserDto::id).toList())
@@ -70,28 +70,28 @@ public class TeamServiceImpl implements TeamService {
     @Override
     @Transactional(readOnly = true)
     public List<FacilityDto> listAvailableFacilities() {
-        logger.debug("Listing availability facilities");
+        logger.info("Listing availability facilities");
 
         return facilityDao.getAvailableFacilities();
     }
 
     @Override
     public List<DayOfWeek> openingDays() {
-        logger.debug("Listing opening days for facilities");
+        logger.info("Listing opening days for facilities");
 
         return coverageCalculator.openingDays();
     }
 
     @Override
     public TimeRangeDto openingHours() {
-        logger.debug("Listing opening hours for facilities");
+        logger.info("Listing opening hours for facilities");
 
         return coverageCalculator.openingHours();
     }
 
     @Override
     public CoverageDto calculateCoverage(List<Long> employeeIds) {
-        logger.debug("Calculating coverage for facilities");
+        logger.info("Calculating coverage for facilities");
 
         return coverageCalculator.calculate(activeWorkdays(distinct(employeeIds)));
     }
@@ -99,7 +99,7 @@ public class TeamServiceImpl implements TeamService {
     @Override
     @Transactional(rollbackFor = ValidationException.class)
     public long createTeam(NewTeamDto team) throws ValidationException {
-        logger.debug("Creating team " + team.name());
+        logger.info("Creating team {}", team.name());
 
         List<Long> employeeIds = distinct(team.employeeIds());
         List<Long> facilityIds = distinct(team.facilityIds());
