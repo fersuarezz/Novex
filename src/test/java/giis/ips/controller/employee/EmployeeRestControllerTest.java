@@ -39,6 +39,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -304,6 +305,55 @@ class EmployeeRestControllerTest {
         mockMvc.perform(post("/api/employees/5/deactivate").header("Accept-Language", "es"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(containsString("dejaría de estar cubierto")));
+    }
+
+    @Test
+    void eliminarUnaJornadaDevuelveElMensaje() throws Exception {
+        mockMvc.perform(delete("/api/employees/5/workdays/8").header("Accept-Language", "es"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mensaje").value("Jornada eliminada correctamente"));
+
+        verify(employeeService).deleteWorkday(5L, 8L);
+    }
+
+    @Test
+    void eliminarUnaJornadaInexistenteDevuelve404ConElDetalle() throws Exception {
+        doThrow(new NotFoundException("workday.notFound")).when(employeeService).deleteWorkday(5L, 99L);
+
+        mockMvc.perform(delete("/api/employees/5/workdays/99").header("Accept-Language", "es"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("No existe la jornada"));
+    }
+
+    @Test
+    void eliminarUnaJornadaNoFuturaDevuelve400ConElDetalle() throws Exception {
+        doThrow(new ValidationException("workday.onlyFutureDeletable")).when(employeeService).deleteWorkday(5L, 8L);
+
+        mockMvc.perform(delete("/api/employees/5/workdays/8").header("Accept-Language", "es"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Solo se pueden eliminar jornadas futuras"));
+    }
+
+    @Test
+    void eliminarUnaJornadaQueDejaAlEquipoSinCoberturaDevuelve400ConElDetalle() throws Exception {
+        doThrow(new ValidationException("team.notCoveredOn", LocalDate.of(2026, 12, 2)))
+                .when(employeeService).deleteWorkday(5L, 8L);
+
+        mockMvc.perform(delete("/api/employees/5/workdays/8").header("Accept-Language", "es"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("dejaría de estar cubierto")));
+    }
+
+    @Test
+    void unEmpleadoNoPuedeEliminarJornadas() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(post("/profile/change").param("userId", "2").session(session))
+                .andExpect(status().is3xxRedirection());
+
+        mockMvc.perform(delete("/api/employees/5/workdays/8").session(session))
+                .andExpect(status().isForbidden());
+
+        verify(employeeService, never()).deleteWorkday(anyLong(), anyLong());
     }
 
     @Test

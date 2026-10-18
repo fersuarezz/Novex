@@ -51,6 +51,12 @@ public class EmployeeRestController {
         ));
     }
 
+    @DeleteMapping("/{id}/workdays/{workdayId}")
+    public MessageResponse deleteWorkday(@PathVariable long id, @PathVariable long workdayId, Locale locale) throws NotFoundException, ValidationException {
+        employeeService.deleteWorkday(id, workdayId);
+        return new MessageResponse(messageSource.getMessage("workday.deleted", null, locale));
+    }
+
     @PostMapping("/{id}/deactivate")
     public MessageResponse deactivate(@PathVariable long id, Locale locale) throws NotFoundException, ValidationException {
         employeeService.deactivateEmployee(id);

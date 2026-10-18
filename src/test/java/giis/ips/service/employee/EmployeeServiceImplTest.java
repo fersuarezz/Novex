@@ -647,6 +647,102 @@ class EmployeeServiceImplTest {
         verifyNoInteractions(teamService, workdayService);
     }
 
+    @Test
+    void eliminarUnaJornadaFuturaDeUnEmpleadoSinEquipoLaBorra() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(jornadaConId(50L, INICIO_CONTRATO, FIN_CONTRATO)));
+
+        service.deleteWorkday(7L, 50L);
+
+        verify(workdayDao).delete(50L);
+        verifyNoInteractions(teamService);
+    }
+
+    @Test
+    void eliminarUnaJornadaFuturaDeUnEmpleadoDeEquipoCompruebaLaCoberturaAntesDeBorrar() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
+        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(jornadaConId(50L, INICIO_CONTRATO, FIN_CONTRATO)));
+
+        service.deleteWorkday(7L, 50L);
+
+        InOrder orden = inOrder(teamService, workdayDao);
+        orden.verify(teamService).checkCoverageWithoutWorkday(3L, 7L, 50L);
+        orden.verify(workdayDao).delete(50L);
+    }
+
+    @Test
+    void siElEquipoDejariaDeEstarCubiertoNoSeBorraLaJornada() throws ValidationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
+        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(jornadaConId(50L, INICIO_CONTRATO, FIN_CONTRATO)));
+        doThrow(new ValidationException("team.notCoveredOn", INICIO_CONTRATO))
+                .when(teamService).checkCoverageWithoutWorkday(3L, 7L, 50L);
+
+        ValidationException error = assertThrows(ValidationException.class, () -> service.deleteWorkday(7L, 50L));
+
+        assertEquals("team.notCoveredOn", error.getKey());
+        verify(workdayDao, never()).delete(anyLong());
+    }
+
+    @Test
+    void noSePuedeEliminarUnaJornadaVigente() {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
+        when(workdayDao.getAllByUsers(List.of(7L)))
+                .thenReturn(List.of(jornadaConId(50L, LocalDate.now().minusDays(10), FIN_CONTRATO)));
+
+        ValidationException error = assertThrows(ValidationException.class, () -> service.deleteWorkday(7L, 50L));
+
+        assertEquals("workday.onlyFutureDeletable", error.getKey());
+        verifyNoInteractions(teamService);
+        verify(workdayDao, never()).delete(anyLong());
+    }
+
+    @Test
+    void noSePuedeEliminarUnaJornadaPasada() {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        when(workdayDao.getAllByUsers(List.of(7L)))
+                .thenReturn(List.of(jornadaConId(50L, LocalDate.now().minusYears(2), LocalDate.now().minusYears(1))));
+
+        ValidationException error = assertThrows(ValidationException.class, () -> service.deleteWorkday(7L, 50L));
+
+        assertEquals("workday.onlyFutureDeletable", error.getKey());
+        verify(workdayDao, never()).delete(anyLong());
+    }
+
+    @Test
+    void unaJornadaQueEmpiezaHoyYaNoEsFutura() {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(jornadaConId(50L, LocalDate.now(), FIN_CONTRATO)));
+
+        assertThrows(ValidationException.class, () -> service.deleteWorkday(7L, 50L));
+
+        verify(workdayDao, never()).delete(anyLong());
+    }
+
+    @Test
+    void eliminarUnaJornadaQueNoEsDelEmpleadoDaNoEncontrada() {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(jornadaConId(51L, INICIO_CONTRATO, FIN_CONTRATO)));
+
+        NotFoundException error = assertThrows(NotFoundException.class, () -> service.deleteWorkday(7L, 50L));
+
+        assertEquals("workday.notFound", error.getKey());
+        verify(workdayDao, never()).delete(anyLong());
+    }
+
+    @Test
+    void eliminarUnaJornadaDeUnEmpleadoInexistenteODesactivadoDaNoEncontrado() {
+        when(userDao.getActiveEmployeeById(99L)).thenReturn(Optional.empty());
+
+        NotFoundException error = assertThrows(NotFoundException.class, () -> service.deleteWorkday(99L, 50L));
+
+        assertEquals("employee.notFound", error.getKey());
+        verifyNoInteractions(workdayDao, teamService);
+    }
+
+    private WorkdayDto jornadaConId(long id, LocalDate inicio, LocalDate fin) {
+        return new WorkdayDto(id, WorkdayType.FULL_TIME, inicio, fin, LocalTime.of(8, 0), LUNES_A_VIERNES, 7L);
+    }
+
     private EmployeeDto empleadoEnEquipo() {
         return new EmployeeDto(7L, "12345678Z", "Ana", "López", "ana@example.com", null, 3L);
     }

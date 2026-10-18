@@ -130,6 +130,21 @@ public class TeamServiceImpl implements TeamService {
         checkCovered(scenario, from, to);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public void checkCoverageWithoutWorkday(long teamId, long userId, long workdayId) throws ValidationException {
+        LocalDate from = LocalDate.now(clock);
+        LocalDate to = from.plusDays(COVERAGE_WINDOW_DAYS);
+
+        List<WorkdayDto> scenario =
+                new ArrayList<>(workdayDao.getOverlapping(activeMemberIdsExcept(teamId, userId), from, to));
+        workdayDao.getOverlapping(userId, from, to).stream()
+                .filter(w -> w.id() != workdayId)
+                .forEach(scenario::add);
+
+        checkCovered(scenario, from, to);
+    }
+
 
     private void validateName(String name) throws ValidationException {
         if (name.isBlank()) {

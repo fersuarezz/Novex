@@ -16,11 +16,14 @@
     <spring:message code="employee.list.edit" var="txtEdit"/>
     <spring:message code="workday.add" var="txtAddWorkday"/>
     <spring:message code="workday.edit" var="txtEditWorkday"/>
+    <spring:message code="workday.delete" var="txtDeleteWorkday"/>
     <spring:message code="employee.list.delete" var="txtDelete"/>
     <spring:message code="employee.list.details" var="txtDetails"/>
 
     <div class="table-card"
          data-confirm-msg="<spring:message code='employee.list.delete.confirm' htmlEscape='true'/>"
+         data-workday-confirm-msg="<spring:message code='workday.delete.confirm' htmlEscape='true'/>"
+         data-workday-empty-msg="<spring:message code='workday.empty' htmlEscape='true'/>"
          data-empty-msg="<spring:message code='employee.list.empty' htmlEscape='true'/>"
          data-error-msg="<spring:message code='error.unexpected' htmlEscape='true'/>">
         <c:choose>
@@ -112,8 +115,8 @@
                                                                     </c:forEach>
                                                                 </div>
                                                             </td>
-                                                            <td class="nowrap">${w.contractStartDate()}</td>
-                                                            <td class="nowrap">${w.contractEndDate()}</td>
+                                                            <td class="nowrap"><t:date-label value="${w.contractStartDate()}"/></td>
+                                                            <td class="nowrap"><t:date-label value="${w.contractEndDate()}"/></td>
                                                             <td class="col-actions">
                                                                 <c:if test="${estado != 'past'}">
                                                                     <button type="button" class="btn-icon"
@@ -121,6 +124,13 @@
                                                                             data-workday-id="${w.id()}"
                                                                             aria-label="${txtEditWorkday}" title="${txtEditWorkday}">
                                                                         <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                                                                    </button>
+                                                                </c:if>
+                                                                <c:if test="${estado == 'future'}">
+                                                                    <button type="button" class="btn-icon btn-icon--danger"
+                                                                            data-workday-delete-url="<c:url value='/api/employees/${employee.id()}/workdays/${w.id()}'/>"
+                                                                            aria-label="${txtDeleteWorkday}" title="${txtDeleteWorkday}">
+                                                                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
                                                                     </button>
                                                                 </c:if>
                                                             </td>

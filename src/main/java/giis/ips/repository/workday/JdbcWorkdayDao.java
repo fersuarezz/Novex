@@ -30,6 +30,8 @@ public class JdbcWorkdayDao implements WorkdayDao {
     private static final String UPDATE_WORKDAY =
             "UPDATE workday SET type = ?, contractStartDate = ?, contractEndDate = ?, startHour = ?, activeDays = ? WHERE id = ?";
 
+    private static final String DELETE_WORKDAY = "DELETE FROM workday WHERE id = ?";
+
     private static final String SELECT_WORKDAYS_BETWEEN =
             SELECT_WORKDAYS
                     + " WHERE user_id IN (:userIds)"
@@ -81,6 +83,11 @@ public class JdbcWorkdayDao implements WorkdayDao {
                 toMask(workday.activeDays()),
                 workday.id()
         );
+    }
+
+    @Override
+    public void delete(long id) {
+        jdbc.update(DELETE_WORKDAY, id);
     }
 
     @Override

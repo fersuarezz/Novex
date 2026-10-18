@@ -155,6 +155,27 @@ public class EmployeeServiceImpl implements EmployeeService {
         }
     }
 
+    @Override
+    public void deleteWorkday(long employeeId, long workdayId) throws NotFoundException, ValidationException {
+        logger.info("Deleting workday {} of employee {}", workdayId, employeeId);
+
+        EmployeeDto employee = userDao.getActiveEmployeeById(employeeId)
+                .orElseThrow(() -> new NotFoundException("employee.notFound"));
+
+        WorkdayDto workday = workdayDao.getAllByUsers(List.of(employeeId)).stream()
+                .filter(w -> w.id() == workdayId)
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("workday.notFound"));
+
+        if (!workday.contractStartDate().isAfter(LocalDate.now()))
+            throw new ValidationException("workday.onlyFutureDeletable");
+
+        if (employee.teamId() != null)
+            teamService.checkCoverageWithoutWorkday(employee.teamId(), employeeId, workdayId);
+
+        workdayDao.delete(workdayId);
+    }
+
     private void validateNif(String nif) throws ValidationException {
         if (!nif.matches("\\d{8}[A-Z]"))
             throw new ValidationException("employee.invalidNif");

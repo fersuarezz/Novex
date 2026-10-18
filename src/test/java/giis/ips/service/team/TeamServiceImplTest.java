@@ -302,6 +302,63 @@ class TeamServiceImplTest {
                 () -> service.checkCoverageReplacing(1L, 10L, nueva(8, INICIO_CONTRATO, FIN_CONTRATO)));
     }
 
+    @Test
+    void quitarUnaJornadaCuyasHorasCubreOtroMiembroEsValido() {
+        equipoConMiembros(ana, diego, carlos);
+        when(workdayDao.getOverlapping(List.of(9L, 11L), HOY, FIN_VENTANA)).thenReturn(List.of(
+                contrato(9, 7, INICIO_CONTRATO, FIN_CONTRATO),
+                contrato(11, 14, INICIO_CONTRATO, FIN_CONTRATO)));
+        when(workdayDao.getOverlapping(10L, HOY, FIN_VENTANA))
+                .thenReturn(List.of(contratoConId(102, 10, 14, INICIO_CONTRATO, FIN_CONTRATO)));
+
+        assertDoesNotThrow(() -> service.checkCoverageWithoutWorkday(1L, 10L, 102L));
+    }
+
+    @Test
+    void quitarUnaJornadaConservaLasDemasDelEmpleadoYDetectaElHuecoQueDeja() {
+        equipoConMiembros(ana, diego);
+        when(workdayDao.getOverlapping(List.of(9L), HOY, FIN_VENTANA))
+                .thenReturn(List.of(contrato(9, 7, INICIO_CONTRATO, FIN_CONTRATO)));
+        when(workdayDao.getOverlapping(10L, HOY, FIN_VENTANA)).thenReturn(List.of(
+                contratoConId(101, 10, 14, INICIO_CONTRATO, LocalDate.of(2026, 12, 31)),
+                contratoConId(102, 10, 14, LocalDate.of(2027, 1, 1), FIN_CONTRATO)));
+
+        ValidationException error = assertThrows(ValidationException.class,
+                () -> service.checkCoverageWithoutWorkday(1L, 10L, 102L));
+
+        assertEquals(LocalDate.of(2027, 1, 1), primerDiaSinCubrir(error));
+    }
+
+    @Test
+    void quitarLaUnicaJornadaQueCubreLasHorasDelEquipoEsInvalido() {
+        equipoConMiembros(ana, diego);
+        when(workdayDao.getOverlapping(List.of(9L), HOY, FIN_VENTANA))
+                .thenReturn(List.of(contrato(9, 7, INICIO_CONTRATO, FIN_CONTRATO)));
+        when(workdayDao.getOverlapping(10L, HOY, FIN_VENTANA))
+                .thenReturn(List.of(contratoConId(102, 10, 14, INICIO_CONTRATO, FIN_CONTRATO)));
+
+        ValidationException error = assertThrows(ValidationException.class,
+                () -> service.checkCoverageWithoutWorkday(1L, 10L, 102L));
+
+        assertEquals("team.notCoveredOn", error.getKey());
+    }
+
+    @Test
+    void quitarUnaJornadaTampocoCuentaLasJornadasDeLosMiembrosDesactivados() {
+        equipoConMiembros(ana, diego, raul);
+        when(workdayDao.getOverlapping(List.of(9L), HOY, FIN_VENTANA))
+                .thenReturn(List.of(contrato(9, 7, INICIO_CONTRATO, FIN_CONTRATO)));
+        when(workdayDao.getOverlapping(10L, HOY, FIN_VENTANA))
+                .thenReturn(List.of(contratoConId(102, 10, 14, INICIO_CONTRATO, FIN_CONTRATO)));
+
+        assertThrows(ValidationException.class, () -> service.checkCoverageWithoutWorkday(1L, 10L, 102L));
+    }
+
+    private static WorkdayDto contratoConId(long id, long userId, int hora, LocalDate inicio, LocalDate fin) {
+        return new WorkdayDto(id, WorkdayType.FULL_TIME, inicio, fin, LocalTime.of(hora, 0),
+                EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.SATURDAY), userId);
+    }
+
     private void assertValidation(String key, NewTeamDto team) {
         ValidationException e = assertThrows(ValidationException.class, () -> service.createTeam(team));
         assertEquals(key, e.getKey());

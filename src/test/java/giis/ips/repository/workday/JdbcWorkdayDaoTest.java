@@ -209,6 +209,24 @@ class JdbcWorkdayDaoTest {
     }
 
     @Test
+    void deleteBorraSoloLaJornadaIndicada() {
+        dao.delete(3L);
+
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM workday WHERE id = 3", Integer.class));
+        assertEquals(List.of(1L, 4L, 2L),
+                idsSolapadasDe(List.of(10L, 9L), LocalDate.of(2025, 1, 1), LocalDate.of(2027, 12, 31)));
+    }
+
+    @Test
+    void deleteDeUnaJornadaInexistenteNoHaceNada() {
+        int antes = jdbc.queryForObject("SELECT COUNT(*) FROM workday", Integer.class);
+
+        dao.delete(9999L);
+
+        assertEquals(antes, jdbc.queryForObject("SELECT COUNT(*) FROM workday", Integer.class));
+    }
+
+    @Test
     void getOverlappingPorUsuariosDevuelveLasJornadasDeTodosQueTocanElRango() {
         assertEquals(List.of(1L, 2L, 3L),
                 idsSolapadasDe(List.of(9L, 10L), LocalDate.of(2025, 12, 31), LocalDate.of(2026, 1, 1)));

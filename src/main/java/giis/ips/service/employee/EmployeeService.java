@@ -19,4 +19,6 @@ public interface EmployeeService {
     void deactivateEmployee(long employeeId) throws NotFoundException, ValidationException;
 
     void update(long id, UpdateEmployeeDto employee) throws NotFoundException, ValidationException;
+
+    void deleteWorkday(long employeeId, long workdayId) throws NotFoundException, ValidationException;
 }

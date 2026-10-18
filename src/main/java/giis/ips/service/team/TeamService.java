@@ -25,5 +25,6 @@ public interface TeamService {
 
     void checkCoverageWithout(long teamId, long userId) throws ValidationException;
     void checkCoverageReplacing(long teamId, long userId, WorkdayDto newWorkday) throws ValidationException;
+    void checkCoverageWithoutWorkday(long teamId, long userId, long workdayId) throws ValidationException;
 
 }
