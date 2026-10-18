@@ -141,15 +141,18 @@ public class TicketServiceImpl implements TicketService{
                 .map(t -> Long.valueOf(employeeId).equals(t.actorId()))
                 .orElse(false);
 
-        if (dto.status().equals(TicketStatus.PENDING_RESPONSE) && isEmployeeTheCreator) {
-            ticketEventDao.newCommented(new NewCommentedEventDto(ticketId, employeeId, dto.status(), TicketStatus.ASSIGNED, comment));
-            if (ticketDao.changeStatus(ticketId, TicketStatus.ASSIGNED) == 0) {
-                throw new NotFoundException("notFound", ticketId);
-            }
+        boolean answersInfoRequest = dto.status() == TicketStatus.PENDING_RESPONSE && isEmployeeTheCreator;
+
+        if (answersInfoRequest && ticketDao.changeStatus(ticketId, TicketStatus.ASSIGNED) == 0) {
+            throw new NotFoundException("notFound", ticketId);
+        }
+
+        ticketEventDao.newCommented(new NewCommentedEventDto(ticketId, employeeId, dto.status(), dto.status(), comment));
+
+        if (answersInfoRequest) {
+            ticketEventDao.newInfoAnswered(new NewInfoAnsweredEventDto(ticketId, null, dto.status()));
             logger.info("Creator answered ticket with ID: {}, status changed from {} to {}",
-                    ticketId, TicketStatus.PENDING_RESPONSE, TicketStatus.ASSIGNED);
-        } else {
-            ticketEventDao.newCommented(new NewCommentedEventDto(ticketId, employeeId, dto.status(), dto.status(), comment));
+                    ticketId, dto.status(), TicketStatus.ASSIGNED);
         }
     }
 

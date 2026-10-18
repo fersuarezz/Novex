@@ -62,15 +62,6 @@
                                                 <spring:message code="ticket.event.poolMeasurement" arguments="${e.poolMeasurementId()}"/>
                                             </p>
                                         </c:if>
-                                        <c:if test="${e.type() == 'COMMENTED' and not empty e.from() and e.from() != e.to()}">
-                                            <p class="timeline-meta">
-                                                <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>
-                                                <spring:message code="ticket.event.statusChangedFrom"/>
-                                                <span class="chip"><spring:message code="ticket.status.${e.from()}"/></span>
-                                                &rarr;
-                                                <span class="chip chip--primary"><spring:message code="ticket.status.${e.to()}"/></span>
-                                            </p>
-                                        </c:if>
                                     </div>
                                 </article>
                             </li>

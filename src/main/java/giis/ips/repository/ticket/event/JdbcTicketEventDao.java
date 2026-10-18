@@ -75,6 +75,12 @@ public class JdbcTicketEventDao implements TicketEventDao {
     }
 
     @Override
+    public long newInfoAnswered(NewInfoAnsweredEventDto event) {
+        return insert(TicketEventType.STATUS_CHANGED, event.from(), TicketStatus.ASSIGNED, null,
+                event.ticketId(), event.actorId(), null, null, null);
+    }
+
+    @Override
     public List<TicketEventDto> getLinkedTo(long ticketId) {
         return jdbc.query(SELECT_EVENTS + " WHERE ticket_id = ? ORDER BY created_at, id", ENTITY_MAPPER, ticketId)
                 .stream()

@@ -12,6 +12,7 @@ public interface TicketEventDao {
     long newAssigned(NewAssignedEventDto event);
     long newClosed(NewClosedEventDto event);
     long newInfoRequested(NewInfoRequestedEventDto event);
+    long newInfoAnswered(NewInfoAnsweredEventDto event);
     List<TicketEventDto> getLinkedTo(long ticketId);
     Optional<TicketEventDto> getCreationEvent(long ticketId);
 }

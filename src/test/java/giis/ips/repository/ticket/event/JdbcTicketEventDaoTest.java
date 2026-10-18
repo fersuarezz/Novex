@@ -6,6 +6,7 @@ import giis.ips.domain.model.ticket.event.NewAssignedEventDto;
 import giis.ips.domain.model.ticket.event.NewClosedEventDto;
 import giis.ips.domain.model.ticket.event.NewCommentedEventDto;
 import giis.ips.domain.model.ticket.event.NewCreatedEventDto;
+import giis.ips.domain.model.ticket.event.NewInfoAnsweredEventDto;
 import giis.ips.domain.model.ticket.event.NewInfoRequestedEventDto;
 import giis.ips.domain.model.ticket.event.NewReportedEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
@@ -270,6 +271,26 @@ public class JdbcTicketEventDaoTest {
     @Test
     void newInfoRequestedNoTieneAsignadosNiMedicion() {
         TicketEventDto evento = buscar(2, eventDao.newInfoRequested(new NewInfoRequestedEventDto(2, 3, TicketStatus.ASSIGNED)));
+
+        assertNull(evento.previousAssigneeId());
+        assertNull(evento.newAssigneeId());
+        assertNull(evento.poolMeasurementId());
+    }
+
+    @Test
+    void newInfoAnsweredGuardaCambioDeEstadoAAssignedSinComentarioNiActor() {
+        TicketEventDto evento = buscar(2, eventDao.newInfoAnswered(new NewInfoAnsweredEventDto(2, null, TicketStatus.PENDING_RESPONSE)));
+
+        assertEquals(TicketEventType.STATUS_CHANGED, evento.type());
+        assertNull(evento.actorId());
+        assertEquals(TicketStatus.PENDING_RESPONSE, evento.from());
+        assertEquals(TicketStatus.ASSIGNED, evento.to());
+        assertNull(evento.comment());
+    }
+
+    @Test
+    void newInfoAnsweredNoTieneAsignadosNiMedicion() {
+        TicketEventDto evento = buscar(2, eventDao.newInfoAnswered(new NewInfoAnsweredEventDto(2, null, TicketStatus.PENDING_RESPONSE)));
 
         assertNull(evento.previousAssigneeId());
         assertNull(evento.newAssigneeId());

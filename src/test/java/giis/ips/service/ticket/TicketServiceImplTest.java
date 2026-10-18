@@ -15,6 +15,7 @@ import giis.ips.domain.model.ticket.event.NewAssignedEventDto;
 import giis.ips.domain.model.ticket.event.NewClosedEventDto;
 import giis.ips.domain.model.ticket.event.NewCommentedEventDto;
 import giis.ips.domain.model.ticket.event.NewCreatedEventDto;
+import giis.ips.domain.model.ticket.event.NewInfoAnsweredEventDto;
 import giis.ips.domain.model.ticket.event.NewInfoRequestedEventDto;
 import giis.ips.domain.model.ticket.event.NewReportedEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
@@ -437,7 +438,9 @@ public class TicketServiceImplTest {
 
         service.comment(9L, 3L, "Desc");
 
-        verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, TicketStatus.PENDING_RESPONSE, TicketStatus.ASSIGNED, "Desc"));
+        InOrder orden = inOrder(ticketEventDao);
+        orden.verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, TicketStatus.PENDING_RESPONSE, TicketStatus.PENDING_RESPONSE, "Desc"));
+        orden.verify(ticketEventDao).newInfoAnswered(new NewInfoAnsweredEventDto(3L, null, TicketStatus.PENDING_RESPONSE));
         verify(ticketDao).changeStatus(3L, TicketStatus.ASSIGNED);
     }
 
@@ -449,6 +452,7 @@ public class TicketServiceImplTest {
         service.comment(9L, 3L, "Desc");
 
         verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, TicketStatus.PENDING_RESPONSE, TicketStatus.PENDING_RESPONSE, "Desc"));
+        verify(ticketEventDao, never()).newInfoAnswered(any());
         verify(ticketDao, never()).changeStatus(anyLong(), any());
     }
 
@@ -461,6 +465,7 @@ public class TicketServiceImplTest {
         service.comment(9L, 3L, "Desc");
 
         verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, estado, estado, "Desc"));
+        verify(ticketEventDao, never()).newInfoAnswered(any());
         verify(ticketDao, never()).changeStatus(anyLong(), any());
     }
 
