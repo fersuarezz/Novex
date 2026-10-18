@@ -60,12 +60,14 @@
                                            aria-label="${txtHistory}" title="${txtHistory}">
                                             <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
                                         </a>
-                                        <button type="button" class="btn-icon" data-measure
-                                                data-facility-id="${facility.id()}"
-                                                data-facility-name="<c:out value='${facility.name()}'/>"
-                                                aria-label="${txtMeasure}" title="${txtMeasure}">
-                                            <i class="fa-solid fa-flask" aria-hidden="true"></i>
-                                        </button>
+                                        <c:if test="${measurablePoolIds.contains(facility.id())}">
+                                            <button type="button" class="btn-icon" data-measure
+                                                    data-facility-id="${facility.id()}"
+                                                    data-facility-name="<c:out value='${facility.name()}'/>"
+                                                    aria-label="${txtMeasure}" title="${txtMeasure}">
+                                                <i class="fa-solid fa-flask" aria-hidden="true"></i>
+                                            </button>
+                                        </c:if>
                                     </c:if>
                                 </td>
                             </tr>

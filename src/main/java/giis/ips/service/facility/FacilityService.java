@@ -8,15 +8,18 @@ import giis.ips.domain.model.facility.pool.PoolMeasurementHistoryDto;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public interface FacilityService {
 
-    List<FacilityDto> getFacilities(FacilityType type);
+    List<FacilityDto> getFacilities(FacilityType type, long userId);
 
     Optional<Long> registerMeasurement(long facilityId, long userId, NewPoolMeasurementDto measurement) throws ApplicationException;
+    Set<Long> getMeasurablePoolIds(long userId);
+
     List<FacilityDto> listFacilities();
 
     FacilityDto getPool(long facilityId) throws ApplicationException;
 
-    List<PoolMeasurementHistoryDto> getMeasurementHistory(long facilityId) throws ApplicationException;
+    List<PoolMeasurementHistoryDto> getMeasurementHistory(long facilityId, long userId) throws ApplicationException;
 }

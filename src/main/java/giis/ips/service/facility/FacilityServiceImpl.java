@@ -1,8 +1,10 @@
 package giis.ips.service.facility;
 
 import giis.ips.domain.exception.ApplicationException;
+import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityType;
 import giis.ips.domain.model.facility.pool.NewPoolMeasurementDto;
@@ -30,7 +32,10 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -64,11 +69,18 @@ public class FacilityServiceImpl implements FacilityService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<FacilityDto> getFacilities(FacilityType type) {
-        logger.info("Fetching facilities with type filter: {}", type);
+    public List<FacilityDto> getFacilities(FacilityType type, long userId) {
+        logger.info("Fetching facilities with type filter {} for user {}", type, userId);
         List<FacilityDto> facilities = type == FacilityType.POOL
                 ? facilityDao.getAllPools()
                 : facilityDao.getAll().stream().filter(f -> type == null || f.type() == type).toList();
+
+        if (!userDao.isAdmin(userId)) {
+            Optional<Long> teamId = teamOf(userId);
+            facilities = facilities.stream()
+                    .filter(f -> teamId.isPresent() && teamId.get().equals(f.teamId()))
+                    .toList();
+        }
 
         return facilities.stream()
                 .sorted(Comparator.comparing(FacilityDto::name))
@@ -80,7 +92,8 @@ public class FacilityServiceImpl implements FacilityService {
             throws ApplicationException {
         logger.info("Registering pool measurement for facility {} by user {}", facilityId, userId);
 
-        checkPool(facilityId);
+        FacilityDto pool = checkPool(facilityId);
+        checkTeamMember(pool, userId);
         checkMeasurement(measurement);
 
         long id = facilityDao.measurePoolLevels(new PoolMeasurementDto(
@@ -100,6 +113,17 @@ public class FacilityServiceImpl implements FacilityService {
 
     @Override
     @Transactional(readOnly = true)
+    public Set<Long> getMeasurablePoolIds(long userId) {
+        Optional<Long> teamId = teamOf(userId);
+        return teamId.map(aLong -> facilityDao.getAllPools().stream()
+                .filter(p -> aLong.equals(p.teamId()))
+                .map(FacilityDto::id)
+                .collect(Collectors.toSet())).orElseGet(Set::of);
+
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<FacilityDto> listFacilities() {
         logger.info("Fetching all facilities");
         return facilityDao.getAll();
@@ -113,9 +137,12 @@ public class FacilityServiceImpl implements FacilityService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<PoolMeasurementHistoryDto> getMeasurementHistory(long facilityId) throws ApplicationException {
+    public List<PoolMeasurementHistoryDto> getMeasurementHistory(long facilityId, long userId) throws ApplicationException {
         logger.info("Fetching measurement history of facility {}", facilityId);
-        checkPool(facilityId);
+        FacilityDto pool = checkPool(facilityId);
+        if (!userDao.isAdmin(userId)) {
+            checkTeamMember(pool, userId);
+        }
 
         Map<Long, String> names = new HashMap<>();
         return facilityDao.getPoolMeasurements(facilityId).stream()
@@ -155,6 +182,17 @@ public class FacilityServiceImpl implements FacilityService {
         if (facility.type() != FacilityType.POOL)
             throw new ApplicationException("facility.notPool");
         return facility;
+    }
+
+    private void checkTeamMember(FacilityDto pool, long userId) throws ForbiddenException {
+        if (pool.teamId() == null || !teamOf(userId).map(pool.teamId()::equals).orElse(false))
+            throw new ForbiddenException("measurement.notTeamMember");
+    }
+
+    private Optional<Long> teamOf(long userId) {
+        return userDao.getActiveEmployeeById(userId)
+                .map(EmployeeDto::teamId)
+                .filter(Objects::nonNull);
     }
 
     private void checkMeasurement(NewPoolMeasurementDto m) throws ValidationException {

@@ -3,6 +3,7 @@ package giis.ips.controller.facility;
 import giis.ips.config.WebConfig;
 import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.facility.FacilityType;
 import giis.ips.domain.model.facility.pool.PoolMeasurementHistoryDto;
@@ -24,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.anyLong;
@@ -65,7 +67,7 @@ class FacilityControllerTest {
 
     @Test
     void elAdminVeTodasLasInstalaciones() throws Exception {
-        when(facilityService.getFacilities(null)).thenReturn(List.of(piscina));
+        when(facilityService.getFacilities(null, 1)).thenReturn(List.of(piscina));
 
         mockMvc.perform(get("/facilities"))
                 .andExpect(status().isOk())
@@ -75,8 +77,18 @@ class FacilityControllerTest {
     }
 
     @Test
+    void laVistaRecibeLasPiscinasQuePuedeMedirElEmpleado() throws Exception {
+        when(facilityService.getFacilities(null, 2)).thenReturn(List.of(piscina));
+        when(facilityService.getMeasurablePoolIds(2)).thenReturn(Set.of(1L));
+
+        mockMvc.perform(get("/facilities").session(sesionDe(2)))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("measurablePoolIds", Set.of(1L)));
+    }
+
+    @Test
     void filtrarPorPiscinasPasaElTipoAlServicio() throws Exception {
-        when(facilityService.getFacilities(FacilityType.POOL)).thenReturn(List.of(piscina));
+        when(facilityService.getFacilities(FacilityType.POOL, 1)).thenReturn(List.of(piscina));
 
         mockMvc.perform(get("/facilities").param("type", "POOL"))
                 .andExpect(status().isOk())
@@ -96,7 +108,7 @@ class FacilityControllerTest {
 
         mockMvc.perform(get("/facilities").session(session)).andExpect(status().isForbidden());
 
-        verify(facilityService, never()).getFacilities(any());
+        verify(facilityService, never()).getFacilities(any(), anyLong());
     }
 
     @Test
@@ -105,13 +117,22 @@ class FacilityControllerTest {
                 new BigDecimal("1.2"), new BigDecimal("100"), new BigDecimal("40"), new BigDecimal("250"),
                 LocalDateTime.of(2026, 10, 14, 9, 30), "Carlos Martinez Ruiz", 7L);
         when(facilityService.getPool(1)).thenReturn(piscina);
-        when(facilityService.getMeasurementHistory(1)).thenReturn(List.of(medicion));
+        when(facilityService.getMeasurementHistory(1, 2)).thenReturn(List.of(medicion));
 
         mockMvc.perform(get("/facilities/1/measurements").session(sesionDe(2)))
                 .andExpect(status().isOk())
                 .andExpect(view().name("facility/measurements"))
                 .andExpect(model().attribute("facility", piscina))
                 .andExpect(model().attribute("measurements", List.of(medicion)));
+    }
+
+    @Test
+    void unEmpleadoDeOtroEquipoNoPuedeVerElHistorial() throws Exception {
+        when(facilityService.getPool(1)).thenReturn(piscina);
+        when(facilityService.getMeasurementHistory(1, 2)).thenThrow(new ForbiddenException("measurement.notTeamMember"));
+
+        mockMvc.perform(get("/facilities/1/measurements").session(sesionDe(2)))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -127,7 +148,7 @@ class FacilityControllerTest {
         mockMvc.perform(get("/facilities/1/measurements").session(sesionDe(8)))
                 .andExpect(status().isForbidden());
 
-        verify(facilityService, never()).getMeasurementHistory(anyLong());
+        verify(facilityService, never()).getMeasurementHistory(anyLong(), anyLong());
     }
 
     private MockHttpSession sesionDe(long userId) throws Exception {

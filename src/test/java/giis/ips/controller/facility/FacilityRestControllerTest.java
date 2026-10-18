@@ -4,6 +4,7 @@ import giis.ips.config.WebConfig;
 import giis.ips.controller.RestExceptionHandler;
 import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.exception.ApplicationException;
+import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.pool.NewPoolMeasurementDto;
@@ -95,6 +96,17 @@ class FacilityRestControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(facilityService, never()).registerMeasurement(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void unEmpleadoDeOtroEquipoRecibe403() throws Exception {
+        doThrow(new ForbiddenException("measurement.notTeamMember"))
+                .when(facilityService).registerMeasurement(eq(1L), eq(2L), any());
+
+        mockMvc.perform(medicion(MEDICION_VALIDA).session(sesionDe(2)).header("Accept-Language", "es"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail")
+                        .value("Solo los empleados del equipo asignado a la piscina pueden registrar mediciones"));
     }
 
     @Test
