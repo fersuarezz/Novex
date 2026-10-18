@@ -1,28 +1,28 @@
 package giis.ips.service.employee;
 
-import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ApplicationException;
+import giis.ips.domain.exception.DuplicateEmailException;
+import giis.ips.domain.exception.DuplicateNifException;
+import giis.ips.domain.exception.NotFoundException;
+import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
-import giis.ips.domain.model.user.NewUserDto;
-import giis.ips.domain.model.user.Role;
-import giis.ips.domain.model.user.UserDto;
+import giis.ips.domain.model.employee.UpdateEmployeeDto;
 import giis.ips.domain.model.workday.WorkdayDto;
+import giis.ips.service.team.TeamService;
+import giis.ips.service.ticket.TicketService;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
+import giis.ips.service.workday.WorkdayService;
+import giis.ips.service.workday.WorkdayValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.LocalTime;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -31,19 +31,34 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     private final static Logger logger = LoggerFactory.getLogger(EmployeeServiceImpl.class);
 
-    private final static List<Set<DayOfWeek>> VALID_DAYS = List.of(
-            EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY),
-            EnumSet.range(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY)
-    );
-
     private final UserDao userDao;
     private final WorkdayDao workdayDao;
-    private final ClubHours clubHours;
+    private final WorkdayValidator workdayValidator;
+    private final WorkdayService workdayService;
+    private final TeamService teamService;
+    private final TicketService ticketService;
 
-    public EmployeeServiceImpl(UserDao userDao, ClubHours clubHours, WorkdayDao workdayDao) {
+    public EmployeeServiceImpl(UserDao userDao, WorkdayDao workdayDao, WorkdayValidator workdayValidator,
+                               WorkdayService workdayService, TeamService teamService,
+                               TicketService ticketService) {
         this.userDao = userDao;
-        this.clubHours = clubHours;
         this.workdayDao = workdayDao;
+        this.workdayValidator = workdayValidator;
+        this.workdayService = workdayService;
+        this.teamService = teamService;
+        this.ticketService = ticketService;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public EmployeeDto getEmployee(long id) throws NotFoundException {
+        logger.info("Fetching employee with ID: {}", id);
+
+        EmployeeDto employee = userDao.getActiveEmployeeById(id)
+                .orElseThrow(() -> new NotFoundException("employee.notFound"));
+
+        List<WorkdayDto> workdays = workdayDao.getAllByUsers(List.of(id));
+        return withWorkdays(employee, workdays, LocalDate.now());
     }
 
     @Override
@@ -53,90 +68,117 @@ public class EmployeeServiceImpl implements EmployeeService {
         List<EmployeeDto> employees = userDao.getAllActiveEmployees();
 
         List<Long> ids = employees.stream().map(EmployeeDto::id).toList();
-        Map<Long, WorkdayDto> workdayByUser = workdayDao.getActiveOn(ids, LocalDate.now()).stream()
-                .collect(Collectors.toMap(
-                        WorkdayDto::userId, Function.identity(),
-                        (first, second) -> first)
-                );
+        Map<Long, List<WorkdayDto>> workdaysByUser = workdayDao.getAllByUsers(ids).stream()
+                .collect(Collectors.groupingBy(WorkdayDto::userId));
 
+        LocalDate today = LocalDate.now();
         return employees.stream()
-                .map(employee -> employee.withWorkday(workdayByUser.get(employee.id())))
+                .map(employee -> withWorkdays(employee, workdaysByUser.getOrDefault(employee.id(), List.of()), today))
                 .toList();
+    }
+
+    private EmployeeDto withWorkdays(EmployeeDto employee, List<WorkdayDto> workdays, LocalDate today) {
+        WorkdayDto current = workdays.stream().filter(w -> w.isActiveOn(today)).findFirst().orElse(null);
+        return employee.withWorkdays(current, workdays);
     }
 
     @Override
     public long createEmployee(NewEmployeeDto newEmployee) throws ApplicationException {
         logger.info("Creating new employee with name: {} and surname: {}", newEmployee.name(), newEmployee.surname());
 
-        checkEmployeeData(newEmployee);
+        validateNif(newEmployee.nif());
+        WorkdayDto workday = newEmployee.toWorkday();
+        workdayValidator.validate(workday);
 
         if (userDao.existsByNif(newEmployee.nif()))
-            throw new ApplicationException("employee.duplicateNif");
+            throw new ValidationException("employee.duplicateNif");
 
         if (userDao.existsByEmail(newEmployee.email()))
-            throw new ApplicationException("employee.duplicateEmail");
+            throw new ValidationException("employee.duplicateEmail");
 
-        long userId = userDao.create(toNewUserDto(newEmployee));
-
-        WorkdayDto workdayDto = createWorkdayDto(newEmployee, userId);
-        workdayDao.create(workdayDto);
+        long userId;
+        try {
+            userId = userDao.create(newEmployee.toUser());
+        } catch (DuplicateNifException e) {
+            throw new ValidationException("employee.duplicateNif");
+        } catch (DuplicateEmailException e) {
+            throw new ValidationException("employee.duplicateEmail");
+        }
+        workdayDao.create(workday.withUserId(userId));
 
         return userId;
     }
 
     @Override
-    public void deleteEmployee(long employeeId) throws ApplicationException {
-        logger.info("Deleting employee with ID: {}", employeeId);
+    @Transactional(rollbackFor = ApplicationException.class)
+    public void deactivateEmployee(long employeeId) throws NotFoundException, ValidationException {
+        logger.info("Deactivating employee with ID: {}", employeeId);
 
-        UserDto user = userDao.getById(employeeId)
-                .orElseThrow(() -> new ApplicationException("employee.notFound"));
-        if (user.role() != Role.EMPLOYEE)
-            throw new ApplicationException("employee.notFound");
+        EmployeeDto employee = userDao.getActiveEmployeeById(employeeId)
+                .orElseThrow(() -> new NotFoundException("employee.notFound"));
 
-        userDao.delete(employeeId);
+        if (employee.teamId() != null)
+            teamService.checkCoverageWithout(employee.teamId(), employeeId);
+
+        userDao.deactivate(employeeId);
+        ticketService.reassignOpenTicketsOf(employeeId);
     }
 
-    private void checkEmployeeData(NewEmployeeDto newEmployee) throws ApplicationException {
-        if (!newEmployee.nif().matches("\\d{8}[A-Z]"))
-            throw new ApplicationException("employee.invalidNif");
+    @Override
+    @Transactional(rollbackFor = ApplicationException.class)
+    public void update(long id, UpdateEmployeeDto employee) throws NotFoundException, ValidationException {
+        logger.info("Updating employee with ID: {}", id);
 
-        if (!VALID_DAYS.contains(newEmployee.activeDays()))
-            throw new ApplicationException("employee.invalidActiveDaysPeriod");
+        validateNif(employee.nif());
+        EmployeeDto employeeInDB = userDao.getActiveEmployeeById(id)
+                .orElseThrow(() -> new NotFoundException("employee.notFound"));
 
-        if (newEmployee.startTime().getMinute() != 0 || newEmployee.startTime().getSecond() != 0)
-            throw new ApplicationException("employee.invalidStartTimeMinutes");
+        if (!employee.nif().equals(employeeInDB.nif()) && userDao.existsByNif(employee.nif()))
+            throw new ValidationException("employee.duplicateNif");
 
-        if (newEmployee.startTime().isBefore(clubHours.opening()))
-            throw new ApplicationException("employee.invalidStartTime");
+        if (!employee.email().equalsIgnoreCase(employeeInDB.email()) && userDao.existsByEmail(employee.email()))
+            throw new ValidationException("employee.duplicateEmail");
 
-        LocalTime end = newEmployee.startTime().plusHours(newEmployee.workdayType().getDailyHours());
-        if (end.isBefore(newEmployee.startTime()) || end.isAfter(clubHours.closing()))
-            throw new ApplicationException("employee.invalidEndTime");
+        WorkdayDto workday = employee.toWorkday();
+        workdayValidator.validate(workday);
+        if (employeeInDB.teamId() != null && workdayService.isChange(id, workday))
+            teamService.checkCoverageReplacing(employeeInDB.teamId(), id, workday);
 
-        if (newEmployee.contractEndDate().isBefore(newEmployee.contractStartDate()))
-            throw new ApplicationException("employee.invalidContractEndDate");
+        workdayService.save(id, workday);
+
+        try {
+            userDao.update(id, employee.toUser());
+        } catch (DuplicateNifException e) {
+            throw new ValidationException("employee.duplicateNif");
+        } catch (DuplicateEmailException e) {
+            throw new ValidationException("employee.duplicateEmail");
+        }
     }
 
-    private NewUserDto toNewUserDto(NewEmployeeDto newEmployee) {
-        return new NewUserDto(
-                newEmployee.nif(),
-                newEmployee.name(),
-                newEmployee.surname(),
-                newEmployee.email(),
-                Role.EMPLOYEE,
-                true
-        );
+    @Override
+    public void deleteWorkday(long employeeId, long workdayId) throws NotFoundException, ValidationException {
+        logger.info("Deleting workday {} of employee {}", workdayId, employeeId);
+
+        EmployeeDto employee = userDao.getActiveEmployeeById(employeeId)
+                .orElseThrow(() -> new NotFoundException("employee.notFound"));
+
+        WorkdayDto workday = workdayDao.getAllByUsers(List.of(employeeId)).stream()
+                .filter(w -> w.id() == workdayId)
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("workday.notFound"));
+
+        if (!workday.contractStartDate().isAfter(LocalDate.now()))
+            throw new ValidationException("workday.onlyFutureDeletable");
+
+        if (employee.teamId() != null)
+            teamService.checkCoverageWithoutWorkday(employee.teamId(), employeeId, workdayId);
+
+        if (!workdayDao.delete(workdayId))
+            throw new NotFoundException("workday.notFound");
     }
 
-    private WorkdayDto createWorkdayDto(NewEmployeeDto newEmployee, long userId) {
-        return new WorkdayDto(
-                null,
-                newEmployee.workdayType(),
-                newEmployee.contractStartDate(),
-                newEmployee.contractEndDate(),
-                newEmployee.startTime(),
-                newEmployee.activeDays(),
-                userId
-        );
+    private void validateNif(String nif) throws ValidationException {
+        if (!nif.matches("\\d{8}[A-Z]"))
+            throw new ValidationException("employee.invalidNif");
     }
 }

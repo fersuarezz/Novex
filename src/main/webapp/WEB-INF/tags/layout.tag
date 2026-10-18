@@ -60,6 +60,5 @@
         <div class="container">IPS2026-PL41</div>
     </footer>
     <script src="<c:url value='/resources/scripts/toast.js'/>"></script>
-    <script src="<c:url value='/resources/scripts/expandable-rows.js'/>"></script>
 </body>
 </html>

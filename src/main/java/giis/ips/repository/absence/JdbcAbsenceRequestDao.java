@@ -127,7 +127,7 @@ public class JdbcAbsenceRequestDao implements AbsenceRequestDao {
                 + " FROM absence_request a"
                 + " JOIN `user` u ON u.id = a.requester_id"
                 + " LEFT JOIN team t ON t.id = u.team_id"
-                + " WHERE a.status = ?"
+                + " WHERE a.status = ? AND u.active = TRUE AND u.role = 'EMPLOYEE'"
                 + " ORDER BY a.startDate", PENDING_MAPPER, AbsenceStatus.PENDING.name());
     }
 

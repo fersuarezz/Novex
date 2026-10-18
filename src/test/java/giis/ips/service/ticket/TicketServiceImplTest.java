@@ -254,6 +254,121 @@ public class TicketServiceImplTest {
         verify(ticketDao).assignTo(1L, 3L);
     }
 
+    // ---------- Reasignar al desactivar un empleado ----------
+
+    @Test
+    void reasignaCadaIncidenciaAbiertaAlEmpleadoDisponibleYRegistraElEvento() throws Exception {
+        when(ticketDao.fetchOpenAssignedTo(20L))
+                .thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED), ticket(4L, TicketStatus.PENDING_RESPONSE)));
+        trabajanTodosLosDias(empleado);
+
+        service.reassignOpenTicketsOf(20L);
+
+        verify(ticketDao).assignTo(3L, 2L);
+        verify(ticketDao).assignTo(4L, 2L);
+        verify(ticketEventDao).newAssigned(new NewAssignedEventDto(3L, null, TicketStatus.ASSIGNED, 20L, 2L));
+        verify(ticketEventDao).newAssigned(new NewAssignedEventDto(4L, null, TicketStatus.PENDING_RESPONSE, 20L, 2L));
+    }
+
+    @Test
+    void sinIncidenciasAbiertasNoReasignaNada() throws Exception {
+        when(ticketDao.fetchOpenAssignedTo(20L)).thenReturn(List.of());
+
+        service.reassignOpenTicketsOf(20L);
+
+        verify(userDao, never()).getWorkingOnFacilityOrderedByOpenedTickets(anyLong());
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(any());
+    }
+
+    @Test
+    void alReasignarSeBuscaUnCandidatoPorCadaIncidenciaParaRepartirLaCarga() throws Exception {
+        when(ticketDao.fetchOpenAssignedTo(20L))
+                .thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED), ticket(4L, TicketStatus.ASSIGNED)));
+        trabajanTodosLosDias(empleado);
+
+        service.reassignOpenTicketsOf(20L);
+
+        verify(userDao, times(2)).getWorkingOnFacilityOrderedByOpenedTickets(5L);
+    }
+
+    @Test
+    void siNadieEstaDisponibleNoSeReasignaYSeInformaDelError() {
+        when(ticketDao.fetchOpenAssignedTo(20L)).thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED)));
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of());
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.reassignOpenTicketsOf(20L));
+
+        assertEquals("ticket.noAvailableEmployee", e.getKey());
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(any());
+    }
+
+    @Test
+    void alReasignarSeAdmiteAQuienEmpiezaATrabajarDentroDeLas72Horas() throws Exception {
+        when(ticketDao.fetchOpenAssignedTo(20L)).thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED)));
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado, marta));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of(
+                jornada(empleado, EnumSet.of(DayOfWeek.THURSDAY)),  // jueves a las 8, dentro de 70 h
+                jornada(marta, EnumSet.allOf(DayOfWeek.class))));
+
+        service.reassignOpenTicketsOf(20L);
+
+        verify(ticketDao).assignTo(3L, 2L);
+    }
+
+    @Test
+    void alAsignarUnTicketNuevoLaVentanaSigueSiendoDe24Horas() throws Exception {
+        permiteCrearTicket();
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado, marta));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of(
+                jornada(empleado, EnumSet.of(DayOfWeek.THURSDAY)),  // jueves a las 8, fuera de las 24 h
+                jornada(marta, EnumSet.allOf(DayOfWeek.class))));
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verify(ticketDao).assignTo(1L, 3L);
+    }
+
+    @Test
+    void alReasignarNoSeAdmiteAQuienEmpiezaDespuesDeLas72Horas() throws Exception {
+        service = servicioA(LUNES_10H.withHour(6));
+        when(ticketDao.fetchOpenAssignedTo(20L)).thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED)));
+        when(userDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(empleado, marta));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of(
+                jornada(empleado, EnumSet.of(DayOfWeek.THURSDAY)),  // jueves a las 8, a 74 h: fuera de la ventana
+                jornada(marta, EnumSet.allOf(DayOfWeek.class))));
+
+        service.reassignOpenTicketsOf(20L);
+
+        verify(ticketDao).assignTo(3L, 3L);
+    }
+
+    @Test
+    void alReasignarTampocoSeAdmiteAEmpleadosConAusenciaAprobada() throws Exception {
+        when(ticketDao.fetchOpenAssignedTo(20L)).thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED)));
+        trabajanTodosLosDias(empleado, marta);
+        when(absenceDao.findApprovedCovering(any())).thenAnswer(inv -> List.of(new AbsenceRequestDto(
+                null, AbsenceType.VACATION, inv.getArgument(0), inv.getArgument(0), 1,
+                AbsenceStatus.APPROVED, null, null, null, 2L, null)));
+
+        service.reassignOpenTicketsOf(20L);
+
+        verify(ticketDao).assignTo(3L, 3L);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 2})
+    void siAlReasignarNoSeModificaExactamenteUnaFilaFallaConIllegalState(int filas) {
+        when(ticketDao.fetchOpenAssignedTo(20L)).thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED)));
+        trabajanTodosLosDias(empleado);
+        when(ticketDao.assignTo(3L, 2L)).thenReturn(filas);
+
+        assertThrows(IllegalStateException.class, () -> service.reassignOpenTicketsOf(20L));
+
+        verify(ticketEventDao, never()).newAssigned(any());
+    }
+
     @Test
     void reportaTicketQueYaExisteNoLoReasigna() throws Exception {
         when(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 5L))
