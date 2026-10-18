@@ -75,7 +75,7 @@
                                         </button>
                                     </div>
                                     <c:choose>
-                                        <c:when test="${empty employee.workdays()}">
+                                        <c:when test="${empty employee.allWorkdays()}">
                                             <span class="muted"><spring:message code="workday.empty"/></span>
                                         </c:when>
                                         <c:otherwise>
@@ -92,7 +92,7 @@
                                                     </tr>
                                                 </thead>
                                                 <tbody>
-                                                    <c:forEach var="w" items="${employee.workdays()}">
+                                                    <c:forEach var="w" items="${employee.allWorkdays()}">
                                                         <c:choose>
                                                             <c:when test="${w.isActiveOn(hoy)}"><c:set var="estado" value="current"/></c:when>
                                                             <c:when test="${w.contractEndDate().isBefore(hoy)}"><c:set var="estado" value="past"/></c:when>

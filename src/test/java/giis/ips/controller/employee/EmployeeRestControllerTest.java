@@ -91,9 +91,9 @@ class EmployeeRestControllerTest {
 
         mockMvc.perform(get("/api/employees/5").header("Accept-Language", "es"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.workdays.length()").value(2))
-                .andExpect(jsonPath("$.workdays[0].id").value(1))
-                .andExpect(jsonPath("$.workdays[1].type").value("PART_TIME"));
+                .andExpect(jsonPath("$.allWorkdays.length()").value(2))
+                .andExpect(jsonPath("$.allWorkdays[0].id").value(1))
+                .andExpect(jsonPath("$.allWorkdays[1].type").value("PART_TIME"));
     }
 
     @Test
@@ -107,7 +107,7 @@ class EmployeeRestControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(5))
                 .andExpect(jsonPath("$.nif").value("12345678Z"))
-                .andExpect(jsonPath("$.workday.type").value("FULL_TIME"));
+                .andExpect(jsonPath("$.currentWorkday.type").value("FULL_TIME"));
     }
 
     @Test

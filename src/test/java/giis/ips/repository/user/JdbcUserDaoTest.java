@@ -81,7 +81,7 @@ class JdbcUserDaoTest {
         EmployeeDto carlos = empleados.get(0);
         assertEquals("11111111H", carlos.nif());
         assertEquals("carlos@example.com", carlos.email());
-        assertNull(carlos.workday());
+        assertNull(carlos.currentWorkday());
     }
 
     @Test
@@ -91,7 +91,7 @@ class JdbcUserDaoTest {
         assertEquals("Carlos", carlos.name());
         assertEquals("11111111H", carlos.nif());
         assertNull(carlos.teamId());
-        assertNull(carlos.workday());
+        assertNull(carlos.currentWorkday());
     }
 
     @Test

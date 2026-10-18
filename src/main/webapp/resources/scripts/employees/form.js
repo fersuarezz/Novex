@@ -72,11 +72,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function jornadaPara(empleado, boton, modoBoton) {
         if (modoBoton === 'jornada') {
-            return empleado.workdays.find(function (w) {
+            return empleado.allWorkdays.find(function (w) {
                 return String(w.id) === boton.dataset.workdayId;
             });
         }
-        return modoBoton === 'nueva' ? null : empleado.workday;
+        return modoBoton === 'nueva' ? null : empleado.currentWorkday;
     }
 
     async function prepararEdicion(boton) {

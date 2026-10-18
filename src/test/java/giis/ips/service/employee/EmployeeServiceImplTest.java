@@ -228,8 +228,8 @@ class EmployeeServiceImplTest {
         List<EmployeeDto> empleados = service.getAllActiveEmployees();
 
         assertEquals(2, empleados.size());
-        assertEquals(jornadaDeAna, empleados.get(0).workday());
-        assertNull(empleados.get(1).workday());
+        assertEquals(jornadaDeAna, empleados.get(0).currentWorkday());
+        assertNull(empleados.get(1).currentWorkday());
     }
 
     @Test
@@ -246,10 +246,10 @@ class EmployeeServiceImplTest {
 
         List<EmployeeDto> empleados = service.getAllActiveEmployees();
 
-        assertEquals(List.of(pasadaDeAna, vigenteDeAna, futuraDeAna), empleados.get(0).workdays());
-        assertEquals(vigenteDeAna, empleados.get(0).workday());
-        assertEquals(List.of(futuraDeLuis), empleados.get(1).workdays());
-        assertNull(empleados.get(1).workday());
+        assertEquals(List.of(pasadaDeAna, vigenteDeAna, futuraDeAna), empleados.get(0).allWorkdays());
+        assertEquals(vigenteDeAna, empleados.get(0).currentWorkday());
+        assertEquals(List.of(futuraDeLuis), empleados.get(1).allWorkdays());
+        assertNull(empleados.get(1).currentWorkday());
     }
 
     @Test
@@ -260,8 +260,8 @@ class EmployeeServiceImplTest {
 
         EmployeeDto ana = service.getAllActiveEmployees().get(0);
 
-        assertTrue(ana.workdays().isEmpty());
-        assertNull(ana.workday());
+        assertTrue(ana.allWorkdays().isEmpty());
+        assertNull(ana.currentWorkday());
     }
 
     @Test
@@ -280,8 +280,8 @@ class EmployeeServiceImplTest {
         EmployeeDto empleado = service.getEmployee(7L);
 
         assertEquals("12345678Z", empleado.nif());
-        assertEquals(jornada, empleado.workday());
-        assertEquals(List.of(jornada), empleado.workdays());
+        assertEquals(jornada, empleado.currentWorkday());
+        assertEquals(List.of(jornada), empleado.allWorkdays());
     }
 
     @Test
@@ -294,8 +294,8 @@ class EmployeeServiceImplTest {
 
         EmployeeDto empleado = service.getEmployee(7L);
 
-        assertEquals(List.of(pasada, vigente, futura), empleado.workdays());
-        assertEquals(vigente, empleado.workday());
+        assertEquals(List.of(pasada, vigente, futura), empleado.allWorkdays());
+        assertEquals(vigente, empleado.currentWorkday());
     }
 
     @Test
@@ -306,8 +306,8 @@ class EmployeeServiceImplTest {
 
         EmployeeDto empleado = service.getEmployee(7L);
 
-        assertNull(empleado.workday());
-        assertEquals(List.of(futura), empleado.workdays());
+        assertNull(empleado.currentWorkday());
+        assertEquals(List.of(futura), empleado.allWorkdays());
     }
 
     @Test
@@ -317,8 +317,8 @@ class EmployeeServiceImplTest {
 
         EmployeeDto empleado = service.getEmployee(7L);
 
-        assertNull(empleado.workday());
-        assertTrue(empleado.workdays().isEmpty());
+        assertNull(empleado.currentWorkday());
+        assertTrue(empleado.allWorkdays().isEmpty());
     }
 
     @Test

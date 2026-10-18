@@ -10,17 +10,17 @@ public record EmployeeDto(
         String name,
         String surname,
         String email,
-        WorkdayDto workday,
+        WorkdayDto currentWorkday,
         Long teamId,
-        List<WorkdayDto> workdays
+        List<WorkdayDto> allWorkdays
 ) {
 
-    public EmployeeDto(long id, String nif, String name, String surname, String email, WorkdayDto workday,
+    public EmployeeDto(long id, String nif, String name, String surname, String email, WorkdayDto currentWorkday,
                        Long teamId) {
-        this(id, nif, name, surname, email, workday, teamId, List.of());
+        this(id, nif, name, surname, email, currentWorkday, teamId, List.of());
     }
 
-    public EmployeeDto withWorkdays(WorkdayDto workday, List<WorkdayDto> workdays) {
-        return new EmployeeDto(id, nif, name, surname, email, workday, teamId, workdays);
+    public EmployeeDto withWorkdays(WorkdayDto currentWorkday, List<WorkdayDto> allWorkdays) {
+        return new EmployeeDto(id, nif, name, surname, email, currentWorkday, teamId, allWorkdays);
     }
 }
