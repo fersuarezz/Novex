@@ -203,13 +203,20 @@ public class TicketServiceImpl implements TicketService{
             throw new ValidationException("ticket.alreadyClosed");
         }
 
-        if (ticketDao.changeStatus(ticketId, TicketStatus.PENDING_RESPONSE) == 0) {
+        boolean changesStatus = previous != TicketStatus.PENDING_RESPONSE;
+
+        if (changesStatus && ticketDao.changeStatus(ticketId, TicketStatus.PENDING_RESPONSE) == 0) {
             throw new NotFoundException("notFound", ticketId);
         }
 
         ticketEventDao.newCommented(new NewCommentedEventDto(ticketId, employeeId, previous, previous, comment));
-        ticketEventDao.newInfoRequested(new NewInfoRequestedEventDto(ticketId, employeeId, previous));
-        logger.info("Info requested on ticket with ID: {}, status changed from {} to {}", ticketId, previous, TicketStatus.PENDING_RESPONSE);
+
+        if (changesStatus) {
+            ticketEventDao.newInfoRequested(new NewInfoRequestedEventDto(ticketId, employeeId, previous));
+            logger.info("Info requested on ticket with ID: {}, status changed from {} to {}", ticketId, previous, TicketStatus.PENDING_RESPONSE);
+        } else {
+            logger.info("Info requested on ticket with ID: {}, status was already {}, not changed", ticketId, previous);
+        }
     }
 
     private Map<Long, UserDto> getUsersInEvents(List<TicketEventDto> events) {

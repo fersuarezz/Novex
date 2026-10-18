@@ -636,7 +636,7 @@ public class TicketServiceImplTest {
     // ---------- Solicitar información ----------
 
     @ParameterizedTest
-    @EnumSource(value = TicketStatus.class, names = "CLOSED", mode = EnumSource.Mode.EXCLUDE)
+    @EnumSource(value = TicketStatus.class, names = {"CLOSED", "PENDING_RESPONSE"}, mode = EnumSource.Mode.EXCLUDE)
     void solicitarInfoComentaYLuegoPasaAPendingResponse(TicketStatus estado) throws Exception {
         asignadoA(9L, estado);
 
@@ -646,6 +646,17 @@ public class TicketServiceImplTest {
         orden.verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, estado, estado, "¿Qué vestuario?"));
         orden.verify(ticketEventDao).newInfoRequested(new NewInfoRequestedEventDto(3L, 9L, estado));
         verify(ticketDao).changeStatus(3L, TicketStatus.PENDING_RESPONSE);
+    }
+
+    @Test
+    void solicitarInfoDeTicketYaPendienteSoloComenta() throws Exception {
+        asignadoA(9L, TicketStatus.PENDING_RESPONSE);
+
+        service.requestInfo(9L, 3L, "¿Y el otro vestuario?");
+
+        verify(ticketEventDao).newCommented(new NewCommentedEventDto(3L, 9L, TicketStatus.PENDING_RESPONSE, TicketStatus.PENDING_RESPONSE, "¿Y el otro vestuario?"));
+        verify(ticketEventDao, never()).newInfoRequested(any());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
     }
 
     @Test
