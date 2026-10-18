@@ -137,4 +137,6 @@
             </c:otherwise>
         </c:choose>
     </div>
+
+    <script src="<c:url value='/resources/scripts/expandable-rows.js'/>"></script>
 </t:layout>
