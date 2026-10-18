@@ -33,6 +33,25 @@ public class JdbcTicketDaoTest {
     @Autowired private JdbcTemplate jdbc;
 
     @Test
+    void fetchOpenAssignedToDevuelveLosTicketsNoCerradosDelEmpleado() {
+        assertEquals(List.of(2L), idsAbiertosDe(3));
+    }
+
+    @Test
+    void fetchOpenAssignedToIncluyeLosTicketsPendientesDeRespuesta() {
+        assertEquals(List.of(5L), idsAbiertosDe(2));
+    }
+
+    @Test
+    void fetchOpenAssignedToDeUnEmpleadoSinTicketsDevuelveListaVacia() {
+        assertTrue(ticketDao.fetchOpenAssignedTo(4).isEmpty());
+    }
+
+    private List<Long> idsAbiertosDe(long employeeId) {
+        return ticketDao.fetchOpenAssignedTo(employeeId).stream().map(TicketDto::id).toList();
+    }
+
+    @Test
     void findIfAlreadyReportedEncuentraTicketAbiertoDeHoyMismoTipoEInstalacion() {
         assertEquals(1L, ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 1).orElseThrow().id());
     }

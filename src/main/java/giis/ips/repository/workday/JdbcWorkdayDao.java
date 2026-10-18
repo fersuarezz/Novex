@@ -13,7 +13,6 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
-import java.sql.Types;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.*;
@@ -27,6 +26,11 @@ public class JdbcWorkdayDao implements WorkdayDao {
 
     private static final String SELECT_WORKDAYS =
             "SELECT id, type, contractStartDate, contractEndDate, startHour, activeDays, user_id FROM workday";
+
+    private static final String UPDATE_WORKDAY =
+            "UPDATE workday SET type = ?, contractStartDate = ?, contractEndDate = ?, startHour = ?, activeDays = ? WHERE id = ?";
+
+    private static final String DELETE_WORKDAY = "DELETE FROM workday WHERE id = ?";
 
     private static final String SELECT_WORKDAYS_BETWEEN =
             SELECT_WORKDAYS
@@ -70,6 +74,23 @@ public class JdbcWorkdayDao implements WorkdayDao {
     }
 
     @Override
+    public void update(WorkdayDto workday) {
+        jdbc.update(UPDATE_WORKDAY,
+                workday.type().name(),
+                workday.contractStartDate(),
+                workday.contractEndDate(),
+                workday.startHour(),
+                toMask(workday.activeDays()),
+                workday.id()
+        );
+    }
+
+    @Override
+    public boolean delete(long id) {
+        return jdbc.update(DELETE_WORKDAY, id) == 1;
+    }
+
+    @Override
     public List<WorkdayDto> getActiveOn(Collection<Long> userIds, LocalDate date) {
         if (userIds.isEmpty()) {
             return List.of();
@@ -88,12 +109,55 @@ public class JdbcWorkdayDao implements WorkdayDao {
     }
 
     @Override
+    public List<WorkdayDto> getActiveOn(long userId, LocalDate date) {
+        return getActiveOn(List.of(userId), date);
+    }
+
+    @Override
     public List<WorkdayDto> getActiveOn(LocalDate date) {
         MapSqlParameterSource params = new MapSqlParameterSource().addValue("date", date);
         return namedJdbc.query(SELECT_WORKDAYS
                         + " WHERE contractStartDate <= :date"
                         + " AND contractEndDate >= :date"
                         , params,ENTITY_MAPPER)
+                .stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    @Override
+    public List<WorkdayDto> getAllByUsers(Collection<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return List.of();
+        }
+        MapSqlParameterSource params = new MapSqlParameterSource().addValue("userIds", userIds);
+        return namedJdbc.query(SELECT_WORKDAYS
+                        + " WHERE user_id IN (:userIds)"
+                        + " ORDER BY user_id, contractStartDate", params, ENTITY_MAPPER)
+                .stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    @Override
+    public List<WorkdayDto> getOverlapping(long userId, LocalDate from, LocalDate to) {
+        return getOverlapping(List.of(userId), from, to);
+    }
+
+    @Override
+    public List<WorkdayDto> getOverlapping(Collection<Long> userIds, LocalDate from, LocalDate to) {
+        if (userIds.isEmpty()) {
+            return List.of();
+        }
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("userIds", userIds)
+                .addValue("from", from)
+                .addValue("to", to);
+        return namedJdbc.query(SELECT_WORKDAYS
+                        + " WHERE user_id IN (:userIds)"
+                        + " AND contractStartDate <= :to"
+                        + " AND contractEndDate >= :from"
+                        + " ORDER BY user_id, contractStartDate", params, ENTITY_MAPPER)
                 .stream()
                 .map(this::toDto)
                 .toList();

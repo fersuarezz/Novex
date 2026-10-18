@@ -433,11 +433,24 @@ class AbsenceRequestServiceImplTest {
     void rechazarGuardaElMotivoYElAdministrador() throws ApplicationException {
         when(absenceRequestDao.findById(7L))
                 .thenReturn(Optional.of(guardada(7L, CARLOS_ID, AbsenceStatus.PENDING, LUNES, VIERNES)));
+        when(userDao.getActiveEmployeeById(CARLOS_ID)).thenReturn(Optional.of(CARLOS_SIN_EQUIPO));
         when(absenceRequestDao.resolve(7L, AbsenceStatus.REJECTED, "Temporada alta", ADMIN_ID)).thenReturn(true);
 
         service.reject(7L, ADMIN_ID, "Temporada alta");
 
         verify(absenceRequestDao).resolve(7L, AbsenceStatus.REJECTED, "Temporada alta", ADMIN_ID);
+    }
+
+    @Test
+    void rechazarLaSolicitudDeUnEmpleadoDesactivadoEsUnError() {
+        when(absenceRequestDao.findById(7L))
+                .thenReturn(Optional.of(guardada(7L, CARLOS_ID, AbsenceStatus.PENDING, LUNES, VIERNES)));
+        when(userDao.getActiveEmployeeById(CARLOS_ID)).thenReturn(Optional.empty());
+
+        ApplicationException e = assertThrows(ApplicationException.class,
+                () -> service.reject(7L, ADMIN_ID, "Temporada alta"));
+        assertEquals("absencerequest.notFound", e.getKey());
+        verify(absenceRequestDao, never()).resolve(anyLong(), any(), any(), any());
     }
 
     // --- Aprobar ---
@@ -455,6 +468,18 @@ class AbsenceRequestServiceImplTest {
     void aprobarUnaSolicitudQueNoEstaPendienteEsUnError() {
         when(absenceRequestDao.findById(7L))
                 .thenReturn(Optional.of(guardada(7L, CARLOS_ID, AbsenceStatus.CANCELLED, LUNES, VIERNES)));
+
+        ApplicationException e = assertThrows(ApplicationException.class,
+                () -> service.approve(7L, ADMIN_ID, "ok"));
+        assertEquals("absencerequest.notFound", e.getKey());
+        verify(absenceRequestDao, never()).resolve(anyLong(), any(), any(), any());
+    }
+
+    @Test
+    void aprobarLaSolicitudDeUnEmpleadoDesactivadoEsUnError() {
+        when(absenceRequestDao.findById(7L))
+                .thenReturn(Optional.of(guardada(7L, CARLOS_ID, AbsenceStatus.PENDING, LUNES, VIERNES)));
+        when(userDao.getActiveEmployeeById(CARLOS_ID)).thenReturn(Optional.empty());
 
         ApplicationException e = assertThrows(ApplicationException.class,
                 () -> service.approve(7L, ADMIN_ID, "ok"));

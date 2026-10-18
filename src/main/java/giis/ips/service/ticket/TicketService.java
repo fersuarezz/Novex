@@ -13,4 +13,10 @@ public interface TicketService {
     List<TicketDto> getTicketsVisibleTo(long employeeId);
     TicketDetailDto getEventsFromTicket(long employeeId, long ticketId) throws NotFoundException;
     void comment(long employeeId, long ticketId, String comment) throws NotFoundException, ValidationException;
+
+    /**
+     * Reasigna las incidencias abiertas del empleado entre los demás empleados disponibles de la instalación.
+     * El empleado ya no debe contar como activo cuando se llama, para no ser elegido de nuevo.
+     */
+    void reassignOpenTicketsOf(long employeeId) throws ValidationException;
 }

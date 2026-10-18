@@ -113,9 +113,12 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
 
 
     private AbsenceRequestDto getPending(long requestId) throws ApplicationException {
-        return absenceRequestDao.findById(requestId)
+        AbsenceRequestDto request = absenceRequestDao.findById(requestId)
                 .filter(r -> r.status() == AbsenceStatus.PENDING)
                 .orElseThrow(() -> new ApplicationException("absencerequest.notFound"));
+        if (userDao.getActiveEmployeeById(request.userId()).isEmpty())
+            throw new ApplicationException("absencerequest.notFound");
+        return request;
     }
 
     private void requireReason(String reason) throws ApplicationException {

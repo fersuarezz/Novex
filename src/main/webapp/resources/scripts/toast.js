@@ -20,6 +20,17 @@ function mostrarToast(tipo, mensaje) {
     ocultarToast(toast);
 }
 
+function mostrarToastTrasRecarga(tipo, mensaje) {
+    sessionStorage.setItem('toast', JSON.stringify({ tipo: tipo, mensaje: mensaje }));
+}
+
 document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.toast').forEach(ocultarToast);
+
+    const guardado = sessionStorage.getItem('toast');
+    if (guardado) {
+        sessionStorage.removeItem('toast');
+        const toast = JSON.parse(guardado);
+        mostrarToast(toast.tipo, toast.mensaje);
+    }
 });
