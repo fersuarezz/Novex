@@ -659,6 +659,14 @@ public class TicketServiceImplTest {
     }
 
     @Test
+    void detalleIncluyeElNombreDeLaInstalacion() throws Exception {
+        ticketVisible(TicketStatus.OPEN);
+        when(facilityDao.getById(5L)).thenReturn(Optional.of(piscina));
+
+        assertEquals("Piscina", service.getEventsFromTicket(9L, 3L).facilityName());
+    }
+
+    @Test
     void fetchEventosTicketNoVisibleOQueNoExiste() {
         when(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(9L, 3L)).thenReturn(Optional.empty());
 

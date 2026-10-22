@@ -8,6 +8,7 @@ import java.util.Map;
 
 public record TicketDetailDto(
         TicketDto ticket,
+        String facilityName,
         List<TicketEventDto> events,
         Map<Long, UserDto> users
 ) {}

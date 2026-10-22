@@ -35,10 +35,10 @@
                             </c:choose>
                             <tr class="${ticket.status() == 'CLOSED' ? 'is-past' : ''}">
                                 <td class="nowrap">
-                                    <a class="cell-primary" href="<c:url value='/tickets/${ticket.id()}'/>">#${ticket.id()}</a>
+                                    <a class="cell-primary row-link" href="<c:url value='/tickets/${ticket.id()}'/>">#${ticket.id()}</a>
                                 </td>
                                 <td><spring:message code="ticket.type.${ticket.type()}"/></td>
-                                <td>
+                                <td class="col-chip">
                                     <span class="chip ${statusChip}">
                                         <spring:message code="ticket.status.${ticket.status()}"/>
                                     </span>

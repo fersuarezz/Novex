@@ -6,7 +6,19 @@
 
 <t:layout titleKey="ticket.detail.titulo">
     <div class="actions actions--between">
-        <h1><spring:message code="ticket.detail.titulo"/> #${ticketId}</h1>
+        <spring:message code="ticket.type.${ticketType}" var="typeName"/>
+        <h1>
+            #${ticketId}:
+            <c:choose>
+                <c:when test="${empty facilityName}"><c:out value="${typeName}"/></c:when>
+                <c:otherwise>
+                    <spring:message code="ticket.detail.summary" htmlEscape="true">
+                        <spring:argument value="${typeName}"/>
+                        <spring:argument value="${facilityName}"/>
+                    </spring:message>
+                </c:otherwise>
+            </c:choose>
+        </h1>
         <div class="display-flex align-center justify-center">
             <a class="btn" href="<c:url value='/tickets'/>"><spring:message code="ticket.back"/></a>
         </div>

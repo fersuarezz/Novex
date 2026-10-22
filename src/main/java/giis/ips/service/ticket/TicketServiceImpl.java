@@ -4,6 +4,7 @@ import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.absence.AbsenceRequestDto;
+import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
@@ -140,7 +141,11 @@ public class TicketServiceImpl implements TicketService{
         TicketDto ticket = getVisibleTicket(employeeId, ticketId); // Asegurar que existe y employee tiene permisos
         List<TicketEventDto> events = ticketEventDao.getLinkedTo(ticketId);
 
-        return new TicketDetailDto(ticket, events, getUsersInEvents(events));
+        String facilityName = facilityDao.getById(ticket.facilityId())
+                .map(FacilityDto::name)
+                .orElse(null);
+
+        return new TicketDetailDto(ticket, facilityName, events, getUsersInEvents(events));
     }
 
     @Override

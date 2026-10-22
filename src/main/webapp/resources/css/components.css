@@ -388,6 +388,23 @@
     margin: 0;
 }
 
+/* Fila entera clicable: el enlace .row-link se estira para cubrir toda la fila */
+.data-table tr:has(.row-link) {
+    position: relative;
+    cursor: pointer;
+}
+
+.data-table .row-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+/* Alinea el texto del chip con el de la cabecera, compensando su padding */
+.data-table .col-chip .chip {
+    margin-left: calc(-1 * var(--space-3));
+}
+
 .cell-primary {
     display: block;
     font-weight: 500;
