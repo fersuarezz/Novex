@@ -5,40 +5,51 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
 <t:layout titleKey="ticket.list.titulo">
-    <div class="actions actions--between">
+    <div class="page-header">
         <h1><spring:message code="ticket.list.titulo"/></h1>
-        <div class="display-flex align-center justify-center">
-            <a class="btn btn-primary" href="<c:url value='/tickets/new'/>"><spring:message code="ticket.new"/></a>
-        </div>
+        <a class="btn btn-primary" href="<c:url value='/tickets/new'/>"><spring:message code="ticket.new"/></a>
     </div>
 
-    <c:choose>
-        <c:when test="${empty tickets}">
-            <p class="muted"><spring:message code="ticket.list.empty"/></p>
-        </c:when>
-        <c:otherwise>
-            <table>
-                <thead>
-                    <tr>
-                        <th><spring:message code="ticket.id"/></th>
-                        <th><spring:message code="ticket.type"/></th>
-                        <th><spring:message code="ticket.status"/></th>
-                        <th><spring:message code="ticket.facility"/></th>
-                        <th><spring:message code="ticket.openedOn"/></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <c:forEach var="ticket" items="${tickets}">
+    <div class="table-card">
+        <c:choose>
+            <c:when test="${empty tickets}">
+                <p class="empty-state"><spring:message code="ticket.list.empty"/></p>
+            </c:when>
+            <c:otherwise>
+                <table class="data-table">
+                    <thead>
                         <tr>
-                            <td><a href="<c:url value='/tickets/${ticket.id()}'/>">#${ticket.id()}</a></td>
-                            <td><spring:message code="ticket.type.${ticket.type()}"/></td>
-                            <td><spring:message code="ticket.status.${ticket.status()}"/></td>
-                            <td><c:out value="${facilityNames[ticket.facilityId()]}" default="#${ticket.facilityId()}"/></td>
-                            <td><t:date-label value="${ticket.openedOn()}"/></td>
+                            <th><spring:message code="ticket.id"/></th>
+                            <th><spring:message code="ticket.type"/></th>
+                            <th><spring:message code="ticket.status"/></th>
+                            <th><spring:message code="ticket.facility"/></th>
+                            <th><spring:message code="ticket.openedOn"/></th>
                         </tr>
-                    </c:forEach>
-                </tbody>
-            </table>
-        </c:otherwise>
-    </c:choose>
+                    </thead>
+                    <tbody>
+                        <c:forEach var="ticket" items="${tickets}">
+                            <c:choose>
+                                <c:when test="${ticket.status() == 'ASSIGNED'}"><c:set var="statusChip" value="chip--primary"/></c:when>
+                                <c:when test="${ticket.status() == 'PENDING_RESPONSE'}"><c:set var="statusChip" value="chip--warning"/></c:when>
+                                <c:otherwise><c:set var="statusChip" value=""/></c:otherwise>
+                            </c:choose>
+                            <tr class="${ticket.status() == 'CLOSED' ? 'is-past' : ''}">
+                                <td class="nowrap">
+                                    <a class="cell-primary" href="<c:url value='/tickets/${ticket.id()}'/>">#${ticket.id()}</a>
+                                </td>
+                                <td><spring:message code="ticket.type.${ticket.type()}"/></td>
+                                <td>
+                                    <span class="chip ${statusChip}">
+                                        <spring:message code="ticket.status.${ticket.status()}"/>
+                                    </span>
+                                </td>
+                                <td><c:out value="${facilityNames[ticket.facilityId()]}" default="#${ticket.facilityId()}"/></td>
+                                <td class="nowrap"><t:date-label value="${ticket.openedOn()}"/></td>
+                            </tr>
+                        </c:forEach>
+                    </tbody>
+                </table>
+            </c:otherwise>
+        </c:choose>
+    </div>
 </t:layout>

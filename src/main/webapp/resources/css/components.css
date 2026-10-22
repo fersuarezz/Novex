@@ -374,6 +374,10 @@
     background: var(--color-surface-alt);
 }
 
+.data-table tr.is-past td {
+    color: var(--color-text-muted);
+}
+
 .data-table .col-actions {
     text-align: right;
     white-space: nowrap;
@@ -542,10 +546,6 @@
 
 .workday-table .chip-group {
     flex-wrap: wrap;
-}
-
-.workday-table tr.is-past td {
-    color: var(--color-text-muted);
 }
 
 .instant-summary {
