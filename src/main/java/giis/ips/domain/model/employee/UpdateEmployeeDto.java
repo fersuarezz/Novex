@@ -40,14 +40,22 @@ public record UpdateEmployeeDto(
         LocalDate contractEndDate,
 
         @NotNull
-        WorkdayType workdayType
+        WorkdayType workdayType,
+
+        Long workdayId,
+
+        Boolean confirmOverwrite
 ) {
+
+    public UpdateEmployeeDto {
+        confirmOverwrite = Boolean.TRUE.equals(confirmOverwrite);
+    }
 
     public UpdateUserDto toUser() {
         return new UpdateUserDto(nif, name, surname, email);
     }
 
     public WorkdayDto toWorkday() {
-        return new WorkdayDto(null, workdayType, contractStartDate, contractEndDate, startTime, activeDays, null);
+        return new WorkdayDto(workdayId, workdayType, contractStartDate, contractEndDate, startTime, activeDays, null);
     }
 }

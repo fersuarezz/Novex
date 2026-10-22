@@ -6,6 +6,7 @@ import giis.ips.domain.exception.DuplicateEmailException;
 import giis.ips.domain.exception.DuplicateNifException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.exception.WorkdayOverwriteException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.employee.UpdateEmployeeDto;
@@ -40,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -571,14 +573,39 @@ class EmployeeServiceImplTest {
 
         service.update(7L, edicion);
 
-        verify(workdayService).save(7L, edicion.toWorkday());
+        verify(workdayService).save(7L, edicion.toWorkday(), false);
+    }
+
+    @Test
+    void actualizarPasaAlServicioDeJornadasLaJornadaEditadaYLaConfirmacion() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        UpdateEmployeeDto edicion = new UpdateEmployeeDto("12345678Z", "Ana", "López", "ana@example.com",
+                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, 50L, true);
+
+        service.update(7L, edicion);
+
+        verify(workdayService).save(7L, edicion.toWorkday(), true);
+    }
+
+    @Test
+    void siHayQueConfirmarLaSobrescrituraNoSeActualizaElUsuario() throws ApplicationException {
+        when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+        doThrow(new WorkdayOverwriteException(jornadaConId(50L, INICIO_CONTRATO, FIN_CONTRATO),
+                edicion("Ana", "López", "ana@example.com").toWorkday()))
+                .when(workdayService).save(eq(7L), any(WorkdayDto.class), anyBoolean());
+
+        ApplicationException error = assertThrows(WorkdayOverwriteException.class,
+                () -> service.update(7L, edicion("Marta", "Pérez", "marta@example.com")));
+
+        assertEquals("workday.overwriteRequiresConfirmation", error.getKey());
+        verify(userDao, never()).update(anyLong(), any(UpdateUserDto.class));
     }
 
     @Test
     void siLaJornadaNoSePuedeGuardarNoSeActualizaElUsuario() throws ApplicationException {
         when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
         doThrow(new ValidationException("workday.overlappingWorkdays"))
-                .when(workdayService).save(eq(7L), any(WorkdayDto.class));
+                .when(workdayService).save(eq(7L), any(WorkdayDto.class), anyBoolean());
 
         ApplicationException error = assertThrows(ApplicationException.class,
                 () -> service.update(7L, edicion("Marta", "Pérez", "marta@example.com")));
@@ -596,7 +623,7 @@ class EmployeeServiceImplTest {
         service.update(7L, edicion);
 
         verify(teamService).checkCoverageReplacing(3L, 7L, edicion.toWorkday());
-        verify(workdayService).save(7L, edicion.toWorkday());
+        verify(workdayService).save(7L, edicion.toWorkday(), false);
     }
 
     @Test
@@ -631,7 +658,7 @@ class EmployeeServiceImplTest {
         ApplicationException error = assertThrows(ValidationException.class, () -> service.update(7L, edicion));
 
         assertEquals("team.notCoveredOn", error.getKey());
-        verify(workdayService, never()).save(anyLong(), any(WorkdayDto.class));
+        verify(workdayService, never()).save(anyLong(), any(WorkdayDto.class), anyBoolean());
         verify(userDao, never()).update(anyLong(), any(UpdateUserDto.class));
     }
 
@@ -639,7 +666,7 @@ class EmployeeServiceImplTest {
     void unaJornadaInvalidaSeRechazaAntesDeComprobarLaCobertura() {
         when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
         UpdateEmployeeDto antesDeAbrir = new UpdateEmployeeDto("12345678Z", "Ana", "López", "ana@example.com",
-                LocalTime.of(7, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME);
+                LocalTime.of(7, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, null, false);
 
         ValidationException error = assertThrows(ValidationException.class, () -> service.update(7L, antesDeAbrir));
 
@@ -766,7 +793,7 @@ class EmployeeServiceImplTest {
 
     private UpdateEmployeeDto edicionConNif(String nif, String nombre, String apellidos, String email) {
         return new UpdateEmployeeDto(nif, nombre, apellidos, email,
-                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME);
+                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, null, false);
     }
 
     private EmployeeDto empleadoSinJornada() {
