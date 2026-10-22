@@ -275,6 +275,8 @@
 .data-table tr:has(.row-link) {
     position: relative;
     cursor: pointer;
+}
+
 .modal__body [data-modal-message] {
     white-space: pre-line;
 }
