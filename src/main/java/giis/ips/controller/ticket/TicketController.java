@@ -119,6 +119,8 @@ public class TicketController {
         TicketDetailDto detail = ticketService.getEventsFromTicket(employeeId, id);
 
         model.addAttribute("ticketId", id);
+        model.addAttribute("ticketType", detail.ticket().type());
+        model.addAttribute("facilityName", detail.facilityName());
         model.addAttribute("ticketStatus", detail.ticket().status());
         model.addAttribute("isAssignee", Long.valueOf(employeeId).equals(detail.ticket().assigneeId()));
         model.addAttribute("events", detail.events());

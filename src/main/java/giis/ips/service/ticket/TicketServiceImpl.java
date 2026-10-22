@@ -4,6 +4,7 @@ import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.absence.AbsenceRequestDto;
+import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
@@ -140,7 +141,11 @@ public class TicketServiceImpl implements TicketService{
         TicketDto ticket = getVisibleTicket(employeeId, ticketId); // Asegurar que existe y employee tiene permisos
         List<TicketEventDto> events = ticketEventDao.getLinkedTo(ticketId);
 
-        return new TicketDetailDto(ticket, events, getUsersInEvents(events));
+        String facilityName = facilityDao.getById(ticket.facilityId())
+                .map(FacilityDto::name)
+                .orElse(null);
+
+        return new TicketDetailDto(ticket, facilityName, events, getUsersInEvents(events));
     }
 
     @Override
@@ -157,11 +162,8 @@ public class TicketServiceImpl implements TicketService{
             throw new ValidationException("ticket.alreadyClosed");
         }
 
-        boolean isEmployeeTheCreator = ticketEventDao.getCreationEvent(ticketId)
-                .map(t -> Long.valueOf(employeeId).equals(t.actorId()))
-                .orElse(false);
-
-        boolean answersInfoRequest = dto.status() == TicketStatus.PENDING_RESPONSE && isEmployeeTheCreator;
+        boolean answersInfoRequest = dto.status() == TicketStatus.PENDING_RESPONSE
+                && ticketEventDao.isReporter(ticketId, employeeId);
 
         if (answersInfoRequest && ticketDao.changeStatus(ticketId, TicketStatus.ASSIGNED) == 0) {
             throw new NotFoundException("notFound", ticketId);
@@ -171,7 +173,7 @@ public class TicketServiceImpl implements TicketService{
 
         if (answersInfoRequest) {
             ticketEventDao.newInfoAnswered(new NewInfoAnsweredEventDto(ticketId, null, dto.status()));
-            logger.info("Creator answered ticket with ID: {}, status changed from {} to {}",
+            logger.info("Reporter answered ticket with ID: {}, status changed from {} to {}",
                     ticketId, dto.status(), TicketStatus.ASSIGNED);
         }
     }

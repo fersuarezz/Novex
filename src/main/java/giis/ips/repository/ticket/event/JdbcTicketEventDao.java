@@ -96,6 +96,14 @@ public class JdbcTicketEventDao implements TicketEventDao {
                 .map(this::toDto);
     }
 
+    @Override
+    public boolean isReporter(long ticketId, long employeeId) {
+        Boolean exists = jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM ticket_event WHERE ticket_id = ? AND actor_id = ? AND type IN ('CREATED', 'REPORTED'))",
+                Boolean.class, ticketId, employeeId);
+        return Boolean.TRUE.equals(exists);
+    }
+
     private long insert(TicketEventType type, TicketStatus from, TicketStatus to, String comment,
                         long ticketId, Long actorId, Long previousAssigneeId, Long newAssigneeId,
                         Long poolMeasurementId) {

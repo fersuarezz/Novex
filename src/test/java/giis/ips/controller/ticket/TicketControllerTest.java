@@ -68,7 +68,7 @@ class TicketControllerTest {
 
     private void detalle(TicketStatus status, Long assigneeId) throws NotFoundException {
         TicketDto ticket = new TicketDto(3L, TicketType.INCIDENT, status, LocalDate.of(2026, 10, 12), null, 5L, assigneeId);
-        when(ticketService.getEventsFromTicket(1L, 3L)).thenReturn(new TicketDetailDto(ticket, List.of(), Map.of()));
+        when(ticketService.getEventsFromTicket(1L, 3L)).thenReturn(new TicketDetailDto(ticket, "Piscina", List.of(), Map.of()));
     }
 
     // --- Detalle ---

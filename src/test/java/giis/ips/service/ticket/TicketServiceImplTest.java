@@ -120,10 +120,8 @@ public class TicketServiceImplTest {
                 .toList());
     }
 
-    private void creadoPor(long employeeId) {
-        lenient().when(ticketEventDao.getCreationEvent(3L)).thenReturn(Optional.of(
-                new TicketEventDto(1L, TicketEventType.CREATED, null, TicketStatus.OPEN, "Desc",
-                        LocalDateTime.of(2026, 10, 12, 9, 0), 3L, employeeId, null, null, null)));
+    private void reportadoPor(long employeeId) {
+        lenient().when(ticketEventDao.isReporter(3L, employeeId)).thenReturn(true);
     }
 
     // ---------- Reportar ----------
@@ -553,7 +551,7 @@ public class TicketServiceImplTest {
     @Test
     void comentaUnPendingResponse() throws Exception {
         ticketVisible(TicketStatus.PENDING_RESPONSE);
-        creadoPor(9L);
+        reportadoPor(9L);
 
         service.comment(9L, 3L, "Desc");
 
@@ -564,9 +562,21 @@ public class TicketServiceImplTest {
     }
 
     @Test
+    void comentaUnPendingResponseQueReportoDespuesLoDevuelveAAsignado() throws Exception {
+        ticketVisible(TicketStatus.PENDING_RESPONSE);
+        reportadoPor(10L);
+        reportadoPor(9L);   // el 9 no la creó, la volvió a reportar
+
+        service.comment(9L, 3L, "Desc");
+
+        verify(ticketEventDao).newInfoAnswered(new NewInfoAnsweredEventDto(3L, null, TicketStatus.PENDING_RESPONSE));
+        verify(ticketDao).changeStatus(3L, TicketStatus.ASSIGNED);
+    }
+
+    @Test
     void comentaUnPendingResponseQueNoEsSuyoNoCambiaElEstado() throws Exception {
         ticketVisible(TicketStatus.PENDING_RESPONSE);
-        creadoPor(10L);   // lo creó otro, comenta el 9
+        reportadoPor(10L);   // lo reportó otro, comenta el 9
 
         service.comment(9L, 3L, "Desc");
 
@@ -579,7 +589,7 @@ public class TicketServiceImplTest {
     @EnumSource(value = TicketStatus.class, names = {"PENDING_RESPONSE", "CLOSED"}, mode = EnumSource.Mode.EXCLUDE)
     void comentaUnNoPendingResponseNoCambiaElEstado(TicketStatus estado) throws Exception {
         ticketVisible(estado);
-        creadoPor(9L);
+        reportadoPor(9L);
 
         service.comment(9L, 3L, "Desc");
 
@@ -591,7 +601,7 @@ public class TicketServiceImplTest {
     @Test
     void comentaTicketPropioAunqueEsteAsignadoAOtro() throws Exception {
         ticketVisible(TicketStatus.ASSIGNED);   // asignado al 20, comenta el 9
-        creadoPor(9L);
+        reportadoPor(9L);
 
         service.comment(9L, 3L, "Desc");
 
@@ -613,7 +623,7 @@ public class TicketServiceImplTest {
     @Test
     void comentarTicketCerradoFalla() {
         ticketVisible(TicketStatus.CLOSED);
-        creadoPor(9L);
+        reportadoPor(9L);
 
         ValidationException e = assertThrows(ValidationException.class, () -> service.comment(9L, 3L, "Hola"));
 
@@ -649,6 +659,14 @@ public class TicketServiceImplTest {
     }
 
     @Test
+    void detalleIncluyeElNombreDeLaInstalacion() throws Exception {
+        ticketVisible(TicketStatus.OPEN);
+        when(facilityDao.getById(5L)).thenReturn(Optional.of(piscina));
+
+        assertEquals("Piscina", service.getEventsFromTicket(9L, 3L).facilityName());
+    }
+
+    @Test
     void fetchEventosTicketNoVisibleOQueNoExiste() {
         when(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(9L, 3L)).thenReturn(Optional.empty());
 
@@ -678,7 +696,7 @@ public class TicketServiceImplTest {
     void adminComentaTicketAjeno() throws Exception {
         when(userDao.isAdmin(1L)).thenReturn(true);
         when(ticketDao.fetchTicket(3L)).thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
-        creadoPor(9L);
+        reportadoPor(9L);
 
         service.comment(1L, 3L, "Desc");
 

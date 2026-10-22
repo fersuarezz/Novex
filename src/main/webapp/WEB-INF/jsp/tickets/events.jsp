@@ -5,12 +5,22 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
 <t:layout titleKey="ticket.detail.titulo">
-    <div class="actions actions--between">
-        <h1><spring:message code="ticket.detail.titulo"/> #${ticketId}</h1>
-        <div class="display-flex align-center justify-center">
-            <a class="btn" href="<c:url value='/tickets'/>"><spring:message code="ticket.back"/></a>
-        </div>
+    <spring:message code="ticket.type.${ticketType}" var="typeName"/>
+    <div class="page-header">
+        <h1><spring:message code="ticket.list.titulo"/></h1>
+        <a class="btn" href="<c:url value='/tickets'/>"><spring:message code="ticket.back"/></a>
     </div>
+    <p class="page-header__subtitle">
+        <c:choose>
+            <c:when test="${empty facilityName}"><c:out value="${typeName}"/></c:when>
+            <c:otherwise>
+                <spring:message code="ticket.detail.summary" htmlEscape="true">
+                    <spring:argument value="${typeName}"/>
+                    <spring:argument value="${facilityName}"/>
+                </spring:message>
+            </c:otherwise>
+        </c:choose>
+    </p>
 
     <h2><spring:message code="ticket.events.titulo"/></h2>
     <c:choose>

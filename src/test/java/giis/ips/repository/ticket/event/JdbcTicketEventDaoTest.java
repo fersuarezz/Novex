@@ -99,6 +99,26 @@ public class JdbcTicketEventDaoTest {
     }
 
     @Test
+    void isReporterDelCreador() {
+        assertTrue(eventDao.isReporter(1, 2));
+    }
+
+    @Test
+    void isReporterDeQuienLaReportaDespues() {
+        assertTrue(eventDao.isReporter(1, 3));
+    }
+
+    @Test
+    void isReporterFalsoParaElAsignadoQueNoLaReporto() {
+        assertFalse(eventDao.isReporter(1, 5));
+    }
+
+    @Test
+    void isReporterFalsoSiReportoOtroTicket() {
+        assertFalse(eventDao.isReporter(2, 2));
+    }
+
+    @Test
     void newCreatedDevuelveIdNuevo() {
         long id = eventDao.newCreated(new NewCreatedEventDto(4, 5, "Nuevo", null));
 
