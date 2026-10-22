@@ -42,8 +42,6 @@ public record UpdateEmployeeDto(
         @NotNull
         WorkdayType workdayType,
 
-        Long workdayId,
-
         Boolean confirmOverwrite
 ) {
 
@@ -56,6 +54,6 @@ public record UpdateEmployeeDto(
     }
 
     public WorkdayDto toWorkday() {
-        return new WorkdayDto(workdayId, workdayType, contractStartDate, contractEndDate, startTime, activeDays, null);
+        return new WorkdayDto(null, workdayType, contractStartDate, contractEndDate, startTime, activeDays, null);
     }
 }

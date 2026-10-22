@@ -48,8 +48,7 @@ public class WorkdayServiceImpl implements WorkdayService {
         if (updated.equals(existing))
             return;
 
-        boolean overwritesAnotherWorkday = !existing.id().equals(newWorkday.id());
-        if (overwritesAnotherWorkday && !overwriteConfirmed)
+        if (!overwriteConfirmed)
             throw new WorkdayOverwriteException(existing, newWorkday);
 
         workdayDao.update(updated);

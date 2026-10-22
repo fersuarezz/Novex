@@ -71,18 +71,18 @@ class WorkdayServiceImplTest {
     }
 
     @Test
-    void conUnaJornadaSolapadaLaModificaConservandoSuId() throws ValidationException {
+    void conUnaJornadaSolapadaYConfirmacionLaModificaConservandoSuId() throws ValidationException {
         WorkdayDto existente = jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)).withId(3L).withUserId(7L);
         when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of(existente));
 
-        service.save(7L, jornada(MARTES_A_SABADO, LocalTime.of(9, 0)).withId(3L), false);
+        service.save(7L, jornada(MARTES_A_SABADO, LocalTime.of(9, 0)), true);
 
         verify(workdayDao).update(jornada(MARTES_A_SABADO, LocalTime.of(9, 0)).withId(3L).withUserId(7L));
         verify(workdayDao, never()).create(any());
     }
 
     @Test
-    void siLaJornadaEsIdenticaALaExistenteNoEscribeNada() throws ValidationException {
+    void siLaJornadaEsIdenticaALaExistenteNoPideConfirmacionNiEscribe() throws ValidationException {
         WorkdayDto existente = jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)).withId(3L).withUserId(7L);
         when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of(existente));
 
@@ -93,7 +93,7 @@ class WorkdayServiceImplTest {
     }
 
     @Test
-    void alAnadirUnaJornadaQueSobrescribeOtraPideConfirmacionSinEscribir() {
+    void modificarUnaJornadaExistentePideConfirmacionSinEscribir() {
         WorkdayDto existente = jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)).withId(3L).withUserId(7L);
         when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of(existente));
 
@@ -104,47 +104,6 @@ class WorkdayServiceImplTest {
         assertEquals(existente, error.getExisting());
         assertEquals(jornada(MARTES_A_SABADO, LocalTime.of(9, 0)).withUserId(7L), error.getProposed());
         verify(workdayDao, never()).create(any());
-        verify(workdayDao, never()).update(any());
-    }
-
-    @Test
-    void alAnadirUnaJornadaQueSobrescribeOtraConConfirmacionLaModifica() throws ValidationException {
-        WorkdayDto existente = jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)).withId(3L).withUserId(7L);
-        when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of(existente));
-
-        service.save(7L, jornada(MARTES_A_SABADO, LocalTime.of(9, 0)), true);
-
-        verify(workdayDao).update(jornada(MARTES_A_SABADO, LocalTime.of(9, 0)).withId(3L).withUserId(7L));
-    }
-
-    @Test
-    void editarUnaJornadaSobreSuPropioPeriodoNoPideConfirmacion() throws ValidationException {
-        WorkdayDto existente = jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)).withId(3L).withUserId(7L);
-        when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of(existente));
-
-        service.save(7L, jornada(MARTES_A_SABADO, LocalTime.of(9, 0)).withId(3L), false);
-
-        verify(workdayDao).update(jornada(MARTES_A_SABADO, LocalTime.of(9, 0)).withId(3L).withUserId(7L));
-    }
-
-    @Test
-    void editarUnaJornadaMoviendoSuPeriodoSobreOtraPideConfirmacion() {
-        WorkdayDto otra = jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)).withId(4L).withUserId(7L);
-        when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of(otra));
-
-        assertThrows(WorkdayOverwriteException.class,
-                () -> service.save(7L, jornada(MARTES_A_SABADO, LocalTime.of(9, 0)).withId(3L), false));
-
-        verify(workdayDao, never()).update(any());
-    }
-
-    @Test
-    void anadirUnaJornadaIdenticaALaSolapadaNoPideConfirmacionNiEscribe() throws ValidationException {
-        WorkdayDto existente = jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)).withId(3L).withUserId(7L);
-        when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of(existente));
-
-        service.save(7L, jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)), false);
-
         verify(workdayDao, never()).update(any());
     }
 

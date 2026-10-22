@@ -577,10 +577,10 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void actualizarPasaAlServicioDeJornadasLaJornadaEditadaYLaConfirmacion() throws ApplicationException {
+    void actualizarPasaAlServicioDeJornadasLaConfirmacionDelAdministrador() throws ApplicationException {
         when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
         UpdateEmployeeDto edicion = new UpdateEmployeeDto("12345678Z", "Ana", "López", "ana@example.com",
-                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, 50L, true);
+                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, true);
 
         service.update(7L, edicion);
 
@@ -666,7 +666,7 @@ class EmployeeServiceImplTest {
     void unaJornadaInvalidaSeRechazaAntesDeComprobarLaCobertura() {
         when(userDao.getActiveEmployeeById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
         UpdateEmployeeDto antesDeAbrir = new UpdateEmployeeDto("12345678Z", "Ana", "López", "ana@example.com",
-                LocalTime.of(7, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, null, false);
+                LocalTime.of(7, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, false);
 
         ValidationException error = assertThrows(ValidationException.class, () -> service.update(7L, antesDeAbrir));
 
@@ -793,7 +793,7 @@ class EmployeeServiceImplTest {
 
     private UpdateEmployeeDto edicionConNif(String nif, String nombre, String apellidos, String email) {
         return new UpdateEmployeeDto(nif, nombre, apellidos, email,
-                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, null, false);
+                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, false);
     }
 
     private EmployeeDto empleadoSinJornada() {

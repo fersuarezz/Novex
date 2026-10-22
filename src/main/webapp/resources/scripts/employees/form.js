@@ -12,7 +12,6 @@ document.addEventListener('DOMContentLoaded', function () {
     let urlEdicion = null;
     // 'empleado' (jornada vigente), 'jornada' (una jornada concreta) o 'nueva' (jornada en blanco)
     let modo = 'empleado';
-    let jornadaEditadaId = null;
 
     function aJson(form) {
         const datos = new FormData(form);
@@ -44,7 +43,6 @@ document.addEventListener('DOMContentLoaded', function () {
     function prepararAlta() {
         formulario.reset();
         urlEdicion = null;
-        jornadaEditadaId = null;
         modo = 'empleado';
         prepararModal();
     }
@@ -98,7 +96,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 rellenarJornada(jornada);
             }
             modo = modoBoton;
-            jornadaEditadaId = jornada ? jornada.id : null;
             urlEdicion = boton.dataset.editUrl;
             prepararModal();
             abrirModal('employee-modal');
@@ -124,7 +121,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const editando = urlEdicion !== null;
         const datos = aJson(formulario);
         if (editando) {
-            datos.workdayId = jornadaEditadaId;
             datos.confirmOverwrite = sobrescrituraConfirmada;
         }
         try {
