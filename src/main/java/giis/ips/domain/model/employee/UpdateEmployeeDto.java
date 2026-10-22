@@ -40,8 +40,14 @@ public record UpdateEmployeeDto(
         LocalDate contractEndDate,
 
         @NotNull
-        WorkdayType workdayType
+        WorkdayType workdayType,
+
+        Boolean confirmOverwrite
 ) {
+
+    public UpdateEmployeeDto {
+        confirmOverwrite = Boolean.TRUE.equals(confirmOverwrite);
+    }
 
     public UpdateUserDto toUser() {
         return new UpdateUserDto(nif, name, surname, email);

@@ -2,6 +2,7 @@ package giis.ips.service.workday;
 
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.exception.WorkdayOverwriteException;
 import giis.ips.domain.model.workday.WorkdayDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,7 +27,7 @@ public class WorkdayServiceImpl implements WorkdayService {
 
     @Override
     @Transactional(rollbackFor = ApplicationException.class)
-    public void save(long userId, WorkdayDto workday) throws ValidationException {
+    public void save(long userId, WorkdayDto workday, boolean overwriteConfirmed) throws ValidationException {
         logger.info("Saving workday for user with ID: {}", userId);
 
         WorkdayDto newWorkday = workday.withUserId(userId);
@@ -44,8 +45,13 @@ public class WorkdayServiceImpl implements WorkdayService {
 
         WorkdayDto existing = overlapping.get(0);
         WorkdayDto updated = newWorkday.withId(existing.id());
-        if (!updated.equals(existing))
-            workdayDao.update(updated);
+        if (updated.equals(existing))
+            return;
+
+        if (!overwriteConfirmed)
+            throw new WorkdayOverwriteException(existing, newWorkday);
+
+        workdayDao.update(updated);
     }
 
     @Override

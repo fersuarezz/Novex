@@ -1,5 +1,6 @@
 package giis.ips.controller;
 
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
@@ -7,6 +8,8 @@ import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.DevToolsException;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
+import giis.ips.domain.exception.WorkdayOverwriteException;
+import giis.ips.domain.model.workday.WorkdayDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
@@ -38,6 +41,13 @@ public class RestExceptionHandler {
     @ExceptionHandler(NotFoundException.class)
     public ProblemDetail handleNotFound(NotFoundException e, Locale locale) {
         return problem(HttpStatus.NOT_FOUND, errorMessages.of(e, locale));
+    }
+
+    @ExceptionHandler(WorkdayOverwriteException.class)
+    public ProblemDetail handleWorkdayOverwrite(WorkdayOverwriteException e, Locale locale) {
+        String detail = errorMessages.of(e.getKey(), locale,
+                describe(e.getExisting(), locale), describe(e.getProposed(), locale));
+        return problem(HttpStatus.CONFLICT, detail);
     }
 
     @ExceptionHandler(ApplicationException.class)
@@ -86,6 +96,17 @@ public class RestExceptionHandler {
         }
         log.error("Error inesperado (API)", e);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, errorMessages.of("unexpected", locale));
+    }
+
+    private String describe(WorkdayDto workday, Locale locale) {
+        DateTimeFormatter date = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+        String days = workday.activeDays().stream()
+                .sorted()
+                .map(day -> messageSource.getMessage("day.short." + day, null, locale))
+                .collect(Collectors.joining(" "));
+        return date.format(workday.contractStartDate()) + " - " + date.format(workday.contractEndDate())
+                + ", " + messageSource.getMessage("workday." + workday.type(), null, locale)
+                + ", " + workday.startHour() + ", " + days;
     }
 
     private ProblemDetail problem(HttpStatusCode status, String mensaje) {
