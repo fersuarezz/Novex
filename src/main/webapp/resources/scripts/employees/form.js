@@ -117,16 +117,17 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    formulario.addEventListener('submit', async function (event) {
-        event.preventDefault();
-        error.hidden = true;
-        enviar.disabled = true;
+    async function guardar(sobrescrituraConfirmada) {
         const editando = urlEdicion !== null;
+        const datos = aJson(formulario);
+        if (editando) {
+            datos.confirmOverwrite = sobrescrituraConfirmada;
+        }
         try {
             const response = await fetch(editando ? urlEdicion : urlAlta, {
                 method: editando ? 'PUT' : 'POST',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                body: JSON.stringify(aJson(formulario))
+                body: JSON.stringify(datos)
             });
             const body = await response.json().catch(function () { return {}; });
             if (response.ok) {
@@ -134,10 +135,24 @@ document.addEventListener('DOMContentLoaded', function () {
                 location.reload();
                 return;
             }
-            mostrarError(body.detail || error.dataset.defaultMsg);
+            if (response.status === 409 && editando && !sobrescrituraConfirmada) {
+                if (await confirmar(body.detail)) {
+                    await guardar(true);
+                    return;
+                }
+            } else {
+                mostrarError(body.detail || error.dataset.defaultMsg);
+            }
         } catch (e) {
             mostrarError(error.dataset.defaultMsg);
         }
         enviar.disabled = false;
+    }
+
+    formulario.addEventListener('submit', function (event) {
+        event.preventDefault();
+        error.hidden = true;
+        enviar.disabled = true;
+        guardar(false);
     });
 });

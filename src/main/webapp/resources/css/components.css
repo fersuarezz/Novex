@@ -173,6 +173,10 @@
     padding: var(--space-4);
 }
 
+.modal__body [data-modal-message] {
+    white-space: pre-line;
+}
+
 .modal__actions {
     display: flex;
     justify-content: flex-end;

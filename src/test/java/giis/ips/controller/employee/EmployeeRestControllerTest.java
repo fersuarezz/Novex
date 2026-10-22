@@ -4,6 +4,7 @@ import giis.ips.config.WebConfig;
 import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.exception.WorkdayOverwriteException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.employee.UpdateEmployeeDto;
@@ -209,6 +210,26 @@ class EmployeeRestControllerTest {
                         .content(EDICION_JSON))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Ya existe un empleado con el mismo NIF"));
+    }
+
+    @Test
+    void actualizarUnaJornadaQueSobrescribeOtraDevuelve409ConLasDosJornadasEnElDetalle() throws Exception {
+        WorkdayDto existente = new WorkdayDto(3L, WorkdayType.FULL_TIME, LocalDate.of(2026, 1, 1),
+                LocalDate.of(2026, 12, 31), LocalTime.of(8, 0),
+                Set.of(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY), 5L);
+        WorkdayDto nueva = new WorkdayDto(null, WorkdayType.PART_TIME, LocalDate.of(2026, 3, 1),
+                LocalDate.of(2026, 6, 30), LocalTime.of(10, 0),
+                Set.of(DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY), 5L);
+        doThrow(new WorkdayOverwriteException(existente, nueva))
+                .when(employeeService).update(eq(5L), any(UpdateEmployeeDto.class));
+
+        mockMvc.perform(put("/api/employees/5")
+                        .header("Accept-Language", "es")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(EDICION_JSON))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("01-01-2026 - 31-12-2026, Jornada completa, 08:00, L M X J V")))
+                .andExpect(jsonPath("$.detail").value(containsString("01-03-2026 - 30-06-2026, Media jornada, 10:00, M X J V S")));
     }
 
     @Test

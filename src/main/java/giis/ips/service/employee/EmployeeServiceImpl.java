@@ -144,7 +144,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         if (employeeInDB.teamId() != null && workdayService.isChange(id, workday))
             teamService.checkCoverageReplacing(employeeInDB.teamId(), id, workday);
 
-        workdayService.save(id, workday);
+        workdayService.save(id, workday, employee.confirmOverwrite());
 
         try {
             userDao.update(id, employee.toUser());
