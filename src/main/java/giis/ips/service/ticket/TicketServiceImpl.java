@@ -157,11 +157,8 @@ public class TicketServiceImpl implements TicketService{
             throw new ValidationException("ticket.alreadyClosed");
         }
 
-        boolean isEmployeeTheCreator = ticketEventDao.getCreationEvent(ticketId)
-                .map(t -> Long.valueOf(employeeId).equals(t.actorId()))
-                .orElse(false);
-
-        boolean answersInfoRequest = dto.status() == TicketStatus.PENDING_RESPONSE && isEmployeeTheCreator;
+        boolean answersInfoRequest = dto.status() == TicketStatus.PENDING_RESPONSE
+                && ticketEventDao.isReporter(ticketId, employeeId);
 
         if (answersInfoRequest && ticketDao.changeStatus(ticketId, TicketStatus.ASSIGNED) == 0) {
             throw new NotFoundException("notFound", ticketId);
@@ -171,7 +168,7 @@ public class TicketServiceImpl implements TicketService{
 
         if (answersInfoRequest) {
             ticketEventDao.newInfoAnswered(new NewInfoAnsweredEventDto(ticketId, null, dto.status()));
-            logger.info("Creator answered ticket with ID: {}, status changed from {} to {}",
+            logger.info("Reporter answered ticket with ID: {}, status changed from {} to {}",
                     ticketId, dto.status(), TicketStatus.ASSIGNED);
         }
     }

@@ -15,4 +15,5 @@ public interface TicketEventDao {
     long newInfoAnswered(NewInfoAnsweredEventDto event);
     List<TicketEventDto> getLinkedTo(long ticketId);
     Optional<TicketEventDto> getCreationEvent(long ticketId);
+    boolean isReporter(long ticketId, long employeeId);
 }
