@@ -38,7 +38,7 @@
                                     <a class="cell-primary row-link" href="<c:url value='/tickets/${ticket.id()}'/>">#${ticket.id()}</a>
                                 </td>
                                 <td><spring:message code="ticket.type.${ticket.type()}"/></td>
-                                <td class="col-chip">
+                                <td>
                                     <span class="chip ${statusChip}">
                                         <spring:message code="ticket.status.${ticket.status()}"/>
                                     </span>

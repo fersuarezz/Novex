@@ -9,5 +9,7 @@
 		<t:alert tipo="ok" mensaje="${mensajeOk}" toast="true"/>
 	</c:if>
 
-	<h1><spring:message code="app.title"/></h1>
+	<div class="page-header">
+		<h1><spring:message code="app.title"/></h1>
+	</div>
 </t:layout>

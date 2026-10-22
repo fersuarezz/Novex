@@ -8,7 +8,9 @@
 <c:set var="currentView" value="TEAMS"/>
 
 <t:layout titleKey="availability.teams.title">
-    <h1><spring:message code="availability.teams.title"/></h1>
+    <div class="page-header">
+        <h1><spring:message code="availability.teams.title"/></h1>
+    </div>
     <t:availability-toolbar active="teams" instant="${instant}"/>
 
     <c:choose>

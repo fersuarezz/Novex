@@ -5,7 +5,9 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
 <t:layout titleKey="team.new.title">
-    <h1><spring:message code="team.new.title"/></h1>
+    <div class="page-header">
+        <h1><spring:message code="team.new.title"/></h1>
+    </div>
 
     <c:if test="${not empty error}">
         <t:alert tipo="error" mensaje="${error}"/>
@@ -24,7 +26,7 @@
                     <p class="muted"><spring:message code="team.new.noEmployees"/></p>
                 </c:when>
                 <c:otherwise>
-                    <table>
+                    <table class="data-table">
                         <thead>
                             <tr>
                                 <th></th>
@@ -106,24 +108,26 @@
                 <spring:message code="team.coverage.help"
                                 arguments="${openingHours.start()},${openingHours.end()}"/>
             </p>
-            <table>
-                <thead>
-                    <tr>
-                        <th><spring:message code="team.coverage.day"/></th>
-                        <th><spring:message code="team.coverage.status"/></th>
-                        <th><spring:message code="team.coverage.gaps"/></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <c:forEach var="d" items="${openingDays}">
-                        <tr data-day="${d}">
-                            <td><spring:message code="day.${d}"/></td>
-                            <td class="coverage-status">&mdash;</td>
-                            <td class="coverage-gaps"></td>
+            <div class="table-card">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th><spring:message code="team.coverage.day"/></th>
+                            <th><spring:message code="team.coverage.status"/></th>
+                            <th><spring:message code="team.coverage.gaps"/></th>
                         </tr>
-                    </c:forEach>
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        <c:forEach var="d" items="${openingDays}">
+                            <tr data-day="${d}">
+                                <td><spring:message code="day.${d}"/></td>
+                                <td class="coverage-status">&mdash;</td>
+                                <td class="coverage-gaps"></td>
+                            </tr>
+                        </c:forEach>
+                    </tbody>
+                </table>
+            </div>
             <p class="coverage-summary"></p>
         </section>
 

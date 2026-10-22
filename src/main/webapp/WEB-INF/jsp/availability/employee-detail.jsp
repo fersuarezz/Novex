@@ -11,15 +11,16 @@
 </c:url>
 
 <t:layout titleKey="availability.detail.title">
-    <p class="breadcrumb">
-        <a href="${backUrl}">&larr; <spring:message code="common.back"/></a>
-    </p>
+    <div class="page-header">
+        <h1><spring:message code="availability.detail.title"/></h1>
+        <a class="btn" href="${backUrl}"><spring:message code="common.back"/></a>
+    </div>
 
     <section class="card detail-card">
         <header class="card-header">
-            <h1 class="card-title">
+            <h2 class="card-title">
                 <c:out value="${employeeDetail.employee().name()} ${employeeDetail.employee().surname()}"/>
-            </h1>
+            </h2>
             <span class="badge badge-${employeeDetail.status()}">
                 <spring:message code="availability.status.${employeeDetail.status()}"/>
             </span>
