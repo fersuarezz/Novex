@@ -14,6 +14,10 @@ DROP TABLE IF EXISTS ticket;
 DROP TABLE IF EXISTS facility;
 DROP TABLE IF EXISTS `user`;
 DROP TABLE IF EXISTS team;
+DROP TABLE IF EXISTS booking;
+DROP TABLE IF EXISTS pass;
+DROP TABLE IF EXISTS payment;
+DROP TABLE IF EXISTS facility_type;
 
 CREATE TABLE team (
                       id    BIGINT        NOT NULL AUTO_INCREMENT,
@@ -39,13 +43,21 @@ CREATE TABLE `user` (
                                 ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE = InnoDB;
 
+CREATE TABLE facility_type (
+                               name    VARCHAR(50) NOT NULL,
+                               PRIMARY KEY (name)
+) ENGINE = InnoDB;
+
 CREATE TABLE facility (
                           id       BIGINT        NOT NULL AUTO_INCREMENT,
                           name     VARCHAR(150)  NOT NULL,
-                          type     ENUM('POOL', 'OTHER') NOT NULL,
+                          type     VARCHAR(50)   NOT NULL,
                           team_id  BIGINT        NULL,
                           PRIMARY KEY (id),
                           CONSTRAINT uq_facility_name UNIQUE (name),
+                          CONSTRAINT fk_facility_type
+                              FOREIGN KEY (type) REFERENCES facility_type (name)
+                                  ON DELETE RESTRICT ON UPDATE CASCADE,
                           CONSTRAINT fk_facility_team
                               FOREIGN KEY (team_id) REFERENCES team (id)
                                   ON DELETE SET NULL ON UPDATE CASCADE
@@ -171,6 +183,48 @@ CREATE TABLE workday (
                          CONSTRAINT chk_workday_contract_dates CHECK (
                              contractEndDate >= contractStartDate
                              )
+) ENGINE = InnoDB;
+
+CREATE TABLE payment (
+                         id          BIGINT         NOT NULL AUTO_INCREMENT,
+                         amount      DECIMAL(10, 2) NOT NULL,
+                         created_at  TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                         PRIMARY KEY (id),
+                         CONSTRAINT chk_payment_amount CHECK (amount >= 0)
+) ENGINE = InnoDB;
+
+CREATE TABLE pass (
+                      id             BIGINT       NOT NULL AUTO_INCREMENT,
+                      used           BOOLEAN      NOT NULL DEFAULT FALSE,
+                      bought_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                      facility_type  VARCHAR(50)  NOT NULL,
+                      user_id        BIGINT       NOT NULL,
+                      payment_id     BIGINT       NOT NULL,
+                      PRIMARY KEY (id),
+                      CONSTRAINT fk_pass_facility_type
+                          FOREIGN KEY (facility_type) REFERENCES facility_type (name)
+                              ON DELETE RESTRICT ON UPDATE CASCADE,
+                      CONSTRAINT fk_pass_user
+                          FOREIGN KEY (user_id) REFERENCES `user` (id)
+                              ON DELETE RESTRICT ON UPDATE CASCADE,
+                      CONSTRAINT fk_pass_payment
+                          FOREIGN KEY (payment_id) REFERENCES payment (id)
+                              ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE booking (
+                         id           BIGINT     NOT NULL AUTO_INCREMENT,
+                         reserved_at  TIMESTAMP  NOT NULL,
+                         pass_id      BIGINT     NOT NULL,
+                         facility_id  BIGINT     NOT NULL,
+                         PRIMARY KEY (id),
+                         CONSTRAINT uq_booking_pass UNIQUE (pass_id),
+                         CONSTRAINT fk_booking_pass
+                             FOREIGN KEY (pass_id) REFERENCES pass (id)
+                                 ON DELETE RESTRICT ON UPDATE CASCADE,
+                         CONSTRAINT fk_booking_facility
+                             FOREIGN KEY (facility_id) REFERENCES facility (id)
+                                 ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE = InnoDB;
 
 SET FOREIGN_KEY_CHECKS = 1;

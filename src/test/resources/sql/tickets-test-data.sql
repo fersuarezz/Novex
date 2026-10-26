@@ -6,6 +6,8 @@ INSERT INTO `user` (id, nif, name, surname, email, role, active, team_id) VALUES
                                                                               (5, '99999999R', 'Diego',  'Lopez Sanz',     'diego@example.com',  'EMPLOYEE', TRUE, NULL),
                                                                               (8, '77777777B', 'Sergio', 'Ramos Iglesias', 'sergio@example.com', 'USER',     TRUE, NULL);
 
+INSERT INTO facility_type (name) VALUES ('POOL'), ('COURT'), ('GYM'), ('OTHER');
+
 INSERT INTO facility (id, name, type, team_id) VALUES
                                                    (1, 'Piscina Municipal Centro', 'POOL',  NULL),
                                                    (2, 'Gimnasio Municipal',       'OTHER', NULL);

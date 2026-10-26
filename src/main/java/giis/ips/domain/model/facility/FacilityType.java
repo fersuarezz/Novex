@@ -1,5 +1,5 @@
 package giis.ips.domain.model.facility;
 
 public enum FacilityType {
-    POOL, OTHER
+    POOL, COURT, GYM, OTHER
 }

@@ -36,6 +36,11 @@ INSERT INTO `user` (id, nif, name, surname, email, role, active, team_id) VALUES
                                                                               (16, '60606060Y', 'Teresa', 'Molina Rey',      'teresa.molina@example.com',   'EMPLOYEE', TRUE,  4);
 
 -- ---------------------------------------------------------------------
+-- facility_type
+-- ---------------------------------------------------------------------
+INSERT INTO facility_type (name) VALUES ('POOL'), ('COURT'), ('GYM'), ('OTHER');
+
+-- ---------------------------------------------------------------------
 -- facility
 -- ---------------------------------------------------------------------
 INSERT INTO facility (id, name, type, team_id) VALUES
