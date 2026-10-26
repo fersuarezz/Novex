@@ -90,6 +90,18 @@ textarea:focus {
     box-shadow: var(--focus-ring);
 }
 
+input:user-invalid,
+select:user-invalid,
+textarea:user-invalid {
+    border-color: var(--color-danger);
+}
+
+input:user-invalid:focus,
+select:user-invalid:focus,
+textarea:user-invalid:focus {
+    box-shadow: 0 0 0 4px rgba(215, 0, 21, .25);
+}
+
 input::placeholder,
 textarea::placeholder {
     color: var(--color-text-muted);

@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="<c:url value='/resources/css/components.css'/>">
     <link rel="stylesheet" href="<c:url value='/resources/css/sidebar.css'/>">
+    <link rel="stylesheet" href="<c:url value='/resources/css/glass.css'/>">
     <script>
         /* Aplica el estado guardado antes de pintar para evitar parpadeos */
         try {

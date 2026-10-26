@@ -203,7 +203,131 @@
 .form-days {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-3);
+    gap: var(--space-2);
+}
+
+/* Formulario por secciones con rejilla de dos columnas */
+.form-section {
+    margin: 0 0 var(--space-6);
+}
+
+.form-section:last-child {
+    margin-bottom: 0;
+}
+
+.form-section__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-3);
+    color: var(--color-text-muted);
+    font-family: var(--font-sans);
+    font-size: var(--font-size-label);
+    font-weight: 600;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+}
+
+.form-grid .form-field {
+    margin-bottom: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    font-weight: 500;
+}
+
+.form-grid .form-field > input,
+.form-grid .form-field > select {
+    color: var(--color-text);
+    font-size: var(--font-size-base);
+}
+
+.form-grid .form-field input[type="text"] {
+    min-width: 0;
+}
+
+.form-field--full {
+    grid-column: 1 / -1;
+}
+
+.form-days-field {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.form-days-field legend {
+    margin-bottom: var(--space-2);
+    padding: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    font-weight: 500;
+}
+
+/* Selector de día: círculo que se enciende al marcarlo (el checkbox sigue siendo el control real) */
+.day-toggle {
+    position: relative;
+    display: inline-flex;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.day-toggle input[type="checkbox"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.day-toggle__label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--size-control);
+    height: var(--size-control);
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    font-weight: 600;
+    transition: background-color var(--duration-fast) var(--ease-default),
+                color var(--duration-fast) var(--ease-default),
+                transform 300ms var(--ease-spring);
+}
+
+.day-toggle:hover .day-toggle__label {
+    background: var(--color-gray-100);
+}
+
+.day-toggle:active .day-toggle__label {
+    transform: scale(.92);
+}
+
+.day-toggle input:checked + .day-toggle__label {
+    border-color: transparent;
+    background: var(--color-primary);
+    color: var(--color-white);
+}
+
+.day-toggle input:focus-visible + .day-toggle__label {
+    box-shadow: var(--focus-ring);
+}
+
+@media (max-width: 40rem) {
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .form-row {
@@ -235,29 +359,66 @@
 }
 
 .alert {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
     padding: var(--space-3) var(--space-4);
     border: 0;
     border-radius: var(--radius-md);
-    margin-bottom: var(--space-4);
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.alert[hidden] {
+    display: none;
+}
+
+/* El icono lo pone el CSS: sirve igual para avisos de servidor, de JS y estáticos */
+.alert::before {
+    flex: 0 0 auto;
+    color: var(--color-text-muted);
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    line-height: var(--line-height-base);
+    content: "\f05a";
 }
 
 .alert.error {
     background: var(--color-danger-bg);
 }
 
+.alert.error::before {
+    color: var(--color-danger);
+    content: "\f06a";
+}
+
 .alert.ok {
     background: var(--color-success-bg);
 }
 
+.alert.ok::before {
+    color: var(--color-success);
+    content: "\f058";
+}
+
 .alert.warning {
     background: var(--color-warning-bg);
+}
+
+.alert.warning::before {
     color: var(--color-warning);
+    content: "\f071";
 }
 
 .alert.info {
     background: var(--color-surface);
     box-shadow: var(--shadow-1);
-    color: var(--color-text-muted);
+}
+
+.alert:empty {
+    display: none;
 }
 
 .toast {
@@ -266,6 +427,7 @@
     right: var(--space-4);
     z-index: 1000;
     min-width: 16rem;
+    max-width: min(28rem, calc(100vw - 2 * var(--space-4)));
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-2);
     animation: toast-in var(--duration-fast) var(--ease-out);
@@ -640,14 +802,37 @@ fieldset li:has(> input[type="checkbox"]) {
     min-width: 20rem;
 }
 
+.filter-field input[type="date"],
+.filter-field input[type="time"] {
+    min-width: 0;
+}
+
+.filter .btn {
+    align-self: flex-end;
+}
+
 .instant-summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     margin: 0 0 var(--space-4);
     color: var(--color-text-muted);
 }
 
+.instant-summary::before {
+    color: var(--color-primary);
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    content: "\f073";
+}
+
+.card.empty-state {
+    padding: var(--space-8) var(--space-4);
+}
+
 .card-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
     gap: var(--space-4);
 }
 
@@ -675,6 +860,7 @@ fieldset li:has(> input[type="checkbox"]) {
 }
 
 .card-counter {
+    white-space: nowrap;
     font-size: .85rem;
     color: var(--color-text-muted);
 }
@@ -685,6 +871,16 @@ fieldset li:has(> input[type="checkbox"]) {
 
 .detail-card .card-title {
     font-size: var(--font-size-h2);
+}
+
+.modal .detail-card {
+    max-width: none;
+}
+
+.modal .detail-card .card-header {
+    margin-bottom: var(--space-4);
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--color-separator);
 }
 
 .detail-list {
@@ -721,12 +917,89 @@ fieldset li:has(> input[type="checkbox"]) {
     border-top: none;
 }
 
-.employee a {
+/* Fila de empleado: toda la fila es el enlace al detalle */
+.employee {
+    position: relative;
+    margin-inline: calc(-1 * var(--space-2));
+    padding: var(--space-2);
+    border-radius: 10px;
+    transition: background-color var(--duration-instant) var(--ease-default);
+}
+
+.employee:hover {
+    background: var(--color-surface-alt);
+}
+
+.employee__link {
+    min-width: 0;
+    color: var(--color-text);
     text-decoration: none;
 }
 
-.employee a:hover {
-    text-decoration: underline;
+.employee__link span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.employee__link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+}
+
+.employee__link:hover {
+    text-decoration: none;
+}
+
+.employee__link:focus-visible {
+    outline: none;
+}
+
+.employee:has(.employee__link:focus-visible) {
+    box-shadow: var(--focus-ring);
+}
+
+/* Barra de proporción de empleados disponibles */
+.balance-bar.availability-bar {
+    margin: 0 0 var(--space-3);
+}
+
+.balance-bar.availability-bar span {
+    background: #34c759;
+}
+
+/* Título arriba y contador debajo, siempre: así todas las tarjetas de la rejilla miden lo mismo */
+.card-header--stacked {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+}
+
+.card-header--stacked .card-title {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.card-header--person {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.card-header--person .card-title {
+    flex: 1;
+}
+
+.avatar.avatar--lg {
+    width: 3rem;
+    height: 3rem;
+    font-size: var(--font-size-base);
 }
 
 .modal {
@@ -893,25 +1166,196 @@ html:has(dialog[open]) {
     color: var(--color-text-muted);
 }
 
-.team-form fieldset {
-    margin: 0 0 var(--space-6);
-    padding: var(--space-4);
+/* Formulario por tarjetas (equipos) */
+.team-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+}
+
+.form-card {
+    margin: 0;
+    padding: var(--space-6);
     border: 0;
     border-radius: var(--radius-lg);
     background: var(--color-surface);
     box-shadow: var(--shadow-1);
 }
 
-.team-form fieldset table {
-    margin-bottom: 0;
+.form-card__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-4);
+    font-size: var(--font-size-h3);
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
+.form-card__title i {
+    color: var(--color-primary);
+}
+
+.form-card__help {
+    margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
 }
 
 .team-form label {
     min-width: 0;
 }
 
-.coverage .table-card {
-    margin-bottom: var(--space-4);
+.form-card .form-field {
+    margin-bottom: 0;
+}
+
+.form-card .data-table {
+    margin: 0 calc(-1 * var(--space-4));
+    width: calc(100% + 2 * var(--space-4));
+}
+
+.form-card .data-table th:first-child,
+.form-card .data-table td:first-child {
+    padding-left: var(--space-4);
+}
+
+.team-form .data-table tbody tr:has(input[name="employeeIds"]:checked) {
+    background: var(--color-primary-tint);
+}
+
+.person {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    font-weight: 500;
+}
+
+.avatar {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--color-primary-tint);
+    color: var(--color-primary-strong);
+    font-size: var(--font-size-label);
+    font-weight: 600;
+}
+
+.schedule-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.schedule-list li + li {
+    margin-top: var(--space-1);
+}
+
+/* Opción seleccionable en forma de tarjeta */
+.choice-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.choice {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: var(--size-control);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    cursor: pointer;
+    transition: border-color var(--duration-fast) var(--ease-default),
+                background-color var(--duration-fast) var(--ease-default);
+}
+
+.choice:hover {
+    background: var(--color-gray-100);
+}
+
+.choice:has(input:checked) {
+    border-color: var(--color-primary);
+    background: var(--color-primary-tint);
+}
+
+.choice:has(input:focus-visible) {
+    box-shadow: var(--focus-ring);
+}
+
+.choice input {
+    flex: 0 0 auto;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    cursor: pointer;
+}
+
+.choice__body {
+    min-width: 0;
+}
+
+.form-actions-bar {
+    position: sticky;
+    bottom: var(--space-4);
+    z-index: 5;
+    margin-top: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-xl);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-2);
+}
+
+.coverage-summary {
+    margin: var(--space-4) 0 0;
+}
+
+.coverage-summary:empty {
+    display: none;
+}
+
+/* Página de error */
+.error-page {
+    max-width: 32rem;
+    margin: var(--space-8) auto;
+    padding: var(--space-8);
+    text-align: center;
+}
+
+.error-page__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 4rem;
+    height: 4rem;
+    margin: 0 auto var(--space-4);
+    border-radius: 50%;
+    background: var(--color-danger-bg);
+    color: var(--color-danger);
+    font-size: 1.75rem;
+}
+
+.error-page h1 {
+    margin-bottom: var(--space-2);
+}
+
+.error-page__message {
+    margin: 0 0 var(--space-6);
+    color: var(--color-text-muted);
+    white-space: pre-line;
 }
 
 .coverage-status {
