@@ -5,9 +5,12 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
 <t:layout titleKey="error.title">
-	<div class="page-header">
+	<section class="card error-page" role="alert">
+		<div class="error-page__icon" aria-hidden="true">
+			<i class="fa-solid fa-triangle-exclamation"></i>
+		</div>
 		<h1><spring:message code="error.title"/></h1>
-	</div>
-	<t:alert tipo="error" mensaje="${mensaje}" />
-	<a class="btn btn-primary" href="<c:url value='/'/>"><spring:message code="common.back"/></a>
+		<p class="error-page__message"><c:out value="${mensaje}"/></p>
+		<a class="btn btn-primary" href="<c:url value='/home'/>"><spring:message code="common.back"/></a>
+	</section>
 </t:layout>

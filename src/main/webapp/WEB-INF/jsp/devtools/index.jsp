@@ -23,5 +23,11 @@
         </form>
     </div>
 
+    <div class="actions actions--right">
+        <a class="btn btn-primary" href="<c:url value='/home'/>">
+            <spring:message code="devtools.goToApp"/> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+        </a>
+    </div>
+
     <script src="<c:url value='/resources/scripts/devTools/devtools.js'/>"></script>
 </t:layout>

@@ -6,7 +6,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class HomeController {
 
+	/** La aplicación arranca contra las dev-tools; desde ahí se accede a la vista normal. */
 	@GetMapping("/")
+	public String root() {
+		return "redirect:/dev-tools";
+	}
+
+	@GetMapping("/home")
 	public String index() {
 		return "index";
 	}

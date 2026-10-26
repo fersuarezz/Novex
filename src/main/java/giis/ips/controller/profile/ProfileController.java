@@ -20,6 +20,6 @@ public class ProfileController {
     @PostMapping("/change")
     public String changeProfile(@RequestParam long userId) throws NotFoundException {
         profileSession.changeProfileSession(userId);
-        return "redirect:/";
+        return "redirect:/home";
     }
 }

@@ -5,8 +5,9 @@
     <c:param name="from" value="${currentView}"/>
 </c:url>
 <li class="employee">
-    <a href="${employeeDetailUrl}">
-        <c:out value="${employeeStatus.employee().name()} ${employeeStatus.employee().surname()}"/>
+    <a class="person employee__link" href="${employeeDetailUrl}" data-employee-detail>
+        <span class="avatar" aria-hidden="true"><c:out value="${fn:toUpperCase(fn:substring(employeeStatus.employee().name(), 0, 1))}${fn:toUpperCase(fn:substring(employeeStatus.employee().surname(), 0, 1))}"/></span>
+        <span><c:out value="${employeeStatus.employee().name()} ${employeeStatus.employee().surname()}"/></span>
     </a>
     <span class="badge badge-${employeeStatus.status()}">
         <spring:message code="availability.status.${employeeStatus.status()}"/>
