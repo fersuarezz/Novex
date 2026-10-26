@@ -9,5 +9,5 @@
 		<h1><spring:message code="error.title"/></h1>
 	</div>
 	<t:alert tipo="error" mensaje="${mensaje}" />
-	<a class="btn btn-primary" href="<c:url value='/'/>"><spring:message code="common.back"/></a>
+	<a class="btn btn-primary" href="<c:url value='/home'/>"><spring:message code="common.back"/></a>
 </t:layout>
