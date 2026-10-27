@@ -6,7 +6,7 @@ import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.FacilityType;
+import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.pool.NewPoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementHistoryDto;
@@ -69,11 +69,11 @@ public class FacilityServiceImpl implements FacilityService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<FacilityDto> getFacilities(FacilityType type, long userId) {
+    public List<FacilityDto> getFacilities(String type, long userId) {
         logger.info("Fetching facilities with type filter {} for user {}", type, userId);
-        List<FacilityDto> facilities = type == FacilityType.POOL
+        List<FacilityDto> facilities = FacilityTypeDto.POOL.equals(type)
                 ? facilityDao.getAllPools()
-                : facilityDao.getAll().stream().filter(f -> type == null || f.type() == type).toList();
+                : facilityDao.getAll().stream().filter(f -> type == null || f.type().name().equals(type)).toList();
 
         if (!userDao.isAdmin(userId)) {
             Optional<Long> teamId = teamOf(userId);
@@ -85,6 +85,12 @@ public class FacilityServiceImpl implements FacilityService {
         return facilities.stream()
                 .sorted(Comparator.comparing(FacilityDto::name))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FacilityTypeDto> getFacilityTypes() {
+        return facilityDao.getAllTypes();
     }
 
     @Override
@@ -179,7 +185,7 @@ public class FacilityServiceImpl implements FacilityService {
     private FacilityDto checkPool(long facilityId) throws ApplicationException {
         FacilityDto facility = facilityDao.getById(facilityId)
                 .orElseThrow(() -> new NotFoundException("facility.notFound"));
-        if (facility.type() != FacilityType.POOL)
+        if (!facility.isPool())
             throw new ApplicationException("facility.notPool");
         return facility;
     }

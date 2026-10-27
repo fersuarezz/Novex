@@ -17,23 +17,61 @@ INSERT INTO team (id, name) VALUES
 -- ---------------------------------------------------------------------
 -- user
 -- ---------------------------------------------------------------------
-INSERT INTO `user` (id, nif, name, surname, email, role, active, team_id) VALUES
-                                                                              (1, '12345678Z', 'Laura',  'García López',    'laura.garcia@example.com',    'ADMIN',    TRUE,  NULL),
-                                                                              (2, '11111111H', 'Carlos', 'Martínez Ruiz',   'carlos.martinez@example.com', 'EMPLOYEE', TRUE,  1),
-                                                                              (3, '22222222J', 'Marta',  'Sánchez Díaz',    'marta.sanchez@example.com',   'EMPLOYEE', TRUE,  1),
-                                                                              (4, '33333333P', 'Javier', 'Fernández Gil',   'javier.fernandez@example.com','EMPLOYEE', TRUE,  2),
-                                                                              (5, '44444444A', 'Lucía',  'Romero Vega',     'lucia.romero@example.com',    'EMPLOYEE', TRUE,  2),
-                                                                              (6, '55555555K', 'Pablo',  'Navarro Ortiz',   'pablo.navarro@example.com',   'EMPLOYEE', TRUE,  3),
-                                                                              (7, '66666666Q', 'Elena',  'Torres Molina',   'elena.torres@example.com',    'EMPLOYEE', TRUE,  3),
-                                                                              (8, '77777777B', 'Sergio', 'Ramos Iglesias',  'sergio.ramos@example.com',    'USER',     FALSE, NULL),
-                                                                              (9,  '88888888Y', 'Ana',    'Ruiz Pérez',      'ana.ruiz@example.com',        'EMPLOYEE', TRUE,  NULL),
-                                                                              (10, '99999999R', 'Diego',  'López Sanz',      'diego.lopez@example.com',     'EMPLOYEE', TRUE,  NULL),
-                                                                              (11, '10101010P', 'Raúl',   'Gómez Prieto',    'raul.gomez@example.com',      'EMPLOYEE', TRUE,  NULL),
-                                                                              (12, '20202020K', 'Sofía',  'Díaz Herrero',    'sofia.diaz@example.com',      'EMPLOYEE', TRUE,  NULL),
-                                                                              (13, '30303030V', 'Irene',  'Castro Muñoz',    'irene.castro@example.com',    'EMPLOYEE', TRUE,  NULL),
-                                                                              (14, '40404040W', 'Nuria',  'Prieto Lara',     'nuria.prieto@example.com',    'EMPLOYEE', TRUE,  4),
-                                                                              (15, '50505050X', 'Óscar',  'Vidal Campos',    'oscar.vidal@example.com',     'EMPLOYEE', TRUE,  4),
-                                                                              (16, '60606060Y', 'Teresa', 'Molina Rey',      'teresa.molina@example.com',   'EMPLOYEE', TRUE,  4);
+INSERT INTO `user` (id, nif, name, surname, email, active) VALUES
+    (1, '12345678Z', 'Laura', 'García López', 'laura.garcia@example.com', TRUE),
+    (2, '11111111H', 'Carlos', 'Martínez Ruiz', 'carlos.martinez@example.com', TRUE),
+    (3, '22222222J', 'Marta', 'Sánchez Díaz', 'marta.sanchez@example.com', TRUE),
+    (4, '33333333P', 'Javier', 'Fernández Gil', 'javier.fernandez@example.com', TRUE),
+    (5, '44444444A', 'Lucía', 'Romero Vega', 'lucia.romero@example.com', TRUE),
+    (6, '55555555K', 'Pablo', 'Navarro Ortiz', 'pablo.navarro@example.com', TRUE),
+    (7, '66666666Q', 'Elena', 'Torres Molina', 'elena.torres@example.com', TRUE),
+    (8, '77777777B', 'Sergio', 'Ramos Iglesias', 'sergio.ramos@example.com', FALSE),
+    (9, '88888888Y', 'Ana', 'Ruiz Pérez', 'ana.ruiz@example.com', TRUE),
+    (10, '99999999R', 'Diego', 'López Sanz', 'diego.lopez@example.com', TRUE),
+    (11, '10101010P', 'Raúl', 'Gómez Prieto', 'raul.gomez@example.com', TRUE),
+    (12, '20202020K', 'Sofía', 'Díaz Herrero', 'sofia.diaz@example.com', TRUE),
+    (13, '30303030V', 'Irene', 'Castro Muñoz', 'irene.castro@example.com', TRUE),
+    (14, '40404040W', 'Nuria', 'Prieto Lara', 'nuria.prieto@example.com', TRUE),
+    (15, '50505050X', 'Óscar', 'Vidal Campos', 'oscar.vidal@example.com', TRUE),
+    (16, '60606060Y', 'Teresa', 'Molina Rey', 'teresa.molina@example.com', TRUE);
+
+-- ---------------------------------------------------------------------
+-- admin
+-- ---------------------------------------------------------------------
+INSERT INTO admin (id) VALUES
+    (1);
+
+-- ---------------------------------------------------------------------
+-- employee
+-- ---------------------------------------------------------------------
+INSERT INTO employee (id, team_id) VALUES
+    (2, 1),
+    (3, 1),
+    (4, 2),
+    (5, 2),
+    (6, 3),
+    (7, 3),
+    (9, NULL),
+    (10, NULL),
+    (11, NULL),
+    (12, NULL),
+    (13, NULL),
+    (14, 4),
+    (15, 4),
+    (16, 4);
+
+-- ---------------------------------------------------------------------
+-- client
+-- ---------------------------------------------------------------------
+INSERT INTO client (id, birth_date, iban, family_id) VALUES
+    (8, '1990-05-14', 'ES9121000418450200051332', NULL);
+
+-- ---------------------------------------------------------------------
+-- facility_type
+-- ---------------------------------------------------------------------
+INSERT INTO facility_type (name, book_type) VALUES
+    ('OTHER', 'NONE'),
+    ('POOL',  'NONE');
 
 -- ---------------------------------------------------------------------
 -- facility
@@ -59,7 +97,6 @@ INSERT INTO facility (id, name, type, team_id) VALUES
 --   y se cubren el uno al otro; Teresa trabaja de 14:00 a 22:00 y nadie cubre sus horas de 16 a 22.
 -- ---------------------------------------------------------------------
 INSERT INTO workday (id, type, contractStartDate, contractEndDate, startHour, activeDays, user_id) VALUES
-                                                                                                       ( 1, 'FULL_TIME', CURDATE() - INTERVAL 3 YEAR,   CURDATE() + INTERVAL 1 YEAR,                   '08:00:00', 124,  1),
                                                                                                        ( 2, 'FULL_TIME', CURDATE() - INTERVAL 2 YEAR,   CURDATE() + INTERVAL 1 YEAR,                   '07:00:00', 124,  2),
                                                                                                        ( 3, 'PART_TIME', CURDATE() - INTERVAL 1 YEAR,   CURDATE() - INTERVAL 3 MONTH - INTERVAL 1 DAY, '09:00:00',  84,  3),
                                                                                                        ( 4, 'FULL_TIME', CURDATE() - INTERVAL 3 MONTH,  CURDATE() + INTERVAL 1 YEAR,                   '07:00:00', 124,  3),

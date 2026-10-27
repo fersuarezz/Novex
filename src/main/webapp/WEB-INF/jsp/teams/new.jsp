@@ -98,7 +98,7 @@
                                            ${team.facilityIds().contains(f.id()) ? 'checked' : ''}>
                                     <span class="choice__body">
                                         <span class="cell-primary"><c:out value="${f.name()}"/></span>
-                                        <span class="cell-secondary"><spring:message code="facility.${f.type()}"/></span>
+                                        <span class="cell-secondary"><spring:message code="facility.${f.type().name()}" text="${f.type().name()}"/></span>
                                     </span>
                                 </label>
                             </li>
