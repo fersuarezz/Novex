@@ -22,9 +22,9 @@ INSERT INTO facility_type (name, book_type) VALUES
     ('OTHER', 'NONE'),
     ('POOL',  'NONE');
 
-INSERT INTO facility (id, name, type, team_id) VALUES
-                                                   (1, 'Piscina Municipal Centro', 'POOL',  NULL),
-                                                   (2, 'Gimnasio Municipal',       'OTHER', NULL);
+INSERT INTO facility (id, name, type, capacity, team_id) VALUES
+                                                   (1, 'Piscina Municipal Centro', 'POOL',  60, NULL),
+                                                   (2, 'Gimnasio Municipal',       'OTHER', 30, NULL);
 
 INSERT INTO pool_measurement (id, ph, free_chlorine, alcalinity, cyanuric_acid, calcium_hardness, facility_id, user_id) VALUES
     (1, 7.20, 1.00, 100.00, 30.00, 250.00, 1, 2),
