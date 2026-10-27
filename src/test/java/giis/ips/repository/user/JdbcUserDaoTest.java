@@ -310,4 +310,41 @@ class JdbcUserDaoTest {
     private List<Long> workerIds(long facilityId) {
         return dao.getWorkingOnFacilityOrderedByOpenedTickets(facilityId).stream().map(UserDto::id).toList();
     }
+
+    @Test
+    void getActiveInstructorsSoloDevuelveEmpleadosMarcadosComoEntrenadores() {
+        assertTrue(dao.getActiveInstructors().isEmpty());
+
+        hacerEntrenador(2);
+
+        assertEquals(List.of(2L), dao.getActiveInstructors().stream().map(EmployeeDto::id).toList());
+    }
+
+    @Test
+    void getActiveInstructorByIdSoloEncuentraEntrenadoresActivos() {
+        assertTrue(dao.getActiveInstructorById(2).isEmpty());
+
+        hacerEntrenador(2);
+
+        assertEquals("Carlos", dao.getActiveInstructorById(2).orElseThrow().name());
+        assertTrue(dao.getActiveInstructorById(1).isEmpty()); // administrador
+        assertTrue(dao.getActiveInstructorById(8).isEmpty()); // cliente
+
+        jdbc.update("UPDATE `user` SET active = FALSE WHERE id = 2");
+        assertTrue(dao.getActiveInstructorById(2).isEmpty());
+        assertTrue(dao.getActiveInstructors().isEmpty());
+    }
+
+    @Test
+    void losEntrenadoresNoSeOfrecenParaFormarEquipo() {
+        assertTrue(dao.getActiveEmployeesWithoutTeam().stream().anyMatch(u -> u.id() == 2));
+
+        hacerEntrenador(2);
+
+        assertTrue(dao.getActiveEmployeesWithoutTeam().stream().noneMatch(u -> u.id() == 2));
+    }
+
+    private void hacerEntrenador(long employeeId) {
+        jdbc.update("UPDATE employee SET is_instructor = TRUE WHERE id = ?", employeeId);
+    }
 }

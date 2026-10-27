@@ -1,0 +1,47 @@
+package giis.ips.service.course;
+
+import giis.ips.domain.exception.ApplicationException;
+import giis.ips.domain.model.course.ClientCourseDto;
+import giis.ips.domain.model.course.CourseDto;
+import giis.ips.domain.model.course.NewCourseDto;
+import giis.ips.domain.model.course.SubscriptionStatus;
+import giis.ips.domain.model.employee.EmployeeDto;
+
+import java.util.List;
+
+public interface CourseService {
+
+    /**
+     * Crea un curso si sus datos son válidos y la instalación y el entrenador están libres durante todas sus sesiones.
+     *
+     * @return identificador del curso creado
+     */
+    long createCourse(NewCourseDto course) throws ApplicationException;
+
+    List<CourseDto> listCourses();
+
+    /**
+     * Cursos que todavía no han terminado.
+     */
+    List<CourseDto> listOpenCourses();
+
+    List<EmployeeDto> listInstructors();
+
+    /**
+     * Inscribe a un cliente en un curso: con plaza si queda alguna libre y, si no, en la lista de espera.
+     *
+     * @return {@link SubscriptionStatus#ACTIVE} o {@link SubscriptionStatus#WAITLIST}
+     */
+    SubscriptionStatus enroll(long courseId, long clientId) throws ApplicationException;
+
+    /**
+     * Da de baja a un cliente de un curso o de su lista de espera. Si deja una plaza libre, entra el primero
+     * de la lista de espera.
+     */
+    void unsubscribe(long courseId, long clientId) throws ApplicationException;
+
+    /**
+     * Cursos en los que el cliente tiene plaza o espera una.
+     */
+    List<ClientCourseDto> listMine(long clientId);
+}

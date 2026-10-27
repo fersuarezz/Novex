@@ -15,6 +15,9 @@
 --    `facility.capacity`; lo garantiza la aplicacion. Al cancelarse una
 --    inscripcion ACTIVE, la aplicacion promociona a la primera en espera
 --    (WAITLIST, por `created_at`).
+--  * Un entrenador (`employee.is_instructor`) no puede pertenecer a un
+--    equipo; MariaDB no permite un CHECK sobre `team_id` por su clave
+--    foranea, asi que lo garantiza la aplicacion.
 -- =====================================================================
 
 SET FOREIGN_KEY_CHECKS = 0;

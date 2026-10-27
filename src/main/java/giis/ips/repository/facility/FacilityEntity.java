@@ -5,6 +5,7 @@ record FacilityEntity(
         String name,
         String type,
         String bookType,
+        int capacity,
         Long teamId
 ) {
 }

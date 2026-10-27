@@ -62,7 +62,7 @@ class TeamServiceImplTest {
 
     private final UserDto ana = new UserDto(9, "Ana", "Ruiz", Role.EMPLOYEE, true);
     private final UserDto diego = new UserDto(10, "Diego", "López", Role.EMPLOYEE, true);
-    private final FacilityDto gimnasio = new FacilityDto(5, "Gimnasio", OTHER,null);
+    private final FacilityDto gimnasio = new FacilityDto(5, "Gimnasio", OTHER, 20, null);
 
     private static WorkdayDto jornada(long userId, int hora) {
         return new WorkdayDto(userId, WorkdayType.FULL_TIME, LocalDate.of(2025, 1, 1), null,

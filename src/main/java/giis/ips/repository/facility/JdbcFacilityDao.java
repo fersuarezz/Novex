@@ -19,7 +19,7 @@ import java.util.Optional;
 @Repository
 public class JdbcFacilityDao implements FacilityDao {
 
-    private static final String SELECT_FACILITIES = "SELECT f.id, f.name, f.type, ft.book_type, f.team_id"
+    private static final String SELECT_FACILITIES = "SELECT f.id, f.name, f.type, ft.book_type, f.capacity, f.team_id"
             + " FROM facility f JOIN facility_type ft ON ft.name = f.type";
 
     private static final String SELECT_TYPES = "SELECT name, book_type FROM facility_type ORDER BY name";
@@ -61,6 +61,7 @@ public class JdbcFacilityDao implements FacilityDao {
             rs.getString("name"),
             rs.getString("type"),
             rs.getString("book_type"),
+            rs.getInt("capacity"),
             rs.getObject("team_id", Long.class)
     );
 
@@ -152,6 +153,7 @@ public class JdbcFacilityDao implements FacilityDao {
                 entity.id(),
                 entity.name(),
                 new FacilityTypeDto(entity.type(), BookType.valueOf(entity.bookType())),
+                entity.capacity(),
                 entity.teamId()
         );
     }

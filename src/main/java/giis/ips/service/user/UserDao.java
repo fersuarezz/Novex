@@ -14,6 +14,8 @@ public interface UserDao {
 
     List<EmployeeDto> getAllActiveEmployees();
     List<UserDto> getActiveEmployeesWithoutTeam();
+    List<EmployeeDto> getActiveInstructors();
+    Optional<EmployeeDto> getActiveInstructorById(long id);
     Optional<EmployeeDto> getActiveEmployeeById(long id);
 
     boolean existsByNif(String nif);

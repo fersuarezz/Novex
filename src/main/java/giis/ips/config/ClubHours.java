@@ -17,9 +17,13 @@ public record ClubHours(
     private static final Set<DayOfWeek> OPEN_DAYS =
             EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.SATURDAY);
 
+    public boolean isOpenOn(DayOfWeek day) {
+        return OPEN_DAYS.contains(day);
+    }
+
     public boolean isOpenAt(LocalDateTime instant) {
         LocalTime time = instant.toLocalTime();
-        return OPEN_DAYS.contains(instant.getDayOfWeek())
+        return isOpenOn(instant.getDayOfWeek())
                 && !time.isBefore(opening) && time.isBefore(closing);
     }
 }

@@ -105,8 +105,8 @@ class AvailabilityServiceImplTest {
     void getAvailabilityByFacilitiesUsesTheTeamOfEachFacility() {
         stubDaySnapshot();
         when(facilityDao.getAll()).thenReturn(List.of(
-                new FacilityDto(10, "Piscina", POOL, 1L),
-                new FacilityDto(11, "Pista",OTHER, null)));
+                new FacilityDto(10, "Piscina", POOL, 20, 1L),
+                new FacilityDto(11, "Pista", OTHER, 20, null)));
 
         List<FacilityAvailabilityDto> result = availabilityService.getAvailabilityByFacilities(MONDAY_10);
 
@@ -208,7 +208,7 @@ class AvailabilityServiceImplTest {
     @Test
     void getAvailabilityByFacilitiesWithTeamWithoutEmployeesReturnsEmptyList() {
         stubDaySnapshot();
-        when(facilityDao.getAll()).thenReturn(List.of(new FacilityDto(12, "Gimnasio", OTHER, 2L)));
+        when(facilityDao.getAll()).thenReturn(List.of(new FacilityDto(12, "Gimnasio", OTHER, 20, 2L)));
 
         assertTrue(availabilityService.getAvailabilityByFacilities(MONDAY_10).get(0).employees().isEmpty());
     }

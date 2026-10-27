@@ -59,6 +59,12 @@ class JdbcFacilityDaoTest {
     }
 
     @Test
+    void getByIdDevuelveElAforoDeLaInstalacion() {
+        assertEquals(60, dao.getById(1).orElseThrow().capacity());
+        assertEquals(8, dao.getById(6).orElseThrow().capacity());
+    }
+
+    @Test
     void getByIdDeInstalacionInexistenteDevuelveVacio() {
         assertTrue(dao.getById(999).isEmpty());
     }

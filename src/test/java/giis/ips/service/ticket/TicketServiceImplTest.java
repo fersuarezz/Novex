@@ -76,7 +76,7 @@ public class TicketServiceImplTest {
 
     private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
     private final UserDto marta = new UserDto(3, "Marta", "Sánchez Díaz", Role.EMPLOYEE, true);
-    private final FacilityDto piscina = new FacilityDto(5L, "Piscina", POOL, null);
+    private final FacilityDto piscina = new FacilityDto(5L, "Piscina", POOL, 20, null);
 
     private static final LocalDateTime LUNES_10H = LocalDateTime.of(2026, 10, 12, 10, 0);
 

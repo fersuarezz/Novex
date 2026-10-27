@@ -52,6 +52,8 @@ public class JdbcUserDao implements UserDao {
 
     private static final String OPEN_ASSIGNED_TICKETS =
             "(SELECT COUNT(*) FROM ticket t WHERE t.assignee_id = u.id AND t.status <> 'CLOSED')";
+    private static final String SELECT_ACTIVE_INSTRUCTORS = SELECT_EMPLOYEES
+            + " WHERE u.active = true AND e.is_instructor = true";
     private static final String SELECT_WORKERS_FROM_FACILITY = SELECT_EMPLOYEES
             + " WHERE e.team_id IN (SELECT team_id FROM facility WHERE id = ?)"
             + " AND u.active = true"
@@ -164,10 +166,26 @@ public class JdbcUserDao implements UserDao {
     @Override
     public List<UserDto> getActiveEmployeesWithoutTeam() {
         return jdbc.query(SELECT_EMPLOYEES + " WHERE u.active = true AND e.team_id IS NULL"
-                        + " ORDER BY u.surname, u.name", ENTITY_MAPPER)
+                        + " AND e.is_instructor = false ORDER BY u.surname, u.name", ENTITY_MAPPER)
                 .stream()
                 .map(this::toDto)
                 .toList();
+    }
+
+    @Override
+    public List<EmployeeDto> getActiveInstructors() {
+        return jdbc.query(SELECT_ACTIVE_INSTRUCTORS + " ORDER BY u.surname, u.name", ENTITY_MAPPER)
+                .stream()
+                .map(this::toEmployeeDto)
+                .toList();
+    }
+
+    @Override
+    public Optional<EmployeeDto> getActiveInstructorById(long id) {
+        return jdbc.query(SELECT_ACTIVE_INSTRUCTORS + " AND u.id = ?", ENTITY_MAPPER, id)
+                .stream()
+                .map(this::toEmployeeDto)
+                .findFirst();
     }
 
     @Override

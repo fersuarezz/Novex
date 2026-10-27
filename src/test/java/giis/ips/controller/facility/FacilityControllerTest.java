@@ -57,7 +57,7 @@ class FacilityControllerTest {
     private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
     private final UserDto usuario = new UserDto(8, "Sergio", "Ramos", Role.CLIENT, true);
 
-    private final FacilityDto piscina = new FacilityDto(1, "Piscina Centro", POOL, 1L);
+    private final FacilityDto piscina = new FacilityDto(1, "Piscina Centro", POOL, 20, 1L);
 
     @BeforeEach
     void setUp() throws Exception {
