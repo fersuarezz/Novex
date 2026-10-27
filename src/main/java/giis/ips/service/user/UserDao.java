@@ -23,6 +23,8 @@ public interface UserDao {
 
     boolean isAdmin(long userId);
 
+    boolean hasFamily(long userId);
+
     long create(NewUserDto newUser);
 
     void update(long userId, UpdateUserDto user);
