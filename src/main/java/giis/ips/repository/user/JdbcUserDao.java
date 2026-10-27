@@ -24,14 +24,25 @@ import java.util.Optional;
 @Repository
 public class JdbcUserDao implements UserDao {
 
-    private static final String SELECT_USERS =
-            "SELECT id, nif, name, surname, email, role, active, team_id FROM `user`";
+    private static final String USER_COLUMNS = "SELECT u.id, u.nif, u.name, u.surname, u.email, u.active, e.team_id, ";
+    private static final String SELECT_USERS = USER_COLUMNS
+            + "CASE WHEN a.id IS NOT NULL THEN 'ADMIN'"
+            + " WHEN e.id IS NOT NULL THEN 'EMPLOYEE'"
+            + " WHEN c.id IS NOT NULL THEN 'CLIENT' END AS role"
+            + " FROM `user` u"
+            + " LEFT JOIN employee e ON e.id = u.id"
+            + " LEFT JOIN admin a ON a.id = u.id"
+            + " LEFT JOIN client c ON c.id = u.id";
+    private static final String SELECT_EMPLOYEES = USER_COLUMNS
+            + "'EMPLOYEE' AS role FROM `user` u JOIN employee e ON e.id = u.id";
     private static final String EXISTS_USER =
             "SELECT EXISTS(SELECT 1 FROM `user` WHERE %s = ?)";
     private static final String IS_ACTIVE_ADMIN =
-            "SELECT EXISTS(SELECT 1 FROM `user` WHERE id = ? AND role = ? AND active = true)";
+            "SELECT EXISTS(SELECT 1 FROM `user` u JOIN admin a ON a.id = u.id WHERE u.id = ? AND u.active = true)";
     private static final String INSERT_USER =
-            "INSERT INTO `user` (nif, name, surname, email, role, active) VALUES (?, ?, ?, ?, ?, ?)";
+            "INSERT INTO `user` (nif, name, surname, email, active) VALUES (?, ?, ?, ?, ?)";
+    private static final String INSERT_EMPLOYEE = "INSERT INTO employee (id) VALUES (?)";
+    private static final String INSERT_ADMIN = "INSERT INTO admin (id) VALUES (?)";
     private static final String DEACTIVATE_USER =
             "UPDATE `user` SET active = false WHERE id = ?";
     private static final String UPDATE_USER =
@@ -40,11 +51,11 @@ public class JdbcUserDao implements UserDao {
     private static final String NIF_CONSTRAINT = "uq_user_nif";
 
     private static final String OPEN_ASSIGNED_TICKETS =
-            "(SELECT COUNT(*) FROM ticket t WHERE t.assignee_id = `user`.id AND t.status <> 'CLOSED')";
-    private static final String SELECT_WORKERS_FROM_FACILITY = SELECT_USERS
-            + " WHERE team_id IN (SELECT team_id FROM facility WHERE id = ?)"
-            + " AND role = 'EMPLOYEE' AND active = true"
-            + " ORDER BY " + OPEN_ASSIGNED_TICKETS + ", id";
+            "(SELECT COUNT(*) FROM ticket t WHERE t.assignee_id = u.id AND t.status <> 'CLOSED')";
+    private static final String SELECT_WORKERS_FROM_FACILITY = SELECT_EMPLOYEES
+            + " WHERE e.team_id IN (SELECT team_id FROM facility WHERE id = ?)"
+            + " AND u.active = true"
+            + " ORDER BY " + OPEN_ASSIGNED_TICKETS + ", u.id";
 
     private static final RowMapper<UserEntity> ENTITY_MAPPER = (rs, rowNum) -> new UserEntity(
             rs.getLong("id"),
@@ -65,7 +76,7 @@ public class JdbcUserDao implements UserDao {
 
     @Override
     public List<UserDto> getAllActive() {
-        return jdbc.query(SELECT_USERS + " WHERE active = true", ENTITY_MAPPER)
+        return jdbc.query(SELECT_USERS + " WHERE u.active = true", ENTITY_MAPPER)
                 .stream()
                 .map(this::toDto)
                 .toList();
@@ -73,7 +84,7 @@ public class JdbcUserDao implements UserDao {
 
     @Override
     public Optional<UserDto> getById(long id) {
-        return jdbc.query(SELECT_USERS + " WHERE id = ?", ENTITY_MAPPER, id)
+        return jdbc.query(SELECT_USERS + " WHERE u.id = ?", ENTITY_MAPPER, id)
                 .stream()
                 .map(this::toDto)
                 .findFirst();
@@ -81,8 +92,7 @@ public class JdbcUserDao implements UserDao {
 
     @Override
     public List<EmployeeDto> getAllActiveEmployees() {
-        return jdbc.query(SELECT_USERS + " WHERE active = true AND role = ? ORDER BY surname, name",
-                        ENTITY_MAPPER, Role.EMPLOYEE.name())
+        return jdbc.query(SELECT_EMPLOYEES + " WHERE u.active = true ORDER BY u.surname, u.name", ENTITY_MAPPER)
                 .stream()
                 .map(this::toEmployeeDto)
                 .toList();
@@ -100,6 +110,11 @@ public class JdbcUserDao implements UserDao {
 
     @Override
     public long create(NewUserDto newUser) {
+        String insertRole = switch (newUser.role()) {
+            case EMPLOYEE -> INSERT_EMPLOYEE;
+            case ADMIN -> INSERT_ADMIN;
+            case CLIENT -> throw new UnsupportedOperationException("Creating clients is not supported yet");
+        };
         KeyHolder keyHolder = new GeneratedKeyHolder();
         try {
             jdbc.update(connection -> {
@@ -108,14 +123,15 @@ public class JdbcUserDao implements UserDao {
                 ps.setString(2, newUser.name());
                 ps.setString(3, newUser.surname());
                 ps.setString(4, newUser.email());
-                ps.setString(5, newUser.role().name());
-                ps.setBoolean(6, newUser.active());
+                ps.setBoolean(5, newUser.active());
                 return ps;
             }, keyHolder);
         } catch (DuplicateKeyException e) {
             throw translate(e);
         }
-        return Objects.requireNonNull(keyHolder.getKey()).longValue();
+        long id = Objects.requireNonNull(keyHolder.getKey()).longValue();
+        jdbc.update(insertRole, id);
+        return id;
     }
 
     @Override
@@ -134,7 +150,7 @@ public class JdbcUserDao implements UserDao {
 
     @Override
     public boolean isAdmin(long userId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(IS_ACTIVE_ADMIN, Boolean.class, userId, Role.ADMIN.name()));
+        return Boolean.TRUE.equals(jdbc.queryForObject(IS_ACTIVE_ADMIN, Boolean.class, userId));
     }
 
     @Override
@@ -147,8 +163,8 @@ public class JdbcUserDao implements UserDao {
 
     @Override
     public List<UserDto> getActiveEmployeesWithoutTeam() {
-        return jdbc.query(SELECT_USERS + " WHERE active = true AND role = 'EMPLOYEE' AND team_id IS NULL"
-                        + " ORDER BY surname, name", ENTITY_MAPPER)
+        return jdbc.query(SELECT_EMPLOYEES + " WHERE u.active = true AND e.team_id IS NULL"
+                        + " ORDER BY u.surname, u.name", ENTITY_MAPPER)
                 .stream()
                 .map(this::toDto)
                 .toList();
@@ -156,7 +172,7 @@ public class JdbcUserDao implements UserDao {
 
     @Override
     public Optional<EmployeeDto> getActiveEmployeeById(long id) {
-        return jdbc.query(SELECT_USERS + " WHERE id = ? AND role = 'EMPLOYEE' AND active = true", ENTITY_MAPPER, id)
+        return jdbc.query(SELECT_EMPLOYEES + " WHERE u.id = ? AND u.active = true", ENTITY_MAPPER, id)
                 .stream()
                 .map(this::toEmployeeDto)
                 .findFirst();
@@ -164,8 +180,8 @@ public class JdbcUserDao implements UserDao {
 
     @Override
     public List<Long> findActiveTeammateIds(long teamId, long excludedUserId) {
-        return jdbc.queryForList(  "SELECT id from user WHERE role = 'EMPLOYEE'" +
-                " AND team_id=? AND active = true AND id<>?", Long.class, teamId, excludedUserId);
+        return jdbc.queryForList("SELECT u.id FROM `user` u JOIN employee e ON e.id = u.id"
+                + " WHERE e.team_id = ? AND u.active = true AND u.id <> ?", Long.class, teamId, excludedUserId);
     }
 
     private RuntimeException translate(DuplicateKeyException e) {

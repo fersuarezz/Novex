@@ -20,10 +20,10 @@
                href="<c:url value='/facilities'/>">
                 <spring:message code="facility.list.filter.all"/></a>
             <c:forEach var="tipo" items="${types}">
-                <a class="tab ${selectedType == tipo ? 'tab-active' : ''}"
-                   ${selectedType == tipo ? 'aria-current="page"' : ''}
-                   href="<c:url value='/facilities'><c:param name='type' value='${tipo}'/></c:url>">
-                    <spring:message code="facility.list.filter.${tipo}"/></a>
+                <a class="tab ${selectedType == tipo.name() ? 'tab-active' : ''}"
+                   ${selectedType == tipo.name() ? 'aria-current="page"' : ''}
+                   href="<c:url value='/facilities'><c:param name='type' value='${tipo.name()}'/></c:url>">
+                    <spring:message code="facility.list.filter.${tipo.name()}" text="${tipo.name()}"/></a>
             </c:forEach>
         </nav>
     </div>
@@ -50,12 +50,12 @@
                             <tr>
                                 <td><span class="cell-primary"><c:out value="${facility.name()}"/></span></td>
                                 <td>
-                                    <span class="chip ${facility.type() == 'POOL' ? 'chip--primary' : ''}">
-                                        <spring:message code="facility.${facility.type()}"/>
+                                    <span class="chip ${facility.isPool() ? 'chip--primary' : ''}">
+                                        <spring:message code="facility.${facility.type().name()}" text="${facility.type().name()}"/>
                                     </span>
                                 </td>
                                 <td class="col-actions">
-                                    <c:if test="${facility.type() == 'POOL'}">
+                                    <c:if test="${facility.isPool()}">
                                         <a class="btn-icon" href="<c:url value='/facilities/${facility.id()}/measurements'/>"
                                            aria-label="${txtHistory}" title="${txtHistory}">
                                             <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>

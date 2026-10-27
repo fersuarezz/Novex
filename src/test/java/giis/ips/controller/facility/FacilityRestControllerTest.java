@@ -59,7 +59,7 @@ class FacilityRestControllerTest {
 
     private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
     private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
-    private final UserDto usuario = new UserDto(8, "Sergio", "Ramos", Role.USER, true);
+    private final UserDto usuario = new UserDto(8, "Sergio", "Ramos", Role.CLIENT, true);
 
     @BeforeEach
     void setUp() throws Exception {

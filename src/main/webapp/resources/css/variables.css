@@ -1,28 +1,42 @@
+/*
+ * Tokens de diseño — Apple Human Interface Guidelines (modo claro).
+ * Los nombres de los tokens se mantienen; cambian sus valores.
+ * Los colores de texto sobre fondos tintados usan las variantes "accesibles"
+ * de Apple (contraste >= 4.5:1), no los colores de sistema puros.
+ */
 :root {
-    --color-blue-600: #1a56db;
-    --color-blue-700: #1745b0;
+    /* Azul del sistema (#0071E3 = variante accesible con texto blanco, 4.7:1) */
+    --color-blue-50:  #e5f1fc;
+    --color-blue-600: #0071e3;
+    --color-blue-700: #0062c4;
 
-    --color-red-50:  #fdecea;
-    --color-red-200: #f5c6cb;
-    --color-red-700: #b00020;
+    --color-red-50:  #ffebea;
+    --color-red-200: #ffc9c5;
+    --color-red-700: #d70015;
 
-    --color-green-50:  #e6f4ea;
-    --color-green-200: #b7e1c0;
-    --color-green-800: #1b5e20;
+    --color-green-50:  #e8f8ec;
+    --color-green-200: #b5e8c2;
+    --color-green-800: #1f7a35;
 
-    --color-orange-50:  #fff4e5;
-    --color-orange-200: #ffcc80;
-    --color-orange-800: #8a4b00;
+    --color-orange-50:  #fff4e0;
+    --color-orange-200: #ffd99a;
+    --color-orange-800: #9a4a00;
 
-    --color-gray-50:  #f5f5f5;
-    --color-gray-100: #f0f0f0;
-    --color-gray-200: #e5e5e5;
-    --color-gray-300: #cccccc;
-    --color-gray-600: #666666;
-    --color-gray-900: #1a1a1a;
+    --color-amber-50:  #fff4e0;
+    --color-amber-200: #ffd99a;
+    --color-amber-800: #9a4a00;
+
+    /* Grises del sistema */
+    --color-gray-50:  #f2f2f7;
+    --color-gray-100: #ececf1;
+    --color-gray-200: #e5e5ea;
+    --color-gray-300: #d1d1d6;
+    --color-gray-600: #6c6c70;
+    --color-gray-900: #1d1d1f;
 
     --color-white: #ffffff;
 
+    /* Rejilla de 8pt (con medio paso de 4pt) */
     --space-1: .25rem;
     --space-2: .5rem;
     --space-3: .75rem;
@@ -30,29 +44,43 @@
     --space-6: 1.5rem;
     --space-8: 2rem;
 
-    --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-size-base: 1rem;
-    --line-height-base: 1.5;
-    --font-size-h1: 1.5rem;
-    --font-size-h2: 1.125rem;
-    --font-size-h3: 1rem;
-    --font-size-label: .75rem;
+    /* Tipografía San Francisco */
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui,
+                 "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+    --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui,
+                    "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+    --font-size-base: .9375rem;      /* 15 px */
+    --line-height-base: 1.47;
+    --font-size-h1: 2rem;            /* Large Title */
+    --font-size-h2: 1.375rem;        /* Title 2 */
+    --font-size-h3: 1.0625rem;       /* Headline */
+    --font-size-label: .75rem;       /* Caption 1 */
+    --font-size-small: .8125rem;     /* Footnote */
 
-    --size-control: 2.625rem;
+    /* Altura mínima de los controles: 44 pt */
+    --size-control: 2.75rem;
+    --size-control-sm: 2rem;
 
-    --radius-sm: 4px;
-    --radius-md: 8px;
+    /* Radios concentrados: radio interior + relleno = radio exterior */
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 20px;
     --radius-pill: 999px;
 
-    --color-blue-50: #e8f0fe;
+    /* Elevaciones suaves */
+    --shadow-1: 0 0 0 .5px rgba(0, 0, 0, .05), 0 1px 3px rgba(0, 0, 0, .06);
+    --shadow-2: 0 0 0 .5px rgba(0, 0, 0, .08), 0 12px 40px rgba(0, 0, 0, .18);
 
-    --color-amber-50:  #fff8e1;
-    --color-amber-200: #ffe082;
-    --color-amber-800: #8a5a00;
+    /* Movimiento */
+    --ease-default: cubic-bezier(.25, .1, .25, 1);
+    --ease-out: cubic-bezier(0, 0, .58, 1);
+    --ease-spring: cubic-bezier(.175, .885, .32, 1.275);
+    --duration-instant: 100ms;
+    --duration-fast: 200ms;
 
-    /* Elevaciones (Material) */
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, .12), 0 1px 3px rgba(0, 0, 0, .10);
-    --shadow-2: 0 3px 6px rgba(0, 0, 0, .14), 0 2px 4px rgba(0, 0, 0, .10);
+    /* Anillo de foco */
+    --focus-ring: 0 0 0 4px rgba(0, 113, 227, .3);
 }
 
 /* Colores semánticos */
@@ -60,11 +88,15 @@
     --color-text: var(--color-gray-900);
     --color-text-muted: var(--color-gray-600);
     --color-border: var(--color-gray-300);
+    --color-separator: rgba(60, 60, 67, .16);
     --color-surface: var(--color-white);
     --color-surface-alt: var(--color-gray-50);
 
     --color-primary: var(--color-blue-600);
     --color-primary-hover: var(--color-blue-700);
+    --color-primary-strong: var(--color-blue-700);
+    --color-primary-tint: rgba(0, 113, 227, .1);
+    --color-primary-tint-hover: rgba(0, 113, 227, .18);
 
     --color-danger: var(--color-red-700);
     --color-danger-bg: var(--color-red-50);

@@ -6,7 +6,8 @@ import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.FacilityType;
+import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.pool.NewPoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementHistoryDto;
@@ -51,6 +52,8 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class FacilityServiceImplTest {
+    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", BookType.NONE);
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.NONE);
 
     private static final LocalDateTime AHORA = LocalDateTime.of(2026, 10, 14, 9, 30);
 
@@ -68,8 +71,8 @@ class FacilityServiceImplTest {
 
     private FacilityServiceImpl service;
 
-    private final FacilityDto piscina = new FacilityDto(1, "Piscina Centro", FacilityType.POOL, 1L);
-    private final FacilityDto gimnasio = new FacilityDto(5, "Gimnasio", FacilityType.OTHER, null);
+    private final FacilityDto piscina = new FacilityDto(1, "Piscina Centro", POOL, 1L);
+    private final FacilityDto gimnasio = new FacilityDto(5, "Gimnasio", OTHER, null);
 
     @BeforeEach
     void setUp() {
@@ -90,8 +93,8 @@ class FacilityServiceImplTest {
 
     @Test
     void listaTodasLasInstalaciones() {
-        FacilityDto piscina = new FacilityDto(5L, "Piscina", FacilityType.POOL, null);
-        FacilityDto conEquipo = new FacilityDto(6L, "Gimnasio", FacilityType.OTHER, 1L);
+        FacilityDto piscina = new FacilityDto(5L, "Piscina", POOL, null);
+        FacilityDto conEquipo = new FacilityDto(6L, "Gimnasio", OTHER, 1L);
         when(facilityDao.getAll()).thenReturn(List.of(piscina, conEquipo));
 
         assertEquals(List.of(piscina, conEquipo), service.listFacilities());
@@ -110,7 +113,7 @@ class FacilityServiceImplTest {
         when(userDao.isAdmin(1)).thenReturn(true);
         when(facilityDao.getAllPools()).thenReturn(List.of(piscina));
 
-        assertEquals(List.of(piscina), service.getFacilities(FacilityType.POOL, 1));
+        assertEquals(List.of(piscina), service.getFacilities("POOL", 1));
         verify(facilityDao, never()).getAll();
     }
 
@@ -119,13 +122,13 @@ class FacilityServiceImplTest {
         when(userDao.isAdmin(1)).thenReturn(true);
         when(facilityDao.getAll()).thenReturn(List.of(piscina, gimnasio));
 
-        assertEquals(List.of(gimnasio), service.getFacilities(FacilityType.OTHER, 1));
+        assertEquals(List.of(gimnasio), service.getFacilities("OTHER", 1));
     }
 
     @Test
     void unEmpleadoSoloVeLasInstalacionesDeSuEquipo() {
-        FacilityDto pistaDelEquipo = new FacilityDto(6, "Pista de pádel", FacilityType.OTHER, 1L);
-        FacilityDto piscinaOtroEquipo = new FacilityDto(3, "Piscina Norte", FacilityType.POOL, 2L);
+        FacilityDto pistaDelEquipo = new FacilityDto(6, "Pista de pádel", OTHER, 1L);
+        FacilityDto piscinaOtroEquipo = new FacilityDto(3, "Piscina Norte", POOL, 2L);
         when(facilityDao.getAll()).thenReturn(List.of(piscina, gimnasio, pistaDelEquipo, piscinaOtroEquipo));
 
         assertEquals(List.of(piscina, pistaDelEquipo), service.getFacilities(null, 2));
@@ -255,7 +258,7 @@ class FacilityServiceImplTest {
 
     @Test
     void nadiePuedeMedirUnaPiscinaSinEquipoAsignado() {
-        when(facilityDao.getById(4)).thenReturn(Optional.of(new FacilityDto(4, "Piscina Sur", FacilityType.POOL, null)));
+        when(facilityDao.getById(4)).thenReturn(Optional.of(new FacilityDto(4, "Piscina Sur", POOL, null)));
 
         assertThrows(ForbiddenException.class, () -> service.registerMeasurement(4, 2, medicion("7.4", "1.2")));
         verify(facilityDao, never()).measurePoolLevels(any());
@@ -263,7 +266,7 @@ class FacilityServiceImplTest {
 
     @Test
     void lasPiscinasMediblesSonLasDelEquipoDelEmpleado() {
-        FacilityDto piscinaOtroEquipo = new FacilityDto(3, "Piscina Norte", FacilityType.POOL, 2L);
+        FacilityDto piscinaOtroEquipo = new FacilityDto(3, "Piscina Norte", POOL, 2L);
         when(facilityDao.getAllPools()).thenReturn(List.of(piscina, piscinaOtroEquipo));
 
         assertEquals(Set.of(1L), service.getMeasurablePoolIds(2));

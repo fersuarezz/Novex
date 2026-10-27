@@ -2,7 +2,8 @@ package giis.ips.service.team;
 
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.FacilityType;
+import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.team.EmployeeScheduleDto;
 import giis.ips.domain.model.team.NewTeamDto;
 import giis.ips.domain.model.team.TeamDto;
@@ -44,6 +45,7 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class TeamServiceImplTest {
+    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", BookType.NONE);
 
     private static final LocalDate HOY = LocalDate.of(2026, 10, 4);
 
@@ -60,7 +62,7 @@ class TeamServiceImplTest {
 
     private final UserDto ana = new UserDto(9, "Ana", "Ruiz", Role.EMPLOYEE, true);
     private final UserDto diego = new UserDto(10, "Diego", "López", Role.EMPLOYEE, true);
-    private final FacilityDto gimnasio = new FacilityDto(5, "Gimnasio", FacilityType.OTHER,null);
+    private final FacilityDto gimnasio = new FacilityDto(5, "Gimnasio", OTHER,null);
 
     private static WorkdayDto jornada(long userId, int hora) {
         return new WorkdayDto(userId, WorkdayType.FULL_TIME, LocalDate.of(2025, 1, 1), null,

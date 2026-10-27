@@ -8,7 +8,8 @@ import giis.ips.domain.model.absence.AbsenceType;
 import giis.ips.domain.model.availability.*;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.FacilityType;
+import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.team.TeamDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
@@ -36,6 +37,8 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AvailabilityServiceImplTest {
+    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", BookType.NONE);
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.NONE);
 
     @Mock UserDao userDao;
     @Mock TeamDao teamDao;
@@ -102,8 +105,8 @@ class AvailabilityServiceImplTest {
     void getAvailabilityByFacilitiesUsesTheTeamOfEachFacility() {
         stubDaySnapshot();
         when(facilityDao.getAll()).thenReturn(List.of(
-                new FacilityDto(10, "Piscina", FacilityType.POOL, 1L),
-                new FacilityDto(11, "Pista",FacilityType.OTHER, null)));
+                new FacilityDto(10, "Piscina", POOL, 1L),
+                new FacilityDto(11, "Pista",OTHER, null)));
 
         List<FacilityAvailabilityDto> result = availabilityService.getAvailabilityByFacilities(MONDAY_10);
 
@@ -205,7 +208,7 @@ class AvailabilityServiceImplTest {
     @Test
     void getAvailabilityByFacilitiesWithTeamWithoutEmployeesReturnsEmptyList() {
         stubDaySnapshot();
-        when(facilityDao.getAll()).thenReturn(List.of(new FacilityDto(12, "Gimnasio", FacilityType.OTHER, 2L)));
+        when(facilityDao.getAll()).thenReturn(List.of(new FacilityDto(12, "Gimnasio", OTHER, 2L)));
 
         assertTrue(availabilityService.getAvailabilityByFacilities(MONDAY_10).get(0).employees().isEmpty());
     }

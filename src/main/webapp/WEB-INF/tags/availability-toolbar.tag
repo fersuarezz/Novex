@@ -28,8 +28,24 @@
         <label class="filter-field"><spring:message code="availability.time"/>
             <input type="time" name="time" value="${empty instant ? '' : instant.toLocalTime()}" required></label>
         <button type="submit" class="btn btn-primary"><spring:message code="availability.query"/></button>
+        <button type="button" class="btn" data-availability-now>
+            <i class="fa-solid fa-clock" aria-hidden="true"></i>
+            <spring:message code="availability.now"/>
+        </button>
     </form>
 </div>
+
+<t:modal id="employee-detail-modal" titleKey="availability.detail.title">
+    <jsp:attribute name="actions">
+        <button type="button" class="btn" data-modal-close><spring:message code="common.close"/></button>
+    </jsp:attribute>
+    <jsp:body>
+        <div class="detail-card" data-employee-detail-body></div>
+    </jsp:body>
+</t:modal>
+
+<script src="<c:url value='/resources/scripts/modal.js'/>"></script>
+<script src="<c:url value='/resources/scripts/availability.js'/>"></script>
 
 <c:if test="${not empty instant}">
     <c:set var="instantLabel"><t:instant-label value="${instant}"/></c:set>

@@ -1,6 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 
@@ -15,14 +16,17 @@
 
     <c:choose>
         <c:when test="${empty instant}">
-            <p class="alert info"><spring:message code="availability.select-prompt"/></p>
+            <div class="card empty-state">
+                <i class="fa-regular fa-calendar-check empty-state__icon empty-state__icon--muted" aria-hidden="true"></i>
+                <p><spring:message code="availability.select-prompt"/></p>
+            </div>
         </c:when>
         <c:otherwise>
             <div class="card-grid">
                 <c:forEach var="facility" items="${facilities}">
                     <section class="card">
-                        <header class="card-header">
-                            <h2 class="card-title"><c:out value="${facility.name()}"/></h2>
+                        <header class="card-header card-header--stacked">
+                            <h2 class="card-title" title="<c:out value='${facility.name()}'/>"><c:out value="${facility.name()}"/></h2>
                             <c:if test="${not empty facility.employees()}">
                                 <span class="card-counter">
                                     <spring:message code="availability.available-count"
@@ -31,6 +35,11 @@
                                 </span>
                             </c:if>
                         </header>
+                        <c:if test="${not empty facility.employees()}">
+                            <span class="balance-bar availability-bar" aria-hidden="true">
+                                <span style="width: ${facility.availableCount() * 100 / facility.employees().size()}%"></span>
+                            </span>
+                        </c:if>
                         <c:choose>
                             <c:when test="${facility.teamId() == null}">
                                 <p class="muted-note"><spring:message code="availability.no-team"/></p>
