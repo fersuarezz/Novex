@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -54,6 +55,18 @@ public class JdbcPassDao implements PassDao {
                 .stream()
                 .map(this::toDto)
                 .toList();
+    }
+
+    @Override
+    public long addPassType(int uses, BigDecimal basePrice) {
+        Long id = jdbc.queryForObject("INSERT INTO pass_type (uses, base_price) values (?, ?) RETURNING id",
+                Long.class, uses, basePrice);
+        return Objects.requireNonNull(id, "INSERT into pass_type returned a null id");
+    }
+
+    @Override
+    public int setBasePrice(long passTypeId, BigDecimal basePrice) {
+        return jdbc.update("UPDATE pass_type SET base_price = ? WHERE id = ?", basePrice, passTypeId);
     }
 
     private PassDto toDto(PassEntity entity) {

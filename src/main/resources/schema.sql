@@ -19,6 +19,7 @@ DROP TABLE IF EXISTS invoice;
 DROP TABLE IF EXISTS receipt_batch;
 DROP TABLE IF EXISTS booking;
 DROP TABLE IF EXISTS `pass`;
+DROP TABLE IF EXISTS pass_type;
 DROP TABLE IF EXISTS payment;
 DROP TABLE IF EXISTS event_subscription;
 DROP TABLE IF EXISTS `event`;
@@ -278,6 +279,16 @@ CREATE TABLE payment (
     created_at  TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     CONSTRAINT chk_payment_amount CHECK (amount >= 0)
+) ENGINE = InnoDB;
+
+CREATE TABLE pass_type (
+    id          BIGINT         NOT NULL AUTO_INCREMENT,
+    uses        INT            NOT NULL,
+    base_price  DECIMAL(10, 2) NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_pass_type_uses UNIQUE (uses),
+    CONSTRAINT chk_pass_type_uses CHECK (uses > 0),
+    CONSTRAINT chk_pass_type_base_price CHECK (base_price >= 0)
 ) ENGINE = InnoDB;
 
 CREATE TABLE `pass` (
