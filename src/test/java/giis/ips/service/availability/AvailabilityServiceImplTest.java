@@ -16,7 +16,7 @@ import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.team.TeamDao;
-import giis.ips.service.user.UserDao;
+import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.workday.WorkdayDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ class AvailabilityServiceImplTest {
     private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", BookType.NONE);
     private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.NONE);
 
-    @Mock UserDao userDao;
+    @Mock EmployeeDao employeeDao;
     @Mock TeamDao teamDao;
     @Mock FacilityDao facilityDao;
     @Mock WorkdayDao workdayDao;
@@ -65,12 +65,12 @@ class AvailabilityServiceImplTest {
     @BeforeEach
     void setUp() {
         ClubHours clubHours = new ClubHours(LocalTime.of(7, 0), LocalTime.of(22, 0));
-        availabilityService = new AvailabilityServiceImpl(userDao, teamDao, facilityDao, workdayDao, absenceRequestDao, clubHours);
+        availabilityService = new AvailabilityServiceImpl(employeeDao, teamDao, facilityDao, workdayDao, absenceRequestDao, clubHours);
     }
 
     /** Datos del día completo, usados por las vistas de equipos e instalaciones. Luis está de ausencia. */
     private void stubDaySnapshot() {
-        when(userDao.getAllActiveEmployees()).thenReturn(List.of(ANA, LUIS, EVA_WITHOUT_TEAM));
+        when(employeeDao.getAllActive()).thenReturn(List.of(ANA, LUIS, EVA_WITHOUT_TEAM));
         when(workdayDao.getActiveOn(DATE)).thenReturn(List.of(ANA_WORKDAY, LUIS_WORKDAY));
         when(absenceRequestDao.findApprovedCovering(DATE)).thenReturn(List.of(approvedAbsence(2L, DATE, DATE.plusDays(2))));
     }
@@ -118,7 +118,7 @@ class AvailabilityServiceImplTest {
 
     @Test
     void getEmployeeDetailReturnsStatusAndTeamName() throws NotFoundException {
-        when(userDao.getActiveEmployeeById(1)).thenReturn(Optional.of(ANA));
+        when(employeeDao.getActiveById(1)).thenReturn(Optional.of(ANA));
         when(workdayDao.getActiveOn(List.of(1L),DATE)).thenReturn(List.of(ANA_WORKDAY));
         when(absenceRequestDao.hasApprovedCovering(1, DATE)).thenReturn(false);
         when(teamDao.findById(1)).thenReturn(Optional.of(MAINTENANCE_TEAM));
@@ -132,7 +132,7 @@ class AvailabilityServiceImplTest {
 
     @Test
     void getEmployeeDetailOnAbsence() throws NotFoundException {
-        when(userDao.getActiveEmployeeById(2)).thenReturn(Optional.of(LUIS));
+        when(employeeDao.getActiveById(2)).thenReturn(Optional.of(LUIS));
         when(workdayDao.getActiveOn( List.of(2L),DATE)).thenReturn(List.of(LUIS_WORKDAY));
         when(absenceRequestDao.hasApprovedCovering(2, DATE)).thenReturn(true);
         when(teamDao.findById(1)).thenReturn(Optional.of(MAINTENANCE_TEAM));
@@ -142,7 +142,7 @@ class AvailabilityServiceImplTest {
 
     @Test
     void getEmployeeDetailWithoutTeamHasNullTeamName() throws NotFoundException {
-        when(userDao.getActiveEmployeeById(3)).thenReturn(Optional.of(EVA_WITHOUT_TEAM));
+        when(employeeDao.getActiveById(3)).thenReturn(Optional.of(EVA_WITHOUT_TEAM));
         when(workdayDao.getActiveOn(List.of(3L),DATE)).thenReturn(List.of());
         when(absenceRequestDao.hasApprovedCovering(3, DATE)).thenReturn(false);
 
@@ -154,14 +154,14 @@ class AvailabilityServiceImplTest {
 
     @Test
     void getEmployeeDetailFailsForUnknownEmployee() {
-        when(userDao.getActiveEmployeeById(99)).thenReturn(Optional.empty());
+        when(employeeDao.getActiveById(99)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> availabilityService.getEmployeeDetail(99, MONDAY_10));
     }
 
     @Test
     void getEmployeeDetailWithDeletedTeamHasNullTeamName() throws NotFoundException {
-        when(userDao.getActiveEmployeeById(1)).thenReturn(Optional.of(ANA));
+        when(employeeDao.getActiveById(1)).thenReturn(Optional.of(ANA));
         when(workdayDao.getActiveOn(List.of(1L), DATE)).thenReturn(List.of(ANA_WORKDAY));
         when(absenceRequestDao.hasApprovedCovering(1, DATE)).thenReturn(false);
         when(teamDao.findById(1)).thenReturn(Optional.empty());
@@ -172,7 +172,7 @@ class AvailabilityServiceImplTest {
     @Test
     void getEmployeeDetailOutsideShiftIsNotWorking() throws NotFoundException {
         LocalDateTime monday17 = MONDAY_10.withHour(17);
-        when(userDao.getActiveEmployeeById(1)).thenReturn(Optional.of(ANA));
+        when(employeeDao.getActiveById(1)).thenReturn(Optional.of(ANA));
         when(workdayDao.getActiveOn(List.of(1L), DATE)).thenReturn(List.of(ANA_WORKDAY));
         when(absenceRequestDao.hasApprovedCovering(1, DATE)).thenReturn(false);
         when(teamDao.findById(1)).thenReturn(Optional.of(MAINTENANCE_TEAM));
@@ -185,7 +185,7 @@ class AvailabilityServiceImplTest {
     @Test
     void getAvailabilityByTeamsPutsEachEmployeeInItsOwnTeam() {
         EmployeeDto pablo = new EmployeeDto(4, "44444444A", "Pablo", "Navarro", "pablo@example.com", null, 2L);
-        when(userDao.getAllActiveEmployees()).thenReturn(List.of(ANA, pablo));
+        when(employeeDao.getAllActive()).thenReturn(List.of(ANA, pablo));
         when(workdayDao.getActiveOn(DATE)).thenReturn(List.of(ANA_WORKDAY));
         when(absenceRequestDao.findApprovedCovering(DATE)).thenReturn(List.of());
         when(teamDao.getAll()).thenReturn(List.of(MAINTENANCE_TEAM, new TeamDto(2, "Socorristas", null, null)));
@@ -217,7 +217,7 @@ class AvailabilityServiceImplTest {
     void getAvailabilityByTeamsWhenClubIsClosedNobodyIsAvailable() {
         LocalDateTime sunday10 = LocalDateTime.of(2026, 10, 4, 10, 0);
         LocalDate sunday = sunday10.toLocalDate();
-        when(userDao.getAllActiveEmployees()).thenReturn(List.of(ANA, LUIS));
+        when(employeeDao.getAllActive()).thenReturn(List.of(ANA, LUIS));
         when(workdayDao.getActiveOn(sunday)).thenReturn(List.of(ANA_WORKDAY, LUIS_WORKDAY));
         when(absenceRequestDao.findApprovedCovering(sunday)).thenReturn(List.of());
         when(teamDao.getAll()).thenReturn(List.of(MAINTENANCE_TEAM));

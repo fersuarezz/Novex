@@ -15,6 +15,7 @@ import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.service.ticket.TicketDao;
 import giis.ips.service.ticket.TicketService;
+import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.user.UserDao;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -61,6 +62,7 @@ public class FacilityServiceImpl implements FacilityService {
 
     private final FacilityDao facilityDao;
     private final UserDao userDao;
+    private final EmployeeDao employeeDao;
     private final TicketService ticketService;
     private final TicketDao ticketDao;
     private final MessageSource messageSource;
@@ -196,7 +198,7 @@ public class FacilityServiceImpl implements FacilityService {
     }
 
     private Optional<Long> teamOf(long userId) {
-        return userDao.getActiveEmployeeById(userId)
+        return employeeDao.getActiveById(userId)
                 .map(EmployeeDto::teamId)
                 .filter(Objects::nonNull);
     }

@@ -13,11 +13,11 @@ import giis.ips.domain.model.course.NewCourseDto;
 import giis.ips.domain.model.course.SubscriptionStatus;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.facility.FacilityDao;
-import giis.ips.service.user.UserDao;
+import giis.ips.service.client.ClientDao;
+import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.workday.WorkdayDao;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -39,7 +39,8 @@ public class CourseServiceImpl implements CourseService {
     private final CourseDao courseDao;
     private final CourseSubscriptionDao subscriptionDao;
     private final FacilityDao facilityDao;
-    private final UserDao userDao;
+    private final EmployeeDao employeeDao;
+    private final ClientDao clientDao;
     private final WorkdayDao workdayDao;
     private final AbsenceRequestDao absenceRequestDao;
     private final CourseValidator validator;
@@ -52,7 +53,7 @@ public class CourseServiceImpl implements CourseService {
 
         validator.validate(course);
         validateFacility(course);
-        EmployeeDto instructor = userDao.getActiveInstructorById(course.instructorId())
+        EmployeeDto instructor = employeeDao.getActiveInstructorById(course.instructorId())
                 .orElseThrow(() -> new ValidationException("course.instructorNotFound"));
 
         CourseSchedule schedule = course.schedule();
@@ -84,7 +85,7 @@ public class CourseServiceImpl implements CourseService {
     @Override
     @Transactional(readOnly = true)
     public List<EmployeeDto> listInstructors() {
-        return userDao.getActiveInstructors();
+        return employeeDao.getActiveInstructors();
     }
 
     @Override
@@ -153,10 +154,7 @@ public class CourseServiceImpl implements CourseService {
     }
 
     private void requireActiveClient(long clientId) throws NotFoundException {
-        boolean isActiveClient = userDao.getById(clientId)
-                .filter(user -> user.role() == Role.CLIENT && user.active())
-                .isPresent();
-        if (!isActiveClient)
+        if (!clientDao.existsActive(clientId))
             throw new NotFoundException("user.notFound");
     }
 

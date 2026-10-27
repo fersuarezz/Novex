@@ -1,7 +1,6 @@
 package giis.ips.domain.model.employee;
 
 import giis.ips.domain.model.user.NewUserDto;
-import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import jakarta.validation.constraints.Email;
@@ -49,7 +48,7 @@ public record NewEmployeeDto(
 ) {
 
     public NewUserDto toUser() {
-        return new NewUserDto(nif, name, surname, email, Role.EMPLOYEE, true);
+        return new NewUserDto(nif, name, surname, email, true);
     }
 
     public WorkdayDto toWorkday() {

@@ -4,7 +4,7 @@ import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.model.absence.*;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.workday.WorkdayDto;
-import giis.ips.service.user.UserDao;
+import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.util.CoverageCalculator;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +28,7 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
 
     private final static Logger logger = LoggerFactory.getLogger(AbsenceRequestServiceImpl.class);
 
-    private final UserDao userDao;
+    private final EmployeeDao employeeDao;
     private final WorkdayDao workdayDao;
     private final AbsenceRequestDao absenceRequestDao;
     private final CoverageCalculator coverageCalculator;
@@ -116,7 +116,7 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
         AbsenceRequestDto request = absenceRequestDao.findById(requestId)
                 .filter(r -> r.status() == AbsenceStatus.PENDING)
                 .orElseThrow(() -> new ApplicationException("absencerequest.notFound"));
-        if (userDao.getActiveEmployeeById(request.userId()).isEmpty())
+        if (employeeDao.getActiveById(request.userId()).isEmpty())
             throw new ApplicationException("absencerequest.notFound");
         return request;
     }
@@ -143,7 +143,7 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
         EmployeeDto employee = getEmployee(approved.userId());
         if (employee.teamId() == null) return;
 
-        List<Long> teammateIds = userDao.findActiveTeammateIds(employee.teamId(), employee.id());
+        List<Long> teammateIds = employeeDao.findActiveTeammateIds(employee.teamId(), employee.id());
         List<AbsenceRequestDto> affected = absenceRequestDao.findOverlapping(
                 teammateIds, AbsenceStatus.PENDING, approved.startDate(), approved.endDate());
 
@@ -161,7 +161,7 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
 
 
     private EmployeeDto getEmployee(long userId) throws ApplicationException {
-        return userDao.getActiveEmployeeById(userId)
+        return employeeDao.getActiveById(userId)
                 .orElseThrow(() -> new ApplicationException("employee.notFound"));
     }
 
@@ -251,7 +251,7 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
                                     LocalDate start, LocalDate end) {
         if (requester.teamId() == null) return true;
 
-        List<Long> teammateIds = userDao.findActiveTeammateIds(requester.teamId(), requester.id());
+        List<Long> teammateIds = employeeDao.findActiveTeammateIds(requester.teamId(), requester.id());
         if (teammateIds.isEmpty()) return false;
 
         List<AbsenceRequestDto> absences = absenceRequestDao.findOverlapping(

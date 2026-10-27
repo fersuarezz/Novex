@@ -17,13 +17,12 @@ import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
-import giis.ips.domain.model.user.Role;
-import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.facility.FacilityDao;
-import giis.ips.service.user.UserDao;
+import giis.ips.service.client.ClientDao;
+import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.workday.WorkdayDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -74,7 +73,6 @@ class CourseServiceImplTest {
             new FacilityTypeDto("POOL", BookType.NONE), 40, null);
     private static final EmployeeDto ENTRENADOR = new EmployeeDto(ENTRENADOR_ID, "11111111H", "Ana", "Perez",
             "ana@example.com", null, null);
-    private static final UserDto CLIENTE = new UserDto(CLIENTE_ID, "Carla", "Soto", Role.CLIENT, true);
 
     @Mock
     private CourseDao courseDao;
@@ -86,7 +84,10 @@ class CourseServiceImplTest {
     private FacilityDao facilityDao;
 
     @Mock
-    private UserDao userDao;
+    private EmployeeDao employeeDao;
+
+    @Mock
+    private ClientDao clientDao;
 
     @Mock
     private WorkdayDao workdayDao;
@@ -99,7 +100,7 @@ class CourseServiceImplTest {
     @BeforeEach
     void setUp() {
         CourseValidator validator = new CourseValidator(new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ);
-        service = new CourseServiceImpl(courseDao, subscriptionDao, facilityDao, userDao, workdayDao,
+        service = new CourseServiceImpl(courseDao, subscriptionDao, facilityDao, employeeDao, clientDao, workdayDao,
                 absenceRequestDao, validator, RELOJ);
     }
 
@@ -123,7 +124,7 @@ class CourseServiceImplTest {
                 INSTALACION_ID, ENTRENADOR_ID);
 
         assertError("course.nameRequired", () -> service.createCourse(sinNombre));
-        verifyNoInteractions(facilityDao, userDao, workdayDao, absenceRequestDao, courseDao);
+        verifyNoInteractions(facilityDao, employeeDao, clientDao, workdayDao, absenceRequestDao, courseDao);
     }
 
     @Test
@@ -159,7 +160,7 @@ class CourseServiceImplTest {
     @Test
     void elEntrenadorDebeExistirYSerEntrenador() {
         when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.of(PISCINA));
-        when(userDao.getActiveInstructorById(ENTRENADOR_ID)).thenReturn(Optional.empty());
+        when(employeeDao.getActiveInstructorById(ENTRENADOR_ID)).thenReturn(Optional.empty());
 
         assertError("course.instructorNotFound", () -> service.createCourse(cursoNuevo()));
         verify(courseDao, never()).insert(any());
@@ -285,7 +286,7 @@ class CourseServiceImplTest {
 
     @Test
     void listInstructorsDevuelveLosEntrenadoresActivos() {
-        when(userDao.getActiveInstructors()).thenReturn(List.of(ENTRENADOR));
+        when(employeeDao.getActiveInstructors()).thenReturn(List.of(ENTRENADOR));
 
         assertEquals(List.of(ENTRENADOR), service.listInstructors());
     }
@@ -332,18 +333,10 @@ class CourseServiceImplTest {
     @Test
     void soloLosClientesActivosPuedenInscribirse() {
         stubCursoBloqueado(cursoOcupado(0, 0));
-        when(userDao.getById(CLIENTE_ID)).thenReturn(Optional.of(new UserDto(CLIENTE_ID, "Ana", "Perez", Role.EMPLOYEE, true)));
+        when(clientDao.existsActive(CLIENTE_ID)).thenReturn(false);
 
         assertThrows(NotFoundException.class, () -> service.enroll(CURSO_ID, CLIENTE_ID));
         verify(subscriptionDao, never()).insert(anyLong(), anyLong(), any());
-    }
-
-    @Test
-    void unClienteInactivoNoPuedeInscribirse() {
-        stubCursoBloqueado(cursoOcupado(0, 0));
-        when(userDao.getById(CLIENTE_ID)).thenReturn(Optional.of(new UserDto(CLIENTE_ID, "Carla", "Soto", Role.CLIENT, false)));
-
-        assertThrows(NotFoundException.class, () -> service.enroll(CURSO_ID, CLIENTE_ID));
     }
 
     @Test
@@ -472,7 +465,7 @@ class CourseServiceImplTest {
 
     private void stubInstalacionYEntrenador() {
         when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.of(PISCINA));
-        when(userDao.getActiveInstructorById(ENTRENADOR_ID)).thenReturn(Optional.of(ENTRENADOR));
+        when(employeeDao.getActiveInstructorById(ENTRENADOR_ID)).thenReturn(Optional.of(ENTRENADOR));
     }
 
     private void stubJornada(WorkdayDto... jornadas) {
@@ -494,7 +487,7 @@ class CourseServiceImplTest {
     }
 
     private void stubCliente() {
-        when(userDao.getById(CLIENTE_ID)).thenReturn(Optional.of(CLIENTE));
+        when(clientDao.existsActive(CLIENTE_ID)).thenReturn(true);
     }
 
     private static NewCourseDto cursoNuevo() {

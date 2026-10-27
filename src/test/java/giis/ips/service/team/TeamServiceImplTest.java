@@ -12,7 +12,7 @@ import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.facility.FacilityDao;
-import giis.ips.service.user.UserDao;
+import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.util.CoverageCalculator;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,7 +52,7 @@ class TeamServiceImplTest {
     @Mock
     private TeamDao teamDao;
     @Mock
-    private UserDao userDao;
+    private EmployeeDao employeeDao;
     @Mock
     private FacilityDao facilityDao;
     @Mock
@@ -73,9 +73,9 @@ class TeamServiceImplTest {
     void setUp() {
         Clock clock = Clock.fixed(HOY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
         CoverageCalculator calculator = new CoverageCalculator(LocalTime.of(7, 0), LocalTime.of(22, 0), 8, 4);
-        service = new TeamServiceImpl(teamDao, userDao, facilityDao, workdayDao, calculator, clock);
+        service = new TeamServiceImpl(teamDao, employeeDao, facilityDao, workdayDao, calculator, clock);
 
-        lenient().when(userDao.getActiveEmployeesWithoutTeam()).thenReturn(List.of(ana, diego));
+        lenient().when(employeeDao.getActiveWithoutTeam()).thenReturn(List.of(ana, diego));
         lenient().when(facilityDao.getAvailableFacilities()).thenReturn(List.of(gimnasio));
         lenient().when(workdayDao.getActiveOn(List.of(9L, 10L), HOY))
                 .thenReturn(List.of(jornada(9, 7), jornada(10, 14)));

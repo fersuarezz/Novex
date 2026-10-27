@@ -12,7 +12,7 @@ import giis.ips.domain.model.absence.PendingAbsenceDto;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
-import giis.ips.service.user.UserDao;
+import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.util.CoverageCalculator;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,7 +72,7 @@ class AbsenceRequestServiceImplTest {
     private static final EmployeeDto CARLOS_SIN_EQUIPO = empleado(CARLOS_ID, null);
 
     @Mock
-    private UserDao userDao;
+    private EmployeeDao employeeDao;
 
     @Mock
     private WorkdayDao workdayDao;
@@ -84,7 +84,7 @@ class AbsenceRequestServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new AbsenceRequestServiceImpl(userDao, workdayDao, absenceRequestDao,
+        service = new AbsenceRequestServiceImpl(employeeDao, workdayDao, absenceRequestDao,
                 new CoverageCalculator(LocalTime.of(7, 0), LocalTime.of(22, 0), 8, 4), HOY);
     }
 
@@ -150,7 +150,7 @@ class AbsenceRequestServiceImplTest {
 
     @Test
     void elEmpleadoDebeExistirYEstarActivo() {
-        when(userDao.getActiveEmployeeById(CARLOS_ID)).thenReturn(Optional.empty());
+        when(employeeDao.getActiveById(CARLOS_ID)).thenReturn(Optional.empty());
 
         assertError("employee.notFound", solicitud(AbsenceType.VACATION, LUNES, VIERNES));
         verifyNoInteractions(workdayDao, absenceRequestDao);
@@ -158,7 +158,7 @@ class AbsenceRequestServiceImplTest {
 
     @Test
     void sinJornadaEnEsasFechasEsUnError() {
-        when(userDao.getActiveEmployeeById(CARLOS_ID)).thenReturn(Optional.of(CARLOS_SIN_EQUIPO));
+        when(employeeDao.getActiveById(CARLOS_ID)).thenReturn(Optional.of(CARLOS_SIN_EQUIPO));
         when(workdayDao.getActiveBetween(List.of(CARLOS_ID), LUNES, VIERNES)).thenReturn(List.of());
 
         assertError("absencerequest.noWorkday", solicitud(AbsenceType.VACATION, LUNES, VIERNES));
@@ -169,7 +169,7 @@ class AbsenceRequestServiceImplTest {
     void lasFechasDebenEstarDentroDelContrato() {
         WorkdayDto contratoQueTerminaElMartes = new WorkdayDto(1L, WorkdayType.FULL_TIME,
                 LocalDate.of(2026, 1, 1), LUNES.plusDays(1), LocalTime.of(8, 0), LUNES_A_VIERNES, CARLOS_ID);
-        when(userDao.getActiveEmployeeById(CARLOS_ID)).thenReturn(Optional.of(CARLOS_SIN_EQUIPO));
+        when(employeeDao.getActiveById(CARLOS_ID)).thenReturn(Optional.of(CARLOS_SIN_EQUIPO));
         when(workdayDao.getActiveBetween(List.of(CARLOS_ID), LUNES, VIERNES))
                 .thenReturn(List.of(contratoQueTerminaElMartes));
 
@@ -200,7 +200,7 @@ class AbsenceRequestServiceImplTest {
         assertEquals(7L, result.id());
         assertEquals(AbsenceStatus.PENDING, result.status());
         assertNull(result.reasonKey());
-        verify(userDao, never()).findActiveTeammateIds(anyLong(), anyLong());
+        verify(employeeDao, never()).findActiveTeammateIds(anyLong(), anyLong());
     }
 
     @Test
@@ -222,7 +222,7 @@ class AbsenceRequestServiceImplTest {
 
         assertRechazada("absencerequest.existsOverlap", dto, 5);
         verify(absenceRequestDao, never()).usedDays(anyLong(), any(), any());
-        verify(userDao, never()).findActiveTeammateIds(anyLong(), anyLong());
+        verify(employeeDao, never()).findActiveTeammateIds(anyLong(), anyLong());
     }
 
     @Test
@@ -266,7 +266,7 @@ class AbsenceRequestServiceImplTest {
         NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
         stubCarlos(CARLOS_CON_EQUIPO, LUNES, VIERNES);
         stubSaldoYSolapamiento(AbsenceType.VACATION, 0, false, LUNES, VIERNES);
-        when(userDao.findActiveTeammateIds(TEAM_ID, CARLOS_ID)).thenReturn(List.of());
+        when(employeeDao.findActiveTeammateIds(TEAM_ID, CARLOS_ID)).thenReturn(List.of());
 
         assertRechazada("absencerequest.noCoverage", dto, 5);
     }
@@ -433,7 +433,7 @@ class AbsenceRequestServiceImplTest {
     void rechazarGuardaElMotivoYElAdministrador() throws ApplicationException {
         when(absenceRequestDao.findById(7L))
                 .thenReturn(Optional.of(guardada(7L, CARLOS_ID, AbsenceStatus.PENDING, LUNES, VIERNES)));
-        when(userDao.getActiveEmployeeById(CARLOS_ID)).thenReturn(Optional.of(CARLOS_SIN_EQUIPO));
+        when(employeeDao.getActiveById(CARLOS_ID)).thenReturn(Optional.of(CARLOS_SIN_EQUIPO));
         when(absenceRequestDao.resolve(7L, AbsenceStatus.REJECTED, "Temporada alta", ADMIN_ID)).thenReturn(true);
 
         service.reject(7L, ADMIN_ID, "Temporada alta");
@@ -445,7 +445,7 @@ class AbsenceRequestServiceImplTest {
     void rechazarLaSolicitudDeUnEmpleadoDesactivadoEsUnError() {
         when(absenceRequestDao.findById(7L))
                 .thenReturn(Optional.of(guardada(7L, CARLOS_ID, AbsenceStatus.PENDING, LUNES, VIERNES)));
-        when(userDao.getActiveEmployeeById(CARLOS_ID)).thenReturn(Optional.empty());
+        when(employeeDao.getActiveById(CARLOS_ID)).thenReturn(Optional.empty());
 
         ApplicationException e = assertThrows(ApplicationException.class,
                 () -> service.reject(7L, ADMIN_ID, "Temporada alta"));
@@ -479,7 +479,7 @@ class AbsenceRequestServiceImplTest {
     void aprobarLaSolicitudDeUnEmpleadoDesactivadoEsUnError() {
         when(absenceRequestDao.findById(7L))
                 .thenReturn(Optional.of(guardada(7L, CARLOS_ID, AbsenceStatus.PENDING, LUNES, VIERNES)));
-        when(userDao.getActiveEmployeeById(CARLOS_ID)).thenReturn(Optional.empty());
+        when(employeeDao.getActiveById(CARLOS_ID)).thenReturn(Optional.empty());
 
         ApplicationException e = assertThrows(ApplicationException.class,
                 () -> service.approve(7L, ADMIN_ID, "ok"));
@@ -492,7 +492,7 @@ class AbsenceRequestServiceImplTest {
         when(absenceRequestDao.findById(7L))
                 .thenReturn(Optional.of(guardada(7L, CARLOS_ID, AbsenceStatus.PENDING, LUNES, VIERNES)));
         stubCarlos(CARLOS_CON_EQUIPO, LUNES, VIERNES);
-        when(userDao.findActiveTeammateIds(TEAM_ID, CARLOS_ID)).thenReturn(List.of());
+        when(employeeDao.findActiveTeammateIds(TEAM_ID, CARLOS_ID)).thenReturn(List.of());
 
         ApplicationException e = assertThrows(ApplicationException.class,
                 () -> service.approve(7L, ADMIN_ID, "ok"));
@@ -534,7 +534,7 @@ class AbsenceRequestServiceImplTest {
         stubEmpleado(CARLOS_CON_EQUIPO, LUNES, VIERNES);
         stubEmpleado(empleado(MARTA_ID, TEAM_ID), LUNES, VIERNES);
 
-        when(userDao.findActiveTeammateIds(TEAM_ID, CARLOS_ID)).thenReturn(List.of(MARTA_ID));
+        when(employeeDao.findActiveTeammateIds(TEAM_ID, CARLOS_ID)).thenReturn(List.of(MARTA_ID));
         when(absenceRequestDao.findOverlapping(List.of(MARTA_ID), AbsenceStatus.APPROVED, LUNES, VIERNES))
                 .thenReturn(List.of());
         when(absenceRequestDao.findOverlapping(List.of(MARTA_ID), AbsenceStatus.PENDING, LUNES, VIERNES))
@@ -542,7 +542,7 @@ class AbsenceRequestServiceImplTest {
         when(absenceRequestDao.resolve(7L, AbsenceStatus.APPROVED, "ok", ADMIN_ID)).thenReturn(true);
 
         // Al revisar la de Marta, Carlos ya cuenta como ausente
-        when(userDao.findActiveTeammateIds(TEAM_ID, MARTA_ID)).thenReturn(List.of(CARLOS_ID));
+        when(employeeDao.findActiveTeammateIds(TEAM_ID, MARTA_ID)).thenReturn(List.of(CARLOS_ID));
         when(absenceRequestDao.findOverlapping(List.of(CARLOS_ID), AbsenceStatus.APPROVED, LUNES, VIERNES))
                 .thenReturn(List.of(ausenciaAprobada(CARLOS_ID, LUNES, VIERNES)));
 
@@ -562,7 +562,7 @@ class AbsenceRequestServiceImplTest {
         stubEmpleado(empleado(MARTA_ID, TEAM_ID), LUNES, VIERNES);
 
         List<Long> deCarlosSonMartaYLucia = List.of(MARTA_ID, LUCIA_ID);
-        when(userDao.findActiveTeammateIds(TEAM_ID, CARLOS_ID)).thenReturn(deCarlosSonMartaYLucia);
+        when(employeeDao.findActiveTeammateIds(TEAM_ID, CARLOS_ID)).thenReturn(deCarlosSonMartaYLucia);
         when(absenceRequestDao.findOverlapping(deCarlosSonMartaYLucia, AbsenceStatus.APPROVED, LUNES, VIERNES))
                 .thenReturn(List.of());
         when(workdayDao.getActiveBetween(deCarlosSonMartaYLucia, LUNES, VIERNES)).thenReturn(List.of(
@@ -572,7 +572,7 @@ class AbsenceRequestServiceImplTest {
         when(absenceRequestDao.resolve(7L, AbsenceStatus.APPROVED, "ok", ADMIN_ID)).thenReturn(true);
 
         List<Long> deMartaSonCarlosYLucia = List.of(CARLOS_ID, LUCIA_ID);
-        when(userDao.findActiveTeammateIds(TEAM_ID, MARTA_ID)).thenReturn(deMartaSonCarlosYLucia);
+        when(employeeDao.findActiveTeammateIds(TEAM_ID, MARTA_ID)).thenReturn(deMartaSonCarlosYLucia);
         when(absenceRequestDao.findOverlapping(deMartaSonCarlosYLucia, AbsenceStatus.APPROVED, LUNES, VIERNES))
                 .thenReturn(List.of(ausenciaAprobada(CARLOS_ID, LUNES, VIERNES)));
         when(workdayDao.getActiveBetween(deMartaSonCarlosYLucia, LUNES, VIERNES)).thenReturn(List.of(
@@ -586,7 +586,7 @@ class AbsenceRequestServiceImplTest {
     // --- Utilidades ---
 
     private void stubEmpleado(EmployeeDto empleado, LocalDate inicio, LocalDate fin) {
-        when(userDao.getActiveEmployeeById(empleado.id())).thenReturn(Optional.of(empleado));
+        when(employeeDao.getActiveById(empleado.id())).thenReturn(Optional.of(empleado));
         when(workdayDao.getActiveBetween(List.of(empleado.id()), inicio, fin))
                 .thenReturn(List.of(jornada(empleado.id(), empleado.id(), LUNES_A_VIERNES)));
     }
@@ -599,13 +599,13 @@ class AbsenceRequestServiceImplTest {
     }
 
     private void stubCarlos(EmployeeDto carlos, LocalDate inicio, LocalDate fin) {
-        when(userDao.getActiveEmployeeById(CARLOS_ID)).thenReturn(Optional.of(carlos));
+        when(employeeDao.getActiveById(CARLOS_ID)).thenReturn(Optional.of(carlos));
         when(workdayDao.getActiveBetween(List.of(CARLOS_ID), inicio, fin))
                 .thenReturn(List.of(jornada(1L, CARLOS_ID, LUNES_A_VIERNES)));
     }
 
     private void stubCarlosConContratoHasta(LocalDate finContrato, LocalDate inicio, LocalDate fin) {
-        when(userDao.getActiveEmployeeById(CARLOS_ID)).thenReturn(Optional.of(CARLOS_SIN_EQUIPO));
+        when(employeeDao.getActiveById(CARLOS_ID)).thenReturn(Optional.of(CARLOS_SIN_EQUIPO));
         when(workdayDao.getActiveBetween(List.of(CARLOS_ID), inicio, fin)).thenReturn(List.of(
                 new WorkdayDto(1L, WorkdayType.FULL_TIME, LocalDate.of(2026, 1, 1), finContrato,
                         LocalTime.of(8, 0), LUNES_A_VIERNES, CARLOS_ID)));
@@ -618,14 +618,14 @@ class AbsenceRequestServiceImplTest {
 
     private void stubCompanera(Set<DayOfWeek> dias, List<AbsenceRequestDto> ausencias, LocalDate inicio, LocalDate fin) {
         List<Long> companeros = List.of(MARTA_ID);
-        when(userDao.findActiveTeammateIds(TEAM_ID, CARLOS_ID)).thenReturn(companeros);
+        when(employeeDao.findActiveTeammateIds(TEAM_ID, CARLOS_ID)).thenReturn(companeros);
         when(absenceRequestDao.findOverlapping(companeros, AbsenceStatus.APPROVED, inicio, fin)).thenReturn(ausencias);
         when(workdayDao.getActiveBetween(companeros, inicio, fin)).thenReturn(List.of(jornada(2L, MARTA_ID, dias)));
     }
 
     private void stubCompaneras(LocalDate inicio, LocalDate fin, WorkdayDto... jornadas) {
         List<Long> companeros = Arrays.stream(jornadas).map(WorkdayDto::userId).toList();
-        when(userDao.findActiveTeammateIds(TEAM_ID, CARLOS_ID)).thenReturn(companeros);
+        when(employeeDao.findActiveTeammateIds(TEAM_ID, CARLOS_ID)).thenReturn(companeros);
         when(absenceRequestDao.findOverlapping(companeros, AbsenceStatus.APPROVED, inicio, fin)).thenReturn(List.of());
         when(workdayDao.getActiveBetween(companeros, inicio, fin)).thenReturn(List.of(jornadas));
     }
@@ -647,7 +647,7 @@ class AbsenceRequestServiceImplTest {
 
     private void assertErrorSinInteracciones(String clave, NewAbsenceRequestDto dto) {
         assertError(clave, dto);
-        verifyNoInteractions(userDao, workdayDao, absenceRequestDao);
+        verifyNoInteractions(employeeDao, workdayDao, absenceRequestDao);
     }
 
     private static NewAbsenceRequestDto solicitud(AbsenceType tipo, LocalDate inicio, LocalDate fin) {

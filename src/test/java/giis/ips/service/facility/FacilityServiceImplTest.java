@@ -19,6 +19,7 @@ import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.ticket.TicketDao;
 import giis.ips.service.ticket.TicketService;
+import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.user.UserDao;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,6 +68,9 @@ class FacilityServiceImplTest {
     private UserDao userDao;
 
     @Mock
+    private EmployeeDao employeeDao;
+
+    @Mock
     private TicketDao ticketDao;
 
     private FacilityServiceImpl service;
@@ -82,8 +86,8 @@ class FacilityServiceImplTest {
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
         messageSource.setFallbackToSystemLocale(false);
-        service = new FacilityServiceImpl(facilityDao, userDao, ticketService, ticketDao, messageSource, clock);
-        lenient().when(userDao.getActiveEmployeeById(2)).thenReturn(Optional.of(empleadoDelEquipo(2, 1L)));
+        service = new FacilityServiceImpl(facilityDao, userDao, employeeDao, ticketService, ticketDao, messageSource, clock);
+        lenient().when(employeeDao.getActiveById(2)).thenReturn(Optional.of(empleadoDelEquipo(2, 1L)));
     }
 
     @AfterEach
@@ -136,7 +140,7 @@ class FacilityServiceImplTest {
 
     @Test
     void unEmpleadoSinEquipoNoVeNingunaInstalacion() {
-        when(userDao.getActiveEmployeeById(3)).thenReturn(Optional.of(empleadoDelEquipo(3, null)));
+        when(employeeDao.getActiveById(3)).thenReturn(Optional.of(empleadoDelEquipo(3, null)));
         when(facilityDao.getAll()).thenReturn(List.of(piscina, gimnasio));
 
         assertEquals(List.of(), service.getFacilities(null, 3));
@@ -230,7 +234,7 @@ class FacilityServiceImplTest {
     @Test
     void unEmpleadoDeOtroEquipoNoPuedeRegistrarMediciones() {
         when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
-        when(userDao.getActiveEmployeeById(3)).thenReturn(Optional.of(empleadoDelEquipo(3, 2L)));
+        when(employeeDao.getActiveById(3)).thenReturn(Optional.of(empleadoDelEquipo(3, 2L)));
 
         ForbiddenException e = assertThrows(ForbiddenException.class,
                 () -> service.registerMeasurement(1, 3, medicion("7.4", "1.2")));
@@ -241,7 +245,7 @@ class FacilityServiceImplTest {
     @Test
     void unEmpleadoSinEquipoNoPuedeRegistrarMediciones() {
         when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
-        when(userDao.getActiveEmployeeById(3)).thenReturn(Optional.of(empleadoDelEquipo(3, null)));
+        when(employeeDao.getActiveById(3)).thenReturn(Optional.of(empleadoDelEquipo(3, null)));
 
         assertThrows(ForbiddenException.class, () -> service.registerMeasurement(1, 3, medicion("7.4", "1.2")));
         verify(facilityDao, never()).measurePoolLevels(any());
@@ -250,7 +254,7 @@ class FacilityServiceImplTest {
     @Test
     void quienNoEsEmpleadoNoPuedeRegistrarMediciones() {
         when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
-        when(userDao.getActiveEmployeeById(1)).thenReturn(Optional.empty());
+        when(employeeDao.getActiveById(1)).thenReturn(Optional.empty());
 
         assertThrows(ForbiddenException.class, () -> service.registerMeasurement(1, 1, medicion("7.4", "1.2")));
         verify(facilityDao, never()).measurePoolLevels(any());
@@ -274,7 +278,7 @@ class FacilityServiceImplTest {
 
     @Test
     void sinEquipoNoHayPiscinasMedibles() {
-        when(userDao.getActiveEmployeeById(1)).thenReturn(Optional.empty());
+        when(employeeDao.getActiveById(1)).thenReturn(Optional.empty());
 
         assertEquals(Set.of(), service.getMeasurablePoolIds(1));
         verify(facilityDao, never()).getAllPools();
@@ -316,7 +320,7 @@ class FacilityServiceImplTest {
     @Test
     void unEmpleadoDeOtroEquipoNoPuedeVerElHistorial() {
         when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
-        when(userDao.getActiveEmployeeById(3)).thenReturn(Optional.of(empleadoDelEquipo(3, 2L)));
+        when(employeeDao.getActiveById(3)).thenReturn(Optional.of(empleadoDelEquipo(3, 2L)));
 
         ForbiddenException e = assertThrows(ForbiddenException.class, () -> service.getMeasurementHistory(1, 3));
         assertEquals("measurement.notTeamMember", e.getKey());
@@ -330,7 +334,7 @@ class FacilityServiceImplTest {
         when(facilityDao.getPoolMeasurements(1)).thenReturn(List.of());
 
         assertEquals(List.of(), service.getMeasurementHistory(1, 1));
-        verify(userDao, never()).getActiveEmployeeById(1);
+        verify(employeeDao, never()).getActiveById(1);
     }
 
     private static NewPoolMeasurementDto medicion(String ph, String cloro) {
