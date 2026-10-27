@@ -7,7 +7,7 @@ record PassEntity(
         int remainingUses,
         LocalDateTime boughtAt,
         String facilityType,
-        long userId,
+        long clientId,
         long paymentId
 ) {
 }

@@ -1,6 +1,5 @@
 package giis.ips.repository.pass;
 
-import giis.ips.domain.model.facility.FacilityType;
 import giis.ips.domain.model.pass.PassDto;
 import giis.ips.service.pass.PassDao;
 import lombok.RequiredArgsConstructor;
@@ -17,23 +16,23 @@ import java.util.Optional;
 @Repository
 public class JdbcPassDao implements PassDao {
 
-    private static final String SELECT_PASSES = "SELECT id, remaining_uses, bought_at, facility_type, user_id, payment_id FROM pass";
+    private static final String SELECT_PASSES = "SELECT id, remaining_uses, bought_at, facility_type, client_id, payment_id FROM pass";
 
     private static final RowMapper<PassEntity> ENTITY_MAPPER = (rs, rowNum) -> new PassEntity(
             rs.getLong("id"),
             rs.getInt("remaining_uses"),
             rs.getObject("bought_at", LocalDateTime.class),
             rs.getString("facility_type"),
-            rs.getLong("user_id"),
+            rs.getLong("client_id"),
             rs.getLong("payment_id")
     );
 
     private final JdbcTemplate jdbc;
 
     @Override
-    public long addPass(long userId, FacilityType facilityType, int uses, long paymentId) {
-        Long id = jdbc.queryForObject("INSERT INTO pass (user_id, facility_type, remaining_uses, payment_id) values (?, ?, ?, ?) RETURNING id",
-                Long.class, userId, facilityType.name(), uses, paymentId);
+    public long addPass(long clientId, String facilityType, int uses, long paymentId) {
+        Long id = jdbc.queryForObject("INSERT INTO pass (client_id, facility_type, remaining_uses, payment_id) values (?, ?, ?, ?) RETURNING id",
+                Long.class, clientId, facilityType, uses, paymentId);
         return Objects.requireNonNull(id, "INSERT into pass returned a null id");
     }
 
@@ -50,8 +49,8 @@ public class JdbcPassDao implements PassDao {
     }
 
     @Override
-    public List<PassDto> getPassesByUserId(long userId) {
-        return jdbc.query(SELECT_PASSES + " WHERE user_id = ? ORDER BY bought_at DESC, id DESC", ENTITY_MAPPER, userId)
+    public List<PassDto> getPassesByClientId(long clientId) {
+        return jdbc.query(SELECT_PASSES + " WHERE client_id = ? ORDER BY bought_at DESC, id DESC", ENTITY_MAPPER, clientId)
                 .stream()
                 .map(this::toDto)
                 .toList();
@@ -62,8 +61,8 @@ public class JdbcPassDao implements PassDao {
                 entity.id(),
                 entity.remainingUses(),
                 entity.boughtAt(),
-                FacilityType.valueOf(entity.facilityType()),
-                entity.userId(),
+                entity.facilityType(),
+                entity.clientId(),
                 entity.paymentId()
         );
     }
