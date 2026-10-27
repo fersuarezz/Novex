@@ -2,7 +2,8 @@ package giis.ips.repository.facility;
 
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.FacilityType;
+import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
 import giis.ips.service.facility.FacilityDao;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @Import({JdbcFacilityDao.class, MariaDbTestConfig.class})
 @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
 class JdbcFacilityDaoTest {
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.NONE);
 
     @Autowired
     private FacilityDao dao;
@@ -44,7 +46,7 @@ class JdbcFacilityDaoTest {
 
         assertEquals(1, piscinas.size());
         assertEquals("Piscina Municipal Centro", piscinas.get(0).name());
-        assertEquals(FacilityType.POOL, piscinas.get(0).type());
+        assertEquals(POOL, piscinas.get(0).type());
     }
 
     @Test
@@ -52,7 +54,7 @@ class JdbcFacilityDaoTest {
         FacilityDto piscina = dao.getById(1).orElseThrow();
 
         assertEquals("Piscina Municipal Centro", piscina.name());
-        assertEquals(FacilityType.POOL, piscina.type());
+        assertEquals(POOL, piscina.type());
         assertEquals(1L, piscina.teamId());
     }
 

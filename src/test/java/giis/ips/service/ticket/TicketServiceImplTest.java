@@ -7,7 +7,8 @@ import giis.ips.domain.model.absence.AbsenceRequestDto;
 import giis.ips.domain.model.absence.AbsenceStatus;
 import giis.ips.domain.model.absence.AbsenceType;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.FacilityType;
+import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
@@ -62,6 +63,8 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class TicketServiceImplTest {
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.NONE);
+
     @Mock private TicketDao ticketDao;
     @Mock private TicketEventDao ticketEventDao;
     @Mock private UserDao userDao;
@@ -73,7 +76,7 @@ public class TicketServiceImplTest {
 
     private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
     private final UserDto marta = new UserDto(3, "Marta", "Sánchez Díaz", Role.EMPLOYEE, true);
-    private final FacilityDto piscina = new FacilityDto(5L, "Piscina", FacilityType.POOL, null);
+    private final FacilityDto piscina = new FacilityDto(5L, "Piscina", POOL, null);
 
     private static final LocalDateTime LUNES_10H = LocalDateTime.of(2026, 10, 12, 10, 0);
 

@@ -2,7 +2,7 @@ package giis.ips.controller.facility;
 
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.ForbiddenException;
-import giis.ips.domain.model.facility.FacilityType;
+import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
@@ -33,13 +33,17 @@ public class FacilityController {
     }
 
     @GetMapping
-    public String list(@RequestParam(required = false) FacilityType type, Model model) {
+    public String list(@RequestParam(required = false) String type, Model model) throws ApplicationException {
+        List<FacilityTypeDto> types = facilityService.getFacilityTypes();
+        if (type != null && types.stream().noneMatch(t -> t.name().equals(type)))
+            throw new ApplicationException("facility.unknownType");
+
         Optional<UserDto> user = profileSession.getCurrentUser();
         model.addAttribute("facilities", user
                 .map(u -> facilityService.getFacilities(type, u.id()))
                 .orElse(List.of()));
         model.addAttribute("selectedType", type);
-        model.addAttribute("types", FacilityType.values());
+        model.addAttribute("types", types);
         model.addAttribute("measurablePoolIds", user
                 .map(u -> facilityService.getMeasurablePoolIds(u.id()))
                 .orElse(Set.of()));

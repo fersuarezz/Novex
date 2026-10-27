@@ -1,7 +1,8 @@
 package giis.ips.repository.facility;
 
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.FacilityType;
+import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
 import giis.ips.service.facility.FacilityDao;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,7 +19,10 @@ import java.util.Optional;
 @Repository
 public class JdbcFacilityDao implements FacilityDao {
 
-    private static final String SELECT_FACILITIES = "SELECT id, name, type, team_id FROM facility";
+    private static final String SELECT_FACILITIES = "SELECT f.id, f.name, f.type, ft.book_type, f.team_id"
+            + " FROM facility f JOIN facility_type ft ON ft.name = f.type";
+
+    private static final String SELECT_TYPES = "SELECT name, book_type FROM facility_type ORDER BY name";
 
     private static final String SQL_FIND_ALL = """
             SELECT id, name, team_id
@@ -56,7 +60,13 @@ public class JdbcFacilityDao implements FacilityDao {
             rs.getLong("id"),
             rs.getString("name"),
             rs.getString("type"),
+            rs.getString("book_type"),
             rs.getObject("team_id", Long.class)
+    );
+
+    private static final RowMapper<FacilityTypeDto> TYPE_MAPPER = (rs, rowNum) -> new FacilityTypeDto(
+            rs.getString("name"),
+            BookType.valueOf(rs.getString("book_type"))
     );
 
     private final JdbcTemplate jdbc;
@@ -73,10 +83,14 @@ public class JdbcFacilityDao implements FacilityDao {
                 .toList();
     }
 
+    @Override
+    public List<FacilityTypeDto> getAllTypes() {
+        return jdbc.query(SELECT_TYPES, TYPE_MAPPER);
+    }
 
     @Override
     public List<FacilityDto> getAvailableFacilities() {
-        return jdbc.query(SELECT_FACILITIES + " WHERE team_id IS NULL", ENTITY_MAPPER)
+        return jdbc.query(SELECT_FACILITIES + " WHERE f.team_id IS NULL", ENTITY_MAPPER)
                 .stream()
                 .map(this::toDto)
                 .toList();
@@ -90,7 +104,7 @@ public class JdbcFacilityDao implements FacilityDao {
 
     @Override
     public List<FacilityDto> getAllPools() {
-        return jdbc.query(SELECT_FACILITIES + " WHERE type = 'POOL'", ENTITY_MAPPER)
+        return jdbc.query(SELECT_FACILITIES + " WHERE f.type = ?", ENTITY_MAPPER, FacilityTypeDto.POOL)
                 .stream()
                 .map(this::toDto)
                 .toList();
@@ -98,7 +112,7 @@ public class JdbcFacilityDao implements FacilityDao {
 
     @Override
     public Optional<FacilityDto> getById(long id) {
-        return jdbc.query(SELECT_FACILITIES + " WHERE id = ?", ENTITY_MAPPER, id)
+        return jdbc.query(SELECT_FACILITIES + " WHERE f.id = ?", ENTITY_MAPPER, id)
                 .stream()
                 .findFirst()
                 .map(this::toDto);
@@ -137,8 +151,8 @@ public class JdbcFacilityDao implements FacilityDao {
         return new FacilityDto(
                 entity.id(),
                 entity.name(),
-                FacilityType.valueOf(entity.type()),
-                        entity.teamId()
+                new FacilityTypeDto(entity.type(), BookType.valueOf(entity.bookType())),
+                entity.teamId()
         );
     }
 }

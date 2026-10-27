@@ -59,7 +59,7 @@ class JdbcUserDaoTest {
     void getByIdDeClienteDevuelveRolUser() {
         UserDto sergio = dao.getById(8).orElseThrow();
 
-        assertEquals(Role.USER, sergio.role());
+        assertEquals(Role.CLIENT, sergio.role());
         assertFalse(sergio.active());
     }
 
@@ -149,7 +149,7 @@ class JdbcUserDaoTest {
     @Test
     @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
     void findActiveTeammateIdsSoloDevuelveEmpleadosActivosDelEquipo() {
-        jdbc.update("UPDATE `user` SET team_id = 1 WHERE id IN (9, 11)");
+        jdbc.update("UPDATE employee SET team_id = 1 WHERE id IN (9, 11)");
 
         assertEquals(List.of(3L, 9L), dao.findActiveTeammateIds(1, 2).stream().sorted().toList());
     }

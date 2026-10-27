@@ -1,6 +1,7 @@
 package giis.ips.service.facility;
 
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
 
 import java.util.List;
@@ -8,6 +9,7 @@ import java.util.Optional;
 
 public interface FacilityDao { 
     List<FacilityDto> getAll();
+    List<FacilityTypeDto> getAllTypes();
     List<FacilityDto> getAvailableFacilities();
     boolean exists(long facilityId);
     List<FacilityDto> getAllPools();

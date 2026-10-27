@@ -5,7 +5,8 @@ import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
-import giis.ips.domain.model.facility.FacilityType;
+import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementHistoryDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
@@ -41,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = {FacilityController.class, ProfileController.class})
 @Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class})
 class FacilityControllerTest {
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.NONE);
 
     @Autowired
     private MockMvc mockMvc;
@@ -53,9 +55,9 @@ class FacilityControllerTest {
 
     private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
     private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
-    private final UserDto usuario = new UserDto(8, "Sergio", "Ramos", Role.USER, true);
+    private final UserDto usuario = new UserDto(8, "Sergio", "Ramos", Role.CLIENT, true);
 
-    private final FacilityDto piscina = new FacilityDto(1, "Piscina Centro", FacilityType.POOL, 1L);
+    private final FacilityDto piscina = new FacilityDto(1, "Piscina Centro", POOL, 1L);
 
     @BeforeEach
     void setUp() throws Exception {
@@ -88,11 +90,12 @@ class FacilityControllerTest {
 
     @Test
     void filtrarPorPiscinasPasaElTipoAlServicio() throws Exception {
-        when(facilityService.getFacilities(FacilityType.POOL, 1)).thenReturn(List.of(piscina));
+        when(facilityService.getFacilityTypes()).thenReturn(List.of(POOL));
+        when(facilityService.getFacilities("POOL", 1)).thenReturn(List.of(piscina));
 
         mockMvc.perform(get("/facilities").param("type", "POOL"))
                 .andExpect(status().isOk())
-                .andExpect(model().attribute("selectedType", FacilityType.POOL))
+                .andExpect(model().attribute("selectedType", "POOL"))
                 .andExpect(model().attribute("facilities", List.of(piscina)));
     }
 
