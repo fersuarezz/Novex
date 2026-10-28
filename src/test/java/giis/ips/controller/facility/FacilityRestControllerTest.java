@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -57,16 +58,19 @@ class FacilityRestControllerTest {
     @MockitoBean
     private FacilityService facilityService;
 
-    private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
-    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
-    private final UserDto usuario = new UserDto(8, "Sergio", "Ramos", Role.CLIENT, true);
+    private final UserDto admin = new UserDto(1, "Laura", "García López", true);
+    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", true);
+    private final UserDto usuario = new UserDto(8, "Sergio", "Ramos", true);
 
     @BeforeEach
     void setUp() throws Exception {
         when(userService.listActiveUsers()).thenReturn(List.of(admin, empleado, usuario));
         when(userService.changeToUser(1)).thenReturn(admin);
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
         when(userService.changeToUser(2)).thenReturn(empleado);
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE));
         when(userService.changeToUser(8)).thenReturn(usuario);
+        when(userService.getRoles(8)).thenReturn(Set.of(Role.CLIENT));
     }
 
     @Test

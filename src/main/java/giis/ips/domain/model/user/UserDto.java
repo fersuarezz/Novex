@@ -4,7 +4,6 @@ public record UserDto(
         long id,
         String name,
         String surname,
-        Role role,
         boolean active
 ) {
 

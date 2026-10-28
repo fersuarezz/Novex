@@ -64,16 +64,19 @@ class CourseControllerTest {
     @MockitoBean
     private ClubHours clubHours;
 
-    private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
-    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
-    private final UserDto cliente = new UserDto(3, "Sergio", "Ramos Iglesias", Role.CLIENT, true);
+    private final UserDto admin = new UserDto(1, "Laura", "García López", true);
+    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", true);
+    private final UserDto cliente = new UserDto(3, "Sergio", "Ramos Iglesias", true);
 
     @BeforeEach
     void setUp() throws NotFoundException {
         when(userService.listActiveUsers()).thenReturn(List.of(admin, empleado, cliente));
         when(userService.changeToUser(1)).thenReturn(admin);
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
         when(userService.changeToUser(2)).thenReturn(empleado);
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE));
         when(userService.changeToUser(3)).thenReturn(cliente);
+        when(userService.getRoles(3)).thenReturn(Set.of(Role.CLIENT));
         when(clubHours.opening()).thenReturn(LocalTime.of(8, 0));
         when(clubHours.closing()).thenReturn(LocalTime.of(10, 0));
     }

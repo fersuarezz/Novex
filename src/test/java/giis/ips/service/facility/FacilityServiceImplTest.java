@@ -141,7 +141,7 @@ class FacilityServiceImplTest {
 
     @Test
     void unClienteVeTodasLasInstalaciones() {
-        when(userDao.getById(8)).thenReturn(Optional.of(new UserDto(8, "Sergio", "Ramos", Role.CLIENT, true)));
+        when(userDao.getRoles(8)).thenReturn(Set.of(Role.CLIENT));
         FacilityDto pistaSinEquipo = new FacilityDto(6, "Pista de pádel", OTHER, 20, null);
         when(facilityDao.getAll()).thenReturn(List.of(piscina, gimnasio, pistaSinEquipo));
 
@@ -150,7 +150,7 @@ class FacilityServiceImplTest {
 
     @Test
     void unClientePuedeConsultarUnaInstalacionDeCualquierEquipo() throws ApplicationException {
-        when(userDao.getById(8)).thenReturn(Optional.of(new UserDto(8, "Sergio", "Ramos", Role.CLIENT, true)));
+        when(userDao.getRoles(8)).thenReturn(Set.of(Role.CLIENT));
         FacilityDto piscinaOtroEquipo = new FacilityDto(3, "Piscina Norte", POOL, 20, 2L);
         when(facilityDao.getById(3)).thenReturn(Optional.of(piscinaOtroEquipo));
 
@@ -344,7 +344,7 @@ class FacilityServiceImplTest {
         when(ticketDao.findByPoolMeasurement(4)).thenReturn(Optional.of(new TicketDto(7, TicketType.WATER_QUALITY,
                 TicketStatus.OPEN, AHORA.toLocalDate(), null, 1, null)));
         when(ticketDao.findByPoolMeasurement(3)).thenReturn(Optional.empty());
-        when(userDao.getById(2)).thenReturn(Optional.of(new UserDto(2, "Carlos", "Martinez Ruiz", Role.EMPLOYEE, true)));
+        when(userDao.getById(2)).thenReturn(Optional.of(new UserDto(2, "Carlos", "Martinez Ruiz", true)));
 
         List<PoolMeasurementHistoryDto> historial = service.getMeasurementHistory(1, 2);
 

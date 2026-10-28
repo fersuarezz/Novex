@@ -1,7 +1,6 @@
 package giis.ips.repository.employee;
 
 import giis.ips.domain.model.employee.EmployeeDto;
-import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.employee.EmployeeDao;
 import lombok.RequiredArgsConstructor;
@@ -119,6 +118,6 @@ public class JdbcEmployeeDao implements EmployeeDao {
     }
 
     private UserDto toUserDto(EmployeeEntity entity) {
-        return new UserDto(entity.id(), entity.name(), entity.surname(), Role.EMPLOYEE, entity.active());
+        return new UserDto(entity.id(), entity.name(), entity.surname(), entity.active());
     }
 }

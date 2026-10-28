@@ -20,7 +20,6 @@ import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
-import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
@@ -701,7 +700,7 @@ class CourseServiceImplTest {
         when(facilityDao.getAll()).thenReturn(List.of(PISCINA,
                 new FacilityDto(2L, "Pistas", new FacilityTypeDto("OTHER", BookType.NONE), 8, null)));
         when(userDao.getByIds(any())).thenReturn(List.of(
-                new UserDto(ENTRENADOR_ID, "Ana", "Perez", Role.EMPLOYEE, true)));
+                new UserDto(ENTRENADOR_ID, "Ana", "Perez", true)));
         when(subscriptionDao.countByCourses(any())).thenReturn(ocupacion);
     }
 

@@ -46,35 +46,40 @@
                 <t:sidebar-link href="/home" icon="fa-house" labelKey="nav.home"/>
             </ul>
 
-            <c:set var="role" value="${currentProfile.role()}"/>
+            <c:set var="isAdmin" value="${currentRoles.contains('ADMIN')}"/>
+            <c:set var="isEmployee" value="${currentRoles.contains('EMPLOYEE')}"/>
+            <c:set var="isClient" value="${currentRoles.contains('CLIENT')}"/>
 
-            <c:if test="${role == 'ADMIN' or role == 'CLIENT'}">
+            <c:if test="${isAdmin or isClient}">
                 <t:sidebar-group id="activities" icon="fa-graduation-cap" labelKey="nav.sidebar.activities">
-                    <c:if test="${role == 'ADMIN'}">
+                    <c:if test="${isAdmin}">
                         <t:sidebar-link href="/courses" icon="fa-chalkboard-user" labelKey="nav.courses"/>
                     </c:if>
-                    <c:if test="${role == 'CLIENT'}">
+                    <c:if test="${isClient}">
                         <t:sidebar-link href="/my-courses" icon="fa-graduation-cap" labelKey="nav.myCourses"/>
-                        <t:sidebar-link href="/facilities" icon="fa-building" labelKey="nav.facilities"/>
+                        <%-- Si además es personal, ya tiene instalaciones en mantenimiento --%>
+                        <c:if test="${not (isAdmin or isEmployee)}">
+                            <t:sidebar-link href="/facilities" icon="fa-building" labelKey="nav.facilities"/>
+                        </c:if>
                     </c:if>
                 </t:sidebar-group>
             </c:if>
 
-            <c:if test="${role == 'ADMIN' or role == 'EMPLOYEE'}">
+            <c:if test="${isAdmin or isEmployee}">
                 <t:sidebar-group id="staff" icon="fa-users" labelKey="nav.sidebar.staff">
-                    <c:if test="${role == 'ADMIN'}">
+                    <c:if test="${isAdmin}">
                         <t:sidebar-link href="/employees" icon="fa-user-tie" labelKey="nav.employees"/>
                         <t:sidebar-link href="/availability/facilities" icon="fa-calendar-check" labelKey="nav.availability"/>
                         <t:sidebar-link href="/absencerequest/pending" icon="fa-inbox" labelKey="nav.absenceAdmin"/>
                     </c:if>
-                    <c:if test="${role == 'EMPLOYEE'}">
+                    <c:if test="${isEmployee}">
                         <t:sidebar-link href="/absencerequest" icon="fa-umbrella-beach" labelKey="nav.absenceRequest"/>
                     </c:if>
                 </t:sidebar-group>
 
                 <t:sidebar-group id="maintenance" icon="fa-wrench" labelKey="nav.sidebar.maintenance">
                     <t:sidebar-link href="/facilities" icon="fa-building" labelKey="nav.facilities"/>
-                    <c:if test="${role == 'ADMIN'}">
+                    <c:if test="${isAdmin}">
                         <t:sidebar-link href="/teams" icon="fa-people-group" labelKey="nav.teams"/>
                     </c:if>
                     <t:sidebar-link href="/tickets" icon="fa-ticket" labelKey="nav.tickets"/>
@@ -92,7 +97,9 @@
                 <c:forEach var="p" items="${activeProfiles}">
                     <option value="${p.id()}" ${p.id() == currentProfile.id() ? 'selected' : ''}>
                         <c:out value="${p.name()} ${p.surname()}"/>
-                        (<spring:message code="role.${p.role()}"/>)
+                        <c:if test="${not empty profileRoles[p.id()]}">
+                            (<c:forEach var="r" items="${profileRoles[p.id()]}" varStatus="s"><spring:message code="role.${r}"/>${s.last ? '' : ', '}</c:forEach>)
+                        </c:if>
                     </option>
                 </c:forEach>
             </select>

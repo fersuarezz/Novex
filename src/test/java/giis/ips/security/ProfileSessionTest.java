@@ -12,6 +12,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -26,8 +27,8 @@ class ProfileSessionTest {
 
     private ProfileSession profileSession;
 
-    private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
-    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
+    private final UserDto admin = new UserDto(1, "Laura", "García López", true);
+    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", true);
 
     @BeforeEach
     void setUp() {
@@ -37,8 +38,18 @@ class ProfileSessionTest {
     @Test
     void sinSeleccionDevuelveElPrimerAdmin() {
         when(userService.listActiveUsers()).thenReturn(List.of(empleado, admin));
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE));
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
 
         assertEquals(Optional.of(admin), profileSession.getCurrentUser());
+    }
+
+    @Test
+    void sinSeleccionUnAdminQueTambienEsEmpleadoCuentaComoAdmin() {
+        when(userService.listActiveUsers()).thenReturn(List.of(empleado));
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.ADMIN, Role.EMPLOYEE));
+
+        assertEquals(Optional.of(empleado), profileSession.getCurrentUser());
     }
 
     @Test
@@ -56,6 +67,8 @@ class ProfileSessionTest {
                 .thenReturn(empleado)
                 .thenThrow(new NotFoundException("user.notFound"));
         when(userService.listActiveUsers()).thenReturn(List.of(empleado, admin));
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE));
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
 
         profileSession.changeProfileSession(2);
 
@@ -66,6 +79,7 @@ class ProfileSessionTest {
     void cambiarAUnIdInexistenteLanzaExcepcionYNoCambiaLaSeleccion() throws NotFoundException {
         when(userService.changeToUser(99)).thenThrow(new NotFoundException("user.notFound"));
         when(userService.listActiveUsers()).thenReturn(List.of(admin));
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
 
         assertThrows(NotFoundException.class, () -> profileSession.changeProfileSession(99));
         assertEquals(Optional.of(admin), profileSession.getCurrentUser());
@@ -74,7 +88,25 @@ class ProfileSessionTest {
     @Test
     void sinNingunAdminActivoDevuelveVacio() {
         when(userService.listActiveUsers()).thenReturn(List.of(empleado));
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE));
 
         assertTrue(profileSession.getCurrentUser().isEmpty());
+    }
+
+    @Test
+    void getCurrentRolesDevuelveTodosLosRolesDelUsuarioElegido() throws NotFoundException {
+        when(userService.changeToUser(2)).thenReturn(empleado);
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE, Role.CLIENT));
+
+        profileSession.changeProfileSession(2);
+
+        assertEquals(Set.of(Role.EMPLOYEE, Role.CLIENT), profileSession.getCurrentRoles());
+    }
+
+    @Test
+    void getCurrentRolesSinUsuarioDevuelveVacio() {
+        when(userService.listActiveUsers()).thenReturn(List.of());
+
+        assertTrue(profileSession.getCurrentRoles().isEmpty());
     }
 }

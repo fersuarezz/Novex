@@ -20,6 +20,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -43,9 +44,10 @@ class DevToolsControllerTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
+        UserDto admin = new UserDto(1, "Laura", "García López", true);
         when(userService.listActiveUsers()).thenReturn(List.of(admin));
         when(userService.changeToUser(1)).thenReturn(admin);
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
     }
 
     @Test

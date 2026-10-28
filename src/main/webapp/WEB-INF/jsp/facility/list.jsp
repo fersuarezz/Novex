@@ -29,7 +29,7 @@
     </div>
 
     <%-- Los clientes solo consultan las instalaciones: no miden ni ven el historial de mediciones --%>
-    <c:set var="staff" value="${currentProfile.role() != 'CLIENT'}"/>
+    <c:set var="staff" value="${currentRoles.contains('ADMIN') or currentRoles.contains('EMPLOYEE')}"/>
     <spring:message code="facility.list.measure" var="txtMeasure"/>
     <spring:message code="facility.list.history" var="txtHistory"/>
 
