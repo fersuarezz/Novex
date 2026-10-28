@@ -18,10 +18,20 @@ public class DevToolsController {
     }
 
     @GetMapping
-    public String index(Model model) {
+    public String index() {
+        return "redirect:/dev-tools/database";
+    }
+
+    @GetMapping("/database")
+    public String database() {
+        return "devtools/database";
+    }
+
+    @GetMapping("/facilities")
+    public String facilities(Model model) {
         model.addAttribute("types", facilityService.getFacilityTypes());
         model.addAttribute("bookTypes", BookType.values());
-        return "devtools/index";
+        return "devtools/facilities";
     }
 
 }

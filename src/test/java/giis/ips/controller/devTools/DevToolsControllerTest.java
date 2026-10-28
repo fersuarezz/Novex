@@ -24,6 +24,7 @@ import java.util.List;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -48,13 +49,27 @@ class DevToolsControllerTest {
     }
 
     @Test
-    void laPaginaRecibeLosTiposDeInstalacionYLasFormasDeReserva() throws Exception {
+    void laRaizDeDevToolsLlevaALaBaseDeDatos() throws Exception {
+        mockMvc.perform(get("/dev-tools"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dev-tools/database"));
+    }
+
+    @Test
+    void laPaginaDeBaseDeDatosSeMuestra() throws Exception {
+        mockMvc.perform(get("/dev-tools/database"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("devtools/database"));
+    }
+
+    @Test
+    void laPaginaDeInstalacionesRecibeLosTiposYLasFormasDeReserva() throws Exception {
         List<FacilityTypeDto> tipos = List.of(new FacilityTypeDto("POOL", BookType.NONE, true));
         when(facilityService.getFacilityTypes()).thenReturn(tipos);
 
-        mockMvc.perform(get("/dev-tools"))
+        mockMvc.perform(get("/dev-tools/facilities"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("devtools/index"))
+                .andExpect(view().name("devtools/facilities"))
                 .andExpect(model().attribute("types", tipos))
                 .andExpect(model().attribute("bookTypes", BookType.values()));
     }

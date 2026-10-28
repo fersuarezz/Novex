@@ -82,7 +82,8 @@
             </c:if>
 
             <t:sidebar-group id="devtools" icon="fa-screwdriver-wrench" labelKey="nav.sidebar.devtools">
-                <t:sidebar-link href="/dev-tools" icon="fa-terminal" labelKey="nav.devtools"/>
+                <t:sidebar-link href="/dev-tools/database" icon="fa-database" labelKey="nav.devtools.database"/>
+                <t:sidebar-link href="/dev-tools/facilities" icon="fa-building" labelKey="nav.devtools.facilities"/>
             </t:sidebar-group>
         </nav>
 

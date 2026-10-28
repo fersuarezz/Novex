@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', function () {
-    const contenedor = document.querySelector('.actions');
+    const contenedor = document.querySelector('[data-error-msg]');
     const errorGenerico = contenedor.dataset.errorMsg;
 
     // Envia la peticion; avisa si falla y devuelve el cuerpo de la respuesta si la API la acepto, o null
