@@ -312,13 +312,4 @@ class JdbcWorkdayDaoTest {
     private List<Long> idsEntre(List<Long> usuarios, LocalDate inicio, LocalDate fin) {
         return dao.getActiveBetween(usuarios, inicio, fin).stream().map(WorkdayDto::id).sorted().toList();
     }
-
-    @Test
-    void convierteElMapaDeBitsDeDias() {
-        assertEquals(EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY), JdbcWorkdayDao.toDays(124));
-        assertEquals(EnumSet.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), JdbcWorkdayDao.toDays(84));
-        assertEquals(EnumSet.of(DayOfWeek.SATURDAY), JdbcWorkdayDao.toDays(2));
-        assertEquals(EnumSet.of(DayOfWeek.SUNDAY), JdbcWorkdayDao.toDays(1));
-        assertTrue(JdbcWorkdayDao.toDays(0).isEmpty());
-    }
 }

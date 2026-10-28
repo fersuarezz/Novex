@@ -10,7 +10,7 @@ import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.team.TeamDao;
-import giis.ips.service.user.UserDao;
+import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.workday.WorkdayDao;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -34,7 +34,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
     private record DaySnapshot(Map<Long, WorkdayDto> workdaysByUserId, Set<Long> absentUserIds) {}
     
 
-    private final UserDao userDao;
+    private final EmployeeDao employeeDao;
     private final TeamDao teamDao;
     private final FacilityDao facilityDao;
     private final WorkdayDao workdayDao;
@@ -61,7 +61,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
 
     private Map<Long, List<EmployeeStatusDto>> statusesByTeamId(LocalDateTime instant) {
         DaySnapshot daySnapshot = loadDaySnapshot(instant.toLocalDate());
-        return userDao.getAllActiveEmployees().stream()
+        return employeeDao.getAllActive().stream()
                 .filter(employee -> employee.teamId() != null)
                 .map(employee -> statusOf(employee, daySnapshot, instant))
                 .collect(Collectors.groupingBy(employeeStatus -> employeeStatus.employee().teamId()));
@@ -94,7 +94,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
     public EmployeeDetailDto getEmployeeDetail(long userId, LocalDateTime instant) throws NotFoundException {
         logger.info("Fetching availability detail of employee with ID: {} at: {}", userId, instant);
 
-        EmployeeDto employee = userDao.getActiveEmployeeById(userId)
+        EmployeeDto employee = employeeDao.getActiveById(userId)
                 .orElseThrow(() -> new NotFoundException("employee.notFound"));
 
         LocalDate date = instant.toLocalDate();

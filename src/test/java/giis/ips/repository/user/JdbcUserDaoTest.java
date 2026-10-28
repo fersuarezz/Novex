@@ -3,7 +3,6 @@ package giis.ips.repository.user;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.exception.DuplicateEmailException;
 import giis.ips.domain.exception.DuplicateNifException;
-import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UpdateUserDto;
@@ -18,6 +17,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -64,57 +65,26 @@ class JdbcUserDaoTest {
     }
 
     @Test
-    void getActiveEmployeesWithoutTeamSoloDevuelveEmpleadosActivos() {
-        assertEquals(List.of(2L), dao.getActiveEmployeesWithoutTeam().stream().map(UserDto::id).toList());
-    }
-
-    @Test
     void getByIdInexistenteDevuelveVacio() {
         assertTrue(dao.getById(999).isEmpty());
     }
 
     @Test
-    void getAllActiveEmployeesSoloDevuelveEmpleadosActivos() {
-        List<EmployeeDto> empleados = dao.getAllActiveEmployees();
+    void getByIdsDevuelveLosUsuariosPedidosAunqueEstenInactivos() {
+        List<UserDto> usuarios = dao.getByIds(List.of(1L, 8L));
 
-        assertEquals(List.of(2L), empleados.stream().map(EmployeeDto::id).toList());
-        EmployeeDto carlos = empleados.get(0);
-        assertEquals("11111111H", carlos.nif());
-        assertEquals("carlos@example.com", carlos.email());
-        assertNull(carlos.currentWorkday());
+        assertEquals(Set.of(1L, 8L), usuarios.stream().map(UserDto::id).collect(Collectors.toSet()));
+        assertEquals(Role.ADMIN, usuarios.stream().filter(u -> u.id() == 1).findFirst().orElseThrow().role());
     }
 
     @Test
-    void getActiveEmployeeByIdDevuelveElEmpleado() {
-        EmployeeDto carlos = dao.getActiveEmployeeById(2).orElseThrow();
-
-        assertEquals("Carlos", carlos.name());
-        assertEquals("11111111H", carlos.nif());
-        assertNull(carlos.teamId());
-        assertNull(carlos.currentWorkday());
+    void getByIdsOmiteLosQueNoExisten() {
+        assertEquals(List.of(1L), dao.getByIds(List.of(1L, 999L)).stream().map(UserDto::id).toList());
     }
 
     @Test
-    void getActiveEmployeeByIdNoDevuelveUsuariosQueNoSonEmpleados() {
-        assertTrue(dao.getActiveEmployeeById(1).isEmpty());   // ADMIN
-        assertTrue(dao.getActiveEmployeeById(8).isEmpty());   // USER
-    }
-
-    @Test
-    void getActiveEmployeeByIdInexistenteDevuelveVacio() {
-        assertTrue(dao.getActiveEmployeeById(999).isEmpty());
-    }
-
-    @Test
-    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
-    void getActiveEmployeeByIdIncluyeElEquipo() {
-        assertEquals(1L, dao.getActiveEmployeeById(2).orElseThrow().teamId());
-    }
-
-    @Test
-    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
-    void getActiveEmployeeByIdNoDevuelveEmpleadosInactivos() {
-        assertTrue(dao.getActiveEmployeeById(11).isEmpty());
+    void getByIdsSinIdentificadoresDevuelveVacio() {
+        assertTrue(dao.getByIds(List.of()).isEmpty());
     }
 
     @Test
@@ -138,20 +108,6 @@ class JdbcUserDaoTest {
     @Test
     void isAdminDevuelveFalseParaUsuarioInexistente() {
         assertFalse(dao.isAdmin(999));
-    }
-
-    @Test
-    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
-    void findActiveTeammateIdsExcluyeAlPropioEmpleado() {
-        assertEquals(List.of(3L), dao.findActiveTeammateIds(1, 2));
-    }
-
-    @Test
-    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
-    void findActiveTeammateIdsSoloDevuelveEmpleadosActivosDelEquipo() {
-        jdbc.update("UPDATE employee SET team_id = 1 WHERE id IN (9, 11)");
-
-        assertEquals(List.of(3L, 9L), dao.findActiveTeammateIds(1, 2).stream().sorted().toList());
     }
 
     @Test
@@ -192,11 +148,9 @@ class JdbcUserDaoTest {
     void updateCambiaNifNombreApellidosYEmail() {
         dao.update(2, new UpdateUserDto("22222222J", "Marta", "Perez Gil", "marta@example.com"));
 
-        EmployeeDto marta = dao.getActiveEmployeeById(2).orElseThrow();
-        assertEquals("22222222J", marta.nif());
+        UserDto marta = dao.getById(2).orElseThrow();
         assertEquals("Marta", marta.name());
         assertEquals("Perez Gil", marta.surname());
-        assertEquals("marta@example.com", marta.email());
         assertTrue(dao.existsByNif("22222222J"));
         assertFalse(dao.existsByNif("11111111H"));
         assertTrue(dao.existsByEmail("marta@example.com"));
@@ -256,7 +210,7 @@ class JdbcUserDaoTest {
     }
 
     private NewUserDto nuevo(String nif, String email) {
-        return new NewUserDto(nif, "Nuevo", "Usuario", email, Role.EMPLOYEE, true);
+        return new NewUserDto(nif, "Nuevo", "Usuario", email, true);
     }
 
     @Test
@@ -279,35 +233,26 @@ class JdbcUserDaoTest {
         assertDoesNotThrow(() -> dao.deactivate(999));
     }
 
+
     @Test
-    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
-    void getWorkersWorkingOnFacilitySinTicketsOrdenaPorId() {
-        assertEquals(List.of(2L, 3L), workerIds(1));
+    void createGuardaElUsuarioSinAsignarleNingunRol() {
+        long id = dao.create(nuevo("33333333P", "nuevo@example.com"));
+
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM `user` WHERE id = ?", Integer.class, id));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM employee WHERE id = ?", Integer.class, id));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM admin WHERE id = ?", Integer.class, id));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM client WHERE id = ?", Integer.class, id));
+        assertTrue(dao.existsByNif("33333333P"));
+        assertTrue(dao.existsByEmail("nuevo@example.com"));
     }
 
     @Test
-    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
-    void getWorkersWorkingOnFacilityOrdenaPorTicketsAbiertos() {
-        jdbc.update("INSERT INTO ticket (type, status, facility_id, assignee_id) VALUES ('INCIDENT', 'ASSIGNED', 1, 2)");
+    void createDejaAlUsuarioActivoYConRolSegunSuFilaDeRol() {
+        long id = dao.create(nuevo("33333333P", "nuevo@example.com"));
+        jdbc.update("INSERT INTO employee (id) VALUES (?)", id);
 
-        assertEquals(List.of(3L, 2L), workerIds(1));
-    }
-
-    @Test
-    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
-    void getWorkersWorkingOnFacilityNoCuentaTicketsCerrados() {
-        jdbc.update("INSERT INTO ticket (type, status, facility_id, assignee_id) VALUES ('INCIDENT', 'CLOSED', 1, 2)");
-
-        assertEquals(List.of(2L, 3L), workerIds(1));
-    }
-
-    @Test
-    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
-    void getWorkersWorkingOnFacilitySinEquipoDevuelveVacio() {
-        assertTrue(workerIds(5).isEmpty());
-    }
-
-    private List<Long> workerIds(long facilityId) {
-        return dao.getWorkingOnFacilityOrderedByOpenedTickets(facilityId).stream().map(UserDto::id).toList();
+        UserDto creado = dao.getById(id).orElseThrow();
+        assertTrue(creado.active());
+        assertEquals(Role.EMPLOYEE, creado.role());
     }
 }

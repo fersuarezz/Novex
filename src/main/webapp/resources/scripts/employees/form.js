@@ -17,6 +17,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const datos = new FormData(form);
         const json = Object.fromEntries(datos);
         json.activeDays = datos.getAll('activeDays');
+        json.instructor = datos.has('instructor');
         return json;
     }
 
@@ -38,6 +39,10 @@ document.addEventListener('DOMContentLoaded', function () {
         enviar.textContent = editando ? textos.editSubmit : textos.createSubmit;
         error.hidden = true;
         enviar.disabled = false;
+        // Ser entrenador solo se decide al dar de alta
+        formulario.querySelectorAll('[data-creation-only]').forEach(function (campo) {
+            campo.hidden = editando;
+        });
     }
 
     function prepararAlta() {

@@ -1,5 +1,8 @@
 package giis.ips.repository.facility;
 
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.DataIntegrityViolationException;
+import giis.ips.domain.model.facility.NewFacilityDto;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.BookType;
@@ -59,6 +62,12 @@ class JdbcFacilityDaoTest {
     }
 
     @Test
+    void getByIdDevuelveElAforoDeLaInstalacion() {
+        assertEquals(60, dao.getById(1).orElseThrow().capacity());
+        assertEquals(8, dao.getById(6).orElseThrow().capacity());
+    }
+
+    @Test
     void getByIdDeInstalacionInexistenteDevuelveVacio() {
         assertTrue(dao.getById(999).isEmpty());
     }
@@ -111,5 +120,61 @@ class JdbcFacilityDaoTest {
     @Test
     void existsDevuelveFalseSiLaInstalacionNoExiste() {
         assertFalse(dao.exists(999));
+    }
+
+    @Test
+    void existsByNameEncuentraLaInstalacionSinDistinguirMayusculas() {
+        assertTrue(dao.existsByName("Gimnasio Municipal"));
+        assertTrue(dao.existsByName("gimnasio municipal"));
+        assertFalse(dao.existsByName("Gimnasio"));
+    }
+
+    @Test
+    void insertGuardaLaInstalacionSinEquipoYPuedeLeerse() {
+        long id = dao.insert(new NewFacilityDto("Pista 5", "OTHER", 8));
+
+        FacilityDto creada = dao.getById(id).orElseThrow();
+        assertEquals("Pista 5", creada.name());
+        assertEquals("OTHER", creada.type().name());
+        assertEquals(8, creada.capacity());
+        assertNull(creada.teamId());
+    }
+
+    @Test
+    void insertRechazaUnNombreRepetido() {
+        assertThrows(DuplicateKeyException.class, () -> dao.insert(new NewFacilityDto("Gimnasio Municipal", "OTHER", 8)));
+    }
+
+    @Test
+    void insertRechazaUnTipoInexistente() {
+        assertThrows(DataIntegrityViolationException.class, () -> dao.insert(new NewFacilityDto("Sauna", "SAUNA", 8)));
+    }
+
+    @Test
+    void existsTypeByNameEncuentraLosTiposExistentes() {
+        assertTrue(dao.existsTypeByName("POOL"));
+        assertFalse(dao.existsTypeByName("SAUNA"));
+    }
+
+    @Test
+    void insertTypeGuardaElTipoYApareceEnElListado() {
+        dao.insertType(new FacilityTypeDto("SAUNA", BookType.PASS, true));
+
+        assertTrue(dao.getAllTypes().contains(new FacilityTypeDto("SAUNA", BookType.PASS, true)));
+        assertTrue(dao.existsTypeByName("SAUNA"));
+    }
+
+    @Test
+    void unTipoNuevoSePuedeUsarEnUnaInstalacion() {
+        dao.insertType(new FacilityTypeDto("SAUNA", BookType.NONE, false));
+
+        FacilityDto creada = dao.getById(dao.insert(new NewFacilityDto("Sauna 1", "SAUNA", 6))).orElseThrow();
+
+        assertEquals(new FacilityTypeDto("SAUNA", BookType.NONE, false), creada.type());
+    }
+
+    @Test
+    void insertTypeRechazaUnNombreRepetido() {
+        assertThrows(DuplicateKeyException.class, () -> dao.insertType(new FacilityTypeDto("POOL", BookType.NONE)));
     }
 }

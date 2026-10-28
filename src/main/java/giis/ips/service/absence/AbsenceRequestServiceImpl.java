@@ -4,7 +4,8 @@ import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.model.absence.*;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.workday.WorkdayDto;
-import giis.ips.service.user.UserDao;
+import giis.ips.service.course.CourseDao;
+import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.util.CoverageCalculator;
 import lombok.RequiredArgsConstructor;
@@ -28,9 +29,10 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
 
     private final static Logger logger = LoggerFactory.getLogger(AbsenceRequestServiceImpl.class);
 
-    private final UserDao userDao;
+    private final EmployeeDao employeeDao;
     private final WorkdayDao workdayDao;
     private final AbsenceRequestDao absenceRequestDao;
+    private final CourseDao courseDao;
     private final CoverageCalculator coverageCalculator;
     private final Clock clock;
 
@@ -85,18 +87,21 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
     }
 
     /**
-     * Aprueba una solicitud pendiente si su equipo sigue quedando cubierto y deniega automáticamente
+     * Aprueba una solicitud pendiente si no coincide con cursos que imparta el solicitante, su equipo sigue quedando cubierto y deniega automáticamente
      * las solicitudes pendientes de sus compañeros que dejen de estarlo.
      *
      * @param requestId solicitud a aprobar
      * @param adminId   administrador que la aprueba
      * @param reason    motivo de la aprobación
-     * @throws ApplicationException si no hay motivo, la solicitud no está pendiente o no queda cubierta
+     * @throws ApplicationException si no hay motivo, la solicitud no está pendiente, el solicitante imparte un curso en
+     *                              esas fechas o no queda cubierta
      */
     @Override
     public void approve(long requestId, long adminId, String reason) throws ApplicationException {
         AbsenceRequestDto request = getPending(requestId);
 
+        if (teachesBetween(request.userId(), request.startDate(), request.endDate()))
+            throw new ApplicationException("absencerequest.instructorHasCourse");
         if (!isCovered(request))
             throw new ApplicationException("absencerequest.noCoverage");
 
@@ -116,7 +121,7 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
         AbsenceRequestDto request = absenceRequestDao.findById(requestId)
                 .filter(r -> r.status() == AbsenceStatus.PENDING)
                 .orElseThrow(() -> new ApplicationException("absencerequest.notFound"));
-        if (userDao.getActiveEmployeeById(request.userId()).isEmpty())
+        if (employeeDao.getActiveById(request.userId()).isEmpty())
             throw new ApplicationException("absencerequest.notFound");
         return request;
     }
@@ -143,7 +148,7 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
         EmployeeDto employee = getEmployee(approved.userId());
         if (employee.teamId() == null) return;
 
-        List<Long> teammateIds = userDao.findActiveTeammateIds(employee.teamId(), employee.id());
+        List<Long> teammateIds = employeeDao.findActiveTeammateIds(employee.teamId(), employee.id());
         List<AbsenceRequestDto> affected = absenceRequestDao.findOverlapping(
                 teammateIds, AbsenceStatus.PENDING, approved.startDate(), approved.endDate());
 
@@ -151,6 +156,15 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
             if (!isCovered(pending))
                 absenceRequestDao.resolve(pending.id(), AbsenceStatus.REJECTED, "absencerequest.noCoverage", null);
         }
+    }
+
+    /**
+     * Indica si el empleado imparte alguna sesión de un curso entre las dos fechas (ambas incluidas).
+     */
+    private boolean teachesBetween(long userId, LocalDate start, LocalDate end) {
+        return courseDao.findByInstructorBetween(userId, start, end).stream()
+                .anyMatch(course -> course.schedule().sessionDates()
+                        .anyMatch(date -> !date.isBefore(start) && !date.isAfter(end)));
     }
 
     private boolean isCovered(AbsenceRequestDto request) throws ApplicationException {
@@ -161,7 +175,7 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
 
 
     private EmployeeDto getEmployee(long userId) throws ApplicationException {
-        return userDao.getActiveEmployeeById(userId)
+        return employeeDao.getActiveById(userId)
                 .orElseThrow(() -> new ApplicationException("employee.notFound"));
     }
 
@@ -225,6 +239,8 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
             return "absencerequest.existsOverlap";
         if (!hasEnoughBalance(dto, days))
             return "absencerequest.insufficientBalance";
+        if (teachesBetween(dto.userId(), dto.startDate(), dto.endDate()))
+            return "absencerequest.instructorHasCourse";
         if (!hasTeamCoverage(employee, workdays, dto.startDate(), dto.endDate()))
             return "absencerequest.noCoverage";
         return null;
@@ -251,7 +267,7 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
                                     LocalDate start, LocalDate end) {
         if (requester.teamId() == null) return true;
 
-        List<Long> teammateIds = userDao.findActiveTeammateIds(requester.teamId(), requester.id());
+        List<Long> teammateIds = employeeDao.findActiveTeammateIds(requester.teamId(), requester.id());
         if (teammateIds.isEmpty()) return false;
 
         List<AbsenceRequestDto> absences = absenceRequestDao.findOverlapping(

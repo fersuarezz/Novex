@@ -10,7 +10,7 @@ import giis.ips.domain.model.team.TimeRangeDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.facility.FacilityDao;
-import giis.ips.service.user.UserDao;
+import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.util.CoverageCalculator;
 import org.slf4j.Logger;
@@ -39,7 +39,7 @@ public class TeamServiceImpl implements TeamService {
     private static final int COVERAGE_WINDOW_DAYS = 90;
 
     private final TeamDao teamDao;
-    private final UserDao userDao;
+    private final EmployeeDao employeeDao;
     private final FacilityDao facilityDao;
     private final WorkdayDao workdayDao;
     private final CoverageCalculator coverageCalculator;
@@ -58,7 +58,7 @@ public class TeamServiceImpl implements TeamService {
     public List<EmployeeScheduleDto> listAvailableEmployees() {
         logger.info("Listing available employee schedules");
 
-        List<UserDto> employees = userDao.getActiveEmployeesWithoutTeam();
+        List<UserDto> employees = employeeDao.getActiveWithoutTeam();
         Map<Long, List<WorkdayDto>> workdaysByUser = activeWorkdays(employees.stream().map(UserDto::id).toList())
                 .stream()
                 .collect(Collectors.groupingBy(WorkdayDto::userId));
@@ -107,9 +107,7 @@ public class TeamServiceImpl implements TeamService {
         validateName(team.name());
         validateEmployees(employeeIds);
         validateFacilities(facilityIds);
-        if (!calculateCoverage(employeeIds).fullyCovered()) {
-            throw new ValidationException("team.notCovered");
-        }
+        checkCoverageOfNewTeam(employeeIds);
 
         long teamId;
         try {
@@ -165,6 +163,13 @@ public class TeamServiceImpl implements TeamService {
     }
 
 
+    private void checkCoverageOfNewTeam(List<Long> employeeIds) throws ValidationException {
+        LocalDate from = LocalDate.now(clock);
+        LocalDate to = from.plusDays(COVERAGE_WINDOW_DAYS);
+
+        checkCovered(workdayDao.getOverlapping(employeeIds, from, to), from, to);
+    }
+
     private void validateName(String name) throws ValidationException {
         if (name.isBlank()) {
             throw new ValidationException("team.nameRequired");
@@ -181,7 +186,7 @@ public class TeamServiceImpl implements TeamService {
         if (employeeIds.size() < MIN_MEMBERS) {
             throw new ValidationException("team.minMembers", MIN_MEMBERS);
         }
-        Set<Long> available = userDao.getActiveEmployeesWithoutTeam().stream()
+        Set<Long> available = employeeDao.getActiveWithoutTeam().stream()
                 .map(UserDto::id)
                 .collect(Collectors.toSet());
         if (!available.containsAll(employeeIds)) {

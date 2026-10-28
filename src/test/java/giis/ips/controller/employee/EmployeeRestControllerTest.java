@@ -18,6 +18,7 @@ import giis.ips.service.employee.EmployeeService;
 import giis.ips.service.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -33,6 +34,8 @@ import java.util.List;
 import java.util.Set;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -130,6 +133,30 @@ class EmployeeRestControllerTest {
                 .andExpect(jsonPath("$.mensaje").value("Empleado 'Ana Lopez' creado correctamente"));
 
         verify(employeeService).createEmployee(any(NewEmployeeDto.class));
+    }
+
+    @Test
+    void crearUnEmpleadoSinIndicarSiEsEntrenadorLoCreaComoNoEntrenador() throws Exception {
+        mockMvc.perform(post("/api/employees")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(EMPLEADO_JSON))
+                .andExpect(status().isCreated());
+
+        ArgumentCaptor<NewEmployeeDto> captor = ArgumentCaptor.forClass(NewEmployeeDto.class);
+        verify(employeeService).createEmployee(captor.capture());
+        assertFalse(captor.getValue().instructor());
+    }
+
+    @Test
+    void crearUnEntrenadorLlegaMarcadoAlServicio() throws Exception {
+        mockMvc.perform(post("/api/employees")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(EMPLEADO_JSON.replace("\"workdayType\"", "\"instructor\":true,\"workdayType\"")))
+                .andExpect(status().isCreated());
+
+        ArgumentCaptor<NewEmployeeDto> captor = ArgumentCaptor.forClass(NewEmployeeDto.class);
+        verify(employeeService).createEmployee(captor.capture());
+        assertTrue(captor.getValue().instructor());
     }
 
     @Test
