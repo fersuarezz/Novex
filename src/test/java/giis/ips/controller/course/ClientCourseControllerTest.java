@@ -3,8 +3,6 @@ package giis.ips.controller.course;
 import giis.ips.config.ClockConfig;
 import giis.ips.config.WebConfig;
 import giis.ips.controller.profile.ProfileController;
-import giis.ips.domain.exception.NotFoundException;
-import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.course.ClientCourseDto;
 import giis.ips.domain.model.course.CourseDto;
 import giis.ips.domain.model.course.CourseSchedule;
@@ -31,15 +29,12 @@ import java.util.List;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -75,78 +70,26 @@ class ClientCourseControllerTest {
     }
 
     @Test
-    void elClienteVeSusCursosYLosDisponiblesSinRepetirLosSuyos() throws Exception {
+    void elClienteVeSusCursosYLosDisponibles() throws Exception {
         CourseDto suyo = curso(1, "Natación");
         CourseDto libre = curso(2, "Pádel");
-        when(courseService.listMine(CLIENT_ID)).thenReturn(List.of(new ClientCourseDto(suyo, SubscriptionStatus.ACTIVE, null)));
-        when(courseService.listOpenCourses()).thenReturn(List.of(suyo, libre));
+        List<ClientCourseDto> mios = List.of(new ClientCourseDto(suyo, SubscriptionStatus.ACTIVE, null));
+        when(courseService.listMine(CLIENT_ID)).thenReturn(mios);
+        when(courseService.listAvailableFor(CLIENT_ID)).thenReturn(List.of(libre));
 
         mockMvc.perform(get("/my-courses").session(sesionCliente))
                 .andExpect(status().isOk())
                 .andExpect(view().name("courses/mine"))
+                .andExpect(model().attribute("mine", mios))
                 .andExpect(model().attribute("available", List.of(libre)))
-                .andExpect(model().attributeExists("mine", "today", "days"));
+                .andExpect(model().attributeExists("today", "days"));
     }
 
     @Test
-    void elAdminNoPuedeInscribirse() throws Exception {
+    void elAdminNoPuedeVerLaPagina() throws Exception {
         mockMvc.perform(get("/my-courses")).andExpect(status().isForbidden());
-        mockMvc.perform(post("/my-courses/1/enroll")).andExpect(status().isForbidden());
-        mockMvc.perform(post("/my-courses/1/unsubscribe")).andExpect(status().isForbidden());
 
-        verify(courseService, never()).enroll(anyLong(), anyLong());
-        verify(courseService, never()).unsubscribe(anyLong(), anyLong());
-    }
-
-    @Test
-    void inscribirseConPlazaAvisaDeQueTienePlaza() throws Exception {
-        when(courseService.enroll(1, CLIENT_ID)).thenReturn(SubscriptionStatus.ACTIVE);
-
-        mockMvc.perform(post("/my-courses/1/enroll").session(sesionCliente).header("Accept-Language", "es"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/my-courses"))
-                .andExpect(flash().attribute("mensajeOk", "Te has inscrito en el curso"));
-    }
-
-    @Test
-    void inscribirseEnUnCursoCompletoAvisaDeLaListaDeEspera() throws Exception {
-        when(courseService.enroll(1, CLIENT_ID)).thenReturn(SubscriptionStatus.WAITLIST);
-
-        mockMvc.perform(post("/my-courses/1/enroll").session(sesionCliente).header("Accept-Language", "es"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(flash().attribute("mensajeOk",
-                        "El curso está completo: estás en la lista de espera y entrarás si queda una plaza libre"));
-    }
-
-    @Test
-    void siNoPuedeInscribirseVuelveConElMotivo() throws Exception {
-        when(courseService.enroll(1, CLIENT_ID)).thenThrow(new ValidationException("course.alreadySubscribed"));
-
-        mockMvc.perform(post("/my-courses/1/enroll").session(sesionCliente).header("Accept-Language", "es"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/my-courses"))
-                .andExpect(flash().attributeExists("error"))
-                .andExpect(flash().attributeCount(1));
-    }
-
-    @Test
-    void darseDeBajaAvisaYVuelveALaPagina() throws Exception {
-        mockMvc.perform(post("/my-courses/1/unsubscribe").session(sesionCliente).header("Accept-Language", "es"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/my-courses"))
-                .andExpect(flash().attribute("mensajeOk", "Te has dado de baja del curso"));
-
-        verify(courseService).unsubscribe(1, CLIENT_ID);
-    }
-
-    @Test
-    void siNoPuedeDarseDeBajaVuelveConElMotivo() throws Exception {
-        doThrow(new ValidationException("course.notSubscribed")).when(courseService).unsubscribe(1, CLIENT_ID);
-
-        mockMvc.perform(post("/my-courses/1/unsubscribe").session(sesionCliente))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(flash().attributeExists("error"))
-                .andExpect(flash().attributeCount(1));
+        verify(courseService, never()).listAvailableFor(anyLong());
     }
 
     private CourseDto curso(long id, String nombre) {

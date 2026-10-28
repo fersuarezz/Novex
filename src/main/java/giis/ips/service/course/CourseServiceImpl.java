@@ -31,6 +31,8 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Service
@@ -107,10 +109,13 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CourseDto> listOpenCourses() {
+    public List<CourseDto> listAvailableFor(long clientId) {
         LocalDate today = LocalDate.now(clock);
+        Set<Long> subscribed = subscriptionDao.findCurrentByClient(clientId).stream()
+                .map(CourseSubscriptionDto::courseId)
+                .collect(Collectors.toSet());
         return courseDao.findAll().stream()
-                .filter(course -> !course.hasEnded(today))
+                .filter(course -> !course.hasEnded(today) && !subscribed.contains(course.id()))
                 .toList();
     }
 

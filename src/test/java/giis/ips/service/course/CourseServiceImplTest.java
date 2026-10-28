@@ -393,13 +393,29 @@ class CourseServiceImplTest {
     }
 
     @Test
-    void listOpenCoursesNoIncluyeLosCursosTerminados() {
+    void listAvailableForNoIncluyeLosCursosTerminados() {
         CourseDto terminado = cursoConFechas(1L, HOY.minusMonths(3), HOY.minusDays(1));
         CourseDto terminaHoy = cursoConFechas(2L, HOY.minusMonths(1), HOY);
         CourseDto futuro = cursoConFechas(3L, HOY.plusDays(7), HOY.plusMonths(2));
         when(courseDao.findAll()).thenReturn(List.of(terminado, terminaHoy, futuro));
+        when(subscriptionDao.findCurrentByClient(CLIENTE_ID)).thenReturn(List.of());
 
-        assertEquals(List.of(terminaHoy, futuro), service.listOpenCourses());
+        assertEquals(List.of(terminaHoy, futuro), service.listAvailableFor(CLIENTE_ID));
+    }
+
+    @Test
+    void listAvailableForNoIncluyeLosCursosEnLosQueYaEstaInscritoOEnEspera() {
+        CourseDto activo = cursoConFechas(1L, HOY, HOY.plusMonths(1));
+        CourseDto enEspera = cursoConFechas(2L, HOY, HOY.plusMonths(1));
+        CourseDto libre = cursoConFechas(3L, HOY, HOY.plusMonths(1));
+        when(courseDao.findAll()).thenReturn(List.of(activo, enEspera, libre));
+        when(subscriptionDao.findCurrentByClient(CLIENTE_ID)).thenReturn(List.of(
+                new CourseSubscriptionDto(10L, 1L, CLIENTE_ID, SubscriptionStatus.ACTIVE,
+                        LocalDateTime.of(2026, 10, 1, 10, 0), null),
+                new CourseSubscriptionDto(11L, 2L, CLIENTE_ID, SubscriptionStatus.WAITLIST,
+                        LocalDateTime.of(2026, 10, 1, 11, 0), null)));
+
+        assertEquals(List.of(libre), service.listAvailableFor(CLIENTE_ID));
     }
 
     @Test

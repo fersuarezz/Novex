@@ -34,9 +34,9 @@ public interface CourseService {
     List<CourseDto> listCoursesByFacility(long facilityId);
 
     /**
-     * Cursos que todavía no han terminado.
+     * Cursos que todavía no han terminado y en los que el cliente no está inscrito ni en lista de espera.
      */
-    List<CourseDto> listOpenCourses();
+    List<CourseDto> listAvailableFor(long clientId);
 
     List<EmployeeDto> listInstructors();
 

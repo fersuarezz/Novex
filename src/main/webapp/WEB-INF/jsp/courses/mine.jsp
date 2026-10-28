@@ -12,24 +12,19 @@
       available  List<CourseDto>        cursos sin terminar en los que el cliente no está
       today      LocalDate              fecha de hoy
       days       Set<DayOfWeek>         días que se muestran (lunes a sábado)
-      mensajeOk  String                 aviso de éxito (flash)
-      error      String                 aviso de error (flash)
 
-    Peticiones:
-      POST /my-courses/{id}/enroll       inscribirse (con plaza o en la lista de espera)
-      POST /my-courses/{id}/unsubscribe  darse de baja
+    Peticiones (mine.js, a la API):
+      POST   /api/courses/{id}/subscriptions       inscribirse (con plaza o en la lista de espera)
+      DELETE /api/courses/{id}/subscriptions/mine  darse de baja
 --%>
 <t:layout titleKey="course.mine.page.title" wide="true">
-    <c:if test="${not empty mensajeOk}">
-        <t:alert tipo="ok" mensaje="${mensajeOk}" toast="true"/>
-    </c:if>
-    <c:if test="${not empty error}">
-        <t:alert tipo="error" mensaje="${error}"/>
-    </c:if>
-
     <div class="page-header">
         <h1><spring:message code="course.mine.page.title"/></h1>
     </div>
+
+    <div id="course-texts" hidden
+         data-unsubscribe-confirm="<spring:message code='course.unsubscribe.confirm' htmlEscape='true'/>"
+         data-error-msg="<spring:message code='error.unexpected' htmlEscape='true'/>"></div>
 
     <h2 class="section-title section-title--list"><spring:message code="course.mine.title"/></h2>
     <div class="table-card">
@@ -71,10 +66,10 @@
                                 </td>
                                 <td class="col-actions">
                                     <c:if test="${not course.hasEnded(today)}">
-                                        <form method="post" action="<c:url value='/my-courses/${course.id()}/unsubscribe'/>"
-                                              data-confirm-msg="<spring:message code='course.unsubscribe.confirm' htmlEscape='true'/>">
-                                            <button type="submit" class="btn btn-sm btn-danger"><spring:message code="course.unsubscribe"/></button>
-                                        </form>
+                                        <button type="button" class="btn btn-sm btn-danger" data-unsubscribe
+                                                data-url="<c:url value='/api/courses/${course.id()}/subscriptions/mine'/>">
+                                            <spring:message code="course.unsubscribe"/>
+                                        </button>
                                     </c:if>
                                 </td>
                             </tr>
@@ -124,11 +119,10 @@
                                     </c:choose>
                                 </td>
                                 <td class="col-actions">
-                                    <form method="post" action="<c:url value='/my-courses/${course.id()}/enroll'/>">
-                                        <button type="submit" class="btn btn-sm ${course.hasFreeSeat() ? 'btn-primary' : ''}">
-                                            <spring:message code="${course.hasFreeSeat() ? 'course.enroll' : 'course.enroll.waitlist'}"/>
-                                        </button>
-                                    </form>
+                                    <button type="button" class="btn btn-sm ${course.hasFreeSeat() ? 'btn-primary' : ''}" data-enroll
+                                            data-url="<c:url value='/api/courses/${course.id()}/subscriptions'/>">
+                                        <spring:message code="${course.hasFreeSeat() ? 'course.enroll' : 'course.enroll.waitlist'}"/>
+                                    </button>
                                 </td>
                             </tr>
                         </c:forEach>
@@ -149,5 +143,5 @@
     </t:modal>
 
     <script src="<c:url value='/resources/scripts/modal.js'/>"></script>
-    <script src="<c:url value='/resources/scripts/courses/confirm-forms.js'/>"></script>
+    <script src="<c:url value='/resources/scripts/courses/mine.js'/>"></script>
 </t:layout>
