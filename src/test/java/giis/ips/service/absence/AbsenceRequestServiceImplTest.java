@@ -9,7 +9,7 @@ import giis.ips.domain.model.absence.AbsenceStatus;
 import giis.ips.domain.model.absence.AbsenceType;
 import giis.ips.domain.model.absence.NewAbsenceRequestDto;
 import giis.ips.domain.model.absence.PendingAbsenceDto;
-import giis.ips.domain.model.course.CourseDto;
+import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.workday.WorkdayDto;
@@ -643,9 +643,9 @@ class AbsenceRequestServiceImplTest {
                 estado, null, null, null, userId, null);
     }
 
-    private static CourseDto cursoDeCarlos(LocalDate inicio, LocalDate fin, DayOfWeek dia) {
-        return new CourseDto(5L, "Natacion", new CourseSchedule(inicio, fin, LocalTime.of(17, 0), 60, Set.of(dia)),
-                10, 1L, "Piscina", CARLOS_ID, "Carlos", 0, 0);
+    private static Course cursoDeCarlos(LocalDate inicio, LocalDate fin, DayOfWeek dia) {
+        return new Course(5L, "Natacion", new CourseSchedule(inicio, fin, LocalTime.of(17, 0), 60, Set.of(dia)),
+                10, 1L, CARLOS_ID);
     }
 
     private void stubCarlos(EmployeeDto carlos, LocalDate inicio, LocalDate fin) {

@@ -1,14 +1,14 @@
 package giis.ips.repository.course;
 
-import giis.ips.domain.model.course.CourseDto;
+import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.course.NewCourseDto;
-import giis.ips.domain.model.course.SubscriptionStatus;
 import giis.ips.repository.ActiveDays;
 import giis.ips.service.course.CourseDao;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
@@ -16,7 +16,9 @@ import org.springframework.stereotype.Repository;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -28,13 +30,8 @@ public class JdbcCourseDao implements CourseDao {
 
     private static final String SELECT_EVENTS =
             "SELECT ev.id, ev.name, ev.start_date, ev.end_date, ev.start_time, ev.duration_min, ev.active_days,"
-                    + " ev.capacity, ev.facility_id, f.name AS facility_name,"
-                    + " ev.instructor_id, CONCAT(u.name, ' ', u.surname) AS instructor_name,"
-                    + " " + subscriptionsCount(SubscriptionStatus.ACTIVE) + " AS enrolled,"
-                    + " " + subscriptionsCount(SubscriptionStatus.WAITLIST) + " AS waiting"
-                    + " FROM `event` ev"
-                    + " JOIN facility f ON f.id = ev.facility_id"
-                    + " LEFT JOIN `user` u ON u.id = ev.instructor_id";
+                    + " ev.capacity, ev.facility_id, ev.instructor_id"
+                    + " FROM `event` ev";
     private static final String SELECT_COURSES = SELECT_EVENTS + " WHERE ev.type = '" + COURSE_TYPE + "'";
     private static final String OVERLAPPING_DATES = " AND ev.start_date <= ? AND ev.end_date >= ?";
 
@@ -53,18 +50,11 @@ public class JdbcCourseDao implements CourseDao {
             rs.getInt("active_days"),
             rs.getInt("capacity"),
             rs.getLong("facility_id"),
-            rs.getString("facility_name"),
-            rs.getObject("instructor_id", Long.class),
-            rs.getString("instructor_name"),
-            rs.getInt("enrolled"),
-            rs.getInt("waiting")
+            rs.getObject("instructor_id", Long.class)
     );
 
     private final JdbcTemplate jdbc;
-
-    private static String subscriptionsCount(SubscriptionStatus status) {
-        return "(SELECT COUNT(*) FROM event_subscription s WHERE s.event_id = ev.id AND s.status = '" + status + "')";
-    }
+    private final NamedParameterJdbcTemplate namedJdbc;
 
     @Override
     public long insert(NewCourseDto course) {
@@ -87,22 +77,32 @@ public class JdbcCourseDao implements CourseDao {
     }
 
     @Override
-    public List<CourseDto> findAll() {
+    public List<Course> findAll() {
         return query(SELECT_COURSES + " ORDER BY ev.start_date, ev.id");
     }
 
     @Override
-    public List<CourseDto> findByFacility(long facilityId) {
+    public List<Course> findByFacility(long facilityId) {
         return query(SELECT_COURSES + " AND ev.facility_id = ? ORDER BY ev.start_date, ev.id", facilityId);
     }
 
     @Override
-    public Optional<CourseDto> findById(long id) {
+    public Optional<Course> findById(long id) {
         return query(SELECT_COURSES + " AND ev.id = ?", id).stream().findFirst();
     }
 
     @Override
-    public Optional<CourseDto> findByIdForUpdate(long id) {
+    public List<Course> findByIds(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return namedJdbc.query(SELECT_COURSES + " AND ev.id IN (:ids) ORDER BY ev.start_date, ev.id",
+                        Map.of("ids", ids), ENTITY_MAPPER)
+                .stream().map(this::toCourse).toList();
+    }
+
+    @Override
+    public Optional<Course> findByIdForUpdate(long id) {
         if (jdbc.queryForList(LOCK_EVENT, Long.class, id).isEmpty()) {
             return Optional.empty();
         }
@@ -110,32 +110,28 @@ public class JdbcCourseDao implements CourseDao {
     }
 
     @Override
-    public List<CourseDto> findByFacilityBetween(long facilityId, LocalDate from, LocalDate to) {
+    public List<Course> findByFacilityBetween(long facilityId, LocalDate from, LocalDate to) {
         return query(SELECT_EVENTS + " WHERE ev.facility_id = ?" + OVERLAPPING_DATES, facilityId, to, from);
     }
 
     @Override
-    public List<CourseDto> findByInstructorBetween(long instructorId, LocalDate from, LocalDate to) {
+    public List<Course> findByInstructorBetween(long instructorId, LocalDate from, LocalDate to) {
         return query(SELECT_EVENTS + " WHERE ev.instructor_id = ?" + OVERLAPPING_DATES, instructorId, to, from);
     }
 
-    private List<CourseDto> query(String sql, Object... args) {
-        return jdbc.query(sql, ENTITY_MAPPER, args).stream().map(this::toDto).toList();
+    private List<Course> query(String sql, Object... args) {
+        return jdbc.query(sql, ENTITY_MAPPER, args).stream().map(this::toCourse).toList();
     }
 
-    private CourseDto toDto(CourseEntity entity) {
-        return new CourseDto(
+    private Course toCourse(CourseEntity entity) {
+        return new Course(
                 entity.id(),
                 entity.name(),
                 new CourseSchedule(entity.startDate(), entity.endDate(), entity.startTime(),
                         entity.durationMin(), ActiveDays.toDays(entity.activeDays())),
                 entity.capacity(),
                 entity.facilityId(),
-                entity.facilityName(),
-                entity.instructorId(),
-                entity.instructorName(),
-                entity.enrolled(),
-                entity.waiting()
+                entity.instructorId()
         );
     }
 }

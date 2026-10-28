@@ -13,10 +13,6 @@ record CourseEntity(
         int activeDays,
         int capacity,
         long facilityId,
-        String facilityName,
-        Long instructorId,
-        String instructorName,
-        int enrolled,
-        int waiting
+        Long instructorId
 ) {
 }

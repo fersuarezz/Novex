@@ -1,9 +1,12 @@
 package giis.ips.service.course;
 
 import giis.ips.domain.model.course.CourseSubscriptionDto;
+import giis.ips.domain.model.course.EnrollmentCount;
 import giis.ips.domain.model.course.SubscriptionStatus;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface CourseSubscriptionDao {
@@ -23,9 +26,16 @@ public interface CourseSubscriptionDao {
     Optional<CourseSubscriptionDto> findFirstWaiting(long courseId);
 
     /**
-     * Puesto en la lista de espera de una inscripción; el 1 es el siguiente en entrar.
+     * Inscripciones con plaza y en lista de espera de cada curso. Los cursos sin inscripciones vigentes no
+     * aparecen en el resultado.
      */
-    int waitlistPosition(CourseSubscriptionDto subscription);
+    Map<Long, EnrollmentCount> countByCourses(Collection<Long> courseIds);
+
+    /**
+     * Puesto del cliente en la lista de espera de cada curso en el que espera, por identificador de curso;
+     * el 1 es el siguiente en entrar.
+     */
+    Map<Long, Integer> waitlistPositions(long clientId);
 
     boolean cancel(long subscriptionId);
 

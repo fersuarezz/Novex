@@ -1,7 +1,7 @@
 package giis.ips.repository.course;
 
 import giis.ips.config.MariaDbTestConfig;
-import giis.ips.domain.model.course.CourseDto;
+import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.NewCourseDto;
 import giis.ips.service.course.CourseDao;
 import org.junit.jupiter.api.Test;
@@ -57,8 +57,8 @@ class JdbcCourseDaoTest {
     }
 
     @Test
-    void findByIdConvierteElCursoADto() {
-        CourseDto curso = dao.findById(1).orElseThrow();
+    void findByIdConvierteElCursoAlModelo() {
+        Course curso = dao.findById(1).orElseThrow();
 
         assertEquals("Natacion iniciacion", curso.name());
         assertEquals(LocalDate.of(2026, 11, 2), curso.schedule().startDate());
@@ -68,25 +68,7 @@ class JdbcCourseDaoTest {
         assertEquals(EnumSet.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), curso.schedule().days());
         assertEquals(2, curso.capacity());
         assertEquals(1L, curso.facilityId());
-        assertEquals("Piscina Cubierta", curso.facilityName());
         assertEquals(2L, curso.instructorId());
-        assertEquals("Ana Perez Gil", curso.instructorName());
-    }
-
-    @Test
-    void findByIdCuentaLasPlazasOcupadasYLaListaDeEspera() {
-        CourseDto curso = dao.findById(1).orElseThrow();
-
-        assertEquals(2, curso.enrolled());
-        assertEquals(2, curso.waiting());
-    }
-
-    @Test
-    void lasBajasNoCuentanComoPlazaNiComoEspera() {
-        CourseDto padel = dao.findById(2).orElseThrow();
-
-        assertEquals(1, padel.enrolled());
-        assertEquals(0, padel.waiting());
     }
 
     @Test
@@ -97,6 +79,22 @@ class JdbcCourseDaoTest {
     @Test
     void findByIdDeUnCursoInexistenteDevuelveVacio() {
         assertTrue(dao.findById(99).isEmpty());
+    }
+
+    @Test
+    void findByIdsDevuelveSoloLosCursosPedidosOrdenadosPorFechaDeInicio() {
+        assertEquals(List.of(1L, 2L), ids(dao.findByIds(List.of(2L, 1L))));
+        assertEquals(List.of(2L), ids(dao.findByIds(List.of(2L, 99L))));
+    }
+
+    @Test
+    void findByIdsNoDevuelveEventosQueNoSonCursos() {
+        assertEquals(List.of(1L), ids(dao.findByIds(List.of(1L, 3L))));
+    }
+
+    @Test
+    void findByIdsSinIdentificadoresDevuelveVacio() {
+        assertTrue(dao.findByIds(List.of()).isEmpty());
     }
 
     @Test
@@ -129,11 +127,10 @@ class JdbcCourseDaoTest {
 
     @Test
     void findByFacilityBetweenDevuelveElEventoSinEntrenador() {
-        CourseDto torneo = dao.findByFacilityBetween(2, LocalDate.of(2026, 11, 7), LocalDate.of(2026, 11, 7)).stream()
+        Course torneo = dao.findByFacilityBetween(2, LocalDate.of(2026, 11, 7), LocalDate.of(2026, 11, 7)).stream()
                 .filter(c -> c.id() == 3).findFirst().orElseThrow();
 
         assertNull(torneo.instructorId());
-        assertNull(torneo.instructorName());
     }
 
     @Test
@@ -152,7 +149,7 @@ class JdbcCourseDaoTest {
         long id = dao.insert(new NewCourseDto("Yoga", LocalDate.of(2027, 2, 1), LocalDate.of(2027, 3, 31),
                 LocalTime.of(10, 30), 45, LUNES_Y_JUEVES, 12, 2L, 3L));
 
-        CourseDto curso = dao.findById(id).orElseThrow();
+        Course curso = dao.findById(id).orElseThrow();
         assertEquals("Yoga", curso.name());
         assertEquals(LocalTime.of(10, 30), curso.schedule().startTime());
         assertEquals(45, curso.schedule().durationMin());
@@ -160,7 +157,6 @@ class JdbcCourseDaoTest {
         assertEquals(12, curso.capacity());
         assertEquals(2L, curso.facilityId());
         assertEquals(3L, curso.instructorId());
-        assertEquals(0, curso.enrolled());
         assertEquals("COURSE", jdbc.queryForObject("SELECT type FROM `event` WHERE id = ?", String.class, id));
         assertEquals(72, jdbc.queryForObject("SELECT active_days FROM `event` WHERE id = ?", Integer.class, id));
     }
@@ -173,7 +169,7 @@ class JdbcCourseDaoTest {
         assertThrows(DataIntegrityViolationException.class, () -> dao.insert(curso));
     }
 
-    private static List<Long> ids(List<CourseDto> cursos) {
-        return cursos.stream().map(CourseDto::id).toList();
+    private static List<Long> ids(List<Course> cursos) {
+        return cursos.stream().map(Course::id).toList();
     }
 }

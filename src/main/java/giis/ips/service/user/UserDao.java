@@ -4,6 +4,7 @@ import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.user.UserDto;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,6 +15,11 @@ import java.util.Optional;
 public interface UserDao {
     List<UserDto> getAllActive();
     Optional<UserDto> getById(long id);
+
+    /**
+     * Los usuarios con esos identificadores, estén activos o no. Los que no existen no aparecen.
+     */
+    List<UserDto> getByIds(Collection<Long> ids);
 
     boolean existsByNif(String nif);
     boolean existsByEmail(String email);

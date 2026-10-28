@@ -17,6 +17,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -65,6 +67,24 @@ class JdbcUserDaoTest {
     @Test
     void getByIdInexistenteDevuelveVacio() {
         assertTrue(dao.getById(999).isEmpty());
+    }
+
+    @Test
+    void getByIdsDevuelveLosUsuariosPedidosAunqueEstenInactivos() {
+        List<UserDto> usuarios = dao.getByIds(List.of(1L, 8L));
+
+        assertEquals(Set.of(1L, 8L), usuarios.stream().map(UserDto::id).collect(Collectors.toSet()));
+        assertEquals(Role.ADMIN, usuarios.stream().filter(u -> u.id() == 1).findFirst().orElseThrow().role());
+    }
+
+    @Test
+    void getByIdsOmiteLosQueNoExisten() {
+        assertEquals(List.of(1L), dao.getByIds(List.of(1L, 999L)).stream().map(UserDto::id).toList());
+    }
+
+    @Test
+    void getByIdsSinIdentificadoresDevuelveVacio() {
+        assertTrue(dao.getByIds(List.of()).isEmpty());
     }
 
     @Test

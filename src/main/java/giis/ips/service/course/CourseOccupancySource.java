@@ -17,11 +17,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CourseOccupancySource implements FacilityOccupancySource {
 
-    private final CourseDao courseDao;
+    private final CourseService courseService;
 
     @Override
     public List<TimelineSlot> slots(long facilityId, LocalDate from, LocalDate to) {
-        return courseDao.findByFacility(facilityId).stream()
+        return courseService.listCoursesByFacility(facilityId).stream()
                 .flatMap(course -> course.schedule().sessionDates()
                         .filter(date -> !date.isBefore(from) && !date.isAfter(to))
                         .map(date -> toSlot(course, date)))

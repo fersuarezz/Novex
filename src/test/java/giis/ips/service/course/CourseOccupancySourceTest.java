@@ -24,7 +24,7 @@ import static org.mockito.Mockito.when;
 class CourseOccupancySourceTest {
 
     @Mock
-    private CourseDao courseDao;
+    private CourseService courseService;
 
     @InjectMocks
     private CourseOccupancySource source;
@@ -36,7 +36,7 @@ class CourseOccupancySourceTest {
 
     @Test
     void generaUnaFranjaPorSesionDentroDelPeriodo() {
-        when(courseDao.findByFacility(4)).thenReturn(List.of(course("Natación",
+        when(courseService.listCoursesByFacility(4)).thenReturn(List.of(course("Natación",
                 LocalDate.of(2026, 10, 1), LocalDate.of(2026, 12, 31), DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)));
 
         List<TimelineSlot> slots = source.slots(4, LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8));
@@ -55,7 +55,7 @@ class CourseOccupancySourceTest {
 
     @Test
     void ignoraLosCursosQueNoTienenSesionesEnElPeriodo() {
-        when(courseDao.findByFacility(4)).thenReturn(List.of(
+        when(courseService.listCoursesByFacility(4)).thenReturn(List.of(
                 course("Terminado", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 10, 30), DayOfWeek.MONDAY),
                 course("Futuro", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), DayOfWeek.MONDAY)));
 

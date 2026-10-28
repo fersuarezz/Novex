@@ -8,9 +8,11 @@ import giis.ips.domain.model.absence.AbsenceRequestDto;
 import giis.ips.domain.model.absence.AbsenceStatus;
 import giis.ips.domain.model.absence.AbsenceType;
 import giis.ips.domain.model.course.ClientCourseDto;
+import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseDto;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.course.CourseSubscriptionDto;
+import giis.ips.domain.model.course.EnrollmentCount;
 import giis.ips.domain.model.course.NewCourseDto;
 import giis.ips.domain.model.course.SeatAvailability;
 import giis.ips.domain.model.course.SubscriptionStatus;
@@ -18,12 +20,15 @@ import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
+import giis.ips.domain.model.user.Role;
+import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.employee.EmployeeDao;
+import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +44,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -90,6 +96,9 @@ class CourseServiceImplTest {
     private EmployeeDao employeeDao;
 
     @Mock
+    private UserDao userDao;
+
+    @Mock
     private ClientDao clientDao;
 
     @Mock
@@ -103,7 +112,7 @@ class CourseServiceImplTest {
     @BeforeEach
     void setUp() {
         CourseValidator validator = new CourseValidator(new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ);
-        service = new CourseServiceImpl(courseDao, subscriptionDao, facilityDao, employeeDao, clientDao, workdayDao,
+        service = new CourseServiceImpl(courseDao, subscriptionDao, facilityDao, employeeDao, userDao, clientDao, workdayDao,
                 absenceRequestDao, validator, RELOJ);
     }
 
@@ -127,7 +136,7 @@ class CourseServiceImplTest {
                 INSTALACION_ID, ENTRENADOR_ID);
 
         assertError("course.nameRequired", () -> service.createCourse(sinNombre));
-        verifyNoInteractions(facilityDao, employeeDao, clientDao, workdayDao, absenceRequestDao, courseDao);
+        verifyNoInteractions(facilityDao, employeeDao, userDao, clientDao, workdayDao, absenceRequestDao, courseDao);
     }
 
     @Test
@@ -377,45 +386,77 @@ class CourseServiceImplTest {
     // --- Listados ---
 
     @Test
-    void listCoursesDevuelveTodosLosCursos() {
-        List<CourseDto> cursos = List.of(curso(1L, "Yoga", LocalTime.of(10, 0), 60, LUNES_Y_MIERCOLES));
-        when(courseDao.findAll()).thenReturn(cursos);
+    void listCoursesCompletaCadaCursoConNombresYOcupacion() {
+        Course yoga = curso(1L, "Yoga", LocalTime.of(10, 0), 60, LUNES_Y_MIERCOLES);
+        Course sinEntrenador = new Course(2L, "Torneo", yoga.schedule(), 8, 2L, null);
+        when(courseDao.findAll()).thenReturn(List.of(yoga, sinEntrenador));
+        stubNombresYOcupacion(Map.of(1L, new EnrollmentCount(4, 2)));
 
-        assertEquals(cursos, service.listCourses());
+        assertEquals(List.of(
+                new CourseDto(1L, "Yoga", yoga.schedule(), 10, INSTALACION_ID, "Piscina", ENTRENADOR_ID, "Ana Perez", 4, 2),
+                new CourseDto(2L, "Torneo", yoga.schedule(), 8, 2L, "Pistas", null, null, 0, 0)),
+                service.listCourses());
+    }
+
+    @Test
+    void listCoursesSinCursosNoConsultaNada() {
+        when(courseDao.findAll()).thenReturn(List.of());
+
+        assertEquals(List.of(), service.listCourses());
+        verifyNoInteractions(facilityDao, userDao, subscriptionDao);
+    }
+
+    @Test
+    void cadaDatoSePideUnaSolaVezParaTodosLosCursos() {
+        when(courseDao.findAll()).thenReturn(List.of(
+                curso(1L, "Yoga", LocalTime.of(10, 0), 60, LUNES_Y_MIERCOLES),
+                curso(2L, "Pilates", LocalTime.of(12, 0), 60, LUNES_Y_MIERCOLES)));
+        stubNombresYOcupacion(Map.of());
+
+        service.listCourses();
+
+        verify(facilityDao).getAll();
+        verify(userDao).getByIds(Set.of(ENTRENADOR_ID));
+        verify(subscriptionDao).countByCourses(List.of(1L, 2L));
     }
 
     @Test
     void listCoursesByFacilityDevuelveLosCursosDeLaInstalacion() {
-        List<CourseDto> cursos = List.of(curso(1L, "Yoga", LocalTime.of(10, 0), 60, LUNES_Y_MIERCOLES));
-        when(courseDao.findByFacility(INSTALACION_ID)).thenReturn(cursos);
+        Course yoga = curso(1L, "Yoga", LocalTime.of(10, 0), 60, LUNES_Y_MIERCOLES);
+        when(courseDao.findByFacility(INSTALACION_ID)).thenReturn(List.of(yoga));
+        stubNombresYOcupacion(Map.of());
 
-        assertEquals(cursos, service.listCoursesByFacility(INSTALACION_ID));
+        assertEquals(List.of(CourseDto.of(yoga, "Piscina", "Ana Perez", EnrollmentCount.NONE)),
+                service.listCoursesByFacility(INSTALACION_ID));
     }
 
     @Test
     void listAvailableForNoIncluyeLosCursosTerminados() {
-        CourseDto terminado = cursoConFechas(1L, HOY.minusMonths(3), HOY.minusDays(1));
-        CourseDto terminaHoy = cursoConFechas(2L, HOY.minusMonths(1), HOY);
-        CourseDto futuro = cursoConFechas(3L, HOY.plusDays(7), HOY.plusMonths(2));
+        Course terminado = cursoConFechas(1L, HOY.minusMonths(3), HOY.minusDays(1));
+        Course terminaHoy = cursoConFechas(2L, HOY.minusMonths(1), HOY);
+        Course futuro = cursoConFechas(3L, HOY.plusDays(7), HOY.plusMonths(2));
         when(courseDao.findAll()).thenReturn(List.of(terminado, terminaHoy, futuro));
         when(subscriptionDao.findCurrentByClient(CLIENTE_ID)).thenReturn(List.of());
+        stubNombresYOcupacion(Map.of());
 
-        assertEquals(List.of(terminaHoy, futuro), service.listAvailableFor(CLIENTE_ID));
+        assertEquals(List.of(2L, 3L), service.listAvailableFor(CLIENTE_ID).stream().map(CourseDto::id).toList());
     }
 
     @Test
     void listAvailableForNoIncluyeLosCursosEnLosQueYaEstaInscritoOEnEspera() {
-        CourseDto activo = cursoConFechas(1L, HOY, HOY.plusMonths(1));
-        CourseDto enEspera = cursoConFechas(2L, HOY, HOY.plusMonths(1));
-        CourseDto libre = cursoConFechas(3L, HOY, HOY.plusMonths(1));
+        Course activo = cursoConFechas(1L, HOY, HOY.plusMonths(1));
+        Course enEspera = cursoConFechas(2L, HOY, HOY.plusMonths(1));
+        Course libre = cursoConFechas(3L, HOY, HOY.plusMonths(1));
         when(courseDao.findAll()).thenReturn(List.of(activo, enEspera, libre));
         when(subscriptionDao.findCurrentByClient(CLIENTE_ID)).thenReturn(List.of(
                 new CourseSubscriptionDto(10L, 1L, CLIENTE_ID, SubscriptionStatus.ACTIVE,
                         LocalDateTime.of(2026, 10, 1, 10, 0), null),
                 new CourseSubscriptionDto(11L, 2L, CLIENTE_ID, SubscriptionStatus.WAITLIST,
                         LocalDateTime.of(2026, 10, 1, 11, 0), null)));
+        stubNombresYOcupacion(Map.of(3L, new EnrollmentCount(1, 0)));
 
-        assertEquals(List.of(libre), service.listAvailableFor(CLIENTE_ID));
+        assertEquals(List.of(CourseDto.of(libre, "Piscina", "Ana Perez", new EnrollmentCount(1, 0))),
+                service.listAvailableFor(CLIENTE_ID));
     }
 
     @Test
@@ -429,7 +470,8 @@ class CourseServiceImplTest {
 
     @Test
     void siQuedaPlazaLibreElClienteEntraConPlaza() throws ApplicationException {
-        stubCursoBloqueado(cursoOcupado(1, 0));
+        stubCursoBloqueado(cursoEnMarcha());
+        stubOcupacion(1, 0);
         stubCliente();
         when(subscriptionDao.findCurrent(CURSO_ID, CLIENTE_ID)).thenReturn(Optional.empty());
 
@@ -439,7 +481,8 @@ class CourseServiceImplTest {
 
     @Test
     void siElCursoEstaLlenoElClienteEntraEnLaListaDeEspera() throws ApplicationException {
-        stubCursoBloqueado(cursoOcupado(2, 0));
+        stubCursoBloqueado(cursoEnMarcha());
+        stubOcupacion(2, 0);
         stubCliente();
         when(subscriptionDao.findCurrent(CURSO_ID, CLIENTE_ID)).thenReturn(Optional.empty());
 
@@ -449,7 +492,8 @@ class CourseServiceImplTest {
 
     @Test
     void siHayAlguienEsperandoElClienteNoSeSaltaLaCola() throws ApplicationException {
-        stubCursoBloqueado(cursoOcupado(1, 1));
+        stubCursoBloqueado(cursoEnMarcha());
+        stubOcupacion(1, 1);
         stubCliente();
         when(subscriptionDao.findCurrent(CURSO_ID, CLIENTE_ID)).thenReturn(Optional.empty());
 
@@ -466,7 +510,7 @@ class CourseServiceImplTest {
 
     @Test
     void soloLosClientesActivosPuedenInscribirse() {
-        stubCursoBloqueado(cursoOcupado(0, 0));
+        stubCursoBloqueado(cursoEnMarcha());
         when(clientDao.existsActive(CLIENTE_ID)).thenReturn(false);
 
         assertThrows(NotFoundException.class, () -> service.enroll(CURSO_ID, CLIENTE_ID));
@@ -475,9 +519,9 @@ class CourseServiceImplTest {
 
     @Test
     void noSePuedeUnirseAUnCursoTerminado() {
-        stubCursoBloqueado(new CourseDto(CURSO_ID, "Natacion",
+        stubCursoBloqueado(new Course(CURSO_ID, "Natacion",
                 new CourseSchedule(HOY.minusMonths(2), HOY.minusDays(1), LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES),
-                2, INSTALACION_ID, "Piscina", ENTRENADOR_ID, "Ana Perez", 0, 0));
+                2, INSTALACION_ID, ENTRENADOR_ID));
         stubCliente();
 
         assertError("course.ended", () -> service.enroll(CURSO_ID, CLIENTE_ID));
@@ -486,7 +530,7 @@ class CourseServiceImplTest {
 
     @Test
     void noSePuedeInscribirDosVecesEnElMismoCurso() {
-        stubCursoBloqueado(cursoOcupado(0, 0));
+        stubCursoBloqueado(cursoEnMarcha());
         stubCliente();
         when(subscriptionDao.findCurrent(CURSO_ID, CLIENTE_ID))
                 .thenReturn(Optional.of(inscripcion(SubscriptionStatus.WAITLIST)));
@@ -501,7 +545,7 @@ class CourseServiceImplTest {
     void alDejarUnaPlazaEntraElPrimeroDeLaListaDeEspera() throws ApplicationException {
         CourseSubscriptionDto siguiente = new CourseSubscriptionDto(101L, CURSO_ID, 11L, SubscriptionStatus.WAITLIST,
                 LocalDateTime.of(2026, 10, 1, 10, 0), null);
-        stubCursoBloqueado(cursoOcupado(2, 1));
+        stubCursoBloqueado(cursoEnMarcha());
         when(subscriptionDao.findCurrent(CURSO_ID, CLIENTE_ID)).thenReturn(Optional.of(inscripcion(SubscriptionStatus.ACTIVE)));
         when(subscriptionDao.cancel(INSCRIPCION_ID)).thenReturn(true);
         when(subscriptionDao.findFirstWaiting(CURSO_ID)).thenReturn(Optional.of(siguiente));
@@ -515,7 +559,7 @@ class CourseServiceImplTest {
 
     @Test
     void sinListaDeEsperaLaPlazaQuedaLibre() throws ApplicationException {
-        stubCursoBloqueado(cursoOcupado(2, 0));
+        stubCursoBloqueado(cursoEnMarcha());
         when(subscriptionDao.findCurrent(CURSO_ID, CLIENTE_ID)).thenReturn(Optional.of(inscripcion(SubscriptionStatus.ACTIVE)));
         when(subscriptionDao.cancel(INSCRIPCION_ID)).thenReturn(true);
         when(subscriptionDao.findFirstWaiting(CURSO_ID)).thenReturn(Optional.empty());
@@ -527,7 +571,7 @@ class CourseServiceImplTest {
 
     @Test
     void salirDeLaListaDeEsperaNoLiberaPlaza() throws ApplicationException {
-        stubCursoBloqueado(cursoOcupado(2, 2));
+        stubCursoBloqueado(cursoEnMarcha());
         when(subscriptionDao.findCurrent(CURSO_ID, CLIENTE_ID)).thenReturn(Optional.of(inscripcion(SubscriptionStatus.WAITLIST)));
         when(subscriptionDao.cancel(INSCRIPCION_ID)).thenReturn(true);
 
@@ -546,7 +590,7 @@ class CourseServiceImplTest {
 
     @Test
     void noSePuedeDarDeBajaQuienNoEstaInscrito() {
-        stubCursoBloqueado(cursoOcupado(1, 0));
+        stubCursoBloqueado(cursoEnMarcha());
         when(subscriptionDao.findCurrent(CURSO_ID, CLIENTE_ID)).thenReturn(Optional.empty());
 
         assertError("course.notSubscribed", () -> service.unsubscribe(CURSO_ID, CLIENTE_ID));
@@ -555,7 +599,7 @@ class CourseServiceImplTest {
 
     @Test
     void siLaBajaYaNoSePuedeAplicarEsUnErrorYNoSePromociona() {
-        stubCursoBloqueado(cursoOcupado(2, 1));
+        stubCursoBloqueado(cursoEnMarcha());
         when(subscriptionDao.findCurrent(CURSO_ID, CLIENTE_ID)).thenReturn(Optional.of(inscripcion(SubscriptionStatus.ACTIVE)));
         when(subscriptionDao.cancel(INSCRIPCION_ID)).thenReturn(false);
 
@@ -571,19 +615,42 @@ class CourseServiceImplTest {
                 LocalDateTime.of(2026, 10, 1, 10, 0), null);
         CourseSubscriptionDto enEspera = new CourseSubscriptionDto(2L, 6L, CLIENTE_ID, SubscriptionStatus.WAITLIST,
                 LocalDateTime.of(2026, 10, 2, 10, 0), null);
-        CourseDto cursoConPlaza = cursoConFechas(5L, INICIO, FIN);
-        CourseDto cursoEnEspera = cursoConFechas(6L, INICIO, FIN);
+        Course cursoConPlaza = cursoConFechas(5L, INICIO, FIN);
+        Course cursoEnEspera = cursoConFechas(6L, INICIO, FIN);
         when(subscriptionDao.findCurrentByClient(CLIENTE_ID)).thenReturn(List.of(conPlaza, enEspera));
-        when(courseDao.findById(5L)).thenReturn(Optional.of(cursoConPlaza));
-        when(courseDao.findById(6L)).thenReturn(Optional.of(cursoEnEspera));
-        when(subscriptionDao.waitlistPosition(enEspera)).thenReturn(3);
+        when(courseDao.findByIds(List.of(5L, 6L))).thenReturn(List.of(cursoConPlaza, cursoEnEspera));
+        stubNombresYOcupacion(Map.of(5L, new EnrollmentCount(2, 0), 6L, new EnrollmentCount(2, 3)));
+        when(subscriptionDao.waitlistPositions(CLIENTE_ID)).thenReturn(Map.of(6L, 3));
 
         List<ClientCourseDto> mios = service.listMine(CLIENTE_ID);
 
         assertEquals(List.of(
-                new ClientCourseDto(cursoConPlaza, SubscriptionStatus.ACTIVE, null),
-                new ClientCourseDto(cursoEnEspera, SubscriptionStatus.WAITLIST, 3)), mios);
+                new ClientCourseDto(CourseDto.of(cursoConPlaza, "Piscina", "Ana Perez", new EnrollmentCount(2, 0)),
+                        SubscriptionStatus.ACTIVE, null),
+                new ClientCourseDto(CourseDto.of(cursoEnEspera, "Piscina", "Ana Perez", new EnrollmentCount(2, 3)),
+                        SubscriptionStatus.WAITLIST, 3)), mios);
         assertNull(mios.get(0).waitlistPosition());
+    }
+
+    @Test
+    void listMineSinInscripcionesNoConsultaCursos() {
+        when(subscriptionDao.findCurrentByClient(CLIENTE_ID)).thenReturn(List.of());
+        when(courseDao.findByIds(List.of())).thenReturn(List.of());
+        when(subscriptionDao.waitlistPositions(CLIENTE_ID)).thenReturn(Map.of());
+
+        assertEquals(List.of(), service.listMine(CLIENTE_ID));
+        verifyNoInteractions(facilityDao, userDao);
+    }
+
+    @Test
+    void listMineConUnaInscripcionDeUnCursoQueNoExisteEsUnErrorInterno() {
+        when(subscriptionDao.findCurrentByClient(CLIENTE_ID)).thenReturn(List.of(
+                new CourseSubscriptionDto(1L, 5L, CLIENTE_ID, SubscriptionStatus.ACTIVE,
+                        LocalDateTime.of(2026, 10, 1, 10, 0), null)));
+        when(courseDao.findByIds(List.of(5L))).thenReturn(List.of());
+        when(subscriptionDao.waitlistPositions(CLIENTE_ID)).thenReturn(Map.of());
+
+        assertThrows(IllegalStateException.class, () -> service.listMine(CLIENTE_ID));
     }
 
     // --- Utilidades ---
@@ -611,7 +678,7 @@ class CourseServiceImplTest {
                 .thenReturn(List.of());
     }
 
-    private void stubCompartidaConCursos(CourseDto... enLaInstalacion) {
+    private void stubCompartidaConCursos(Course... enLaInstalacion) {
         when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.of(PISCINA_COMPARTIDA));
         when(employeeDao.getActiveInstructorById(ENTRENADOR_ID)).thenReturn(Optional.of(ENTRENADOR));
         stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
@@ -625,8 +692,22 @@ class CourseServiceImplTest {
         when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of());
     }
 
-    private void stubCursoBloqueado(CourseDto curso) {
+    private void stubCursoBloqueado(Course curso) {
         when(courseDao.findByIdForUpdate(CURSO_ID)).thenReturn(Optional.of(curso));
+    }
+
+    /** Nombres de la instalacion 1 y del entrenador 2, y la ocupacion indicada por curso. */
+    private void stubNombresYOcupacion(Map<Long, EnrollmentCount> ocupacion) {
+        when(facilityDao.getAll()).thenReturn(List.of(PISCINA,
+                new FacilityDto(2L, "Pistas", new FacilityTypeDto("OTHER", BookType.NONE), 8, null)));
+        when(userDao.getByIds(any())).thenReturn(List.of(
+                new UserDto(ENTRENADOR_ID, "Ana", "Perez", Role.EMPLOYEE, true)));
+        when(subscriptionDao.countByCourses(any())).thenReturn(ocupacion);
+    }
+
+    private void stubOcupacion(int inscritos, int enEspera) {
+        when(subscriptionDao.countByCourses(List.of(CURSO_ID)))
+                .thenReturn(Map.of(CURSO_ID, new EnrollmentCount(inscritos, enEspera)));
     }
 
     private void stubCliente() {
@@ -653,27 +734,27 @@ class CourseServiceImplTest {
                 LocalDateTime.of(2026, 10, 1, 9, 0), LocalDateTime.of(2026, 10, 2, 9, 0), ENTRENADOR_ID, 1L);
     }
 
-    private static CourseDto curso(long id, String nombre, LocalTime hora, int duracion, Set<DayOfWeek> dias) {
-        return new CourseDto(id, nombre, new CourseSchedule(INICIO, FIN, hora, duracion, dias), 10,
-                INSTALACION_ID, "Piscina", ENTRENADOR_ID, "Ana Perez", 0, 0);
+    private static Course curso(long id, String nombre, LocalTime hora, int duracion, Set<DayOfWeek> dias) {
+        return new Course(id, nombre, new CourseSchedule(INICIO, FIN, hora, duracion, dias), 10,
+                INSTALACION_ID, ENTRENADOR_ID);
     }
 
-    private static CourseDto cursoConPlazas(long id, String nombre, LocalTime hora, int duracion,
-                                            Set<DayOfWeek> dias, int plazas) {
-        return new CourseDto(id, nombre, new CourseSchedule(INICIO, FIN, hora, duracion, dias), plazas,
-                INSTALACION_ID, "Piscina", 99L, "Otro Entrenador", 0, 0);
+    private static Course cursoConPlazas(long id, String nombre, LocalTime hora, int duracion,
+                                         Set<DayOfWeek> dias, int plazas) {
+        return new Course(id, nombre, new CourseSchedule(INICIO, FIN, hora, duracion, dias), plazas,
+                INSTALACION_ID, 99L);
     }
 
-    private static CourseDto cursoConFechas(long id, LocalDate inicio, LocalDate fin) {
-        return new CourseDto(id, "Curso " + id, new CourseSchedule(inicio, fin, LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES),
-                10, INSTALACION_ID, "Piscina", ENTRENADOR_ID, "Ana Perez", 0, 0);
+    private static Course cursoConFechas(long id, LocalDate inicio, LocalDate fin) {
+        return new Course(id, "Curso " + id, new CourseSchedule(inicio, fin, LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES),
+                10, INSTALACION_ID, ENTRENADOR_ID);
     }
 
-    /** Curso de 2 plazas, en marcha, con las inscripciones indicadas. */
-    private static CourseDto cursoOcupado(int inscritos, int enEspera) {
-        return new CourseDto(CURSO_ID, "Natacion",
+    /** Curso de 2 plazas que ya ha empezado y no ha terminado. */
+    private static Course cursoEnMarcha() {
+        return new Course(CURSO_ID, "Natacion",
                 new CourseSchedule(HOY.minusDays(7), HOY.plusMonths(1), LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES),
-                2, INSTALACION_ID, "Piscina", ENTRENADOR_ID, "Ana Perez", inscritos, enEspera);
+                2, INSTALACION_ID, ENTRENADOR_ID);
     }
 
     private static CourseSubscriptionDto inscripcion(SubscriptionStatus estado) {

@@ -10,13 +10,16 @@ import giis.ips.service.user.UserDao;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -53,9 +56,11 @@ public class JdbcUserDao implements UserDao {
     );
 
     private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate namedJdbc;
 
-    public JdbcUserDao(JdbcTemplate jdbc) {
+    public JdbcUserDao(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc) {
         this.jdbc = jdbc;
+        this.namedJdbc = namedJdbc;
     }
 
     @Override
@@ -72,6 +77,17 @@ public class JdbcUserDao implements UserDao {
                 .stream()
                 .map(this::toDto)
                 .findFirst();
+    }
+
+    @Override
+    public List<UserDto> getByIds(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return namedJdbc.query(SELECT_USERS + " WHERE u.id IN (:ids)", Map.of("ids", ids), ENTITY_MAPPER)
+                .stream()
+                .map(this::toDto)
+                .toList();
     }
 
     @Override

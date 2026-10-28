@@ -6,19 +6,23 @@ import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.absence.AbsenceRequestDto;
 import giis.ips.domain.model.absence.AbsenceStatus;
 import giis.ips.domain.model.course.ClientCourseDto;
+import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseDto;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.course.CourseSubscriptionDto;
+import giis.ips.domain.model.course.EnrollmentCount;
 import giis.ips.domain.model.course.NewCourseDto;
 import giis.ips.domain.model.course.SeatAvailability;
 import giis.ips.domain.model.course.SubscriptionStatus;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.employee.EmployeeDao;
+import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -31,6 +35,8 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -46,6 +52,7 @@ public class CourseServiceImpl implements CourseService {
     private final CourseSubscriptionDao subscriptionDao;
     private final FacilityDao facilityDao;
     private final EmployeeDao employeeDao;
+    private final UserDao userDao;
     private final ClientDao clientDao;
     private final WorkdayDao workdayDao;
     private final AbsenceRequestDao absenceRequestDao;
@@ -83,7 +90,7 @@ public class CourseServiceImpl implements CourseService {
         if (schedule.days().isEmpty())
             throw new ValidationException("course.invalidDays");
 
-        List<CourseDto> overlapping = overlapping(
+        List<Course> overlapping = overlapping(
                 courseDao.findByFacilityBetween(facilityId, schedule.startDate(), schedule.endDate()), schedule);
         int available = facility.capacity();
         if (!overlapping.isEmpty()) {
@@ -92,19 +99,19 @@ public class CourseServiceImpl implements CourseService {
                     : 0;
         }
         return new SeatAvailability(facility.capacity(), Math.max(available, 0),
-                overlapping.stream().map(CourseDto::name).distinct().toList());
+                overlapping.stream().map(Course::name).distinct().toList());
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<CourseDto> listCourses() {
-        return courseDao.findAll();
+        return toDtos(courseDao.findAll());
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<CourseDto> listCoursesByFacility(long facilityId) {
-        return courseDao.findByFacility(facilityId);
+        return toDtos(courseDao.findByFacility(facilityId));
     }
 
     @Override
@@ -114,9 +121,9 @@ public class CourseServiceImpl implements CourseService {
         Set<Long> subscribed = subscriptionDao.findCurrentByClient(clientId).stream()
                 .map(CourseSubscriptionDto::courseId)
                 .collect(Collectors.toSet());
-        return courseDao.findAll().stream()
+        return toDtos(courseDao.findAll().stream()
                 .filter(course -> !course.hasEnded(today) && !subscribed.contains(course.id()))
-                .toList();
+                .toList());
     }
 
     @Override
@@ -129,7 +136,7 @@ public class CourseServiceImpl implements CourseService {
     public SubscriptionStatus enroll(long courseId, long clientId) throws ApplicationException {
         logger.info("Client {} enrolling in course {}", clientId, courseId);
 
-        CourseDto course = lockCourse(courseId);
+        Course course = lockCourse(courseId);
         requireActiveClient(clientId);
         if (course.hasEnded(LocalDate.now(clock)))
             throw new ValidationException("course.ended");
@@ -137,7 +144,8 @@ public class CourseServiceImpl implements CourseService {
             throw new ValidationException("course.alreadySubscribed");
 
         // Si hay alguien esperando no se salta la cola aunque quede una plaza libre
-        SubscriptionStatus status = course.hasFreeSeat() && course.waiting() == 0
+        EnrollmentCount enrollment = enrollmentOf(courseId);
+        SubscriptionStatus status = enrollment.enrolled() < course.capacity() && enrollment.waiting() == 0
                 ? SubscriptionStatus.ACTIVE
                 : SubscriptionStatus.WAITLIST;
         subscriptionDao.insert(courseId, clientId, status);
@@ -162,19 +170,58 @@ public class CourseServiceImpl implements CourseService {
     @Override
     @Transactional(readOnly = true)
     public List<ClientCourseDto> listMine(long clientId) {
-        return subscriptionDao.findCurrentByClient(clientId).stream()
-                .map(this::toClientCourse)
+        List<CourseSubscriptionDto> subscriptions = subscriptionDao.findCurrentByClient(clientId);
+        Map<Long, CourseDto> courses = toDtos(courseDao.findByIds(
+                subscriptions.stream().map(CourseSubscriptionDto::courseId).toList())).stream()
+                .collect(Collectors.toMap(CourseDto::id, course -> course));
+        Map<Long, Integer> positions = subscriptionDao.waitlistPositions(clientId);
+
+        return subscriptions.stream()
+                .map(subscription -> toClientCourse(subscription, courses, positions))
                 .toList();
     }
 
-    private ClientCourseDto toClientCourse(CourseSubscriptionDto subscription) {
-        CourseDto course = courseDao.findById(subscription.courseId())
-                .orElseThrow(() -> new IllegalStateException(
-                        "Curso " + subscription.courseId() + " de la inscripción " + subscription.id() + " no encontrado"));
+    private static ClientCourseDto toClientCourse(CourseSubscriptionDto subscription, Map<Long, CourseDto> courses,
+                                                  Map<Long, Integer> positions) {
+        CourseDto course = courses.get(subscription.courseId());
+        if (course == null)
+            throw new IllegalStateException("Curso " + subscription.courseId() + " de la inscripción "
+                    + subscription.id() + " no encontrado");
         Integer position = subscription.status() == SubscriptionStatus.WAITLIST
-                ? subscriptionDao.waitlistPosition(subscription)
+                ? positions.get(subscription.courseId())
                 : null;
         return new ClientCourseDto(course, subscription.status(), position);
+    }
+
+    /**
+     * Completa los cursos con los nombres de su instalación y su entrenador y con su ocupación, pidiendo cada
+     * dato de una vez para todos los cursos.
+     */
+    private List<CourseDto> toDtos(List<Course> courses) {
+        if (courses.isEmpty())
+            return List.of();
+
+        Map<Long, String> facilityNames = facilityDao.getAll().stream()
+                .collect(Collectors.toMap(FacilityDto::id, FacilityDto::name));
+        Set<Long> instructorIds = courses.stream()
+                .map(Course::instructorId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, String> instructorNames = userDao.getByIds(instructorIds).stream()
+                .collect(Collectors.toMap(UserDto::id, user -> user.name() + " " + user.surname()));
+        Map<Long, EnrollmentCount> enrollments = subscriptionDao.countByCourses(
+                courses.stream().map(Course::id).toList());
+
+        return courses.stream()
+                .map(course -> CourseDto.of(course,
+                        facilityNames.get(course.facilityId()),
+                        course.instructorId() == null ? null : instructorNames.get(course.instructorId()),
+                        enrollments.getOrDefault(course.id(), EnrollmentCount.NONE)))
+                .toList();
+    }
+
+    private EnrollmentCount enrollmentOf(long courseId) {
+        return subscriptionDao.countByCourses(List.of(courseId)).getOrDefault(courseId, EnrollmentCount.NONE);
     }
 
     private void promoteNextWaiting(long courseId) {
@@ -185,7 +232,7 @@ public class CourseServiceImpl implements CourseService {
         });
     }
 
-    private CourseDto lockCourse(long courseId) throws NotFoundException {
+    private Course lockCourse(long courseId) throws NotFoundException {
         return courseDao.findByIdForUpdate(courseId)
                 .orElseThrow(() -> new NotFoundException("course.notFound"));
     }
@@ -208,9 +255,9 @@ public class CourseServiceImpl implements CourseService {
      * de instalación no admite varios cursos a la vez, no puede coincidir con ninguno; si los admite, en
      * ningún momento las plazas de los eventos simultáneos pueden sumar más que el aforo.
      */
-    private void validateFacilityShare(FacilityDto facility, NewCourseDto course, List<CourseDto> existing)
+    private void validateFacilityShare(FacilityDto facility, NewCourseDto course, List<Course> existing)
             throws ValidationException {
-        List<CourseDto> overlapping = overlapping(existing, course.schedule());
+        List<Course> overlapping = overlapping(existing, course.schedule());
         if (overlapping.isEmpty())
             return;
         if (!facility.type().allowsConcurrentCourses())
@@ -223,7 +270,7 @@ public class CourseServiceImpl implements CourseService {
         }
     }
 
-    private static List<CourseDto> overlapping(List<CourseDto> existing, CourseSchedule schedule) {
+    private static List<Course> overlapping(List<Course> existing, CourseSchedule schedule) {
         return existing.stream()
                 .filter(other -> other.schedule().overlaps(schedule))
                 .toList();
@@ -233,10 +280,10 @@ public class CourseServiceImpl implements CourseService {
      * Plazas que ocupan los otros cursos en cada instante en que puede alcanzarse un máximo durante las sesiones
      * del horario. La ocupación solo sube cuando empieza una sesión, así que basta mirar esos instantes.
      */
-    private static List<SeatLoad> seatLoads(CourseSchedule schedule, List<CourseDto> overlapping) {
+    private static List<SeatLoad> seatLoads(CourseSchedule schedule, List<Course> overlapping) {
         List<SeatLoad> loads = new ArrayList<>();
         for (LocalDate date : schedule.sessionDates().toList()) {
-            List<CourseDto> sameDay = overlapping.stream()
+            List<Course> sameDay = overlapping.stream()
                     .filter(other -> other.schedule().occursOn(date))
                     .toList();
             Stream.concat(Stream.of(schedule.startTime()),
@@ -244,7 +291,7 @@ public class CourseServiceImpl implements CourseService {
                     .filter(schedule::isRunningAt)
                     .forEach(time -> loads.add(new SeatLoad(date, time, sameDay.stream()
                             .filter(other -> other.schedule().isRunningAt(time))
-                            .mapToInt(CourseDto::capacity)
+                            .mapToInt(Course::capacity)
                             .sum())));
         }
         return loads;
@@ -280,9 +327,9 @@ public class CourseServiceImpl implements CourseService {
             throw new ValidationException("course.instructorAbsent", firstAbsence);
     }
 
-    private void validateNoOverlap(List<CourseDto> existing, CourseSchedule schedule, String errorKey)
+    private void validateNoOverlap(List<Course> existing, CourseSchedule schedule, String errorKey)
             throws ValidationException {
-        CourseDto conflicting = existing.stream()
+        Course conflicting = existing.stream()
                 .filter(other -> other.schedule().overlaps(schedule))
                 .findFirst()
                 .orElse(null);

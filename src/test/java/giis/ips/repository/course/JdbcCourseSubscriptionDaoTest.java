@@ -2,6 +2,7 @@ package giis.ips.repository.course;
 
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.course.CourseSubscriptionDto;
+import giis.ips.domain.model.course.EnrollmentCount;
 import giis.ips.domain.model.course.SubscriptionStatus;
 import giis.ips.service.course.CourseSubscriptionDao;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,8 @@ import org.springframework.test.context.jdbc.Sql;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -122,9 +125,44 @@ class JdbcCourseSubscriptionDaoTest {
     }
 
     @Test
-    void waitlistPositionSigueElOrdenDeLlegada() {
-        assertEquals(1, dao.waitlistPosition(dao.findCurrent(NATACION, ELISA).orElseThrow()));
-        assertEquals(2, dao.waitlistPosition(dao.findCurrent(NATACION, FABIO).orElseThrow()));
+    void countByCoursesCuentaLasPlazasOcupadasYLaListaDeEspera() {
+        Map<Long, EnrollmentCount> conteo = dao.countByCourses(List.of(NATACION, PADEL));
+
+        assertEquals(new EnrollmentCount(2, 2), conteo.get(NATACION));
+        // La baja de Elisa (id 5) no cuenta ni como plaza ni como espera
+        assertEquals(new EnrollmentCount(1, 0), conteo.get(PADEL));
+    }
+
+    @Test
+    void countByCoursesNoIncluyeLosCursosSinInscripcionesVigentes() {
+        dao.cancel(6L);
+
+        assertEquals(Set.of(NATACION), dao.countByCourses(List.of(NATACION, PADEL)).keySet());
+        assertTrue(dao.countByCourses(List.of(99L)).isEmpty());
+    }
+
+    @Test
+    void countByCoursesSinIdentificadoresDevuelveVacio() {
+        assertTrue(dao.countByCourses(List.of()).isEmpty());
+    }
+
+    @Test
+    void waitlistPositionsSigueElOrdenDeLlegadaYDesempataPorInsercion() {
+        assertEquals(Map.of(NATACION, 1), dao.waitlistPositions(ELISA));
+        assertEquals(Map.of(NATACION, 2), dao.waitlistPositions(FABIO));
+    }
+
+    @Test
+    void waitlistPositionsAvanzaCuandoSaleAlguienDeLaCola() {
+        dao.cancel(dao.findCurrent(NATACION, ELISA).orElseThrow().id());
+
+        assertEquals(Map.of(NATACION, 1), dao.waitlistPositions(FABIO));
+    }
+
+    @Test
+    void waitlistPositionsSoloIncluyeLosCursosEnLosQueEspera() {
+        assertTrue(dao.waitlistPositions(CARLA).isEmpty());
+        assertTrue(dao.waitlistPositions(DARIO).isEmpty());
     }
 
     @Test
