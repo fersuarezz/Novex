@@ -114,7 +114,20 @@ class EmployeeServiceImplTest {
         ArgumentCaptor<NewUserDto> captor = ArgumentCaptor.forClass(NewUserDto.class);
         verify(userDao).create(captor.capture());
         assertTrue(captor.getValue().active());
-        verify(employeeDao).insert(7L);
+        verify(employeeDao).insert(7L, false);
+    }
+
+    @Test
+    void elEntrenadorSeCreaMarcadoComoEntrenador() throws ApplicationException {
+        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
+        NewEmployeeDto base = empleadoValido();
+        NewEmployeeDto entrenador = new NewEmployeeDto(base.nif(), base.name(), base.surname(), base.email(),
+                base.startTime(), base.activeDays(), base.contractStartDate(), base.contractEndDate(),
+                base.workdayType(), true);
+
+        service.createEmployee(entrenador);
+
+        verify(employeeDao).insert(7L, true);
     }
 
     @Test
@@ -139,7 +152,7 @@ class EmployeeServiceImplTest {
     void nifConFormatoInvalidoEsInvalido() {
         NewEmployeeDto dto = new NewEmployeeDto(
                 "1234", "Ana", "López", "ana@example.com",
-                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME);
+                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, false);
 
         assertErrorSinInteracciones("employee.invalidNif", dto);
     }
@@ -177,7 +190,7 @@ class EmployeeServiceImplTest {
         when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
         NewEmployeeDto dto = new NewEmployeeDto(
                 "12345678Z", "Ana", "López", "ana@example.com", LocalTime.of(8, 0), LUNES_A_VIERNES,
-                LocalDate.now().minusMonths(6), FIN_CONTRATO, WorkdayType.FULL_TIME);
+                LocalDate.now().minusMonths(6), FIN_CONTRATO, WorkdayType.FULL_TIME, false);
 
         assertEquals(7L, service.createEmployee(dto));
     }
@@ -187,7 +200,7 @@ class EmployeeServiceImplTest {
         when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
         NewEmployeeDto dto = new NewEmployeeDto(
                 "12345678Z", "Ana", "López", "ana@example.com", LocalTime.of(8, 0), LUNES_A_VIERNES,
-                LocalDate.now().plusMonths(6), FIN_CONTRATO.plusMonths(6), WorkdayType.FULL_TIME);
+                LocalDate.now().plusMonths(6), FIN_CONTRATO.plusMonths(6), WorkdayType.FULL_TIME, false);
 
         assertEquals(7L, service.createEmployee(dto));
     }
@@ -805,14 +818,14 @@ class EmployeeServiceImplTest {
     private NewEmployeeDto empleadoValido() {
         return new NewEmployeeDto(
                 "12345678Z", "Ana", "López", "ana@example.com",
-                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME);
+                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, false);
     }
 
     private NewEmployeeDto conCambios(NewEmployeeDto base, Set<DayOfWeek> dias, LocalTime entrada,
                                       WorkdayType tipo, LocalDate fechaFin) {
         return new NewEmployeeDto(
                 base.nif(), base.name(), base.surname(), base.email(),
-                entrada, dias, base.contractStartDate(), fechaFin, tipo);
+                entrada, dias, base.contractStartDate(), fechaFin, tipo, base.instructor());
     }
 
     private void assertErrorSinInteracciones(String clave, NewEmployeeDto dto) {

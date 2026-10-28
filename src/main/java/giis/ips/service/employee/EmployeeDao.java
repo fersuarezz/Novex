@@ -23,6 +23,8 @@ public interface EmployeeDao {
 
     /**
      * Crea la fila de empleado de un usuario que ya existe.
+     *
+     * @param instructor si el empleado es entrenador
      */
-    void insert(long userId);
+    void insert(long userId, boolean instructor);
 }

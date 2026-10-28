@@ -166,7 +166,7 @@ class JdbcEmployeeDaoTest {
     void insertCreaLaFilaDeEmpleadoDeUnUsuarioExistente() {
         jdbc.update("INSERT INTO `user` (id, nif, name, surname, email, active) VALUES (20, '20202020K', 'Nuria', 'Gil', 'nuria@example.com', TRUE)");
 
-        dao.insert(20);
+        dao.insert(20, false);
 
         EmployeeDto nuria = dao.getActiveById(20).orElseThrow();
         assertEquals("Nuria", nuria.name());
@@ -178,8 +178,17 @@ class JdbcEmployeeDaoTest {
     void insertNoHaceInstructorAlEmpleado() {
         jdbc.update("INSERT INTO `user` (id, nif, name, surname, email, active) VALUES (20, '20202020K', 'Nuria', 'Gil', 'nuria@example.com', TRUE)");
 
-        dao.insert(20);
+        dao.insert(20, false);
 
         assertTrue(dao.getActiveInstructorById(20).isEmpty());
+    }
+
+    @Test
+    void insertConInstructorTrueLoMarcaComoEntrenador() {
+        jdbc.update("INSERT INTO `user` (id, nif, name, surname, email, active) VALUES (20, '20202020K', 'Nuria', 'Gil', 'nuria@example.com', TRUE)");
+
+        dao.insert(20, true);
+
+        assertTrue(dao.getActiveInstructorById(20).isPresent());
     }
 }

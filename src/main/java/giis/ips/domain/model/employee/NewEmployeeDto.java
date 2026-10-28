@@ -44,8 +44,15 @@ public record NewEmployeeDto(
         LocalDate contractEndDate,
 
         @NotNull
-        WorkdayType workdayType
+        WorkdayType workdayType,
+
+        /** Si es entrenador: puede impartir cursos, pero no puede formar parte de un equipo de trabajo. */
+        Boolean instructor
 ) {
+
+    public NewEmployeeDto {
+        instructor = Boolean.TRUE.equals(instructor);
+    }
 
     public NewUserDto toUser() {
         return new NewUserDto(nif, name, surname, email, true);

@@ -33,7 +33,7 @@ public class JdbcEmployeeDao implements EmployeeDao {
     private static final String SELECT_TEAMMATE_IDS =
             "SELECT u.id FROM `user` u JOIN employee e ON e.id = u.id"
                     + " WHERE e.team_id = ? AND u.active = true AND u.id <> ?";
-    private static final String INSERT_EMPLOYEE = "INSERT INTO employee (id) VALUES (?)";
+    private static final String INSERT_EMPLOYEE = "INSERT INTO employee (id, is_instructor) VALUES (?, ?)";
 
     private static final RowMapper<EmployeeEntity> ENTITY_MAPPER = (rs, rowNum) -> new EmployeeEntity(
             rs.getLong("id"),
@@ -102,8 +102,8 @@ public class JdbcEmployeeDao implements EmployeeDao {
     }
 
     @Override
-    public void insert(long userId) {
-        jdbc.update(INSERT_EMPLOYEE, userId);
+    public void insert(long userId, boolean instructor) {
+        jdbc.update(INSERT_EMPLOYEE, userId, instructor);
     }
 
     private EmployeeDto toEmployeeDto(EmployeeEntity entity) {

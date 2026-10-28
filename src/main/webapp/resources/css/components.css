@@ -1166,8 +1166,9 @@ html:has(dialog[open]) {
     color: var(--color-text-muted);
 }
 
-/* Formulario por tarjetas (equipos) */
-.team-form {
+/* Formulario por tarjetas (equipos, cursos) */
+.team-form,
+.course-form {
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
@@ -1202,7 +1203,8 @@ html:has(dialog[open]) {
     font-size: var(--font-size-small);
 }
 
-.team-form label {
+.team-form label,
+.course-form label {
     min-width: 0;
 }
 
@@ -1772,4 +1774,88 @@ html:has(dialog[open]) {
         flex-direction: column;
         align-items: stretch;
     }
+}
+
+/* Casilla con su texto y una ayuda debajo (p. ej. "Es entrenador") */
+.form-check {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+    cursor: pointer;
+}
+
+.form-check > small {
+    grid-column: 2;
+}
+
+/* Estado de un curso e inscripción en un curso */
+.badge-ACTIVE,
+.badge-IN_PROGRESS {
+    background: var(--color-success-bg);
+    color: var(--color-success);
+}
+
+.badge-WAITLIST,
+.badge-UPCOMING {
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+
+.badge-ENDED {
+    background: var(--color-gray-100);
+    color: var(--color-text-muted);
+}
+
+/* Listado de cursos: la ocupación se lee de un vistazo con una barra */
+.course-table__occupancy {
+    min-width: 9rem;
+}
+
+.occupancy-bar {
+    margin: var(--space-1) 0;
+}
+
+.occupancy-bar span {
+    background: var(--color-primary);
+}
+
+.occupancy-bar--full span {
+    background: #ff9500;
+}
+
+.filter-chips + .table-card {
+    margin-top: var(--space-4);
+}
+
+/* Horario de un curso: días, hora y periodo, cada uno con su icono */
+.course-schedule {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+}
+
+.course-schedule__time,
+.course-schedule__dates {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    white-space: nowrap;
+}
+
+.course-schedule__time {
+    font-weight: 500;
+}
+
+.course-schedule__dates {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+.course-schedule i {
+    flex: 0 0 1rem;
+    color: var(--color-text-muted);
+    text-align: center;
 }

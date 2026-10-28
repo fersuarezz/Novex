@@ -106,7 +106,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         } catch (DuplicateEmailException e) {
             throw new ValidationException("employee.duplicateEmail");
         }
-        employeeDao.insert(userId);
+        employeeDao.insert(userId, newEmployee.instructor());
         workdayDao.create(workday.withUserId(userId));
 
         return userId;
