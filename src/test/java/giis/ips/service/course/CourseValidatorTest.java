@@ -92,6 +92,15 @@ class CourseValidatorTest {
     }
 
     @Test
+    void laDuracionSoloPuedeSerDeUnaODosHoras() {
+        assertError("course.invalidDuration", conHorario(LocalTime.of(17, 0), 30));
+        assertError("course.invalidDuration", conHorario(LocalTime.of(17, 0), 90));
+        assertError("course.invalidDuration", conHorario(LocalTime.of(17, 0), 180));
+        assertDoesNotThrow(() -> validator.validate(conHorario(LocalTime.of(17, 0), 60)));
+        assertDoesNotThrow(() -> validator.validate(conHorario(LocalTime.of(17, 0), 120)));
+    }
+
+    @Test
     void lasSesionesNoPuedenEmpezarAntesDeLaApertura() {
         assertError("course.outsideClubHours", conHorario(LocalTime.of(7, 59), 60));
     }
@@ -108,8 +117,8 @@ class CourseValidatorTest {
     }
 
     @Test
-    void unaDuracionQueCruzaLaMedianocheEsInvalida() {
-        assertError("course.outsideClubHours", conHorario(LocalTime.of(21, 0), 24 * 60));
+    void unaSesionDeDosHorasNoPuedeAcabarDespuesDelCierre() {
+        assertError("course.outsideClubHours", conHorario(LocalTime.of(21, 30), 120));
     }
 
     @Test

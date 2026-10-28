@@ -13,6 +13,11 @@ public interface CourseDao {
 
     List<CourseDto> findAll();
 
+    /**
+     * Cursos que se imparten en la instalación, del más antiguo al más reciente.
+     */
+    List<CourseDto> findByFacility(long facilityId);
+
     Optional<CourseDto> findById(long id);
 
     /**

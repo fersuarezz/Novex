@@ -33,6 +33,13 @@ public record CourseForm(
         return new CourseForm(null, null, null, null, null, Set.of(), null, null, null);
     }
 
+    /**
+     * Formulario vacío salvo por la instalación elegida.
+     */
+    public static CourseForm forFacility(long facilityId) {
+        return new CourseForm(null, null, null, null, null, Set.of(), null, facilityId, null);
+    }
+
     public NewCourseDto toNewCourse() {
         return new NewCourseDto(name, startDate, endDate, startTime, durationMin, days, capacity, facilityId, instructorId);
     }

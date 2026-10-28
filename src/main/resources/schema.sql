@@ -12,7 +12,9 @@
 --    restricciones declarativas; deben validarse en la aplicacion.
 --  * Cursos (`event` de tipo COURSE): las plazas ocupadas (inscripciones
 --    ACTIVE) no pueden superar `event.capacity`, y esta no puede superar
---    `facility.capacity`; lo garantiza la aplicacion. Al cancelarse una
+--    `facility.capacity`; lo garantiza la aplicacion. Varios cursos solo
+--    pueden coincidir en una instalacion si su tipo tiene
+--    `allows_concurrent_courses` y la suma de sus plazas no supera el aforo. Al cancelarse una
 --    inscripcion ACTIVE, la aplicacion promociona a la primera en espera
 --    (WAITLIST, por `created_at`).
 --  * Un entrenador (`employee.is_instructor`) no puede pertenecer a un
@@ -108,6 +110,8 @@ CREATE TABLE facility_type (
     name       VARCHAR(50)  NOT NULL,
     -- TODO: el diagrama no define los valores de book_type
     book_type  ENUM('NONE', 'PASS', 'BOOKING') NOT NULL,
+    allows_concurrent_courses  BOOLEAN NOT NULL DEFAULT FALSE
+        COMMENT 'Si admite varios cursos a la vez mientras sus plazas sumen como mucho el aforo',
     PRIMARY KEY (name)
 ) ENGINE = InnoDB;
 

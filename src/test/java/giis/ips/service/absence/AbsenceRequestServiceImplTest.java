@@ -9,9 +9,12 @@ import giis.ips.domain.model.absence.AbsenceStatus;
 import giis.ips.domain.model.absence.AbsenceType;
 import giis.ips.domain.model.absence.NewAbsenceRequestDto;
 import giis.ips.domain.model.absence.PendingAbsenceDto;
+import giis.ips.domain.model.course.CourseDto;
+import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
+import giis.ips.service.course.CourseDao;
 import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.util.CoverageCalculator;
@@ -80,11 +83,14 @@ class AbsenceRequestServiceImplTest {
     @Mock
     private AbsenceRequestDao absenceRequestDao;
 
+    @Mock
+    private CourseDao courseDao;
+
     private AbsenceRequestServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new AbsenceRequestServiceImpl(employeeDao, workdayDao, absenceRequestDao,
+        service = new AbsenceRequestServiceImpl(employeeDao, workdayDao, absenceRequestDao, courseDao,
                 new CoverageCalculator(LocalTime.of(7, 0), LocalTime.of(22, 0), 8, 4), HOY);
     }
 
@@ -257,6 +263,45 @@ class AbsenceRequestServiceImplTest {
         stubSaldoYSolapamiento(AbsenceType.PERSONAL, 7, false, LUNES, VIERNES);
 
         assertRechazada("absencerequest.insufficientBalance", dto, 5);
+    }
+
+    // --- Entrenadores con cursos ---
+
+    @Test
+    void siElEntrenadorImparteUnCursoEnEsasFechasLaSolicitudSeRechaza() throws ApplicationException {
+        NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
+        stubCarlos(CARLOS_SIN_EQUIPO, LUNES, VIERNES);
+        stubSaldoYSolapamiento(AbsenceType.VACATION, 0, false, LUNES, VIERNES);
+        when(courseDao.findByInstructorBetween(CARLOS_ID, LUNES, VIERNES))
+                .thenReturn(List.of(cursoDeCarlos(LUNES.minusWeeks(2), LUNES.plusWeeks(6), DayOfWeek.WEDNESDAY)));
+
+        assertRechazada("absencerequest.instructorHasCourse", dto, 5);
+    }
+
+    @Test
+    void unCursoSinSesionesEnLosDiasDeLaAusenciaNoLaImpide() throws ApplicationException {
+        NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
+        stubCarlos(CARLOS_SIN_EQUIPO, LUNES, VIERNES);
+        stubSaldoYSolapamiento(AbsenceType.VACATION, 0, false, LUNES, VIERNES);
+        // El curso se imparte los domingos, que no caen en la ausencia
+        when(courseDao.findByInstructorBetween(CARLOS_ID, LUNES, VIERNES))
+                .thenReturn(List.of(cursoDeCarlos(LUNES.minusWeeks(2), LUNES.plusWeeks(6), DayOfWeek.SUNDAY)));
+
+        assertEquals(AbsenceStatus.PENDING, service.createAbsenceRequest(dto).status());
+    }
+
+    @Test
+    void noSePuedeAprobarLaAusenciaDeUnEntrenadorQueImparteUnCurso() {
+        when(absenceRequestDao.findById(7L))
+                .thenReturn(Optional.of(guardada(7L, CARLOS_ID, AbsenceStatus.PENDING, LUNES, VIERNES)));
+        when(employeeDao.getActiveById(CARLOS_ID)).thenReturn(Optional.of(CARLOS_SIN_EQUIPO));
+        when(courseDao.findByInstructorBetween(CARLOS_ID, LUNES, VIERNES))
+                .thenReturn(List.of(cursoDeCarlos(LUNES, VIERNES, DayOfWeek.MONDAY)));
+
+        ApplicationException e = assertThrows(ApplicationException.class,
+                () -> service.approve(7L, ADMIN_ID, "ok"));
+        assertEquals("absencerequest.instructorHasCourse", e.getKey());
+        verify(absenceRequestDao, never()).resolve(anyLong(), any(), any(), any());
     }
 
     // --- Cobertura del equipo ---
@@ -596,6 +641,11 @@ class AbsenceRequestServiceImplTest {
         int dias = (int) inicio.datesUntil(fin.plusDays(1)).count();
         return new AbsenceRequestDto(id, AbsenceType.VACATION, inicio, fin, dias,
                 estado, null, null, null, userId, null);
+    }
+
+    private static CourseDto cursoDeCarlos(LocalDate inicio, LocalDate fin, DayOfWeek dia) {
+        return new CourseDto(5L, "Natacion", new CourseSchedule(inicio, fin, LocalTime.of(17, 0), 60, Set.of(dia)),
+                10, 1L, "Piscina", CARLOS_ID, "Carlos", 0, 0);
     }
 
     private void stubCarlos(EmployeeDto carlos, LocalDate inicio, LocalDate fin) {

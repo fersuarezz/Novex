@@ -23,5 +23,10 @@ public interface FacilityService {
 
     FacilityDto getPool(long facilityId) throws ApplicationException;
 
+    /**
+     * Instalación que el usuario puede consultar: cualquiera si es administrador o cliente y, si no, solo las de su equipo.
+     */
+    FacilityDto getFacility(long facilityId, long userId) throws ApplicationException;
+
     List<PoolMeasurementHistoryDto> getMeasurementHistory(long facilityId, long userId) throws ApplicationException;
 }

@@ -19,10 +19,10 @@ import java.util.Optional;
 @Repository
 public class JdbcFacilityDao implements FacilityDao {
 
-    private static final String SELECT_FACILITIES = "SELECT f.id, f.name, f.type, ft.book_type, f.capacity, f.team_id"
+    private static final String SELECT_FACILITIES = "SELECT f.id, f.name, f.type, ft.book_type, ft.allows_concurrent_courses, f.capacity, f.team_id"
             + " FROM facility f JOIN facility_type ft ON ft.name = f.type";
 
-    private static final String SELECT_TYPES = "SELECT name, book_type FROM facility_type ORDER BY name";
+    private static final String SELECT_TYPES = "SELECT name, book_type, allows_concurrent_courses FROM facility_type ORDER BY name";
 
     private static final String SQL_FIND_ALL = """
             SELECT id, name, team_id
@@ -61,13 +61,15 @@ public class JdbcFacilityDao implements FacilityDao {
             rs.getString("name"),
             rs.getString("type"),
             rs.getString("book_type"),
+            rs.getBoolean("allows_concurrent_courses"),
             rs.getInt("capacity"),
             rs.getObject("team_id", Long.class)
     );
 
     private static final RowMapper<FacilityTypeDto> TYPE_MAPPER = (rs, rowNum) -> new FacilityTypeDto(
             rs.getString("name"),
-            BookType.valueOf(rs.getString("book_type"))
+            BookType.valueOf(rs.getString("book_type")),
+            rs.getBoolean("allows_concurrent_courses")
     );
 
     private final JdbcTemplate jdbc;
@@ -152,7 +154,7 @@ public class JdbcFacilityDao implements FacilityDao {
         return new FacilityDto(
                 entity.id(),
                 entity.name(),
-                new FacilityTypeDto(entity.type(), BookType.valueOf(entity.bookType())),
+                new FacilityTypeDto(entity.type(), BookType.valueOf(entity.bookType()), entity.allowsConcurrentCourses()),
                 entity.capacity(),
                 entity.teamId()
         );

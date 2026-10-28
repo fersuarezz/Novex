@@ -12,6 +12,7 @@ import giis.ips.domain.model.course.CourseDto;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.course.CourseSubscriptionDto;
 import giis.ips.domain.model.course.NewCourseDto;
+import giis.ips.domain.model.course.SeatAvailability;
 import giis.ips.domain.model.course.SubscriptionStatus;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.BookType;
@@ -71,6 +72,8 @@ class CourseServiceImplTest {
 
     private static final FacilityDto PISCINA = new FacilityDto(INSTALACION_ID, "Piscina",
             new FacilityTypeDto("POOL", BookType.NONE), 40, null);
+    private static final FacilityDto PISCINA_COMPARTIDA = new FacilityDto(INSTALACION_ID, "Piscina",
+            new FacilityTypeDto("POOL", BookType.NONE, true), 40, null);
     private static final EmployeeDto ENTRENADOR = new EmployeeDto(ENTRENADOR_ID, "11111111H", "Ana", "Perez",
             "ana@example.com", null, null);
 
@@ -250,6 +253,52 @@ class CourseServiceImplTest {
     }
 
     @Test
+    void variosCursosPuedenCompartirUnaInstalacionSiSuTipoLoAdmiteYCabenLasPlazas() throws ApplicationException {
+        NewCourseDto curso = cursoNuevo(); // 10 plazas
+        stubCompartidaConCursos(cursoConPlazas(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES, 30));
+        when(courseDao.insert(curso)).thenReturn(7L);
+
+        assertEquals(7L, service.createCourse(curso));
+    }
+
+    @Test
+    void siLasPlazasDeLosCursosQueCoincidenSuperanElAforoSeRechaza() {
+        stubCompartidaConCursos(cursoConPlazas(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES, 31));
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.createCourse(cursoNuevo()));
+
+        assertEquals("course.facilityCapacityExceeded", e.getKey());
+        assertEquals(INICIO, e.getArgs()[0]);
+        assertEquals(LocalTime.of(17, 0), e.getArgs()[1]);
+        assertEquals(40, e.getArgs()[2]);
+        verify(courseDao, never()).insert(any());
+    }
+
+    @Test
+    void soloSeSumanLasPlazasDeLosCursosQueEstanALaVez() throws ApplicationException {
+        NewCourseDto curso = cursoNuevo(); // de 17:00 a 18:00, 10 plazas
+        // El primero acaba a las 17:30 y el segundo empieza a esa hora: nunca coinciden los tres
+        stubCompartidaConCursos(
+                cursoConPlazas(1L, "Aquagym", LocalTime.of(16, 0), 90, LUNES_Y_MIERCOLES, 30),
+                cursoConPlazas(2L, "Natacion avanzada", LocalTime.of(17, 30), 90, LUNES_Y_MIERCOLES, 30));
+        when(courseDao.insert(curso)).thenReturn(7L);
+
+        assertEquals(7L, service.createCourse(curso));
+    }
+
+    @Test
+    void laOcupacionSeCompruebaEnElMomentoEnQueEmpiezaOtroCurso() {
+        stubCompartidaConCursos(
+                cursoConPlazas(1L, "Aquagym", LocalTime.of(16, 0), 90, LUNES_Y_MIERCOLES, 20),
+                cursoConPlazas(2L, "Natacion avanzada", LocalTime.of(17, 30), 90, LUNES_Y_MIERCOLES, 31));
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.createCourse(cursoNuevo()));
+
+        assertEquals("course.facilityCapacityExceeded", e.getKey());
+        assertEquals(LocalTime.of(17, 30), e.getArgs()[1]);
+    }
+
+    @Test
     void otroCursoEnOtroDiaOEnOtraHoraNoImpideCrearElCurso() throws ApplicationException {
         NewCourseDto curso = cursoNuevo();
         stubInstalacionYEntrenador();
@@ -264,6 +313,67 @@ class CourseServiceImplTest {
         assertEquals(7L, service.createCourse(curso));
     }
 
+    // --- Plazas disponibles ---
+
+    private static CourseSchedule horarioNuevo() {
+        return new CourseSchedule(INICIO, FIN, LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES);
+    }
+
+    @Test
+    void conLaInstalacionLibreSePuedeUsarTodoElAforo() throws ApplicationException {
+        when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.of(PISCINA_COMPARTIDA));
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of());
+
+        SeatAvailability disponibles = service.availableSeats(INSTALACION_ID, horarioNuevo());
+
+        assertEquals(new SeatAvailability(40, 40, List.of()), disponibles);
+    }
+
+    @Test
+    void lasPlazasDisponiblesDescuentanLasDelMayorSolapamiento() throws ApplicationException {
+        when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.of(PISCINA_COMPARTIDA));
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of(
+                cursoConPlazas(1L, "Aquagym", LocalTime.of(16, 0), 90, LUNES_Y_MIERCOLES, 20),
+                cursoConPlazas(2L, "Natacion avanzada", LocalTime.of(17, 30), 90, LUNES_Y_MIERCOLES, 5),
+                cursoConPlazas(3L, "Otro dia", LocalTime.of(17, 0), 60, EnumSet.of(DayOfWeek.TUESDAY), 30)));
+
+        SeatAvailability disponibles = service.availableSeats(INSTALACION_ID, horarioNuevo());
+
+        // Aquagym (20) acaba a las 17:30, justo cuando empieza Natacion avanzada (5): nunca coinciden los dos
+        assertEquals(new SeatAvailability(40, 20, List.of("Aquagym", "Natacion avanzada")), disponibles);
+    }
+
+    @Test
+    void siLaInstalacionNoAdmiteVariosCursosNoQuedanPlazasEnUnaFranjaOcupada() throws ApplicationException {
+        when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.of(PISCINA));
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of(
+                cursoConPlazas(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES, 5)));
+
+        assertEquals(new SeatAvailability(40, 0, List.of("Aquagym")), service.availableSeats(INSTALACION_ID, horarioNuevo()));
+    }
+
+    @Test
+    void lasPlazasDisponiblesNuncaSonNegativas() throws ApplicationException {
+        when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.of(PISCINA_COMPARTIDA));
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of(
+                cursoConPlazas(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES, 40),
+                cursoConPlazas(2L, "Natacion avanzada", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES, 10)));
+
+        assertEquals(0, service.availableSeats(INSTALACION_ID, horarioNuevo()).available());
+    }
+
+    @Test
+    void paraConsultarLasPlazasLaInstalacionDebeExistirYElHorarioTenerSentido() {
+        when(facilityDao.getById(99L)).thenReturn(Optional.empty());
+        assertError("course.facilityNotFound", () -> service.availableSeats(99L, horarioNuevo()));
+
+        when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.of(PISCINA));
+        assertError("course.invalidDates", () -> service.availableSeats(INSTALACION_ID,
+                new CourseSchedule(FIN, INICIO, LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES)));
+        assertError("course.invalidDays", () -> service.availableSeats(INSTALACION_ID,
+                new CourseSchedule(INICIO, FIN, LocalTime.of(17, 0), 60, Set.of())));
+    }
+
     // --- Listados ---
 
     @Test
@@ -272,6 +382,14 @@ class CourseServiceImplTest {
         when(courseDao.findAll()).thenReturn(cursos);
 
         assertEquals(cursos, service.listCourses());
+    }
+
+    @Test
+    void listCoursesByFacilityDevuelveLosCursosDeLaInstalacion() {
+        List<CourseDto> cursos = List.of(curso(1L, "Yoga", LocalTime.of(10, 0), 60, LUNES_Y_MIERCOLES));
+        when(courseDao.findByFacility(INSTALACION_ID)).thenReturn(cursos);
+
+        assertEquals(cursos, service.listCoursesByFacility(INSTALACION_ID));
     }
 
     @Test
@@ -477,6 +595,15 @@ class CourseServiceImplTest {
                 .thenReturn(List.of());
     }
 
+    private void stubCompartidaConCursos(CourseDto... enLaInstalacion) {
+        when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.of(PISCINA_COMPARTIDA));
+        when(employeeDao.getActiveInstructorById(ENTRENADOR_ID)).thenReturn(Optional.of(ENTRENADOR));
+        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
+        stubSinAusencias();
+        when(courseDao.findByInstructorBetween(ENTRENADOR_ID, INICIO, FIN)).thenReturn(List.of());
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of(enLaInstalacion));
+    }
+
     private void stubSinOtrosEventos() {
         when(courseDao.findByInstructorBetween(ENTRENADOR_ID, INICIO, FIN)).thenReturn(List.of());
         when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of());
@@ -513,6 +640,12 @@ class CourseServiceImplTest {
     private static CourseDto curso(long id, String nombre, LocalTime hora, int duracion, Set<DayOfWeek> dias) {
         return new CourseDto(id, nombre, new CourseSchedule(INICIO, FIN, hora, duracion, dias), 10,
                 INSTALACION_ID, "Piscina", ENTRENADOR_ID, "Ana Perez", 0, 0);
+    }
+
+    private static CourseDto cursoConPlazas(long id, String nombre, LocalTime hora, int duracion,
+                                            Set<DayOfWeek> dias, int plazas) {
+        return new CourseDto(id, nombre, new CourseSchedule(INICIO, FIN, hora, duracion, dias), plazas,
+                INSTALACION_ID, "Piscina", 99L, "Otro Entrenador", 0, 0);
     }
 
     private static CourseDto cursoConFechas(long id, LocalDate inicio, LocalDate fin) {

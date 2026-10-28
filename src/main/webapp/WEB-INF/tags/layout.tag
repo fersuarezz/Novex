@@ -55,6 +55,7 @@
                     </c:if>
                     <c:if test="${role == 'CLIENT'}">
                         <t:sidebar-link href="/my-courses" icon="fa-graduation-cap" labelKey="nav.myCourses"/>
+                        <t:sidebar-link href="/facilities" icon="fa-building" labelKey="nav.facilities"/>
                     </c:if>
                 </t:sidebar-group>
             </c:if>

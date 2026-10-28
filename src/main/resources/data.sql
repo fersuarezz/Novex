@@ -81,9 +81,9 @@ INSERT INTO client (id, birth_date, iban, family_id) VALUES
 -- ---------------------------------------------------------------------
 -- facility_type
 -- ---------------------------------------------------------------------
-INSERT INTO facility_type (name, book_type) VALUES
-    ('OTHER', 'NONE'),
-    ('POOL',  'NONE');
+INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES
+    ('OTHER', 'NONE', FALSE),
+    ('POOL',  'NONE', TRUE);
 
 -- ---------------------------------------------------------------------
 -- facility

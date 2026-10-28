@@ -139,6 +139,54 @@ class FacilityServiceImplTest {
     }
 
     @Test
+    void unClienteVeTodasLasInstalaciones() {
+        when(userDao.getById(8)).thenReturn(Optional.of(new UserDto(8, "Sergio", "Ramos", Role.CLIENT, true)));
+        FacilityDto pistaSinEquipo = new FacilityDto(6, "Pista de pádel", OTHER, 20, null);
+        when(facilityDao.getAll()).thenReturn(List.of(piscina, gimnasio, pistaSinEquipo));
+
+        assertEquals(List.of(gimnasio, piscina, pistaSinEquipo), service.getFacilities(null, 8));
+    }
+
+    @Test
+    void unClientePuedeConsultarUnaInstalacionDeCualquierEquipo() throws ApplicationException {
+        when(userDao.getById(8)).thenReturn(Optional.of(new UserDto(8, "Sergio", "Ramos", Role.CLIENT, true)));
+        FacilityDto piscinaOtroEquipo = new FacilityDto(3, "Piscina Norte", POOL, 20, 2L);
+        when(facilityDao.getById(3)).thenReturn(Optional.of(piscinaOtroEquipo));
+
+        assertEquals(piscinaOtroEquipo, service.getFacility(3, 8));
+    }
+
+    @Test
+    void elAdminPuedeConsultarCualquierInstalacion() throws ApplicationException {
+        when(userDao.isAdmin(1)).thenReturn(true);
+        when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
+
+        assertEquals(piscina, service.getFacility(1, 1));
+    }
+
+    @Test
+    void unEmpleadoPuedeConsultarUnaInstalacionDeSuEquipo() throws ApplicationException {
+        when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
+
+        assertEquals(piscina, service.getFacility(1, 2));
+    }
+
+    @Test
+    void unEmpleadoNoPuedeConsultarUnaInstalacionDeOtroEquipo() {
+        FacilityDto piscinaOtroEquipo = new FacilityDto(3, "Piscina Norte", POOL, 20, 2L);
+        when(facilityDao.getById(3)).thenReturn(Optional.of(piscinaOtroEquipo));
+
+        assertThrows(ForbiddenException.class, () -> service.getFacility(3, 2));
+    }
+
+    @Test
+    void noConsultaUnaInstalacionInexistente() {
+        when(facilityDao.getById(99)).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class, () -> service.getFacility(99, 1));
+    }
+
+    @Test
     void unEmpleadoSinEquipoNoVeNingunaInstalacion() {
         when(employeeDao.getActiveById(3)).thenReturn(Optional.of(empleadoDelEquipo(3, null)));
         when(facilityDao.getAll()).thenReturn(List.of(piscina, gimnasio));

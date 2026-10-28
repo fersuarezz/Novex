@@ -10,6 +10,7 @@ import giis.ips.domain.model.course.CourseDto;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.course.CourseSubscriptionDto;
 import giis.ips.domain.model.course.NewCourseDto;
+import giis.ips.domain.model.course.SeatAvailability;
 import giis.ips.domain.model.course.SubscriptionStatus;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
@@ -27,7 +28,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -52,7 +56,7 @@ public class CourseServiceImpl implements CourseService {
                 course.name(), course.facilityId(), course.instructorId());
 
         validator.validate(course);
-        validateFacility(course);
+        FacilityDto facility = validateFacility(course);
         EmployeeDto instructor = employeeDao.getActiveInstructorById(course.instructorId())
                 .orElseThrow(() -> new ValidationException("course.instructorNotFound"));
 
@@ -61,16 +65,44 @@ public class CourseServiceImpl implements CourseService {
         validateInstructorNotAbsent(instructor, schedule);
         validateNoOverlap(courseDao.findByInstructorBetween(instructor.id(), schedule.startDate(), schedule.endDate()),
                 schedule, "course.instructorBusy");
-        validateNoOverlap(courseDao.findByFacilityBetween(course.facilityId(), schedule.startDate(), schedule.endDate()),
-                schedule, "course.facilityBusy");
+        validateFacilityShare(facility, course,
+                courseDao.findByFacilityBetween(course.facilityId(), schedule.startDate(), schedule.endDate()));
 
         return courseDao.insert(course);
     }
 
     @Override
     @Transactional(readOnly = true)
+    public SeatAvailability availableSeats(long facilityId, CourseSchedule schedule) throws ApplicationException {
+        FacilityDto facility = facilityDao.getById(facilityId)
+                .orElseThrow(() -> new ValidationException("course.facilityNotFound"));
+        if (schedule.endDate().isBefore(schedule.startDate()))
+            throw new ValidationException("course.invalidDates");
+        if (schedule.days().isEmpty())
+            throw new ValidationException("course.invalidDays");
+
+        List<CourseDto> overlapping = overlapping(
+                courseDao.findByFacilityBetween(facilityId, schedule.startDate(), schedule.endDate()), schedule);
+        int available = facility.capacity();
+        if (!overlapping.isEmpty()) {
+            available = facility.type().allowsConcurrentCourses()
+                    ? facility.capacity() - seatLoads(schedule, overlapping).stream().mapToInt(SeatLoad::seats).max().orElse(0)
+                    : 0;
+        }
+        return new SeatAvailability(facility.capacity(), Math.max(available, 0),
+                overlapping.stream().map(CourseDto::name).distinct().toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<CourseDto> listCourses() {
         return courseDao.findAll();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CourseDto> listCoursesByFacility(long facilityId) {
+        return courseDao.findByFacility(facilityId);
     }
 
     @Override
@@ -158,11 +190,62 @@ public class CourseServiceImpl implements CourseService {
             throw new NotFoundException("user.notFound");
     }
 
-    private void validateFacility(NewCourseDto course) throws ValidationException {
+    private FacilityDto validateFacility(NewCourseDto course) throws ValidationException {
         FacilityDto facility = facilityDao.getById(course.facilityId())
                 .orElseThrow(() -> new ValidationException("course.facilityNotFound"));
         if (course.capacity() > facility.capacity())
             throw new ValidationException("course.capacityExceedsFacility", facility.capacity());
+        return facility;
+    }
+
+    /**
+     * Comprueba que el curso pueda compartir la instalación con los eventos que coinciden con él: si el tipo
+     * de instalación no admite varios cursos a la vez, no puede coincidir con ninguno; si los admite, en
+     * ningún momento las plazas de los eventos simultáneos pueden sumar más que el aforo.
+     */
+    private void validateFacilityShare(FacilityDto facility, NewCourseDto course, List<CourseDto> existing)
+            throws ValidationException {
+        List<CourseDto> overlapping = overlapping(existing, course.schedule());
+        if (overlapping.isEmpty())
+            return;
+        if (!facility.type().allowsConcurrentCourses())
+            throw new ValidationException("course.facilityBusy", overlapping.get(0).name());
+
+        for (SeatLoad load : seatLoads(course.schedule(), overlapping)) {
+            if (course.capacity() + load.seats() > facility.capacity())
+                throw new ValidationException("course.facilityCapacityExceeded", load.date(), load.time(),
+                        facility.capacity());
+        }
+    }
+
+    private static List<CourseDto> overlapping(List<CourseDto> existing, CourseSchedule schedule) {
+        return existing.stream()
+                .filter(other -> other.schedule().overlaps(schedule))
+                .toList();
+    }
+
+    /**
+     * Plazas que ocupan los otros cursos en cada instante en que puede alcanzarse un máximo durante las sesiones
+     * del horario. La ocupación solo sube cuando empieza una sesión, así que basta mirar esos instantes.
+     */
+    private static List<SeatLoad> seatLoads(CourseSchedule schedule, List<CourseDto> overlapping) {
+        List<SeatLoad> loads = new ArrayList<>();
+        for (LocalDate date : schedule.sessionDates().toList()) {
+            List<CourseDto> sameDay = overlapping.stream()
+                    .filter(other -> other.schedule().occursOn(date))
+                    .toList();
+            Stream.concat(Stream.of(schedule.startTime()),
+                            sameDay.stream().map(other -> other.schedule().startTime()))
+                    .filter(schedule::isRunningAt)
+                    .forEach(time -> loads.add(new SeatLoad(date, time, sameDay.stream()
+                            .filter(other -> other.schedule().isRunningAt(time))
+                            .mapToInt(CourseDto::capacity)
+                            .sum())));
+        }
+        return loads;
+    }
+
+    private record SeatLoad(LocalDate date, LocalTime time, int seats) {
     }
 
     /**

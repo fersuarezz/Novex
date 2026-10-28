@@ -45,6 +45,18 @@ class JdbcCourseDaoTest {
     }
 
     @Test
+    void findByFacilityDevuelveSoloLosCursosDeLaInstalacion() {
+        assertEquals(List.of(1L), ids(dao.findByFacility(1)));
+        // El torneo de la instalación 2 es una competición, no un curso
+        assertEquals(List.of(2L), ids(dao.findByFacility(2)));
+    }
+
+    @Test
+    void findByFacilityDeUnaInstalacionSinCursosDevuelveVacio() {
+        assertTrue(dao.findByFacility(99).isEmpty());
+    }
+
+    @Test
     void findByIdConvierteElCursoADto() {
         CourseDto curso = dao.findById(1).orElseThrow();
 

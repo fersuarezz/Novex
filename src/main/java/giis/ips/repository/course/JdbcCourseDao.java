@@ -92,6 +92,11 @@ public class JdbcCourseDao implements CourseDao {
     }
 
     @Override
+    public List<CourseDto> findByFacility(long facilityId) {
+        return query(SELECT_COURSES + " AND ev.facility_id = ? ORDER BY ev.start_date, ev.id", facilityId);
+    }
+
+    @Override
     public Optional<CourseDto> findById(long id) {
         return query(SELECT_COURSES + " AND ev.id = ?", id).stream().findFirst();
     }

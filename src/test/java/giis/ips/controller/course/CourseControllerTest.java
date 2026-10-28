@@ -9,6 +9,9 @@ import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.course.NewCourseDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
+import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RoleInterceptor;
 import giis.ips.service.course.CourseService;
@@ -93,6 +96,25 @@ class CourseControllerTest {
                 .andExpect(model().attributeExists("course", "facilities", "instructors", "days", "openingHours"))
                 .andExpect(model().attribute("hours", List.of(
                         LocalTime.of(8, 0), LocalTime.of(8, 30), LocalTime.of(9, 0), LocalTime.of(9, 30))));
+    }
+
+    @Test
+    void desdeUnaInstalacionElFormularioLlegaConEllaElegida() throws Exception {
+        FacilityDto piscina = new FacilityDto(4, "Piscina", new FacilityTypeDto("POOL", BookType.NONE), 20, null);
+        when(facilityService.listFacilities()).thenReturn(List.of(piscina));
+
+        mockMvc.perform(get("/courses/new").param("facilityId", "4"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("course", CourseForm.forFacility(4)));
+    }
+
+    @Test
+    void siLaInstalacionNoExisteElFormularioSeAbreVacio() throws Exception {
+        when(facilityService.listFacilities()).thenReturn(List.of());
+
+        mockMvc.perform(get("/courses/new").param("facilityId", "99"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("course", CourseForm.empty()));
     }
 
     @Test

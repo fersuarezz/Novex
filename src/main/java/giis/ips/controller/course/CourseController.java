@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.Clock;
@@ -64,8 +65,11 @@ public class CourseController {
     }
 
     @GetMapping("/new")
-    public String newCourse(Model model) {
-        return showForm(model, CourseForm.empty());
+    public String newCourse(@RequestParam(required = false) Long facilityId, Model model) {
+        // Desde una instalación se llega con ella ya elegida; si no existe se abre el formulario vacío
+        boolean knownFacility = facilityId != null
+                && facilityService.listFacilities().stream().anyMatch(f -> f.id() == facilityId);
+        return showForm(model, knownFacility ? CourseForm.forFacility(facilityId) : CourseForm.empty());
     }
 
     @PostMapping

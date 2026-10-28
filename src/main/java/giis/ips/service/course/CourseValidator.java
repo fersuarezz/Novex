@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Set;
 
 /**
  * Reglas de un curso nuevo que se comprueban solo con sus propios datos.
@@ -16,6 +17,7 @@ import java.time.LocalDate;
 public class CourseValidator {
 
     static final int MAX_NAME_LENGTH = 150;
+    static final Set<Integer> ALLOWED_DURATIONS_MIN = Set.of(60, 120);
 
     private final ClubHours clubHours;
     private final Clock clock;
@@ -57,7 +59,7 @@ public class CourseValidator {
     }
 
     private void validateSessionTime(CourseSchedule schedule) throws ValidationException {
-        if (schedule.durationMin() <= 0)
+        if (!ALLOWED_DURATIONS_MIN.contains(schedule.durationMin()))
             throw new ValidationException("course.invalidDuration");
 
         long endSecond = schedule.startTime().toSecondOfDay() + schedule.durationMin() * 60L;

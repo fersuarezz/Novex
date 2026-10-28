@@ -14,6 +14,7 @@
       days          Set<DayOfWeek>       días que se pueden elegir (lunes a sábado)
       hours         List<LocalTime>      horas de comienzo posibles
       openingHours  ClubHours            horario del club, para la ayuda del formulario
+      (form.js consulta GET /api/courses/available-seats según se elige instalación y horario)
       error         String               error de validación, si lo hay
 
     Peticiones:
@@ -28,7 +29,8 @@
         <t:alert tipo="error" mensaje="${error}"/>
     </c:if>
 
-    <form method="post" action="<c:url value='/courses'/>" class="course-form">
+    <form method="post" action="<c:url value='/courses'/>" class="course-form"
+          data-seats-url="<c:url value='/api/courses/available-seats'/>">
         <section class="form-card" aria-labelledby="course-general-title">
             <h2 id="course-general-title" class="form-card__title">
                 <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
@@ -71,15 +73,6 @@
                     <c:if test="${empty instructors}">
                         <small class="muted"><spring:message code="course.form.noInstructors"/></small>
                     </c:if>
-                </label>
-
-                <label class="form-field">
-                    <spring:message code="course.capacity"/>
-                    <input type="number" name="capacity" id="capacity" min="1" step="1" required
-                           value="${course.capacity()}">
-                    <small class="muted" id="capacity-help" data-template="<spring:message code='course.form.capacityHelp' htmlEscape='true'/>">
-                        <spring:message code="course.form.capacityHelpDefault"/>
-                    </small>
                 </label>
             </div>
         </section>
@@ -127,8 +120,56 @@
                 </label>
                 <label class="form-field">
                     <spring:message code="course.form.duration"/>
-                    <input type="number" name="durationMin" min="15" step="15" required value="${course.durationMin()}">
+                    <select name="durationMin" required>
+                        <option value="60" ${course.durationMin() != 120 ? 'selected' : ''}><spring:message code="course.form.duration.1h"/></option>
+                        <option value="120" ${course.durationMin() == 120 ? 'selected' : ''}><spring:message code="course.form.duration.2h"/></option>
+                    </select>
                 </label>
+            </div>
+        </section>
+
+        <section class="form-card" aria-labelledby="course-seats-title">
+            <h2 id="course-seats-title" class="form-card__title">
+                <i class="fa-solid fa-users" aria-hidden="true"></i>
+                <spring:message code="course.capacity"/>
+            </h2>
+            <div class="seats" id="seats"
+                 data-template-capacity="<spring:message code='course.form.capacityHelp' htmlEscape='true'/>"
+                 data-template-free="<spring:message code='course.form.capacityFree' htmlEscape='true'/>"
+                 data-template-shared="<spring:message code='course.form.capacityShared' htmlEscape='true'/>"
+                 data-template-none="<spring:message code='course.form.capacityNone' htmlEscape='true'/>"
+                 data-template-over="<spring:message code='course.form.seatsOver' htmlEscape='true'/>"
+                 data-template-taken="<spring:message code='course.form.seatsTaken' htmlEscape='true'/>"
+                 data-template-mine="<spring:message code='course.form.seatsMine' htmlEscape='true'/>"
+                 data-template-free-seats="<spring:message code='course.form.seatsFree' htmlEscape='true'/>">
+                <p class="seats__summary" id="capacity-help" aria-live="polite">
+                    <spring:message code="course.form.capacityHelpDefault"/>
+                </p>
+
+                <div class="seats__meter" id="seats-meter" hidden aria-hidden="true">
+                    <span class="seats__taken"></span>
+                    <span class="seats__mine"></span>
+                </div>
+                <ul class="seats__legend" id="seats-legend" hidden>
+                    <li class="seats__legend-taken" data-legend="taken"></li>
+                    <li class="seats__legend-mine" data-legend="mine"></li>
+                    <li class="seats__legend-free" data-legend="free"></li>
+                </ul>
+
+                <div class="seats__controls">
+                    <input type="range" id="capacity-range" min="1" max="1" step="1" disabled
+                           aria-label="<spring:message code='course.form.seatsSlider' htmlEscape='true'/>">
+                    <label class="form-field seats__number">
+                        <spring:message code="course.form.seatsNumber"/>
+                        <input type="number" name="capacity" id="capacity" min="1" step="1" required
+                               value="${course.capacity()}">
+                    </label>
+                </div>
+
+                <div class="seats__overlap" id="seats-overlap" hidden>
+                    <span class="seats__overlap-title"><spring:message code="course.form.seatsOverlap"/></span>
+                    <ul class="chip-group seats__courses" id="seats-courses"></ul>
+                </div>
             </div>
         </section>
 

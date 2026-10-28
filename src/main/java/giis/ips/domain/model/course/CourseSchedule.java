@@ -31,6 +31,20 @@ public record CourseSchedule(
     }
 
     /**
+     * Indica si hay sesión ese día.
+     */
+    public boolean occursOn(LocalDate date) {
+        return !date.isBefore(startDate) && !date.isAfter(endDate) && days.contains(date.getDayOfWeek());
+    }
+
+    /**
+     * Indica si una sesión está en marcha a esa hora (el fin no cuenta).
+     */
+    public boolean isRunningAt(LocalTime time) {
+        return !time.isBefore(startTime) && time.isBefore(endTime());
+    }
+
+    /**
      * Indica si ambos horarios coinciden en algún momento: hay una fecha con sesión en los dos y las franjas
      * horarias de ese día se solapan.
      */
