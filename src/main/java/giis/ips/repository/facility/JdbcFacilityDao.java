@@ -3,6 +3,7 @@ package giis.ips.repository.facility;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
+import giis.ips.domain.model.facility.NewFacilityDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
 import giis.ips.service.facility.FacilityDao;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -12,8 +13,10 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import java.sql.PreparedStatement;
+import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @Repository
@@ -23,6 +26,11 @@ public class JdbcFacilityDao implements FacilityDao {
             + " FROM facility f JOIN facility_type ft ON ft.name = f.type";
 
     private static final String SELECT_TYPES = "SELECT name, book_type, allows_concurrent_courses FROM facility_type ORDER BY name";
+
+    private static final String SQL_INSERT_FACILITY = "INSERT INTO facility (name, type, capacity) VALUES (?, ?, ?)";
+
+    private static final String SQL_INSERT_TYPE =
+            "INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES (?, ?, ?)";
 
     private static final String SQL_FIND_ALL = """
             SELECT id, name, team_id
@@ -103,6 +111,36 @@ public class JdbcFacilityDao implements FacilityDao {
     public boolean exists(long facilityId) {
         return Boolean.TRUE.equals(
                 jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM facility WHERE id = ?)", Boolean.class, facilityId));
+    }
+
+    @Override
+    public boolean existsByName(String name) {
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM facility WHERE name = ?)", Boolean.class, name));
+    }
+
+    @Override
+    public long insert(NewFacilityDto facility) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(con -> {
+            PreparedStatement ps = con.prepareStatement(SQL_INSERT_FACILITY, Statement.RETURN_GENERATED_KEYS);
+            ps.setString(1, facility.name());
+            ps.setString(2, facility.type());
+            ps.setInt(3, facility.capacity());
+            return ps;
+        }, keyHolder);
+        return Objects.requireNonNull(keyHolder.getKey()).longValue();
+    }
+
+    @Override
+    public boolean existsTypeByName(String name) {
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM facility_type WHERE name = ?)", Boolean.class, name));
+    }
+
+    @Override
+    public void insertType(FacilityTypeDto type) {
+        jdbc.update(SQL_INSERT_TYPE, type.name(), type.bookType().name(), type.allowsConcurrentCourses());
     }
 
     @Override

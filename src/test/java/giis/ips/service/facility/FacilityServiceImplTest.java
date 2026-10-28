@@ -1,5 +1,6 @@
 package giis.ips.service.facility;
 
+import giis.ips.domain.model.facility.NewFacilityDto;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
@@ -392,5 +393,122 @@ class FacilityServiceImplTest {
 
     private static EmployeeDto empleadoDelEquipo(long id, Long teamId) {
         return new EmployeeDto(id, "12345678Z", "Carlos", "Martinez Ruiz", "carlos@club.es", null, teamId);
+    }
+
+    // --- Crear instalaciones ---
+
+    private static NewFacilityDto nuevaInstalacion(String nombre, String tipo, int aforo) {
+        return new NewFacilityDto(nombre, tipo, aforo);
+    }
+
+    @Test
+    void creaLaInstalacionSiTodoEsValido() throws ApplicationException {
+        NewFacilityDto nueva = nuevaInstalacion("Pista 5", "OTHER", 8);
+        when(facilityDao.getAllTypes()).thenReturn(List.of(OTHER, POOL));
+        when(facilityDao.existsByName("Pista 5")).thenReturn(false);
+        when(facilityDao.insert(nueva)).thenReturn(9L);
+
+        assertEquals(9L, service.createFacility(nueva));
+    }
+
+    @Test
+    void elNombreEsObligatorio() {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createFacility(nuevaInstalacion("  ", "OTHER", 8)));
+
+        assertEquals("facility.nameRequired", e.getKey());
+        assertThrows(ValidationException.class, () -> service.createFacility(nuevaInstalacion(null, "OTHER", 8)));
+        verify(facilityDao, never()).insert(any());
+    }
+
+    @Test
+    void elNombreNoPuedeSuperarElMaximo() {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createFacility(nuevaInstalacion("x".repeat(151), "OTHER", 8)));
+
+        assertEquals("facility.nameTooLong", e.getKey());
+        assertEquals(150, e.getArgs()[0]);
+    }
+
+    @Test
+    void elAforoDebeSerMayorQueCero() {
+        assertEquals("facility.invalidCapacity", assertThrows(ValidationException.class,
+                () -> service.createFacility(nuevaInstalacion("Pista 5", "OTHER", 0))).getKey());
+        assertEquals("facility.invalidCapacity", assertThrows(ValidationException.class,
+                () -> service.createFacility(nuevaInstalacion("Pista 5", "OTHER", -3))).getKey());
+        verify(facilityDao, never()).insert(any());
+    }
+
+    @Test
+    void elTipoDebeExistir() {
+        when(facilityDao.getAllTypes()).thenReturn(List.of(OTHER, POOL));
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createFacility(nuevaInstalacion("Pista 5", "SAUNA", 8)));
+
+        assertEquals("facility.unknownType", e.getKey());
+        verify(facilityDao, never()).insert(any());
+    }
+
+    @Test
+    void elNombreNoPuedeRepetirseEnOtraInstalacion() {
+        when(facilityDao.getAllTypes()).thenReturn(List.of(OTHER, POOL));
+        when(facilityDao.existsByName("Gimnasio")).thenReturn(true);
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createFacility(nuevaInstalacion("Gimnasio", "OTHER", 20)));
+
+        assertEquals("facility.nameTaken", e.getKey());
+        assertEquals("Gimnasio", e.getArgs()[0]);
+        verify(facilityDao, never()).insert(any());
+    }
+
+    // --- Crear tipos de instalacion ---
+
+    @Test
+    void creaElTipoSiTodoEsValido() throws ApplicationException {
+        FacilityTypeDto sauna = new FacilityTypeDto("SAUNA", BookType.PASS, true);
+        when(facilityDao.existsTypeByName("SAUNA")).thenReturn(false);
+
+        service.createFacilityType(sauna);
+
+        verify(facilityDao).insertType(sauna);
+    }
+
+    @Test
+    void elNombreDelTipoEsObligatorio() {
+        assertEquals("facilityType.nameRequired", assertThrows(ValidationException.class,
+                () -> service.createFacilityType(new FacilityTypeDto(" ", BookType.NONE))).getKey());
+        assertEquals("facilityType.nameRequired", assertThrows(ValidationException.class,
+                () -> service.createFacilityType(new FacilityTypeDto(null, BookType.NONE))).getKey());
+        verify(facilityDao, never()).insertType(any());
+    }
+
+    @Test
+    void elNombreDelTipoNoPuedeSuperarElMaximo() {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createFacilityType(new FacilityTypeDto("X".repeat(51), BookType.NONE)));
+
+        assertEquals("facilityType.nameTooLong", e.getKey());
+        assertEquals(50, e.getArgs()[0]);
+    }
+
+    @Test
+    void elTipoDebeIndicarSuFormaDeReserva() {
+        assertEquals("facilityType.bookTypeRequired", assertThrows(ValidationException.class,
+                () -> service.createFacilityType(new FacilityTypeDto("SAUNA", null))).getKey());
+        verify(facilityDao, never()).insertType(any());
+    }
+
+    @Test
+    void elNombreDelTipoNoPuedeRepetirse() {
+        when(facilityDao.existsTypeByName("POOL")).thenReturn(true);
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createFacilityType(new FacilityTypeDto("POOL", BookType.NONE)));
+
+        assertEquals("facilityType.nameTaken", e.getKey());
+        assertEquals("POOL", e.getArgs()[0]);
+        verify(facilityDao, never()).insertType(any());
     }
 }

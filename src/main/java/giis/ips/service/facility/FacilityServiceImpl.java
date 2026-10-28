@@ -7,6 +7,7 @@ import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
+import giis.ips.domain.model.facility.NewFacilityDto;
 import giis.ips.domain.model.facility.pool.NewPoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementHistoryDto;
@@ -45,6 +46,9 @@ import java.util.stream.Collectors;
 public class FacilityServiceImpl implements FacilityService {
 
     private final static Logger logger = LoggerFactory.getLogger(FacilityServiceImpl.class);
+
+    private final static int MAX_NAME_LENGTH = 150;
+    private final static int MAX_TYPE_NAME_LENGTH = 50;
 
     private final static BigDecimal MAX_PH = new BigDecimal("14");
     private final static BigDecimal MAX_FREE_CHLORINE = new BigDecimal("999.99");
@@ -94,6 +98,40 @@ public class FacilityServiceImpl implements FacilityService {
     @Transactional(readOnly = true)
     public List<FacilityTypeDto> getFacilityTypes() {
         return facilityDao.getAllTypes();
+    }
+
+    @Override
+    public void createFacilityType(FacilityTypeDto type) throws ApplicationException {
+        logger.info("Creating facility type '{}'", type.name());
+
+        if (type.name() == null || type.name().isBlank())
+            throw new ValidationException("facilityType.nameRequired");
+        if (type.name().length() > MAX_TYPE_NAME_LENGTH)
+            throw new ValidationException("facilityType.nameTooLong", MAX_TYPE_NAME_LENGTH);
+        if (type.bookType() == null)
+            throw new ValidationException("facilityType.bookTypeRequired");
+        if (facilityDao.existsTypeByName(type.name()))
+            throw new ValidationException("facilityType.nameTaken", type.name());
+
+        facilityDao.insertType(type);
+    }
+
+    @Override
+    public long createFacility(NewFacilityDto facility) throws ApplicationException {
+        logger.info("Creating facility '{}' of type {}", facility.name(), facility.type());
+
+        if (facility.name() == null || facility.name().isBlank())
+            throw new ValidationException("facility.nameRequired");
+        if (facility.name().length() > MAX_NAME_LENGTH)
+            throw new ValidationException("facility.nameTooLong", MAX_NAME_LENGTH);
+        if (facility.capacity() <= 0)
+            throw new ValidationException("facility.invalidCapacity");
+        if (facilityDao.getAllTypes().stream().noneMatch(type -> type.name().equals(facility.type())))
+            throw new ValidationException("facility.unknownType");
+        if (facilityDao.existsByName(facility.name()))
+            throw new ValidationException("facility.nameTaken", facility.name());
+
+        return facilityDao.insert(facility);
     }
 
     @Override

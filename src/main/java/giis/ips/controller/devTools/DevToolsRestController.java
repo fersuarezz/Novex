@@ -1,10 +1,18 @@
 package giis.ips.controller.devTools;
 
+import giis.ips.controller.MessageResponse;
+import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.DevToolsException;
+import giis.ips.domain.model.facility.FacilityTypeDto;
+import giis.ips.domain.model.facility.NewFacilityDto;
 import giis.ips.service.devTools.DevToolsService;
+import giis.ips.service.facility.FacilityService;
 import org.springframework.context.MessageSource;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Locale;
@@ -16,10 +24,13 @@ public class DevToolsRestController {
 
     private final MessageSource messageSource;
     private final DevToolsService devToolsService;
+    private final FacilityService facilityService;
 
-    public DevToolsRestController(MessageSource messageSource, DevToolsService devToolsService) {
+    public DevToolsRestController(MessageSource messageSource, DevToolsService devToolsService,
+                                  FacilityService facilityService) {
         this.messageSource = messageSource;
         this.devToolsService = devToolsService;
+        this.facilityService = facilityService;
     }
 
     @PostMapping("/reset")
@@ -32,5 +43,26 @@ public class DevToolsRestController {
     public Map<String, String> load(Locale locale) throws DevToolsException {
         devToolsService.loadInitialData();
         return Map.of("mensaje", messageSource.getMessage("devtools.load.ok", null, locale));
+    }
+
+    /**
+     * Las instalaciones y sus tipos no se gestionan desde la aplicación: se dan de alta aquí para probar.
+     */
+    @PostMapping("/facility-types")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MessageResponse createFacilityType(@RequestBody FacilityTypeDto type, Locale locale)
+            throws ApplicationException {
+        facilityService.createFacilityType(type);
+        return new MessageResponse(messageSource.getMessage("devtools.facilityType.created",
+                new Object[]{type.name()}, locale));
+    }
+
+    @PostMapping("/facilities")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MessageResponse createFacility(@RequestBody NewFacilityDto facility, Locale locale)
+            throws ApplicationException {
+        facilityService.createFacility(facility);
+        return new MessageResponse(messageSource.getMessage("devtools.facility.created",
+                new Object[]{facility.name()}, locale));
     }
 }
