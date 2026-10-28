@@ -65,7 +65,7 @@ class TeamServiceImplTest {
     private final FacilityDto gimnasio = new FacilityDto(5, "Gimnasio", OTHER, 20, null);
 
     private static WorkdayDto jornada(long userId, int hora) {
-        return new WorkdayDto(userId, WorkdayType.FULL_TIME, LocalDate.of(2025, 1, 1), null,
+        return new WorkdayDto(userId, WorkdayType.FULL_TIME, LocalDate.of(2025, 1, 1), LocalDate.of(2027, 12, 31),
                 LocalTime.of(hora, 0), EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.SATURDAY), userId);
     }
 
@@ -78,6 +78,8 @@ class TeamServiceImplTest {
         lenient().when(employeeDao.getActiveWithoutTeam()).thenReturn(List.of(ana, diego));
         lenient().when(facilityDao.getAvailableFacilities()).thenReturn(List.of(gimnasio));
         lenient().when(workdayDao.getActiveOn(List.of(9L, 10L), HOY))
+                .thenReturn(List.of(jornada(9, 7), jornada(10, 14)));
+        lenient().when(workdayDao.getOverlapping(List.of(9L, 10L), HOY, HOY.plusDays(90)))
                 .thenReturn(List.of(jornada(9, 7), jornada(10, 14)));
     }
 
@@ -139,9 +141,23 @@ class TeamServiceImplTest {
 
     @Test
     void noSeCreaSiNoCubreElHorario() {
-        when(workdayDao.getActiveOn(List.of(9L, 10L), HOY)).thenReturn(List.of(jornada(9, 7)));
+        when(workdayDao.getOverlapping(List.of(9L, 10L), HOY, HOY.plusDays(90))).thenReturn(List.of(jornada(9, 7)));
 
-        assertValidation("team.notCovered", new NewTeamDto("Nuevo", List.of(9L, 10L), List.of(5L)));
+        assertValidation("team.notCoveredOn", new NewTeamDto("Nuevo", List.of(9L, 10L), List.of(5L)));
+    }
+
+    @Test
+    void noSeCreaSiLaCoberturaSePierdeDentroDeLosProximos90Dias() {
+        when(workdayDao.getOverlapping(List.of(9L, 10L), HOY, HOY.plusDays(90))).thenReturn(List.of(
+                jornada(9, 7),
+                new WorkdayDto(10L, WorkdayType.FULL_TIME, LocalDate.of(2025, 1, 1), LocalDate.of(2026, 12, 1),
+                        LocalTime.of(14, 0), EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.SATURDAY), 10L)));
+
+        ValidationException error = assertThrows(ValidationException.class,
+                () -> service.createTeam(new NewTeamDto("Nuevo", List.of(9L, 10L), List.of(5L))));
+
+        assertEquals("team.notCoveredOn", error.getKey());
+        assertEquals(LocalDate.of(2026, 12, 2), error.getArgs()[0]);
     }
 
     @Test

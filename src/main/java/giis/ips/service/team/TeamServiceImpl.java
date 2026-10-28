@@ -107,9 +107,7 @@ public class TeamServiceImpl implements TeamService {
         validateName(team.name());
         validateEmployees(employeeIds);
         validateFacilities(facilityIds);
-        if (!calculateCoverage(employeeIds).fullyCovered()) {
-            throw new ValidationException("team.notCovered");
-        }
+        checkCoverageOfNewTeam(employeeIds);
 
         long teamId;
         try {
@@ -164,6 +162,13 @@ public class TeamServiceImpl implements TeamService {
         checkCovered(scenario, from, to);
     }
 
+
+    private void checkCoverageOfNewTeam(List<Long> employeeIds) throws ValidationException {
+        LocalDate from = LocalDate.now(clock);
+        LocalDate to = from.plusDays(COVERAGE_WINDOW_DAYS);
+
+        checkCovered(workdayDao.getOverlapping(employeeIds, from, to), from, to);
+    }
 
     private void validateName(String name) throws ValidationException {
         if (name.isBlank()) {
