@@ -49,19 +49,43 @@ class JdbcUserDaoTest {
     }
 
     @Test
-    void getByIdConvierteElRolEnEnum() {
+    void getByIdDevuelveLosDatosDelUsuario() {
         UserDto laura = dao.getById(1).orElseThrow();
 
         assertEquals("Laura", laura.name());
-        assertEquals(Role.ADMIN, laura.role());
+        assertEquals("Garcia Lopez", laura.surname());
+        assertTrue(laura.active());
     }
 
     @Test
-    void getByIdDeClienteDevuelveRolUser() {
-        UserDto sergio = dao.getById(8).orElseThrow();
+    void getByIdDevuelveTambienUsuariosInactivos() {
+        assertFalse(dao.getById(8).orElseThrow().active());
+    }
 
-        assertEquals(Role.CLIENT, sergio.role());
-        assertFalse(sergio.active());
+    @Test
+    void getRolesDevuelveElRolSegunLaTablaEnLaQueAparece() {
+        assertEquals(Set.of(Role.ADMIN), dao.getRoles(1));
+        assertEquals(Set.of(Role.EMPLOYEE), dao.getRoles(2));
+        assertEquals(Set.of(Role.CLIENT), dao.getRoles(8));
+    }
+
+    @Test
+    void getRolesDevuelveTodosLosRolesDeUnUsuarioConVarios() {
+        jdbc.update("INSERT INTO employee (id) VALUES (1)");
+
+        assertEquals(Set.of(Role.ADMIN, Role.EMPLOYEE), dao.getRoles(1));
+    }
+
+    @Test
+    void getRolesDeUnUsuarioSinRolDevuelveVacio() {
+        long id = dao.create(nuevo("33333333P", "nuevo@example.com"));
+
+        assertTrue(dao.getRoles(id).isEmpty());
+    }
+
+    @Test
+    void getRolesDeUsuarioInexistenteDevuelveVacio() {
+        assertTrue(dao.getRoles(999).isEmpty());
     }
 
     @Test
@@ -74,7 +98,6 @@ class JdbcUserDaoTest {
         List<UserDto> usuarios = dao.getByIds(List.of(1L, 8L));
 
         assertEquals(Set.of(1L, 8L), usuarios.stream().map(UserDto::id).collect(Collectors.toSet()));
-        assertEquals(Role.ADMIN, usuarios.stream().filter(u -> u.id() == 1).findFirst().orElseThrow().role());
     }
 
     @Test
@@ -161,9 +184,8 @@ class JdbcUserDaoTest {
     void updateNoTocaRolNiEstadoActivo() {
         dao.update(2, new UpdateUserDto("22222222J", "Marta", "Perez Gil", "marta@example.com"));
 
-        UserDto marta = dao.getById(2).orElseThrow();
-        assertEquals(Role.EMPLOYEE, marta.role());
-        assertTrue(marta.active());
+        assertEquals(Set.of(Role.EMPLOYEE), dao.getRoles(2));
+        assertTrue(dao.getById(2).orElseThrow().active());
     }
 
     @Test
@@ -251,8 +273,7 @@ class JdbcUserDaoTest {
         long id = dao.create(nuevo("33333333P", "nuevo@example.com"));
         jdbc.update("INSERT INTO employee (id) VALUES (?)", id);
 
-        UserDto creado = dao.getById(id).orElseThrow();
-        assertTrue(creado.active());
-        assertEquals(Role.EMPLOYEE, creado.role());
+        assertTrue(dao.getById(id).orElseThrow().active());
+        assertEquals(Set.of(Role.EMPLOYEE), dao.getRoles(id));
     }
 }

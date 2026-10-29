@@ -212,7 +212,7 @@ public class FacilityServiceImpl implements FacilityService {
      */
     private boolean seesAllFacilities(long userId) {
         return userDao.isAdmin(userId)
-                || userDao.getById(userId).map(user -> user.role() == Role.CLIENT).orElse(false);
+                || userDao.getRoles(userId).contains(Role.CLIENT);
     }
 
     private String fullName(long userId) {

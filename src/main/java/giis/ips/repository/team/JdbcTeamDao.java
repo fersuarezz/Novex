@@ -4,7 +4,6 @@ import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.team.TeamDto;
-import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.team.TeamDao;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,7 +46,6 @@ public class JdbcTeamDao implements TeamDao {
                     rs.getLong("id"),
                     rs.getString("name"),
                     rs.getString("surname"),
-                    Role.EMPLOYEE,
                     rs.getBoolean("active")
             )
     );

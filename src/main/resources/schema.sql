@@ -1,11 +1,12 @@
 -- =====================================================================
 --  Esquema de la base de datos ips (modelo docs/db-07.drawio)
 --
---  * La jerarquia User <- {Employee, Admin, Client} {disjoint, complete}
+--  * La jerarquia User <- {Employee, Admin, Client} {overlapping, complete}
 --    se implementa con una tabla por clase: `user` guarda los atributos
 --    comunes y `employee`, `admin` y `client` comparten su clave primaria.
---    El rol de un usuario es la tabla en la que aparece; que aparezca en
---    exactamente una debe garantizarlo la aplicacion.
+--    Los roles de un usuario son las tablas en las que aparece; puede
+--    aparecer en varias, y que aparezca en al menos una debe garantizarlo
+--    la aplicacion.
 --  * Las multiplicidades mínimas "2..*" (miembros de un equipo),
 --    "1..*" (eventos de un ticket, miembros de una familia, pases de un
 --    pago y facturas de una remesa) no se pueden imponer con

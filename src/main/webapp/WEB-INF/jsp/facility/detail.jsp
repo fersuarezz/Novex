@@ -25,10 +25,10 @@
     <div class="page-header">
         <h1><c:out value="${facility.name()}"/></h1>
         <div class="actions">
-            <c:if test="${facility.isPool() and currentProfile.role() != 'CLIENT'}">
+            <c:if test="${facility.isPool() and (currentRoles.contains('ADMIN') or currentRoles.contains('EMPLOYEE'))}">
                 <a class="btn" href="<c:url value='/facilities/${facility.id()}/measurements'/>"><spring:message code="facility.list.history"/></a>
             </c:if>
-            <c:if test="${currentProfile.role() == 'ADMIN'}">
+            <c:if test="${currentRoles.contains('ADMIN')}">
                 <a class="btn btn-primary" href="<c:url value='/courses/new'><c:param name='facilityId' value='${facility.id()}'/></c:url>"><spring:message code="course.new"/></a>
             </c:if>
             <a class="btn" href="<c:url value='/facilities'/>"><spring:message code="common.back"/></a>
