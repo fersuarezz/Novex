@@ -1,18 +1,24 @@
 package giis.ips.controller.facility;
 
+import giis.ips.config.ClockConfig;
 import giis.ips.config.WebConfig;
 import giis.ips.controller.profile.ProfileController;
+import giis.ips.domain.model.course.CourseDto;
+import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementHistoryDto;
+import giis.ips.domain.model.facility.timeline.FacilityTimeline;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RoleInterceptor;
+import giis.ips.service.course.CourseService;
 import giis.ips.service.facility.FacilityService;
+import giis.ips.service.facility.FacilityTimelineService;
 import giis.ips.service.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,11 +30,17 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -40,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(controllers = {FacilityController.class, ProfileController.class})
-@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class})
+@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class, ClockConfig.class})
 class FacilityControllerTest {
     private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.NONE);
 
@@ -53,18 +65,30 @@ class FacilityControllerTest {
     @MockitoBean
     private FacilityService facilityService;
 
-    private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
-    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
-    private final UserDto usuario = new UserDto(8, "Sergio", "Ramos", Role.CLIENT, true);
+    @MockitoBean
+    private CourseService courseService;
 
-    private final FacilityDto piscina = new FacilityDto(1, "Piscina Centro", POOL, 1L);
+    @MockitoBean
+    private FacilityTimelineService timelineService;
+
+    @Autowired
+    private Clock clock;
+
+    private final UserDto admin = new UserDto(1, "Laura", "García López", true);
+    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", true);
+    private final UserDto usuario = new UserDto(8, "Sergio", "Ramos", true);
+
+    private final FacilityDto piscina = new FacilityDto(1, "Piscina Centro", POOL, 20, 1L);
 
     @BeforeEach
     void setUp() throws Exception {
         when(userService.listActiveUsers()).thenReturn(List.of(admin, empleado, usuario));
         when(userService.changeToUser(1)).thenReturn(admin);
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
         when(userService.changeToUser(2)).thenReturn(empleado);
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE));
         when(userService.changeToUser(8)).thenReturn(usuario);
+        when(userService.getRoles(8)).thenReturn(Set.of(Role.CLIENT));
     }
 
     @Test
@@ -106,12 +130,103 @@ class FacilityControllerTest {
     }
 
     @Test
-    void unUsuarioNoPuedeVerLasInstalaciones() throws Exception {
-        MockHttpSession session = sesionDe(8);
+    void unClientePuedeVerLasInstalaciones() throws Exception {
+        when(facilityService.getFacilities(null, 8)).thenReturn(List.of(piscina));
 
-        mockMvc.perform(get("/facilities").session(session)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/facilities").session(sesionDe(8)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("facility/list"))
+                .andExpect(model().attribute("facilities", List.of(piscina)));
+    }
 
-        verify(facilityService, never()).getFacilities(any(), anyLong());
+    private FacilityTimeline semanaVacia() {
+        return FacilityTimeline.of(LocalDate.now(clock), List.of(), LocalTime.of(8, 0), LocalTime.of(22, 0), day -> true);
+    }
+
+    @Test
+    void laVistaDeUnaInstalacionMuestraSusCursos() throws Exception {
+        CourseSchedule horario = new CourseSchedule(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 12, 18),
+                LocalTime.of(17, 0), 60, EnumSet.of(DayOfWeek.MONDAY));
+        CourseDto curso = new CourseDto(5, "Natación", horario, 10, 1, "Piscina Centro", 3L, "Ana Pérez", 4, 0);
+        when(facilityService.getFacility(1, 2)).thenReturn(piscina);
+        when(courseService.listCoursesByFacility(1)).thenReturn(List.of(curso));
+        when(timelineService.getWeek(eq(1L), any())).thenReturn(semanaVacia());
+
+        mockMvc.perform(get("/facilities/1").session(sesionDe(2)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("facility/detail"))
+                .andExpect(model().attribute("facility", piscina))
+                .andExpect(model().attribute("courses", List.of(curso)))
+                .andExpect(model().attributeExists("today", "now", "days", "slotKinds"));
+    }
+
+    @Test
+    void elCalendarioMuestraLaSemanaPedida() throws Exception {
+        when(facilityService.getFacility(1, 2)).thenReturn(piscina);
+        FacilityTimeline semana = FacilityTimeline.of(LocalDate.of(2026, 11, 2), List.of(),
+                LocalTime.of(8, 0), LocalTime.of(22, 0), day -> true);
+        when(timelineService.getWeek(1, LocalDate.of(2026, 11, 4))).thenReturn(semana);
+
+        mockMvc.perform(get("/facilities/1").param("week", "2026-11-04").session(sesionDe(2)))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("timeline", semana))
+                .andExpect(model().attribute("previousWeek", LocalDate.of(2026, 10, 26)))
+                .andExpect(model().attribute("nextWeek", LocalDate.of(2026, 11, 9)))
+                .andExpect(model().attribute("isCurrentWeek", false));
+    }
+
+    @Test
+    void sinSemanaMuestraLaActual() throws Exception {
+        when(facilityService.getFacility(1, 2)).thenReturn(piscina);
+        LocalDate hoy = LocalDate.now(clock);
+        FacilityTimeline semana = FacilityTimeline.of(hoy, List.of(), LocalTime.of(8, 0), LocalTime.of(22, 0), day -> true);
+        when(timelineService.getWeek(1, hoy)).thenReturn(semana);
+
+        mockMvc.perform(get("/facilities/1").session(sesionDe(2)))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("isCurrentWeek", true));
+    }
+
+    @Test
+    void unaSemanaConFormatoIncorrectoEsUnaPeticionIncorrecta() throws Exception {
+        mockMvc.perform(get("/facilities/1").param("week", "ayer").session(sesionDe(2)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void unEmpleadoDeOtroEquipoNoPuedeVerLaInstalacion() throws Exception {
+        when(facilityService.getFacility(1, 2)).thenThrow(new ForbiddenException("measurement.notTeamMember"));
+
+        mockMvc.perform(get("/facilities/1").session(sesionDe(2)))
+                .andExpect(status().isForbidden());
+
+        verify(courseService, never()).listCoursesByFacility(anyLong());
+    }
+
+    @Test
+    void laVistaDeUnaInstalacionInexistenteDa404() throws Exception {
+        when(facilityService.getFacility(99, 1)).thenThrow(new NotFoundException("facility.notFound"));
+
+        mockMvc.perform(get("/facilities/99"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void unClientePuedeVerLaVistaDeUnaInstalacion() throws Exception {
+        when(facilityService.getFacility(1, 8)).thenReturn(piscina);
+        when(timelineService.getWeek(eq(1L), any())).thenReturn(semanaVacia());
+
+        mockMvc.perform(get("/facilities/1").session(sesionDe(8)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("facility/detail"));
+    }
+
+    @Test
+    void unClienteNoPuedeVerElHistorialDeMediciones() throws Exception {
+        mockMvc.perform(get("/facilities/1/measurements").session(sesionDe(8)))
+                .andExpect(status().isForbidden());
+
+        verify(facilityService, never()).getMeasurementHistory(anyLong(), anyLong());
     }
 
     @Test

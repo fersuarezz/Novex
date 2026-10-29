@@ -28,6 +28,8 @@
         </nav>
     </div>
 
+    <%-- Los clientes solo consultan las instalaciones: no miden ni ven el historial de mediciones --%>
+    <c:set var="staff" value="${currentRoles.contains('ADMIN') or currentRoles.contains('EMPLOYEE')}"/>
     <spring:message code="facility.list.measure" var="txtMeasure"/>
     <spring:message code="facility.list.history" var="txtHistory"/>
 
@@ -42,34 +44,41 @@
                         <tr>
                             <th><spring:message code="facility.list.name"/></th>
                             <th><spring:message code="facility.list.type"/></th>
-                            <th class="col-actions"><spring:message code="facility.list.actions"/></th>
+                            <c:if test="${staff}">
+                                <th class="col-actions"><spring:message code="facility.list.actions"/></th>
+                            </c:if>
                         </tr>
                     </thead>
                     <tbody>
                         <c:forEach var="facility" items="${facilities}">
                             <tr>
-                                <td><span class="cell-primary"><c:out value="${facility.name()}"/></span></td>
+                                <td>
+                                    <a class="cell-primary row-link" href="<c:url value='/facilities/${facility.id()}'/>">
+                                        <c:out value="${facility.name()}"/></a>
+                                </td>
                                 <td>
                                     <span class="chip ${facility.isPool() ? 'chip--primary' : ''}">
                                         <spring:message code="facility.${facility.type().name()}" text="${facility.type().name()}"/>
                                     </span>
                                 </td>
-                                <td class="col-actions">
-                                    <c:if test="${facility.isPool()}">
-                                        <a class="btn-icon" href="<c:url value='/facilities/${facility.id()}/measurements'/>"
-                                           aria-label="${txtHistory}" title="${txtHistory}">
-                                            <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
-                                        </a>
-                                        <c:if test="${measurablePoolIds.contains(facility.id())}">
-                                            <button type="button" class="btn-icon" data-measure
-                                                    data-facility-id="${facility.id()}"
-                                                    data-facility-name="<c:out value='${facility.name()}'/>"
-                                                    aria-label="${txtMeasure}" title="${txtMeasure}">
-                                                <i class="fa-solid fa-flask" aria-hidden="true"></i>
-                                            </button>
+                                <c:if test="${staff}">
+                                    <td class="col-actions">
+                                        <c:if test="${facility.isPool()}">
+                                            <a class="btn-icon" href="<c:url value='/facilities/${facility.id()}/measurements'/>"
+                                               aria-label="${txtHistory}" title="${txtHistory}">
+                                                <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+                                            </a>
+                                            <c:if test="${measurablePoolIds.contains(facility.id())}">
+                                                <button type="button" class="btn-icon" data-measure
+                                                        data-facility-id="${facility.id()}"
+                                                        data-facility-name="<c:out value='${facility.name()}'/>"
+                                                        aria-label="${txtMeasure}" title="${txtMeasure}">
+                                                    <i class="fa-solid fa-flask" aria-hidden="true"></i>
+                                                </button>
+                                            </c:if>
                                         </c:if>
-                                    </c:if>
-                                </td>
+                                    </td>
+                                </c:if>
                             </tr>
                         </c:forEach>
                     </tbody>
@@ -117,5 +126,7 @@
         </form>
     </dialog>
 
-    <script src="<c:url value='/resources/scripts/facility/measurement-modal.js'/>"></script>
+    <c:if test="${staff}">
+        <script src="<c:url value='/resources/scripts/facility/measurement-modal.js'/>"></script>
+    </c:if>
 </t:layout>

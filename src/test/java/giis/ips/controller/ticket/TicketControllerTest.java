@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -58,12 +59,13 @@ class TicketControllerTest {
     private FacilityService facilityService;
 
     // Sin perfil elegido, la sesión usa al primer administrador
-    private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
+    private final UserDto admin = new UserDto(1, "Laura", "García López", true);
 
     @BeforeEach
     void setUp() throws NotFoundException {
         when(userService.listActiveUsers()).thenReturn(List.of(admin));
         when(userService.changeToUser(1)).thenReturn(admin);
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
     }
 
     private void detalle(TicketStatus status, Long assigneeId) throws NotFoundException {

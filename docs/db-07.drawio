@@ -1354,7 +1354,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="hier-constraint" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontStyle=2;" value="{disjoint, complete}" vertex="1">
+        <mxCell id="hier-constraint" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontStyle=2;" value="{overlapping, complete}" vertex="1">
           <mxGeometry height="20" width="130" x="-662" y="-60" as="geometry" />
         </mxCell>
         <mxCell id="fam-family" parent="1" style="shape=table;startSize=30;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;html=1;" value="Family" vertex="1">

@@ -27,10 +27,10 @@ INSERT INTO facility_type (name, book_type) VALUES
     ('OTHER', 'NONE'),
     ('POOL',  'NONE');
 
-INSERT INTO facility (id, name, type, team_id) VALUES
-                                                   (1, 'Piscina Municipal Centro', 'POOL',  1),
-                                                   (5, 'Gimnasio Municipal',       'OTHER', NULL),
-                                                   (6, 'Pistas de Padel',          'OTHER', NULL);
+INSERT INTO facility (id, name, type, capacity, team_id) VALUES
+                                                   (1, 'Piscina Municipal Centro', 'POOL',  60, 1),
+                                                   (5, 'Gimnasio Municipal',       'OTHER', 30, NULL),
+                                                   (6, 'Pistas de Padel',          'OTHER', 8,  NULL);
 
 -- activeDays: L=64 M=32 X=16 J=8 V=4 S=2 D=1
 INSERT INTO workday (id, type, contractStartDate, contractEndDate, startHour, activeDays, user_id) VALUES

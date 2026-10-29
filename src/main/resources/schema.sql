@@ -1,15 +1,26 @@
 -- =====================================================================
 --  Esquema de la base de datos ips (modelo docs/db-07.drawio)
 --
---  * La jerarquia User <- {Employee, Admin, Client} {disjoint, complete}
+--  * La jerarquia User <- {Employee, Admin, Client} {overlapping, complete}
 --    se implementa con una tabla por clase: `user` guarda los atributos
 --    comunes y `employee`, `admin` y `client` comparten su clave primaria.
---    El rol de un usuario es la tabla en la que aparece; que aparezca en
---    exactamente una debe garantizarlo la aplicacion.
+--    Los roles de un usuario son las tablas en las que aparece; puede
+--    aparecer en varias, y que aparezca en al menos una debe garantizarlo
+--    la aplicacion.
 --  * Las multiplicidades mínimas "2..*" (miembros de un equipo),
 --    "1..*" (eventos de un ticket, miembros de una familia, pases de un
 --    pago y facturas de una remesa) no se pueden imponer con
 --    restricciones declarativas; deben validarse en la aplicacion.
+--  * Cursos (`event` de tipo COURSE): las plazas ocupadas (inscripciones
+--    ACTIVE) no pueden superar `event.capacity`, y esta no puede superar
+--    `facility.capacity`; lo garantiza la aplicacion. Varios cursos solo
+--    pueden coincidir en una instalacion si su tipo tiene
+--    `allows_concurrent_courses` y la suma de sus plazas no supera el aforo. Al cancelarse una
+--    inscripcion ACTIVE, la aplicacion promociona a la primera en espera
+--    (WAITLIST, por `created_at`).
+--  * Un entrenador (`employee.is_instructor`) no puede pertenecer a un
+--    equipo; MariaDB no permite un CHECK sobre `team_id` por su clave
+--    foranea, asi que lo garantiza la aplicacion.
 -- =====================================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
@@ -62,8 +73,10 @@ CREATE TABLE `user` (
 ) ENGINE = InnoDB;
 
 CREATE TABLE employee (
-    id       BIGINT  NOT NULL,
-    team_id  BIGINT  NULL,
+    id             BIGINT   NOT NULL,
+    team_id        BIGINT   NULL,
+    is_instructor  BOOLEAN  NOT NULL DEFAULT FALSE
+                   COMMENT 'Entrenador: imparte cursos, no resuelve incidencias ni cubre instalaciones',
     PRIMARY KEY (id),
     CONSTRAINT fk_employee_user
         FOREIGN KEY (id) REFERENCES `user` (id)
@@ -99,16 +112,20 @@ CREATE TABLE facility_type (
     name       VARCHAR(50)  NOT NULL,
     -- TODO: el diagrama no define los valores de book_type
     book_type  ENUM('NONE', 'PASS', 'BOOKING') NOT NULL,
+    allows_concurrent_courses  BOOLEAN NOT NULL DEFAULT FALSE
+        COMMENT 'Si admite varios cursos a la vez mientras sus plazas sumen como mucho el aforo',
     PRIMARY KEY (name)
 ) ENGINE = InnoDB;
 
 CREATE TABLE facility (
-                          id       BIGINT        NOT NULL AUTO_INCREMENT,
-                          name     VARCHAR(150)  NOT NULL,
-                          type     VARCHAR(50)   NOT NULL,
-                          team_id  BIGINT        NULL,
+                          id        BIGINT        NOT NULL AUTO_INCREMENT,
+                          name      VARCHAR(150)  NOT NULL,
+                          type      VARCHAR(50)   NOT NULL,
+                          capacity  INTEGER       NOT NULL COMMENT 'Aforo maximo de la instalacion',
+                          team_id   BIGINT        NULL,
                           PRIMARY KEY (id),
                           CONSTRAINT uq_facility_name UNIQUE (name),
+                          CONSTRAINT chk_facility_capacity CHECK (capacity > 0),
                           CONSTRAINT fk_facility_type
                               FOREIGN KEY (type) REFERENCES facility_type (name)
                                   ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -241,15 +258,18 @@ CREATE TABLE workday (
 ) ENGINE = InnoDB;
 
 CREATE TABLE `event` (
-    id             BIGINT     NOT NULL AUTO_INCREMENT,
+    id             BIGINT            NOT NULL AUTO_INCREMENT,
+    name           VARCHAR(150)      NOT NULL,
     -- TODO: el diagrama no define los valores de type
     type           ENUM('CLASS', 'COURSE', 'COMPETITION') NOT NULL,
-    hora_inicio    TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    start_date     DATE       NOT NULL,
-    end_date       DATE       NOT NULL,
-    duration_min   INTEGER    NOT NULL,
-    facility_id    BIGINT     NOT NULL,
-    instructor_id  BIGINT     NULL COMMENT 'Employee que da el evento',
+    start_date     DATE              NOT NULL,
+    end_date       DATE              NOT NULL,
+    start_time     TIME              NOT NULL,
+    duration_min   INTEGER           NOT NULL,
+    active_days    TINYINT UNSIGNED  NOT NULL,
+    capacity       INTEGER           NOT NULL,
+    facility_id    BIGINT            NOT NULL,
+    instructor_id  BIGINT            NULL,
     PRIMARY KEY (id),
     CONSTRAINT fk_event_facility
         FOREIGN KEY (facility_id) REFERENCES facility (id)
@@ -258,19 +278,31 @@ CREATE TABLE `event` (
         FOREIGN KEY (instructor_id) REFERENCES employee (id)
             ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT chk_event_dates CHECK (end_date >= start_date),
-    CONSTRAINT chk_event_duration CHECK (duration_min > 0)
+    CONSTRAINT chk_event_duration CHECK (duration_min > 0),
+    CONSTRAINT chk_event_active_days CHECK (active_days > 0 AND active_days <= 126 AND (active_days & 1) = 0),
+    CONSTRAINT chk_event_capacity CHECK (capacity > 0),
+    INDEX idx_event_facility_dates (facility_id, start_date, end_date),
+    INDEX idx_event_instructor_dates (instructor_id, start_date, end_date)
 ) ENGINE = InnoDB;
 
 CREATE TABLE event_subscription (
-    event_id   BIGINT  NOT NULL,
-    client_id  BIGINT  NOT NULL,
-    PRIMARY KEY (event_id, client_id),
+    id            BIGINT     NOT NULL AUTO_INCREMENT,
+    status        ENUM('ACTIVE', 'WAITLIST', 'CANCELLED') NOT NULL DEFAULT 'ACTIVE',
+    created_at    TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Orden de la lista de espera',
+    cancelled_at  TIMESTAMP  NULL DEFAULT NULL,
+    event_id      BIGINT     NOT NULL,
+    client_id     BIGINT     NOT NULL,
+    is_current    TINYINT AS (IF(status <> 'CANCELLED', 1, NULL)) PERSISTENT,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_event_subscription_current UNIQUE (event_id, client_id, is_current),
     CONSTRAINT fk_event_subscription_event
         FOREIGN KEY (event_id) REFERENCES `event` (id)
             ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_event_subscription_client
         FOREIGN KEY (client_id) REFERENCES client (id)
-            ON DELETE CASCADE ON UPDATE CASCADE
+            ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT chk_event_subscription_cancelled CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL)),
+    INDEX idx_event_subscription_queue (event_id, status, created_at, id)
 ) ENGINE = InnoDB;
 
 CREATE TABLE payment (
