@@ -108,8 +108,8 @@ public class FacilityServiceImpl implements FacilityService {
             throw new ValidationException("facilityType.nameRequired");
         if (type.name().length() > MAX_TYPE_NAME_LENGTH)
             throw new ValidationException("facilityType.nameTooLong", MAX_TYPE_NAME_LENGTH);
-        if (type.bookType() == null)
-            throw new ValidationException("facilityType.bookTypeRequired");
+        if (type.typeUsage() == null)
+            throw new ValidationException("facilityType.typeUsageRequired");
         if (facilityDao.existsTypeByName(type.name()))
             throw new ValidationException("facilityType.nameTaken", type.name());
 

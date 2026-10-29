@@ -1,10 +1,10 @@
 -- Datos para los tests del plano de instalaciones.
 -- Día de referencia: 2026-11-10.
 
-INSERT INTO facility_type (name, book_type, type_usage) VALUES
-    ('GYM',   'PASS',    'INDIVIDUAL'),
-    ('PADEL', 'BOOKING', 'COLLECTIVE'),
-    ('POOL',  'NONE',    'INDIVIDUAL');
+INSERT INTO facility_type (name, type_usage) VALUES
+    ('GYM',   'INDIVIDUAL'),
+    ('PADEL', 'COLLECTIVE'),
+    ('POOL',  'INDIVIDUAL');
 
 INSERT INTO facility (id, name, type, capacity, team_id, latitude, longitude) VALUES
     (1, 'Piscina Municipal Centro', 'POOL',  60, NULL, 43.531576, -5.638463),
@@ -23,7 +23,7 @@ INSERT INTO `event` (id, name, type, start_date, end_date, start_time, duration_
     (5, 'Torneo de padel',      'COMPETITION', '2026-11-10', '2026-11-10', '16:00:00', 300, 126, 8,  6),
     (6, 'Pilates L-X-V',        'COURSE',      '2026-11-02', '2026-11-30', '12:00:00', 60,  84,  10, 5);
 
--- Clientes: 20 tiene dos reservas en la piscina (1) y una en el padel (6);
+-- Clientes: 20 tiene dos reservas en la piscina (1) y una en el padel (6), en distintos días;
 -- 21 tiene una en el gimnasio (5) el dia de referencia y otras en los bordes del dia
 -- (el 9 a las 10:00, el 10 a las 23:59:59 y el 11 a las 00:00);
 -- 22 tiene un bono sin usar y ninguna reserva.

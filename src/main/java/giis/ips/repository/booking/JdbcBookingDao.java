@@ -13,11 +13,10 @@ import java.util.List;
 @Repository
 public class JdbcBookingDao implements BookingDao {
 
-    private static final String SQL_FIND_BOOKINGS_ON_OR_OF = """
+    private static final String SQL_FIND_BOOKINGS_ON = """
         SELECT b.facility_id, p.client_id, b.reserved_at
         FROM booking b JOIN `pass` p ON p.id = b.pass_id
-        WHERE (b.reserved_at >= ? AND b.reserved_at < ?)
-           OR p.client_id = ?
+        WHERE b.reserved_at >= ? AND b.reserved_at < ?
         ORDER BY b.reserved_at, b.id
         """;
 
@@ -34,8 +33,8 @@ public class JdbcBookingDao implements BookingDao {
     }
 
     @Override
-    public List<BookingSlotDto> getBookingsOnOrOf(LocalDate day, long clientId) {
-        return jdbc.query(SQL_FIND_BOOKINGS_ON_OR_OF, BOOKING_SLOT_MAPPER,
-                day.atStartOfDay(), day.plusDays(1).atStartOfDay(), clientId);
+    public List<BookingSlotDto> getBookingsOn(LocalDate day) {
+        return jdbc.query(SQL_FIND_BOOKINGS_ON, BOOKING_SLOT_MAPPER,
+                day.atStartOfDay(), day.plusDays(1).atStartOfDay());
     }
 }

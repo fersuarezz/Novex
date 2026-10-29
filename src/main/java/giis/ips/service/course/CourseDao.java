@@ -22,6 +22,11 @@ public interface CourseDao {
     Optional<Course> findById(long id);
 
     /**
+     * Cursos que tienen sesión ese día, ordenados por hora de inicio.
+     */
+    List<Course> findOn(LocalDate day);
+
+    /**
      * Los cursos con esos identificadores, del más antiguo al más reciente. Los que no existen no aparecen.
      */
     List<Course> findByIds(Collection<Long> ids);

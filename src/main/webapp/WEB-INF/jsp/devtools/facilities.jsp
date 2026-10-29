@@ -9,7 +9,7 @@
 
     Modelo esperado:
       types      List<FacilityTypeDto>  tipos de instalación existentes
-      bookTypes  BookType[]             formas de reserva posibles de un tipo
+      typeUsages TypeUsage[]            tipos de reserva posibles (individual o colectiva)
 
     Peticiones (devtools.js, a la API):
       POST /api/dev-tools/facility-types   crear un tipo de instalación
@@ -33,10 +33,10 @@
                         <input type="text" name="name" maxlength="50" required autocomplete="off">
                     </label>
                     <label class="form-field">
-                        <spring:message code="devtools.facilityType.bookType"/>
-                        <select name="bookType" required>
-                            <c:forEach var="bookType" items="${bookTypes}">
-                                <option value="${bookType}">${bookType}</option>
+                        <spring:message code="devtools.facilityType.typeUsage"/>
+                        <select name="typeUsage" required>
+                            <c:forEach var="typeUsage" items="${typeUsages}">
+                                <option value="${typeUsage}"><spring:message code="typeUsage.${typeUsage}"/></option>
                             </c:forEach>
                         </select>
                     </label>

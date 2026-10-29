@@ -1,10 +1,10 @@
 <%@ tag pageEncoding="UTF-8" trimDirectiveWhitespaces="true" %>
 <%@ attribute name="item" required="true" type="giis.ips.domain.model.facility.map.FacilityMapItemDto" %>
-<%-- Ficha de una instalación: estado actual, tipo, reserva, horario de hoy y cursillos de hoy
-     (con su horario y los días en que se imparten).
-     No se muestra en la página: resources/scripts/facility/map.js lee los atributos data-* para dibujar
+<%-- Ficha de una instalación: estado actual, tipo, horario de hoy, cursillos de hoy
+     (con su horario y los días en que se imparten) y reservas de hoy (las del usuario se marcan como suyas).
+     No se muestra en la página: resources/scripts/map/map.js lee los atributos data-* para dibujar
      la zona en el mapa y copia el contenido de la ficha al diálogo que se abre al pulsarla.
-     Usa el atributo "clubHours" del modelo para el horario. --%>
+     Usa el atributo "clubHours" del modelo para el horario. Cada cursillo lo pinta facility-map-course.tag. --%>
 
 <%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
@@ -12,13 +12,16 @@
 
 <c:set var="f" value="${item.facility()}"/>
 <c:set var="clubHours" value="${requestScope.clubHours}"/>
+<%-- Destinos de los botones "Reservar" y "Más información" del diálogo --%>
+<%-- TODO: /bookings/new todavía no existe (da 404). Hablar con el equipo: ocultar "Reservar" hasta que esté
+     la HU de reservas, o dejarlo si esa HU va a crear esta ruta --%>
 <c:url var="bookUrl" value="/bookings/new"><c:param name="facilityId" value="${f.id()}"/></c:url>
-<article id="facility-${f.id()}" class="facility-card"
-         style="--status-color: var(--map-status-${item.status()});"
-         data-facility-id="${f.id()}"
+<c:url var="infoUrl" value="/facilities/${f.id()}"/>
+<article id="facility-${f.id()}" class="facility-card map-status--${item.status()}"
          data-status="${item.status()}"
          data-reserved="${item.hasReservation()}"
          data-book-url="${bookUrl}"
+         data-info-url="${infoUrl}"
          <c:if test="${f.isLocated()}">data-lat="${f.latitude()}" data-lng="${f.longitude()}"</c:if>
          <c:if test="${not empty f.outline()}">data-outline="<c:out value='${f.outline()}'/>"</c:if>>
     <h3 class="facility-card__name"><c:out value="${f.name()}"/></h3>
@@ -26,12 +29,6 @@
         <div class="facility-card__tags">
             <span class="badge facility-card__status"><spring:message code="map.status.${item.status()}"/></span>
             <span class="chip"><spring:message code="facility.${f.type().name()}" text="${f.type().name()}"/></span>
-            <c:if test="${item.hasReservation()}">
-                <span class="chip chip--primary">
-                    <i class="fa-solid fa-bookmark" aria-hidden="true"></i>
-                    <spring:message code="map.reserved"/>
-                </span>
-            </c:if>
         </div>
 
         <section class="facility-card__group">
@@ -51,35 +48,40 @@
                 <c:otherwise>
                     <ul class="facility-card__courses">
                         <c:forEach var="curso" items="${item.todayCourses()}">
+                            <t:facility-map-course course="${curso}"/>
+                        </c:forEach>
+                    </ul>
+                </c:otherwise>
+            </c:choose>
+        </section>
+
+        <section class="facility-card__group">
+            <%-- TODO: las reservas que ya terminaron se ven igual que las pendientes. ¿Marcarlas como "Terminada"
+                 o en gris (añadiendo un campo finished a BookedSlot)? Revisar también si hace falta enseñar las
+                 pasadas o basta con las que quedan, según lo que pida la HU.
+                 Además, esta lista reutiliza las clases de los cursillos (facility-card__course...): renombrarlas
+                 a algo genérico para que no confundan --%>
+            <h4 class="facility-card__section"><spring:message code="map.bookings.today"/></h4>
+            <c:choose>
+                <c:when test="${empty item.bookingsToday()}">
+                    <p class="facility-card__none"><spring:message code="map.bookings.none"/></p>
+                </c:when>
+                <c:otherwise>
+                    <ul class="facility-card__courses">
+                        <c:forEach var="reserva" items="${item.bookingsToday()}">
                             <li class="facility-card__course">
-                                <div class="facility-card__time">
-                                    <strong>${curso.startTime()}</strong>
-                                    <span>${curso.endTime()}</span>
+                                <div class="facility-card__time facility-card__time--booking ${reserva.mine() ? 'facility-card__time--mine' : ''}">
+                                    <strong>${reserva.start()}</strong>
+                                    <span>${reserva.end()}</span>
                                 </div>
                                 <div class="facility-card__course-info">
-                                    <span class="facility-card__course-name"><c:out value="${curso.name()}"/></span>
-                                    <c:if test="${curso.startDate() != curso.endDate()}">
-                                        <div class="chip-group facility-card__weekdays">
-                                            <c:forEach var="dia" items="${requestScope.dias}">
-                                                <spring:message code="day.${dia}" var="nombreDia"/>
-                                                <span class="chip chip--day ${curso.activeDays().contains(dia) ? 'chip--active' : ''}"
-                                                      title="${nombreDia}"><spring:message code="day.short.${dia}"/></span>
-                                            </c:forEach>
-                                        </div>
+                                    <span class="facility-card__course-name"><spring:message code="${reserva.mine() ? 'map.status.MINE' : 'map.status.RESERVED'}"/></span>
+                                    <c:if test="${reserva.inProgress()}">
+                                        <span class="facility-card__course-days">
+                                            <i class="fa-solid fa-circle-play" aria-hidden="true"></i>
+                                            <spring:message code="map.bookings.now"/>
+                                        </span>
                                     </c:if>
-                                    <span class="facility-card__course-days">
-                                        <i class="fa-regular fa-calendar" aria-hidden="true"></i>
-                                        <c:choose>
-                                            <c:when test="${curso.startDate() == curso.endDate()}">
-                                                <spring:message code="map.course.oneDay"/>
-                                            </c:when>
-                                            <c:otherwise>
-                                                <c:set var="desde"><t:date-label value="${curso.startDate()}"/></c:set>
-                                                <c:set var="hasta"><t:date-label value="${curso.endDate()}"/></c:set>
-                                                <spring:message code="map.course.period" arguments="${desde},${hasta}"/>
-                                            </c:otherwise>
-                                        </c:choose>
-                                    </span>
                                 </div>
                             </li>
                         </c:forEach>

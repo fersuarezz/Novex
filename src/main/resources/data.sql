@@ -90,11 +90,11 @@ INSERT INTO client (id, birth_date, iban, family_id) VALUES
 -- ---------------------------------------------------------------------
 -- facility_type
 -- ---------------------------------------------------------------------
-INSERT INTO facility_type (name, book_type, type_usage, allows_concurrent_courses) VALUES
-    ('GYM',   'PASS',    'INDIVIDUAL', FALSE),
-    ('OTHER', 'NONE',    NULL,         FALSE),
-    ('PADEL', 'BOOKING', 'COLLECTIVE', FALSE),
-    ('POOL',  'NONE',    'INDIVIDUAL', TRUE);
+INSERT INTO facility_type (name, type_usage, allows_concurrent_courses) VALUES
+    ('GYM',   'INDIVIDUAL', FALSE),
+    ('OTHER', 'COLLECTIVE', FALSE),
+    ('PADEL', 'COLLECTIVE', FALSE),
+    ('POOL',  'INDIVIDUAL', TRUE);
 
 -- ---------------------------------------------------------------------
 -- facility
@@ -320,26 +320,28 @@ INSERT INTO event_subscription (id, status, created_at, cancelled_at, event_id, 
 --   * 8 es una competición (no entra en este sprint): no sale.
 --   * 5 y 20 solo se imparten hoy ("Solo hoy" en el diálogo). Se imparten el día de la semana
 --     de hoy; el domingo no se permite en active_days, así que ese día pasan al sábado y no salen.
+--   * Sin monitor: los entrenadores (17 y 18) dan los cursos de dev, y un empleado con
+--     curso no puede pedir ausencias en esas fechas.
 --   * 6 es a las 17:00 para no solaparse en las Pistas de Pádel con el curso 2 (19:00).
 -- ---------------------------------------------------------------------
 INSERT INTO `event` (id, name, type, start_date, end_date, start_time, duration_min, active_days, capacity, facility_id, instructor_id) VALUES
-    ( 4, 'Cursillo de natación infantil', 'COURSE', CURDATE() - INTERVAL 7 DAY, CURDATE() + INTERVAL 21 DAY, '17:00:00',  60, 84, 15,  1, 6),
-    ( 5, 'Aquagym', 'COURSE', CURDATE(), CURDATE(), '10:00:00',  60, GREATEST(2, 1 << (6 - WEEKDAY(CURDATE()))), 20,  2, 7),
+    ( 4, 'Cursillo de natación infantil', 'COURSE', CURDATE() - INTERVAL 7 DAY, CURDATE() + INTERVAL 21 DAY, '17:00:00',  60, 84, 15,  1, NULL),
+    ( 5, 'Aquagym', 'COURSE', CURDATE(), CURDATE(), '10:00:00',  60, GREATEST(2, 1 << (6 - WEEKDAY(CURDATE()))), 20,  2, NULL),
     ( 6, 'Iniciación al pádel', 'COURSE', CURDATE() + INTERVAL 7 DAY, CURDATE() + INTERVAL 14 DAY, '17:00:00',  90, 40,  4,  6, NULL),
     ( 7, 'Spinning', 'COURSE', CURDATE() - INTERVAL 30 DAY, CURDATE() - INTERVAL 1 DAY, '19:00:00',  60, 126, 20,  5, NULL),
     ( 8, 'Torneo de pádel', 'COMPETITION', CURDATE(), CURDATE(), '16:00:00', 300, GREATEST(2, 1 << (6 - WEEKDAY(CURDATE()))),  8,  6, NULL),
-    ( 9, 'Natación para adultos', 'COURSE', CURDATE() - INTERVAL 14 DAY, CURDATE() + INTERVAL 30 DAY, '08:00:00',  60, 124, 20,  1, 6),
-    (10, 'Pilates', 'COURSE', CURDATE() - INTERVAL 10 DAY, CURDATE() + INTERVAL 20 DAY, '09:00:00',  60, 84, 15,  5, 9),
-    (11, 'Escuela de pádel', 'COURSE', CURDATE() - INTERVAL 3 DAY, CURDATE() + INTERVAL 25 DAY, '11:00:00',  90, 126,  8,  6, 10),
-    (12, 'Iniciación al tenis', 'COURSE', CURDATE() - INTERVAL 5 DAY, CURDATE() + INTERVAL 10 DAY, '12:30:00',  90, 40,  4, 10, 11),
-    (13, 'Entrenamiento funcional', 'COURSE', CURDATE() - INTERVAL 2 DAY, CURDATE() + INTERVAL 12 DAY, '13:30:00',  45, 124, 20,  5, 9),
-    (14, 'Tenis de competición', 'COURSE', CURDATE() - INTERVAL 20 DAY, CURDATE() + INTERVAL 40 DAY, '15:00:00',  60, 126,  4, 11, 11),
-    (15, 'Pádel avanzado', 'COURSE', CURDATE() - INTERVAL 1 DAY, CURDATE() + INTERVAL 28 DAY, '16:00:00',  90, 84,  4,  8, 10),
-    (16, 'Baloncesto infantil', 'COURSE', CURDATE() - INTERVAL 6 DAY, CURDATE() + INTERVAL 30 DAY, '17:30:00',  60, 40, 15, 14, 12),
-    (17, 'Fútbol sala', 'COURSE', CURDATE() - INTERVAL 8 DAY, CURDATE() + INTERVAL 22 DAY, '18:00:00',  90, 124, 20, 12, 13),
-    (18, 'Natación terapéutica', 'COURSE', CURDATE() - INTERVAL 4 DAY, CURDATE() + INTERVAL 18 DAY, '19:00:00',  60, 126, 10,  3, 7),
+    ( 9, 'Natación para adultos', 'COURSE', CURDATE() - INTERVAL 14 DAY, CURDATE() + INTERVAL 30 DAY, '08:00:00',  60, 124, 20,  1, NULL),
+    (10, 'Pilates', 'COURSE', CURDATE() - INTERVAL 10 DAY, CURDATE() + INTERVAL 20 DAY, '09:00:00',  60, 84, 15,  5, NULL),
+    (11, 'Escuela de pádel', 'COURSE', CURDATE() - INTERVAL 3 DAY, CURDATE() + INTERVAL 25 DAY, '11:00:00',  90, 126,  8,  6, NULL),
+    (12, 'Iniciación al tenis', 'COURSE', CURDATE() - INTERVAL 5 DAY, CURDATE() + INTERVAL 10 DAY, '12:30:00',  90, 40,  4, 10, NULL),
+    (13, 'Entrenamiento funcional', 'COURSE', CURDATE() - INTERVAL 2 DAY, CURDATE() + INTERVAL 12 DAY, '13:30:00',  45, 124, 20,  5, NULL),
+    (14, 'Tenis de competición', 'COURSE', CURDATE() - INTERVAL 20 DAY, CURDATE() + INTERVAL 40 DAY, '15:00:00',  60, 126,  4, 11, NULL),
+    (15, 'Pádel avanzado', 'COURSE', CURDATE() - INTERVAL 1 DAY, CURDATE() + INTERVAL 28 DAY, '16:00:00',  90, 84,  4,  8, NULL),
+    (16, 'Baloncesto infantil', 'COURSE', CURDATE() - INTERVAL 6 DAY, CURDATE() + INTERVAL 30 DAY, '17:30:00',  60, 40, 15, 14, NULL),
+    (17, 'Fútbol sala', 'COURSE', CURDATE() - INTERVAL 8 DAY, CURDATE() + INTERVAL 22 DAY, '18:00:00',  90, 124, 20, 12, NULL),
+    (18, 'Natación terapéutica', 'COURSE', CURDATE() - INTERVAL 4 DAY, CURDATE() + INTERVAL 18 DAY, '19:00:00',  60, 126, 10,  3, NULL),
     (19, 'Yoga', 'COURSE', CURDATE() - INTERVAL 12 DAY, CURDATE() + INTERVAL 16 DAY, '20:00:00',  60, 42, 25,  4, NULL),
-    (20, 'Pádel en familia', 'COURSE', CURDATE(), CURDATE(), '21:00:00',  60, GREATEST(2, 1 << (6 - WEEKDAY(CURDATE()))),  4,  9, 10);
+    (20, 'Pádel en familia', 'COURSE', CURDATE(), CURDATE(), '21:00:00',  60, GREATEST(2, 1 << (6 - WEEKDAY(CURDATE()))),  4,  9, NULL);
 
 -- ---------------------------------------------------------------------
 -- payment / pass / booking

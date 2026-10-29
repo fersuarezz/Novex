@@ -8,7 +8,7 @@ import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
-import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.TypeUsage;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementHistoryDto;
 import giis.ips.domain.model.facility.timeline.FacilityTimeline;
@@ -54,7 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = {FacilityController.class, ProfileController.class})
 @Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class, ClockConfig.class})
 class FacilityControllerTest {
-    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.NONE);
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL);
 
     @Autowired
     private MockMvc mockMvc;

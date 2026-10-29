@@ -1,6 +1,6 @@
 package giis.ips.repository.facility;
 
-import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.TypeUsage;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.map.FacilityMapDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
@@ -23,15 +23,15 @@ import java.util.Optional;
 @Repository
 public class JdbcFacilityDao implements FacilityDao {
 
-    private static final String SELECT_FACILITIES = "SELECT f.id, f.name, f.type, ft.book_type, ft.allows_concurrent_courses, f.capacity, f.team_id"
+    private static final String SELECT_FACILITIES = "SELECT f.id, f.name, f.type, ft.type_usage, ft.allows_concurrent_courses, f.capacity, f.team_id"
             + " FROM facility f JOIN facility_type ft ON ft.name = f.type";
 
-    private static final String SELECT_TYPES = "SELECT name, book_type, allows_concurrent_courses FROM facility_type ORDER BY name";
+    private static final String SELECT_TYPES = "SELECT name, type_usage, allows_concurrent_courses FROM facility_type ORDER BY name";
 
     private static final String SQL_INSERT_FACILITY = "INSERT INTO facility (name, type, capacity) VALUES (?, ?, ?)";
 
     private static final String SQL_INSERT_TYPE =
-            "INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES (?, ?, ?)";
+            "INSERT INTO facility_type (name, type_usage, allows_concurrent_courses) VALUES (?, ?, ?)";
 
     private static final String SQL_FIND_ALL = """
             SELECT id, name, team_id
@@ -54,7 +54,7 @@ public class JdbcFacilityDao implements FacilityDao {
         """;
 
     private static final String SQL_FIND_FOR_MAP = """
-        SELECT f.id, f.name, f.type, ft.book_type, ft.allows_concurrent_courses, f.latitude, f.longitude, f.outline
+        SELECT f.id, f.name, f.type, ft.type_usage, ft.allows_concurrent_courses, f.latitude, f.longitude, f.outline
         FROM facility f JOIN facility_type ft ON ft.name = f.type
         ORDER BY f.name
         """;
@@ -62,7 +62,7 @@ public class JdbcFacilityDao implements FacilityDao {
     private static final RowMapper<FacilityMapDto> MAP_MAPPER = (rs, rowNum) -> new FacilityMapDto(
             rs.getLong("id"),
             rs.getString("name"),
-            new FacilityTypeDto(rs.getString("type"), BookType.valueOf(rs.getString("book_type")),
+            new FacilityTypeDto(rs.getString("type"), TypeUsage.valueOf(rs.getString("type_usage")),
                     rs.getBoolean("allows_concurrent_courses")),
             rs.getObject("latitude", Double.class),
             rs.getObject("longitude", Double.class),
@@ -85,7 +85,7 @@ public class JdbcFacilityDao implements FacilityDao {
             rs.getLong("id"),
             rs.getString("name"),
             rs.getString("type"),
-            rs.getString("book_type"),
+            rs.getString("type_usage"),
             rs.getBoolean("allows_concurrent_courses"),
             rs.getInt("capacity"),
             rs.getObject("team_id", Long.class)
@@ -93,7 +93,7 @@ public class JdbcFacilityDao implements FacilityDao {
 
     private static final RowMapper<FacilityTypeDto> TYPE_MAPPER = (rs, rowNum) -> new FacilityTypeDto(
             rs.getString("name"),
-            BookType.valueOf(rs.getString("book_type")),
+            TypeUsage.valueOf(rs.getString("type_usage")),
             rs.getBoolean("allows_concurrent_courses")
     );
 
@@ -157,7 +157,7 @@ public class JdbcFacilityDao implements FacilityDao {
 
     @Override
     public void insertType(FacilityTypeDto type) {
-        jdbc.update(SQL_INSERT_TYPE, type.name(), type.bookType().name(), type.allowsConcurrentCourses());
+        jdbc.update(SQL_INSERT_TYPE, type.name(), type.typeUsage().name(), type.allowsConcurrentCourses());
     }
 
     @Override
@@ -214,7 +214,7 @@ public class JdbcFacilityDao implements FacilityDao {
         return new FacilityDto(
                 entity.id(),
                 entity.name(),
-                new FacilityTypeDto(entity.type(), BookType.valueOf(entity.bookType()), entity.allowsConcurrentCourses()),
+                new FacilityTypeDto(entity.type(), TypeUsage.valueOf(entity.typeUsage()), entity.allowsConcurrentCourses()),
                 entity.capacity(),
                 entity.teamId()
         );

@@ -9,7 +9,7 @@ import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.course.NewCourseDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
-import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.TypeUsage;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.security.ProfileSession;
@@ -100,7 +100,7 @@ class CourseControllerTest {
 
     @Test
     void desdeUnaInstalacionElFormularioLlegaConEllaElegida() throws Exception {
-        FacilityDto piscina = new FacilityDto(4, "Piscina", new FacilityTypeDto("POOL", BookType.NONE), 20, null);
+        FacilityDto piscina = new FacilityDto(4, "Piscina", new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL), 20, null);
         when(facilityService.listFacilities()).thenReturn(List.of(piscina));
 
         mockMvc.perform(get("/courses/new").param("facilityId", "4"))

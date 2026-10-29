@@ -7,7 +7,7 @@ import giis.ips.domain.model.absence.AbsenceRequestDto;
 import giis.ips.domain.model.absence.AbsenceStatus;
 import giis.ips.domain.model.absence.AbsenceType;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.TypeUsage;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
@@ -64,7 +64,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class TicketServiceImplTest {
-    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.NONE);
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL);
 
     @Mock private TicketDao ticketDao;
     @Mock private TicketEventDao ticketEventDao;

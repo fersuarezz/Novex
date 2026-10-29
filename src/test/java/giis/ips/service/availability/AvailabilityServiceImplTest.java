@@ -8,7 +8,7 @@ import giis.ips.domain.model.absence.AbsenceType;
 import giis.ips.domain.model.availability.*;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.TypeUsage;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.team.TeamDto;
 import giis.ips.domain.model.workday.WorkdayDto;
@@ -37,8 +37,8 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AvailabilityServiceImplTest {
-    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", BookType.NONE);
-    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.NONE);
+    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", TypeUsage.INDIVIDUAL);
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL);
 
     @Mock EmployeeDao employeeDao;
     @Mock TeamDao teamDao;

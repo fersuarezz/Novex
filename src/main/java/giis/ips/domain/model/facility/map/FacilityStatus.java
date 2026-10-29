@@ -9,5 +9,7 @@ public enum FacilityStatus {
     /** Hay un cursillo en marcha en la instalación. */
     COURSE,
     /** Otro socio tiene una reserva en curso en la instalación. */
-    RESERVED
+    RESERVED,
+    /** El usuario que mira el mapa tiene una reserva en curso en la instalación. */
+    MINE
 }

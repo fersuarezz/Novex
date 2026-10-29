@@ -28,28 +28,17 @@ class JdbcBookingDaoTest {
     private BookingDao dao;
 
     @Test
-    void devuelveLasReservasDelDiaDeTodosYTodasLasDelClienteOrdenadas() {
+    void devuelveLasReservasDelDiaDeTodosLosClientesOrdenadas() {
         assertEquals(List.of(
                 new BookingSlotDto(1, 20, LocalDateTime.of(2026, 11, 10, 9, 0)),
                 new BookingSlotDto(5, 21, LocalDateTime.of(2026, 11, 10, 12, 0)),
-                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 23, 59, 59)),
-                new BookingSlotDto(6, 20, LocalDateTime.of(2026, 11, 11, 18, 0)),
-                new BookingSlotDto(1, 20, LocalDateTime.of(2026, 11, 12, 9, 0))
-        ), dao.getBookingsOnOrOf(DIA, 20));
-    }
-
-    @Test
-    void lasReservasDeOtrosSoloSalenSiSonDeEseDia() {
-        // El cliente 22 no tiene reservas: solo salen las de los demás en ese día
-        List<BookingSlotDto> reservas = dao.getBookingsOnOrOf(DIA, 22);
-
-        assertEquals(3, reservas.size());
-        assertTrue(reservas.stream().allMatch(r -> r.reservedAt().toLocalDate().equals(DIA)));
+                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 23, 59, 59))
+        ), dao.getBookingsOn(DIA));
     }
 
     @Test
     void elDiaIncluyeLas235959YExcluyeLas0000DelDiaSiguiente() {
-        List<LocalDateTime> horas = dao.getBookingsOnOrOf(DIA, 22).stream().map(BookingSlotDto::reservedAt).toList();
+        List<LocalDateTime> horas = dao.getBookingsOn(DIA).stream().map(BookingSlotDto::reservedAt).toList();
 
         assertTrue(horas.contains(LocalDateTime.of(2026, 11, 10, 23, 59, 59)));
         assertFalse(horas.contains(LocalDateTime.of(2026, 11, 11, 0, 0)));
@@ -57,18 +46,14 @@ class JdbcBookingDaoTest {
     }
 
     @Test
-    void lasReservasDelClienteSalenDeCualquierFechaYSoloUnaVez() {
-        List<BookingSlotDto> deBeatriz = dao.getBookingsOnOrOf(DIA, 21).stream()
-                .filter(r -> r.clientId() == 21)
-                .toList();
-
-        // Las de los días 9 y 11 salen por ser suyas; la de las 12:00 del día 10 cumple las dos condiciones
-        assertEquals(4, deBeatriz.size());
-        assertEquals(1, deBeatriz.stream().filter(r -> r.reservedAt().equals(LocalDateTime.of(2026, 11, 10, 12, 0))).count());
+    void noDevuelveLasReservasDeOtrosDiasAunqueSeanDelMismoCliente() {
+        // Alberto (20) también tiene reservas los días 11 y 12
+        assertTrue(dao.getBookingsOn(DIA).stream()
+                .allMatch(r -> r.reservedAt().toLocalDate().equals(DIA)));
     }
 
     @Test
-    void diaSinReservasYClienteSinReservasDevuelveVacio() {
-        assertTrue(dao.getBookingsOnOrOf(LocalDate.of(2026, 12, 15), 22).isEmpty());
+    void diaSinReservasDevuelveVacio() {
+        assertTrue(dao.getBookingsOn(LocalDate.of(2026, 12, 15)).isEmpty());
     }
 }

@@ -1759,13 +1759,13 @@ html:has(dialog[open]) {
 
 /* ---------- Mapa de instalaciones ---------- */
 
-/* Color de cada estado de instalación: zonas del mapa, leyenda, pestañas y tarjetas */
-:root {
-    --map-status-OPEN: #30b158;
-    --map-status-CLOSED: #ff3b30;
-    --map-status-COURSE: #ff9f0a;
-    --map-status-RESERVED: #af52de;
-}
+/* Color de cada estado de instalación (map-status--*): lo usan los chips del filtro, la leyenda y las fichas.
+   Los colores están en variables.css. Para un estado nuevo: añadir su color allí y una regla aquí */
+.map-status--OPEN     { --status-color: var(--map-status-OPEN); }
+.map-status--CLOSED   { --status-color: var(--map-status-CLOSED); }
+.map-status--COURSE   { --status-color: var(--map-status-COURSE); }
+.map-status--RESERVED { --status-color: var(--map-status-RESERVED); }
+.map-status--MINE     { --status-color: var(--map-status-MINE); }
 
 /* La página del mapa ocupa todo el ancho y alto disponible, sin pie de página */
 main:has(> .facility-map) {
@@ -1883,15 +1883,24 @@ main:has(> .facility-map) {
 }
 
 /* Estados: chips de radio que se rellenan con el color del estado al seleccionarlos */
+/* TODO: decidir cómo deben quedar alineados los dos chips de "Reservada" (lado a lado acortando los textos,
+   o cada uno en su fila con el punto y el texto alineados a la izquierda). Ahora van uno debajo de otro, centrados */
+/* Rejilla de dos columnas iguales. Los dos estados de reserva tienen el texto largo:
+   ocupan cada uno una fila entera, uno debajo del otro */
 .facility-map__chips {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
 }
 
 .status-chip {
     position: relative;
     cursor: pointer;
+}
+
+.status-chip--RESERVED,
+.status-chip--MINE {
+    grid-column: 1 / -1;
 }
 
 .status-chip input {
@@ -1950,65 +1959,6 @@ main:has(> .facility-map) {
     box-shadow: var(--focus-ring);
 }
 
-/* "Solo mis reservas": casilla nativa con aspecto de interruptor de iOS */
-.facility-map__toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-    background: rgba(118, 118, 128, .08);
-    font-size: var(--font-size-small);
-    font-weight: 500;
-    cursor: pointer;
-}
-
-.facility-map__toggle i {
-    margin-right: var(--space-2);
-    color: var(--color-primary);
-}
-
-.facility-map__toggle input[type="checkbox"] {
-    position: relative;
-    flex-shrink: 0;
-    width: 2.6rem;
-    height: 1.6rem;
-    margin: 0;
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: rgba(120, 120, 128, .32);
-    cursor: pointer;
-    appearance: none;
-    transition: background-color var(--duration-fast) var(--ease-default);
-}
-
-.facility-map__toggle input[type="checkbox"]::after {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: calc(1.6rem - 4px);
-    height: calc(1.6rem - 4px);
-    border-radius: 50%;
-    background: var(--color-white);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, .2);
-    transition: transform var(--duration-fast) var(--ease-spring);
-    content: "";
-}
-
-.facility-map__toggle input[type="checkbox"]:checked {
-    background: var(--color-primary);
-}
-
-.facility-map__toggle input[type="checkbox"]:checked::after {
-    transform: translateX(1rem);
-}
-
-.facility-map__toggle input[type="checkbox"]:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-}
-
 .facility-map__empty {
     margin: var(--space-2) 0 0;
     padding: var(--space-3);
@@ -2052,8 +2002,10 @@ main:has(> .facility-map) {
     background: color-mix(in srgb, var(--status-color) 60%, transparent);
 }
 
-.facility-map__legend-reserved i {
-    color: var(--color-primary);
+/* Muestra de "tu reserva más tarde": el mismo borde discontinuo que se dibuja en el mapa */
+.facility-map__swatch--upcoming {
+    border: 2px dashed var(--map-status-MINE);
+    background: transparent;
 }
 
 /* Controles de Leaflet con el mismo estilo */
@@ -2100,22 +2052,9 @@ main:has(> .facility-map) {
     font-size: .625rem;
 }
 
-/* Marcador de las instalaciones reservadas */
-.facility-map__pin {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    background: var(--color-primary);
-    box-shadow: 0 0 0 2px var(--color-white), var(--shadow-1);
-    color: var(--color-white);
-    font-size: .75rem;
-    cursor: pointer;
-}
-
 /* Ficha de una instalación (en el diálogo): grupos con filas, al estilo de las listas de iOS */
 #facility-modal {
-    width: min(26rem, calc(100% - 2 * var(--space-4)));
+    width: min(60rem, calc(100% - 2 * var(--space-4)));
 }
 
 .facility-card__body {
@@ -2203,6 +2142,15 @@ main:has(> .facility-map) {
     padding-right: var(--space-4);
     border-right: 3px solid var(--map-status-COURSE);
     font-variant-numeric: tabular-nums;
+}
+
+.facility-card__time--booking {
+    border-right-color: var(--map-status-RESERVED);
+}
+
+/* Reserva del propio usuario: del mismo azul que su zona en el mapa */
+.facility-card__time--mine {
+    border-right-color: var(--map-status-MINE);
 }
 
 .facility-card__time strong {

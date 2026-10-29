@@ -17,7 +17,7 @@ import giis.ips.domain.model.course.NewCourseDto;
 import giis.ips.domain.model.course.SeatAvailability;
 import giis.ips.domain.model.course.SubscriptionStatus;
 import giis.ips.domain.model.employee.EmployeeDto;
-import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.TypeUsage;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.user.Role;
@@ -77,9 +77,9 @@ class CourseServiceImplTest {
     private static final long INSCRIPCION_ID = 100L;
 
     private static final FacilityDto PISCINA = new FacilityDto(INSTALACION_ID, "Piscina",
-            new FacilityTypeDto("POOL", BookType.NONE), 40, null);
+            new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL), 40, null);
     private static final FacilityDto PISCINA_COMPARTIDA = new FacilityDto(INSTALACION_ID, "Piscina",
-            new FacilityTypeDto("POOL", BookType.NONE, true), 40, null);
+            new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL, true), 40, null);
     private static final EmployeeDto ENTRENADOR = new EmployeeDto(ENTRENADOR_ID, "11111111H", "Ana", "Perez",
             "ana@example.com", null, null);
 
@@ -699,7 +699,7 @@ class CourseServiceImplTest {
     /** Nombres de la instalacion 1 y del entrenador 2, y la ocupacion indicada por curso. */
     private void stubNombresYOcupacion(Map<Long, EnrollmentCount> ocupacion) {
         when(facilityDao.getAll()).thenReturn(List.of(PISCINA,
-                new FacilityDto(2L, "Pistas", new FacilityTypeDto("OTHER", BookType.NONE), 8, null)));
+                new FacilityDto(2L, "Pistas", new FacilityTypeDto("OTHER", TypeUsage.INDIVIDUAL), 8, null)));
         when(userDao.getByIds(any())).thenReturn(List.of(
                 new UserDto(ENTRENADOR_ID, "Ana", "Perez", Role.EMPLOYEE, true)));
         when(subscriptionDao.countByCourses(any())).thenReturn(ocupacion);

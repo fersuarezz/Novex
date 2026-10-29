@@ -108,9 +108,7 @@ CREATE TABLE client (
 
 CREATE TABLE facility_type (
     name       VARCHAR(50)  NOT NULL,
-    -- TODO: el diagrama no define los valores de book_type
-    book_type  ENUM('NONE', 'PASS', 'BOOKING') NOT NULL,
-    type_usage ENUM('INDIVIDUAL', 'COLLECTIVE') NULL,
+    type_usage ENUM('INDIVIDUAL', 'COLLECTIVE') NOT NULL,
     allows_concurrent_courses  BOOLEAN NOT NULL DEFAULT FALSE
         COMMENT 'Si admite varios cursos a la vez mientras sus plazas sumen como mucho el aforo',
     PRIMARY KEY (name)

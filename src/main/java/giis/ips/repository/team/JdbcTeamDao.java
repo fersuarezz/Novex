@@ -1,6 +1,6 @@
 package giis.ips.repository.team;
 
-import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.TypeUsage;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.team.TeamDto;
@@ -27,7 +27,7 @@ public class JdbcTeamDao implements TeamDao {
     private static final String SELECT_TEAMS = "SELECT id, name FROM team";
     private static final String SELECT_MEMBERS = "SELECT u.id, u.name, u.surname, u.active, e.team_id"
             + " FROM `user` u JOIN employee e ON e.id = u.id";
-    private static final String SELECT_FACILITIES = "SELECT f.id, f.name, f.type, ft.book_type, ft.allows_concurrent_courses, f.capacity, f.team_id"
+    private static final String SELECT_FACILITIES = "SELECT f.id, f.name, f.type, ft.type_usage, ft.allows_concurrent_courses, f.capacity, f.team_id"
             + " FROM facility f JOIN facility_type ft ON ft.name = f.type";
 
     private static final RowMapper<TeamEntity> ENTITY_MAPPER = (rs, rowNum) -> new TeamEntity(
@@ -57,7 +57,7 @@ public class JdbcTeamDao implements TeamDao {
             new FacilityDto(
                     rs.getLong("id"),
                     rs.getString("name"),
-                    new FacilityTypeDto(rs.getString("type"), BookType.valueOf(rs.getString("book_type")),
+                    new FacilityTypeDto(rs.getString("type"), TypeUsage.valueOf(rs.getString("type_usage")),
                             rs.getBoolean("allows_concurrent_courses")),
                     rs.getInt("capacity"),
                     rs.getLong("team_id"))

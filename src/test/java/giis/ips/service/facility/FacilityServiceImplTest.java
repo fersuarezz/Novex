@@ -7,7 +7,7 @@ import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.TypeUsage;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.pool.NewPoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
@@ -54,8 +54,8 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class FacilityServiceImplTest {
-    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", BookType.NONE);
-    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.NONE);
+    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", TypeUsage.INDIVIDUAL);
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL);
 
     private static final LocalDateTime AHORA = LocalDateTime.of(2026, 10, 14, 9, 30);
 
@@ -467,7 +467,7 @@ class FacilityServiceImplTest {
 
     @Test
     void creaElTipoSiTodoEsValido() throws ApplicationException {
-        FacilityTypeDto sauna = new FacilityTypeDto("SAUNA", BookType.PASS, true);
+        FacilityTypeDto sauna = new FacilityTypeDto("SAUNA", TypeUsage.INDIVIDUAL, true);
         when(facilityDao.existsTypeByName("SAUNA")).thenReturn(false);
 
         service.createFacilityType(sauna);
@@ -478,16 +478,16 @@ class FacilityServiceImplTest {
     @Test
     void elNombreDelTipoEsObligatorio() {
         assertEquals("facilityType.nameRequired", assertThrows(ValidationException.class,
-                () -> service.createFacilityType(new FacilityTypeDto(" ", BookType.NONE))).getKey());
+                () -> service.createFacilityType(new FacilityTypeDto(" ", TypeUsage.INDIVIDUAL))).getKey());
         assertEquals("facilityType.nameRequired", assertThrows(ValidationException.class,
-                () -> service.createFacilityType(new FacilityTypeDto(null, BookType.NONE))).getKey());
+                () -> service.createFacilityType(new FacilityTypeDto(null, TypeUsage.INDIVIDUAL))).getKey());
         verify(facilityDao, never()).insertType(any());
     }
 
     @Test
     void elNombreDelTipoNoPuedeSuperarElMaximo() {
         ValidationException e = assertThrows(ValidationException.class,
-                () -> service.createFacilityType(new FacilityTypeDto("X".repeat(51), BookType.NONE)));
+                () -> service.createFacilityType(new FacilityTypeDto("X".repeat(51), TypeUsage.INDIVIDUAL)));
 
         assertEquals("facilityType.nameTooLong", e.getKey());
         assertEquals(50, e.getArgs()[0]);
@@ -495,7 +495,7 @@ class FacilityServiceImplTest {
 
     @Test
     void elTipoDebeIndicarSuFormaDeReserva() {
-        assertEquals("facilityType.bookTypeRequired", assertThrows(ValidationException.class,
+        assertEquals("facilityType.typeUsageRequired", assertThrows(ValidationException.class,
                 () -> service.createFacilityType(new FacilityTypeDto("SAUNA", null))).getKey());
         verify(facilityDao, never()).insertType(any());
     }
@@ -505,7 +505,7 @@ class FacilityServiceImplTest {
         when(facilityDao.existsTypeByName("POOL")).thenReturn(true);
 
         ValidationException e = assertThrows(ValidationException.class,
-                () -> service.createFacilityType(new FacilityTypeDto("POOL", BookType.NONE)));
+                () -> service.createFacilityType(new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL)));
 
         assertEquals("facilityType.nameTaken", e.getKey());
         assertEquals("POOL", e.getArgs()[0]);
