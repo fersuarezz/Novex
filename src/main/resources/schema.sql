@@ -98,6 +98,7 @@ CREATE TABLE facility_type (
     name       VARCHAR(50)  NOT NULL,
     -- TODO: el diagrama no define los valores de book_type
     book_type  ENUM('NONE', 'PASS', 'BOOKING') NOT NULL,
+    type_usage ENUM('INDIVIDUAL', 'COLLECTIVE') NULL,
     PRIMARY KEY (name)
 ) ENGINE = InnoDB;
 
@@ -106,6 +107,9 @@ CREATE TABLE facility (
                           name     VARCHAR(150)  NOT NULL,
                           type     VARCHAR(50)   NOT NULL,
                           team_id  BIGINT        NULL,
+                          latitude   DECIMAL(9, 6) NULL COMMENT 'Centro de la instalacion en el mapa (grados, WGS84)',
+                          longitude  DECIMAL(9, 6) NULL COMMENT 'Centro de la instalacion en el mapa (grados, WGS84)',
+                          outline    JSON          NULL COMMENT 'Contorno en el mapa: [[lat, lng], ...]',
                           PRIMARY KEY (id),
                           CONSTRAINT uq_facility_name UNIQUE (name),
                           CONSTRAINT fk_facility_type
@@ -241,12 +245,15 @@ CREATE TABLE workday (
 
 CREATE TABLE `event` (
     id             BIGINT     NOT NULL AUTO_INCREMENT,
+    name           VARCHAR(150) NOT NULL,
     -- TODO: el diagrama no define los valores de type
     type           ENUM('CLASS', 'COURSE', 'COMPETITION') NOT NULL,
     hora_inicio    TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP,
     start_date     DATE       NOT NULL,
     end_date       DATE       NOT NULL,
     duration_min   INTEGER    NOT NULL,
+    activeDays     TINYINT UNSIGNED NOT NULL DEFAULT 126
+                   COMMENT 'Mapa de bits de dias en que se imparte, como en workday. Lunes a sabado: 01111110 = 126',
     facility_id    BIGINT     NOT NULL,
     instructor_id  BIGINT     NULL COMMENT 'Employee que da el evento',
     PRIMARY KEY (id),
@@ -257,7 +264,8 @@ CREATE TABLE `event` (
         FOREIGN KEY (instructor_id) REFERENCES employee (id)
             ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT chk_event_dates CHECK (end_date >= start_date),
-    CONSTRAINT chk_event_duration CHECK (duration_min > 0)
+    CONSTRAINT chk_event_duration CHECK (duration_min > 0),
+    CONSTRAINT chk_event_active_days CHECK (activeDays BETWEEN 1 AND 127)
 ) ENGINE = InnoDB;
 
 CREATE TABLE event_subscription (

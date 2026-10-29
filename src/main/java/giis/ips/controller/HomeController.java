@@ -12,8 +12,9 @@ public class HomeController {
 		return "redirect:/dev-tools";
 	}
 
+	/** Al entrar en la aplicación se muestra el mapa de instalaciones. */
 	@GetMapping("/home")
 	public String index() {
-		return "index";
+		return "redirect:/map";
 	}
 }

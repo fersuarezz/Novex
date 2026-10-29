@@ -2,6 +2,7 @@ package giis.ips.service.facility;
 
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
+import giis.ips.domain.model.facility.map.FacilityMapDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
 
 import java.util.List;
@@ -16,4 +17,5 @@ public interface FacilityDao {
     Optional<FacilityDto> getById(long id);
     long measurePoolLevels(PoolMeasurementDto measurement);
     List<PoolMeasurementDto> getPoolMeasurements(long facilityId);
+    List<FacilityMapDto> getFacilitiesForMap();
 }
