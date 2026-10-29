@@ -326,7 +326,7 @@ CREATE TABLE pass_type (
 CREATE TABLE `pass` (
     id             BIGINT       NOT NULL AUTO_INCREMENT,
     remaining_uses INT          NOT NULL,
-    bought_at      TIMESTAMP    NULL DEFAULT NULL,
+    bought_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     facility_type  VARCHAR(50)  NOT NULL,
     client_id      BIGINT       NOT NULL,
     payment_id     BIGINT       NOT NULL,
