@@ -18,6 +18,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -68,6 +69,12 @@ public class RestExceptionHandler {
     public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException e, Locale locale) {
         return problem(HttpStatus.BAD_REQUEST,
                 errorMessages.of("typeMismatch", locale, e.getName(), e.getValue()));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail handleUnreadableBody(HttpMessageNotReadableException e, Locale locale) {
+        log.debug("Cuerpo de la peticion no valido (API): {}", e.getMessage());
+        return problem(HttpStatus.BAD_REQUEST, errorMessages.of("badRequest", locale, HttpStatus.BAD_REQUEST.value()));
     }
 
     @ExceptionHandler(DevToolsException.class)

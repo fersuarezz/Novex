@@ -31,6 +31,11 @@
                 <input type="email" name="email" value="${employee.email()}" required
                        placeholder="nombre@empresa.com" autocomplete="off"/>
             </label>
+            <label class="form-field form-field--full form-check" data-creation-only>
+                <input type="checkbox" name="instructor"/>
+                <span><spring:message code="employee.form.instructor"/></span>
+                <small class="muted"><spring:message code="employee.form.instructor.help"/></small>
+            </label>
         </div>
     </section>
 

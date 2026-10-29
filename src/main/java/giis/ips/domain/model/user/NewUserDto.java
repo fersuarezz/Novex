@@ -5,7 +5,6 @@ public record NewUserDto(
         String name,
         String surname,
         String email,
-        Role role,
         boolean active
 ) {
 }

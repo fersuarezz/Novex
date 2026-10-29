@@ -6,24 +6,22 @@ INSERT INTO facility_type (name, book_type, type_usage) VALUES
     ('PADEL', 'BOOKING', 'COLLECTIVE'),
     ('POOL',  'NONE',    'INDIVIDUAL');
 
-INSERT INTO facility (id, name, type, team_id, latitude, longitude) VALUES
-    (1, 'Piscina Municipal Centro', 'POOL',  NULL, 43.531576, -5.638463),
-    (5, 'Gimnasio Municipal',       'GYM',   NULL, 43.531263, -5.642769),
-    (6, 'Pistas de Padel',          'PADEL', NULL, 43.533104, -5.638934);
+INSERT INTO facility (id, name, type, capacity, team_id, latitude, longitude) VALUES
+    (1, 'Piscina Municipal Centro', 'POOL',  60, NULL, 43.531576, -5.638463),
+    (5, 'Gimnasio Municipal',       'GYM',   30, NULL, 43.531263, -5.642769),
+    (6, 'Pistas de Padel',          'PADEL', 8,  NULL, 43.533104, -5.638934);
 
 -- 1 y 2 son cursillos que se imparten el 2026-11-10; 2 empieza antes que 1.
 -- 3 empieza después, 4 ya terminó y 5 es una competición: no deben salir ese día.
-INSERT INTO `event` (id, name, type, hora_inicio, start_date, end_date, duration_min, facility_id) VALUES
-    (1, 'Cursillo de natacion', 'COURSE',      '2026-11-02 17:00:00', '2026-11-02', '2026-11-30', 60,  1),
-    (2, 'Aquagym',              'COURSE',      '2026-11-10 10:00:00', '2026-11-10', '2026-11-10', 45,  1),
-    (3, 'Iniciacion al padel',  'COURSE',      '2026-11-11 18:00:00', '2026-11-11', '2026-11-20', 90,  6),
-    (4, 'Spinning',             'COURSE',      '2026-10-01 19:00:00', '2026-10-01', '2026-11-09', 60,  5),
-    (5, 'Torneo de padel',      'COMPETITION', '2026-11-10 16:00:00', '2026-11-10', '2026-11-10', 300, 6);
-
 -- 6 se imparte lunes, miercoles y viernes (64 + 16 + 4 = 84): el dia 10 es martes, no debe salir.
--- Los demas usan el valor por defecto, de lunes a sabado (126).
-INSERT INTO `event` (id, name, type, hora_inicio, start_date, end_date, duration_min, activeDays, facility_id) VALUES
-    (6, 'Pilates L-X-V',        'COURSE',      '2026-11-02 12:00:00', '2026-11-02', '2026-11-30', 60,  84, 5);
+-- Los demas se imparten de lunes a sabado (126).
+INSERT INTO `event` (id, name, type, start_date, end_date, start_time, duration_min, active_days, capacity, facility_id) VALUES
+    (1, 'Cursillo de natacion', 'COURSE',      '2026-11-02', '2026-11-30', '17:00:00', 60,  126, 10, 1),
+    (2, 'Aquagym',              'COURSE',      '2026-11-10', '2026-11-10', '10:00:00', 45,  126, 10, 1),
+    (3, 'Iniciacion al padel',  'COURSE',      '2026-11-11', '2026-11-20', '18:00:00', 90,  126, 4,  6),
+    (4, 'Spinning',             'COURSE',      '2026-10-01', '2026-11-09', '19:00:00', 60,  126, 10, 5),
+    (5, 'Torneo de padel',      'COMPETITION', '2026-11-10', '2026-11-10', '16:00:00', 300, 126, 8,  6),
+    (6, 'Pilates L-X-V',        'COURSE',      '2026-11-02', '2026-11-30', '12:00:00', 60,  84,  10, 5);
 
 -- Clientes: 20 tiene dos reservas en la piscina (1) y una en el padel (6);
 -- 21 tiene una en el gimnasio (5) el dia de referencia y otras en los bordes del dia

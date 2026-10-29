@@ -1,0 +1,32 @@
+<%-- Horario de un curso: días de clase, hora y periodo. Requiere en el ámbito: course (CourseDto) y days (lunes a sábado). --%>
+<c:set var="schedule" value="${course.schedule()}"/>
+<div class="course-schedule">
+    <div class="chip-group">
+        <c:forEach var="day" items="${days}">
+            <spring:message code="day.${day}" var="dayName"/>
+            <%-- Solo los días en que hay clase se anuncian a los lectores de pantalla --%>
+            <c:choose>
+                <c:when test="${schedule.days().contains(day)}">
+                    <span class="chip chip--day chip--active" title="${dayName}"><span aria-hidden="true"><spring:message code="day.short.${day}"/></span><span class="visually-hidden">${dayName}</span></span>
+                </c:when>
+                <c:otherwise>
+                    <span class="chip chip--day" title="${dayName}" aria-hidden="true"><spring:message code="day.short.${day}"/></span>
+                </c:otherwise>
+            </c:choose>
+        </c:forEach>
+    </div>
+    <span class="course-schedule__time">
+        <i class="fa-regular fa-clock" aria-hidden="true"></i>
+        ${schedule.startTime()} &ndash; ${schedule.endTime()}
+    </span>
+    <span class="course-schedule__dates">
+        <i class="fa-regular fa-calendar" aria-hidden="true"></i>
+        <c:choose>
+            <c:when test="${schedule.startDate() == schedule.endDate()}"><t:date-short value="${schedule.startDate()}" withYear="${true}"/></c:when>
+            <c:otherwise>
+                <t:date-short value="${schedule.startDate()}" withYear="${schedule.startDate().year != schedule.endDate().year}"/>
+                &rarr; <t:date-short value="${schedule.endDate()}" withYear="${true}"/>
+            </c:otherwise>
+        </c:choose>
+    </span>
+</div>

@@ -9,7 +9,7 @@ public class HomeController {
 	/** La aplicación arranca contra las dev-tools; desde ahí se accede a la vista normal. */
 	@GetMapping("/")
 	public String root() {
-		return "redirect:/dev-tools";
+		return "redirect:/dev-tools/database";
 	}
 
 	/** Al entrar en la aplicación se muestra el mapa de instalaciones. */

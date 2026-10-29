@@ -2,8 +2,8 @@ package giis.ips.repository.workday;
 
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
+import giis.ips.repository.ActiveDays;
 import giis.ips.service.workday.WorkdayDao;
-import giis.ips.util.WeekDays;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -14,7 +14,6 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -67,7 +66,7 @@ public class JdbcWorkdayDao implements WorkdayDao {
             ps.setObject(2, workday.contractStartDate());
             ps.setObject(3, workday.contractEndDate());
             ps.setObject(4, workday.startHour());
-            ps.setInt(5, WeekDays.toMask(workday.activeDays()));
+            ps.setInt(5, ActiveDays.toMask(workday.activeDays()));
             ps.setLong(6, workday.userId());
             return ps;
         }, keyHolder);
@@ -81,7 +80,7 @@ public class JdbcWorkdayDao implements WorkdayDao {
                 workday.contractStartDate(),
                 workday.contractEndDate(),
                 workday.startHour(),
-                WeekDays.toMask(workday.activeDays()),
+                ActiveDays.toMask(workday.activeDays()),
                 workday.id()
         );
     }
@@ -186,9 +185,8 @@ public class JdbcWorkdayDao implements WorkdayDao {
                 entity.contractStartDate(),
                 entity.contractEndDate(),
                 entity.startHour(),
-                WeekDays.toDays(entity.activeDays()),
+                ActiveDays.toDays(entity.activeDays()),
                 entity.userId()
         );
     }
 }
-

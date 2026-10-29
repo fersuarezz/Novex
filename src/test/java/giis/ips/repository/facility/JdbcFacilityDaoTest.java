@@ -1,5 +1,7 @@
 package giis.ips.repository.facility;
 
+import org.springframework.dao.DuplicateKeyException;
+import giis.ips.domain.model.facility.NewFacilityDto;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.map.FacilityMapDto;
@@ -58,6 +60,12 @@ class JdbcFacilityDaoTest {
         assertEquals("Piscina Municipal Centro", piscina.name());
         assertEquals(POOL, piscina.type());
         assertEquals(1L, piscina.teamId());
+    }
+
+    @Test
+    void getByIdDevuelveElAforoDeLaInstalacion() {
+        assertEquals(60, dao.getById(1).orElseThrow().capacity());
+        assertEquals(8, dao.getById(6).orElseThrow().capacity());
     }
 
     @Test
@@ -128,8 +136,8 @@ class JdbcFacilityDaoTest {
         String contorno = "[[43.5314, -5.6427], [43.5312, -5.6425], [43.5311, -5.6429]]";
         jdbc.update("INSERT INTO facility_type (name, book_type) VALUES ('GYM', 'PASS')");
         jdbc.update("""
-                INSERT INTO facility (id, name, type, latitude, longitude, outline)
-                VALUES (8, 'Gimnasio Norte', 'GYM', 43.531263, -5.642769, ?)
+                INSERT INTO facility (id, name, type, capacity, latitude, longitude, outline)
+                VALUES (8, 'Gimnasio Norte', 'GYM', 30, 43.531263, -5.642769, ?)
                 """, contorno);
 
         FacilityMapDto gimnasio = dao.getFacilitiesForMap().stream()
@@ -149,7 +157,7 @@ class JdbcFacilityDaoTest {
         jdbc.update("INSERT INTO facility_type (name, book_type) VALUES ('GYM', 'PASS')");
 
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
-                INSERT INTO facility (id, name, type, outline) VALUES (9, 'Mal contorno', 'GYM', '[[43.5, -5.6')
+                INSERT INTO facility (id, name, type, capacity, outline) VALUES (9, 'Mal contorno', 'GYM', 30, '[[43.5, -5.6')
                 """));
     }
 
@@ -164,5 +172,61 @@ class JdbcFacilityDaoTest {
         assertNull(piscina.longitude());
         assertNull(piscina.outline());
         assertFalse(piscina.isLocated());
+    }
+
+    @Test
+    void existsByNameEncuentraLaInstalacionSinDistinguirMayusculas() {
+        assertTrue(dao.existsByName("Gimnasio Municipal"));
+        assertTrue(dao.existsByName("gimnasio municipal"));
+        assertFalse(dao.existsByName("Gimnasio"));
+    }
+
+    @Test
+    void insertGuardaLaInstalacionSinEquipoYPuedeLeerse() {
+        long id = dao.insert(new NewFacilityDto("Pista 5", "OTHER", 8));
+
+        FacilityDto creada = dao.getById(id).orElseThrow();
+        assertEquals("Pista 5", creada.name());
+        assertEquals("OTHER", creada.type().name());
+        assertEquals(8, creada.capacity());
+        assertNull(creada.teamId());
+    }
+
+    @Test
+    void insertRechazaUnNombreRepetido() {
+        assertThrows(DuplicateKeyException.class, () -> dao.insert(new NewFacilityDto("Gimnasio Municipal", "OTHER", 8)));
+    }
+
+    @Test
+    void insertRechazaUnTipoInexistente() {
+        assertThrows(DataIntegrityViolationException.class, () -> dao.insert(new NewFacilityDto("Sauna", "SAUNA", 8)));
+    }
+
+    @Test
+    void existsTypeByNameEncuentraLosTiposExistentes() {
+        assertTrue(dao.existsTypeByName("POOL"));
+        assertFalse(dao.existsTypeByName("SAUNA"));
+    }
+
+    @Test
+    void insertTypeGuardaElTipoYApareceEnElListado() {
+        dao.insertType(new FacilityTypeDto("SAUNA", BookType.PASS, true));
+
+        assertTrue(dao.getAllTypes().contains(new FacilityTypeDto("SAUNA", BookType.PASS, true)));
+        assertTrue(dao.existsTypeByName("SAUNA"));
+    }
+
+    @Test
+    void unTipoNuevoSePuedeUsarEnUnaInstalacion() {
+        dao.insertType(new FacilityTypeDto("SAUNA", BookType.NONE, false));
+
+        FacilityDto creada = dao.getById(dao.insert(new NewFacilityDto("Sauna 1", "SAUNA", 6))).orElseThrow();
+
+        assertEquals(new FacilityTypeDto("SAUNA", BookType.NONE, false), creada.type());
+    }
+
+    @Test
+    void insertTypeRechazaUnNombreRepetido() {
+        assertThrows(DuplicateKeyException.class, () -> dao.insertType(new FacilityTypeDto("POOL", BookType.NONE)));
     }
 }
