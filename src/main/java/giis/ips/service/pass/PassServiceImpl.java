@@ -9,6 +9,9 @@ import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.pass.NewPassDto;
 import giis.ips.domain.model.pass.PassDto;
+import giis.ips.domain.model.pass.PassPurchaseDto;
+import giis.ips.domain.model.pass.PassPurchaseDto.Discount;
+import giis.ips.domain.model.pass.PassPurchaseDto.PassDetail;
 import giis.ips.domain.model.pass.PassTypeDto;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.facility.FacilityDao;
@@ -19,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -33,7 +38,18 @@ public class PassServiceImpl implements PassService{
     private final FacilityDao facilityDao;
 
     @Override
-    public void buyPasses(long clientId, List<NewPassDto> passes) throws ForbiddenException, ValidationException {
+    public PassPurchaseDto buyPasses(long clientId, List<NewPassDto> passes) throws ForbiddenException, ValidationException {
+        PassPurchaseDto purchase = consultPrice(clientId, passes);
+
+        long paymentId = paymentDao.addPayment(purchase.total());
+        for (NewPassDto pass : passes) {
+            passDao.addPass(clientId, pass.facilityType(), pass.uses(), paymentId);
+        }
+        return purchase;
+    }
+
+    @Override
+    public PassPurchaseDto consultPrice(long clientId, List<NewPassDto> passes) throws ForbiddenException, ValidationException {
         // Checks
         if (!clientDao.existsActive(clientId)) {
             throw new ForbiddenException("forbidden", clientId);
@@ -54,40 +70,50 @@ public class PassServiceImpl implements PassService{
             }
         }
 
-        // Calculate total price
-        int n = passes.size();
-        int age = client.age();
-        boolean hasAgeDiscount = age < 18 || age > 65;
-        boolean hasFamilyDiscount = clientDao.hasFamily(clientId);
-        BigDecimal packDiscount = switch (n) {
-            case 1 -> BigDecimal.ONE;
-            case 2 -> new BigDecimal("0.80");
-            case 3 -> new BigDecimal("0.75");
-            default -> new BigDecimal("0.70");
-        };
-
-
-
+        // Base price of each pass
         Map<Integer, BigDecimal> priceByUses = passDao.getPriceByUsesMap();
-        BigDecimal basePrice = BigDecimal.ZERO;
+        List<PassDetail> details = new ArrayList<>();
+        BigDecimal subtotal = BigDecimal.ZERO;
         for (NewPassDto pass : passes) {
             BigDecimal price = priceByUses.get(pass.uses());
             if (price == null) {
                 throw new ValidationException("pass.invalidType", pass.uses());
             }
-            basePrice = basePrice.add(price);
+            details.add(new PassDetail(pass, price));
+            subtotal = subtotal.add(price);
         }
-        BigDecimal totalDiscount = packDiscount
-                .multiply(hasAgeDiscount ? new BigDecimal("0.95") : BigDecimal.ONE)
-                .multiply(hasFamilyDiscount ? new BigDecimal("0.95") : BigDecimal.ONE);
-        BigDecimal totalPrice = basePrice.multiply(totalDiscount).setScale(2, RoundingMode.HALF_UP);
 
-        // Db insertions
-        long paymentId = paymentDao.addPayment(totalPrice);
+        // Discounts
+        BigDecimal packPercent = switch (passes.size()) {
+            case 1 -> BigDecimal.ZERO;
+            case 2 -> new BigDecimal("0.20");
+            case 3 -> new BigDecimal("0.25");
+            default -> new BigDecimal("0.30");
+        };
+        int age = client.age();
+        boolean hasAgeDiscount = age < 18 || age > 65;
+        boolean hasFamilyDiscount = clientDao.hasFamily(clientId);
 
-        for(NewPassDto pass : passes){
-            passDao.addPass(clientId, pass.facilityType(), pass.uses(), paymentId);
+        Map<String, BigDecimal> percentByDescription = new LinkedHashMap<>();
+        if (packPercent.signum() > 0) {
+            percentByDescription.put("pass.discount.pack", packPercent);
         }
+        if (hasAgeDiscount) {
+            percentByDescription.put("pass.discount.age", new BigDecimal("0.05"));
+        }
+        if (hasFamilyDiscount) {
+            percentByDescription.put("pass.discount.family", new BigDecimal("0.05"));
+        }
+
+        List<Discount> discounts = new ArrayList<>();
+        BigDecimal price = subtotal;
+        for (Map.Entry<String, BigDecimal> entry : percentByDescription.entrySet()) {
+            BigDecimal amount = price.multiply(entry.getValue());
+            discounts.add(new Discount(entry.getKey(), entry.getValue(), amount));
+            price = price.subtract(amount);
+        }
+
+        return new PassPurchaseDto(details, subtotal, discounts, price.setScale(2, RoundingMode.HALF_UP));
     }
 
     @Override
