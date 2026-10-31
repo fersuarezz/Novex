@@ -177,6 +177,17 @@ class CourseControllerTest {
     }
 
     @Test
+    void lasFechasDelErrorSeMuestranEnElIdiomaDelUsuario() throws Exception {
+        when(courseService.createCourse(any())).thenThrow(new ValidationException("course.facilityCapacityExceeded",
+                LocalDate.of(2026, 11, 5), LocalTime.of(17, 0), 40));
+
+        mockMvc.perform(cursoValido().header("Accept-Language", "es"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("error",
+                        "Con los demás cursos de la instalación, el 5 nov 2026 a las 17:00 se superaría su aforo (40)"));
+    }
+
+    @Test
     void sinDiasMarcadosSeLlamaAlServicioConUnConjuntoVacio() throws Exception {
         mockMvc.perform(post("/courses")
                         .param("name", "Natación")
