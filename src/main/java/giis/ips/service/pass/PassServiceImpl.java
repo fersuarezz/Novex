@@ -152,6 +152,13 @@ public class PassServiceImpl implements PassService{
         }
     }
 
+    @Override
+    public void deletePassType(long passTypeId) throws NotFoundException {
+        if (passDao.deletePassType(passTypeId) == 0) {
+            throw new NotFoundException("pass.typeNotFound");
+        }
+    }
+
     private void validatePassType(int uses, BigDecimal basePrice) throws ValidationException {
         if (uses <= 0) {
             throw new ValidationException("pass.invalidUses");

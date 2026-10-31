@@ -17,4 +17,5 @@ public interface PassDao {
     Map<Integer, BigDecimal> getPriceByUsesMap();
     long addPassType(int uses, BigDecimal basePrice);
     int updatePassType(long passTypeId, int uses, BigDecimal basePrice);
+    int deletePassType(long passTypeId);
 }

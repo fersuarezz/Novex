@@ -84,6 +84,11 @@ public class JdbcPassDao implements PassDao {
         return jdbc.update("UPDATE pass_type SET uses = ?, base_price = ? WHERE id = ?", uses, basePrice, passTypeId);
     }
 
+    @Override
+    public int deletePassType(long passTypeId) {
+        return jdbc.update("DELETE FROM pass_type WHERE id = ?", passTypeId);
+    }
+
     private PassDto toDto(PassEntity entity) {
         return new PassDto(
                 entity.id(),

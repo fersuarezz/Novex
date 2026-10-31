@@ -18,4 +18,5 @@ public interface PassService {
     List<PassTypeDto> getPassTypes();
     long createPassType(int uses, BigDecimal basePrice) throws ValidationException;
     void updatePassType(long passTypeId, int uses, BigDecimal basePrice) throws ValidationException, NotFoundException;
+    void deletePassType(long passTypeId) throws NotFoundException;
 }
