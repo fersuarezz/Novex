@@ -54,9 +54,11 @@
                 <t:sidebar-group id="activities" icon="fa-graduation-cap" labelKey="nav.sidebar.activities">
                     <c:if test="${isAdmin}">
                         <t:sidebar-link href="/courses" icon="fa-chalkboard-user" labelKey="nav.courses"/>
+                        <t:sidebar-link href="/pass-types" icon="fa-sliders" labelKey="nav.passTypes"/>
                     </c:if>
                     <c:if test="${isClient}">
                         <t:sidebar-link href="/my-courses" icon="fa-graduation-cap" labelKey="nav.myCourses"/>
+                        <t:sidebar-link href="/passes" icon="fa-ticket-simple" labelKey="nav.passes"/>
                         <%-- Si además es personal, ya tiene instalaciones en mantenimiento --%>
                         <c:if test="${not (isAdmin or isEmployee)}">
                             <t:sidebar-link href="/facilities" icon="fa-building" labelKey="nav.facilities"/>
