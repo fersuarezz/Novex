@@ -28,8 +28,6 @@ public interface UserDao {
 
     boolean isAdmin(long userId);
 
-    boolean hasFamily(long userId);
-
     /**
      * Los roles del usuario: uno por cada tabla (admin, employee, client) en la que aparece. Vacío si no está en ninguna.
      */

@@ -38,8 +38,6 @@ public class JdbcUserDao implements UserDao {
             "SELECT EXISTS(SELECT 1 FROM `user` WHERE %s = ?)";
     private static final String IS_ACTIVE_ADMIN =
             "SELECT EXISTS(SELECT 1 FROM `user` u JOIN admin a ON a.id = u.id WHERE u.id = ? AND u.active = true)";
-    private static final String HAS_FAMILY =
-            "SELECT EXISTS(SELECT 1 FROM client c JOIN client o ON o.family_id = c.family_id AND o.id <> c.id WHERE c.id = ?)";
     private static final String INSERT_USER =
             "INSERT INTO `user` (nif, name, surname, email, active) VALUES (?, ?, ?, ?, ?)";
     private static final String DEACTIVATE_USER =
@@ -137,11 +135,6 @@ public class JdbcUserDao implements UserDao {
     @Override
     public boolean isAdmin(long userId) {
         return Boolean.TRUE.equals(jdbc.queryForObject(IS_ACTIVE_ADMIN, Boolean.class, userId));
-    }
-
-    @Override
-    public boolean hasFamily(long userId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(HAS_FAMILY, Boolean.class, userId));
     }
 
     @Override
