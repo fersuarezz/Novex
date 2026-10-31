@@ -91,6 +91,8 @@ INSERT INTO client (id, birth_date, iban, family_id) VALUES
 -- facility_type
 -- ---------------------------------------------------------------------
 INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES
+    ('COURT', 'PASS', FALSE),
+    ('GYM',   'PASS', FALSE),
     ('OTHER', 'PASS', FALSE),
     ('POOL',  'PASS', TRUE);
 
@@ -102,8 +104,8 @@ INSERT INTO facility (id, name, type, capacity, team_id) VALUES
                                                    (2, 'Piscina Cubierta Norte',   'POOL',  40,  1),
                                                    (3, 'Piscina de Verano Sur',    'POOL',  80,  2),
                                                    (4, 'Pabellón Polideportivo',   'OTHER', 100, 2),
-                                                   (5, 'Gimnasio Municipal',       'OTHER', 30,  NULL),
-                                                   (6, 'Pistas de Pádel',          'OTHER', 8,   NULL),
+                                                   (5, 'Gimnasio Municipal',       'GYM',   30,  NULL),
+                                                   (6, 'Pistas de Pádel',          'COURT', 8,   NULL),
                                                    (7, 'Recepción del Club',       'OTHER', 10,  4);
 
 -- ---------------------------------------------------------------------
@@ -287,7 +289,7 @@ INSERT INTO payment (id, amount, created_at) VALUES
 
 INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, payment_id) VALUES
     (1, 3, NOW() - INTERVAL 30 DAY, 'POOL',  19, 1),
-    (2, 0, NOW() - INTERVAL 30 DAY, 'OTHER', 19, 1),
+    (2, 0, NOW() - INTERVAL 30 DAY, 'COURT', 19, 1),
     (3, 5, NOW() - INTERVAL 2 DAY,  'POOL',  19, 2);
 
 COMMIT;

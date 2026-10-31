@@ -96,6 +96,24 @@ class JdbcClientDaoTest {
     }
 
     @Test
+    void hasFamilyNoCuentaAUnFamiliarDadoDeBaja() {
+        jdbc.update("INSERT INTO family (id) VALUES (1)");
+        jdbc.update("UPDATE client SET family_id = 1 WHERE id IN (4, 5)");
+        jdbc.update("UPDATE `user` SET active = FALSE WHERE id = 5");
+
+        assertFalse(dao.hasFamily(4));
+    }
+
+    @Test
+    void hasFamilyBastaConQueSigaUnFamiliarActivo() {
+        jdbc.update("INSERT INTO family (id) VALUES (1)");
+        jdbc.update("UPDATE client SET family_id = 1 WHERE id IN (4, 5, 6)");
+        jdbc.update("UPDATE `user` SET active = FALSE WHERE id = 5");
+
+        assertTrue(dao.hasFamily(4));
+    }
+
+    @Test
     void hasFamilyEsFalsoSinFamiliaOParaUnUsuarioInexistente() {
         assertFalse(dao.hasFamily(4));
         assertFalse(dao.hasFamily(999));

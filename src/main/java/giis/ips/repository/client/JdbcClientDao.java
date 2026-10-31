@@ -19,8 +19,12 @@ public class JdbcClientDao implements ClientDao {
     private static final String SELECT_CLIENT_BY_ID =
             "SELECT u.id, u.name, u.surname, u.active, c.birth_date, c.iban, c.family_id"
                     + " FROM `user` u JOIN client c ON c.id = u.id WHERE u.id = ?";
+    // Solo cuentan los familiares que siguen activos en el club
     private static final String HAS_FAMILY =
-            "SELECT EXISTS(SELECT 1 FROM client c JOIN client o ON o.family_id = c.family_id AND o.id <> c.id WHERE c.id = ?)";
+            "SELECT EXISTS(SELECT 1 FROM client c"
+                    + " JOIN client o ON o.family_id = c.family_id AND o.id <> c.id"
+                    + " JOIN `user` u ON u.id = o.id AND u.active = TRUE"
+                    + " WHERE c.id = ?)";
 
     private static final RowMapper<ClientDto> CLIENT_MAPPER = (rs, rowNum) -> new ClientDto(
             rs.getLong("id"),
