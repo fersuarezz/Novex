@@ -1,5 +1,6 @@
 package giis.ips.controller.pass;
 
+import giis.ips.controller.DateFormats;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.RequiresRole;
@@ -62,6 +63,6 @@ public class PassTypeController {
     }
 
     private void error(RedirectAttributes redirectAttributes, ApplicationException e, Locale locale) {
-        redirectAttributes.addFlashAttribute("error", messageSource.getMessage("error." + e.getKey(), e.getArgs(), locale));
+        redirectAttributes.addFlashAttribute("error", messageSource.getMessage("error." + e.getKey(), DateFormats.localize(e.getArgs(), locale), locale));
     }
 }
