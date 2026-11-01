@@ -58,8 +58,7 @@
             <a class="btn-icon" href="<c:url value='/facilities/${facility.id()}'><c:param name='week' value='${previousWeek}'/></c:url>"
                aria-label="${txtPrevious}" title="${txtPrevious}"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
             <span class="week-bar__range">
-                <t:date-short value="${timeline.weekStart()}" withYear="${timeline.weekStart().year != timeline.weekEnd().year}"/>
-                &ndash; <t:date-short value="${timeline.weekEnd()}" withYear="${true}"/>
+                <t:date-range start="${timeline.weekStart()}" end="${timeline.weekEnd()}"/>
             </span>
             <a class="btn-icon" href="<c:url value='/facilities/${facility.id()}'><c:param name='week' value='${nextWeek}'/></c:url>"
                aria-label="${txtNext}" title="${txtNext}"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>

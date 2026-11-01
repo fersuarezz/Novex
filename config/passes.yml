@@ -1,0 +1,8 @@
+passes:
+  types:
+    - uses: 5
+      base-price: 10.00
+    - uses: 10
+      base-price: 18.00
+    - uses: 20
+      base-price: 32.00

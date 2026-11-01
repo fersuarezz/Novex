@@ -48,7 +48,7 @@
 <script src="<c:url value='/resources/scripts/availability.js'/>"></script>
 
 <c:if test="${not empty instant}">
-    <c:set var="instantLabel"><t:instant-label value="${instant}"/></c:set>
+    <c:set var="instantLabel"><t:datetime-label value="${instant}"/></c:set>
     <p class="instant-summary">
         <spring:message code="availability.showing" arguments="${instantLabel}" argumentSeparator="|"/>
     </p>
