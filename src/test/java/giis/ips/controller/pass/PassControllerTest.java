@@ -105,7 +105,7 @@ class PassControllerTest {
 
     @Test
     void laPantallaDeCompraOfreceLosTiposDeInstalacionDeBonoYLosTiposDeBono() throws Exception {
-        List<PassTypeDto> tipos = List.of(new PassTypeDto(1, 5, new BigDecimal("10.00")));
+        List<PassTypeDto> tipos = List.of(new PassTypeDto(5, new BigDecimal("10.00")));
         when(passService.getPassTypes()).thenReturn(tipos);
 
         mockMvc.perform(get("/passes/new").session(sesionCliente))

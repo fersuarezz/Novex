@@ -2305,18 +2305,3 @@ html:has(dialog[open]) {
     font-size: var(--font-size-h3);
     font-weight: 600;
 }
-
-/* Gestión de tipos de bono: cada fila se edita en el sitio */
-.pass-types-table input[type="text"] {
-    width: 100%;
-    max-width: 10rem;
-}
-
-.pass-types-table .col-actions {
-    white-space: nowrap;
-}
-
-.inline-form {
-    display: inline;
-    margin: 0;
-}

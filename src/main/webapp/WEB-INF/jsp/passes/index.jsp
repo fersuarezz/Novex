@@ -16,12 +16,6 @@
     <div class="page-header">
         <h1><spring:message code="pass.list.title"/></h1>
         <div class="actions">
-            <c:if test="${currentRoles.contains('ADMIN')}">
-                <a class="btn" href="<c:url value='/pass-types'/>">
-                    <i class="fa-solid fa-sliders" aria-hidden="true"></i>
-                    <spring:message code="nav.passTypes"/>
-                </a>
-            </c:if>
             <a class="btn btn-primary" href="<c:url value='/passes/new'/>">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i>
                 <spring:message code="pass.new"/>

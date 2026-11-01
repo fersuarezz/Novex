@@ -273,14 +273,6 @@ INSERT INTO event_subscription (id, status, created_at, cancelled_at, event_id, 
     (8, 'ACTIVE',    NOW() - INTERVAL 80 DAY, NULL,                    3, 19);
 
 -- ---------------------------------------------------------------------
--- pass_type
--- ---------------------------------------------------------------------
-INSERT INTO pass_type (id, uses, base_price) VALUES
-    (1, 5,  10.00),
-    (2, 10, 18.00),
-    (3, 20, 32.00);
-
--- ---------------------------------------------------------------------
 -- payment y pass
 -- ---------------------------------------------------------------------
 INSERT INTO payment (id, amount, created_at) VALUES

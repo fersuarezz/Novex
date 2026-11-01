@@ -54,7 +54,6 @@
                 <t:sidebar-group id="activities" icon="fa-graduation-cap" labelKey="nav.sidebar.activities">
                     <c:if test="${isAdmin}">
                         <t:sidebar-link href="/courses" icon="fa-chalkboard-user" labelKey="nav.courses"/>
-                        <t:sidebar-link href="/pass-types" icon="fa-sliders" labelKey="nav.passTypes"/>
                     </c:if>
                     <c:if test="${isClient}">
                         <t:sidebar-link href="/my-courses" icon="fa-graduation-cap" labelKey="nav.myCourses"/>

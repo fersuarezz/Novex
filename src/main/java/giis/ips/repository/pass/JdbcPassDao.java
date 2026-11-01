@@ -1,20 +1,16 @@
 package giis.ips.repository.pass;
 
 import giis.ips.domain.model.pass.PassDto;
-import giis.ips.domain.model.pass.PassTypeDto;
 import giis.ips.service.pass.PassDao;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
 @Repository
@@ -58,35 +54,6 @@ public class JdbcPassDao implements PassDao {
                 .stream()
                 .map(this::toDto)
                 .toList();
-    }
-
-    @Override
-    public List<PassTypeDto> getPassTypes() {
-        return jdbc.query("SELECT id, uses, base_price FROM pass_type ORDER BY uses",
-                (rs, rowNum) -> new PassTypeDto(rs.getLong("id"), rs.getInt("uses"), rs.getBigDecimal("base_price")));
-    }
-
-    @Override
-    public Map<Integer, BigDecimal> getPriceByUsesMap() {
-        return getPassTypes().stream()
-                .collect(Collectors.toMap(PassTypeDto::uses, PassTypeDto::basePrice));
-    }
-
-    @Override
-    public long addPassType(int uses, BigDecimal basePrice) {
-        Long id = jdbc.queryForObject("INSERT INTO pass_type (uses, base_price) values (?, ?) RETURNING id",
-                Long.class, uses, basePrice);
-        return Objects.requireNonNull(id, "INSERT into pass_type returned a null id");
-    }
-
-    @Override
-    public int updatePassType(long passTypeId, int uses, BigDecimal basePrice) {
-        return jdbc.update("UPDATE pass_type SET uses = ?, base_price = ? WHERE id = ?", uses, basePrice, passTypeId);
-    }
-
-    @Override
-    public int deletePassType(long passTypeId) {
-        return jdbc.update("DELETE FROM pass_type WHERE id = ?", passTypeId);
     }
 
     private PassDto toDto(PassEntity entity) {

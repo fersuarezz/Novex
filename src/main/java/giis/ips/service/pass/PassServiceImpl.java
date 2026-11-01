@@ -1,8 +1,8 @@
 package giis.ips.service.pass;
 
 
+import giis.ips.config.PassTypes;
 import giis.ips.domain.exception.ForbiddenException;
-import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.client.ClientDto;
 import giis.ips.domain.model.facility.BookType;
@@ -36,6 +36,7 @@ public class PassServiceImpl implements PassService{
     private final ClientDao clientDao;
     private final PaymentDao paymentDao;
     private final FacilityDao facilityDao;
+    private final PassTypes passTypes;
 
     @Override
     public PassPurchaseDto buyPasses(long clientId, List<NewPassDto> passes) throws ForbiddenException, ValidationException {
@@ -71,7 +72,7 @@ public class PassServiceImpl implements PassService{
         }
 
         // Base price of each pass
-        Map<Integer, BigDecimal> priceByUses = passDao.getPriceByUsesMap();
+        Map<Integer, BigDecimal> priceByUses = passTypes.priceByUses();
         List<PassDetail> details = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
         for (NewPassDto pass : passes) {
@@ -139,44 +140,6 @@ public class PassServiceImpl implements PassService{
 
     @Override
     public List<PassTypeDto> getPassTypes() {
-        return passDao.getPassTypes();
-    }
-
-    @Override
-    public long createPassType(int uses, BigDecimal basePrice) throws ValidationException {
-        validatePassType(uses, basePrice);
-        if (passDao.getPassTypes().stream().anyMatch(t -> t.uses() == uses)) {
-            throw new ValidationException("pass.usesTaken", uses);
-        }
-
-        return passDao.addPassType(uses, basePrice);
-    }
-
-    @Override
-    public void updatePassType(long passTypeId, int uses, BigDecimal basePrice) throws ValidationException, NotFoundException {
-        validatePassType(uses, basePrice);
-        if (passDao.getPassTypes().stream().anyMatch(t -> t.uses() == uses && t.id() != passTypeId)) {
-            throw new ValidationException("pass.usesTaken", uses);
-        }
-
-        if (passDao.updatePassType(passTypeId, uses, basePrice) == 0) {
-            throw new NotFoundException("pass.typeNotFound");
-        }
-    }
-
-    @Override
-    public void deletePassType(long passTypeId) throws NotFoundException {
-        if (passDao.deletePassType(passTypeId) == 0) {
-            throw new NotFoundException("pass.typeNotFound");
-        }
-    }
-
-    private void validatePassType(int uses, BigDecimal basePrice) throws ValidationException {
-        if (uses <= 0) {
-            throw new ValidationException("pass.invalidUses");
-        }
-        if (basePrice == null || basePrice.signum() < 0) {
-            throw new ValidationException("pass.invalidPrice");
-        }
+        return passTypes.types();
     }
 }

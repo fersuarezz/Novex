@@ -14,10 +14,6 @@ INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES
     ('OTHER', 'NONE', FALSE),
     ('POOL',  'PASS', TRUE);
 
-INSERT INTO pass_type (id, uses, base_price) VALUES
-    (1, 10, 18.00),
-    (2, 5,  10.00);
-
 INSERT INTO payment (id, amount, created_at) VALUES
     (1, 22.40, '2026-09-01 10:00:00'),
     (2, 10.00, '2026-10-20 18:30:00');

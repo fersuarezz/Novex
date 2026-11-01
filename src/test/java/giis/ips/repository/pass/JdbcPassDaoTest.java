@@ -2,7 +2,6 @@ package giis.ips.repository.pass;
 
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.pass.PassDto;
-import giis.ips.domain.model.pass.PassTypeDto;
 import giis.ips.service.pass.PassDao;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,10 +11,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -83,53 +80,5 @@ class JdbcPassDaoTest {
     @Test
     void usesRemainingDeUnBonoInexistenteDevuelveVacio() {
         assertEquals(Optional.empty(), dao.usesRemaining(999));
-    }
-
-    // --- Tipos de bono ---
-
-    @Test
-    void getPassTypesDevuelveLosTiposDeMenosAMasUsos() {
-        assertEquals(List.of(
-                new PassTypeDto(2, 5, new BigDecimal("10.00")),
-                new PassTypeDto(1, 10, new BigDecimal("18.00"))), dao.getPassTypes());
-    }
-
-    @Test
-    void getPriceByUsesMapDevuelveElPrecioDeCadaNumeroDeUsos() {
-        assertEquals(Map.of(5, new BigDecimal("10.00"), 10, new BigDecimal("18.00")), dao.getPriceByUsesMap());
-    }
-
-    @Test
-    void addPassTypeCreaElTipo() {
-        long id = dao.addPassType(20, new BigDecimal("32.50"));
-
-        assertTrue(dao.getPassTypes().contains(new PassTypeDto(id, 20, new BigDecimal("32.50"))));
-    }
-
-    @Test
-    void updatePassTypeCambiaUsosYPrecio() {
-        assertEquals(1, dao.updatePassType(1, 12, new BigDecimal("20.00")));
-
-        assertTrue(dao.getPassTypes().contains(new PassTypeDto(1, 12, new BigDecimal("20.00"))));
-    }
-
-    @Test
-    void updatePassTypeDeUnTipoInexistenteNoCambiaNada() {
-        assertEquals(0, dao.updatePassType(999, 12, new BigDecimal("20.00")));
-    }
-
-    @Test
-    void deletePassTypeBorraElTipoSinTocarLosBonosComprados() {
-        assertEquals(1, dao.deletePassType(1));
-
-        assertEquals(List.of(new PassTypeDto(2, 5, new BigDecimal("10.00"))), dao.getPassTypes());
-        assertEquals(3, dao.getPassesByClientId(4).size());
-    }
-
-    @Test
-    void deletePassTypeDeUnTipoInexistenteNoBorraNada() {
-        assertEquals(0, dao.deletePassType(999));
-
-        assertEquals(2, dao.getPassTypes().size());
     }
 }

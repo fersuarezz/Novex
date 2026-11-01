@@ -1,8 +1,8 @@
 package giis.ips.service.pass;
 
+import giis.ips.config.PassTypes;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.ForbiddenException;
-import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.client.ClientDto;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
@@ -30,13 +30,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -55,6 +53,10 @@ class PassServiceImplTest {
     private static final NewPassDto PISCINA_5 = new NewPassDto("POOL", 5);
     private static final NewPassDto PISCINA_10 = new NewPassDto("POOL", 10);
 
+    private static final PassTypes TIPOS = new PassTypes(List.of(
+            new PassTypeDto(5, new BigDecimal("10.00")),
+            new PassTypeDto(10, new BigDecimal("18.00"))));
+
     @Mock
     private PassDao passDao;
 
@@ -71,7 +73,7 @@ class PassServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new PassServiceImpl(passDao, clientDao, paymentDao, facilityDao);
+        service = new PassServiceImpl(passDao, clientDao, paymentDao, facilityDao, TIPOS);
     }
 
     // --- Consultar el precio ---
@@ -208,7 +210,8 @@ class PassServiceImplTest {
     @Test
     void elTotalSeRedondeaADosDecimales() throws ApplicationException {
         stubCliente(conEdad(16), false);
-        when(passDao.getPriceByUsesMap()).thenReturn(Map.of(5, new BigDecimal("10.01")));
+        service = new PassServiceImpl(passDao, clientDao, paymentDao, facilityDao,
+                new PassTypes(List.of(new PassTypeDto(5, new BigDecimal("10.01")))));
 
         PassPurchaseDto compra = service.consultPrice(CLIENTE_ID, List.of(PISCINA_5));
 
@@ -309,96 +312,8 @@ class PassServiceImplTest {
     // --- Tipos de bono ---
 
     @Test
-    void createPassTypeCreaElTipo() throws ApplicationException {
-        when(passDao.getPassTypes()).thenReturn(tipos());
-        when(passDao.addPassType(20, new BigDecimal("32.00"))).thenReturn(3L);
-
-        assertEquals(3L, service.createPassType(20, new BigDecimal("32.00")));
-    }
-
-    @Test
-    void createPassTypeRechazaUsosOPrecioNoValidos() {
-        assertError("pass.invalidUses", () -> service.createPassType(0, BigDecimal.TEN));
-        assertError("pass.invalidUses", () -> service.createPassType(-1, BigDecimal.TEN));
-        assertError("pass.invalidPrice", () -> service.createPassType(5, new BigDecimal("-0.01")));
-        assertError("pass.invalidPrice", () -> service.createPassType(5, null));
-        verify(passDao, never()).addPassType(anyInt(), any());
-    }
-
-    @Test
-    void createPassTypeAdmiteUnPrecioDeCero() throws ApplicationException {
-        when(passDao.getPassTypes()).thenReturn(tipos());
-
-        service.createPassType(1, BigDecimal.ZERO);
-
-        verify(passDao).addPassType(1, BigDecimal.ZERO);
-    }
-
-    @Test
-    void createPassTypeRechazaUnNumeroDeUsosQueYaExiste() {
-        when(passDao.getPassTypes()).thenReturn(tipos());
-
-        assertError("pass.usesTaken", () -> service.createPassType(10, BigDecimal.TEN));
-        verify(passDao, never()).addPassType(anyInt(), any());
-    }
-
-    @Test
-    void updatePassTypeCambiaElTipo() throws ApplicationException {
-        when(passDao.getPassTypes()).thenReturn(tipos());
-        when(passDao.updatePassType(1, 12, new BigDecimal("20.00"))).thenReturn(1);
-
-        service.updatePassType(1, 12, new BigDecimal("20.00"));
-
-        verify(passDao).updatePassType(1, 12, new BigDecimal("20.00"));
-    }
-
-    @Test
-    void updatePassTypePermiteMantenerSusPropiosUsos() throws ApplicationException {
-        when(passDao.getPassTypes()).thenReturn(tipos());
-        when(passDao.updatePassType(1, 5, new BigDecimal("11.00"))).thenReturn(1);
-
-        service.updatePassType(1, 5, new BigDecimal("11.00"));
-
-        verify(passDao).updatePassType(1, 5, new BigDecimal("11.00"));
-    }
-
-    @Test
-    void updatePassTypeRechazaLosUsosDeOtroTipo() {
-        when(passDao.getPassTypes()).thenReturn(tipos());
-
-        assertError("pass.usesTaken", () -> service.updatePassType(1, 10, BigDecimal.TEN));
-        verify(passDao, never()).updatePassType(anyLong(), anyInt(), any());
-    }
-
-    @Test
-    void updatePassTypeRechazaUsosOPrecioNoValidos() {
-        assertError("pass.invalidUses", () -> service.updatePassType(1, 0, BigDecimal.TEN));
-        assertError("pass.invalidPrice", () -> service.updatePassType(1, 5, new BigDecimal("-1")));
-        verify(passDao, never()).updatePassType(anyLong(), anyInt(), any());
-    }
-
-    @Test
-    void updatePassTypeDeUnTipoInexistenteEsNoEncontrado() {
-        when(passDao.getPassTypes()).thenReturn(tipos());
-        when(passDao.updatePassType(99, 12, BigDecimal.TEN)).thenReturn(0);
-
-        assertThrows(NotFoundException.class, () -> service.updatePassType(99, 12, BigDecimal.TEN));
-    }
-
-    @Test
-    void deletePassTypeBorraElTipo() throws ApplicationException {
-        when(passDao.deletePassType(1)).thenReturn(1);
-
-        service.deletePassType(1);
-
-        verify(passDao).deletePassType(1);
-    }
-
-    @Test
-    void deletePassTypeDeUnTipoInexistenteEsNoEncontrado() {
-        when(passDao.deletePassType(99)).thenReturn(0);
-
-        assertError("pass.typeNotFound", () -> service.deletePassType(99));
+    void getPassTypesDevuelveLosDeLaConfiguracion() {
+        assertEquals(TIPOS.types(), service.getPassTypes());
     }
 
     // --- Utilidades ---
@@ -409,8 +324,6 @@ class PassServiceImplTest {
         when(facilityDao.getAllTypes()).thenReturn(List.of(
                 new FacilityTypeDto("POOL", BookType.PASS), new FacilityTypeDto("OTHER", BookType.NONE)));
         lenient().when(clientDao.hasFamily(CLIENTE_ID)).thenReturn(conFamilia);
-        lenient().when(passDao.getPriceByUsesMap())
-                .thenReturn(Map.of(5, new BigDecimal("10.00"), 10, new BigDecimal("18.00")));
     }
 
     private static ClientDto adulto() {
@@ -421,10 +334,6 @@ class PassServiceImplTest {
     private static ClientDto conEdad(int edad) {
         return new ClientDto(CLIENTE_ID, "Carla", "Soto Mora", true, LocalDate.now().minusYears(edad),
                 "ES9121000418450200051332", null);
-    }
-
-    private static List<PassTypeDto> tipos() {
-        return List.of(new PassTypeDto(1, 5, new BigDecimal("10.00")), new PassTypeDto(2, 10, new BigDecimal("18.00")));
     }
 
     // Los descuentos no se redondean, así que se comparan por valor y no por escala
