@@ -47,17 +47,6 @@ public class PassTypeController {
         return REDIRECT_LIST;
     }
 
-    @PostMapping("/{id}/delete")
-    public String delete(@PathVariable long id, RedirectAttributes redirectAttributes, Locale locale) {
-        try {
-            passService.deletePassType(id);
-            ok(redirectAttributes, "pass.type.deleted", locale);
-        } catch (ApplicationException e) {
-            error(redirectAttributes, e, locale);
-        }
-        return REDIRECT_LIST;
-    }
-
     private void ok(RedirectAttributes redirectAttributes, String code, Locale locale) {
         redirectAttributes.addFlashAttribute("mensajeOk", messageSource.getMessage(code, null, locale));
     }

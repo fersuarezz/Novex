@@ -126,6 +126,18 @@ public class PassServiceImpl implements PassService{
     }
 
     @Override
+    public List<PassDto> getPasses(long clientId, String facilityType) throws ForbiddenException {
+        List<PassDto> passes = getPasses(clientId);
+        if (facilityType == null || facilityType.isBlank()) {
+            return passes;
+        }
+
+        return passes.stream()
+                .filter(p -> facilityType.equals(p.facilityType()))
+                .toList();
+    }
+
+    @Override
     public List<PassTypeDto> getPassTypes() {
         return passDao.getPassTypes();
     }

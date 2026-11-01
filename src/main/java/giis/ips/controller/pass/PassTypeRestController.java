@@ -7,6 +7,7 @@ import giis.ips.security.RequiresRole;
 import giis.ips.service.pass.PassService;
 import jakarta.validation.Valid;
 import org.springframework.context.MessageSource;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -33,5 +34,11 @@ public class PassTypeRestController {
             throws ApplicationException {
         passService.updatePassType(id, request.uses(), request.basePrice());
         return new MessageResponse(messageSource.getMessage("pass.type.updated", null, locale));
+    }
+
+    @DeleteMapping("/{id}")
+    public MessageResponse delete(@PathVariable long id, Locale locale) throws ApplicationException {
+        passService.deletePassType(id);
+        return new MessageResponse(messageSource.getMessage("pass.type.deleted", null, locale));
     }
 }

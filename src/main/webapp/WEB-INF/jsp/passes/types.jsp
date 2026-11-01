@@ -12,8 +12,9 @@
       mensajeOk  String             aviso de éxito (flash)
       error      String             aviso de error (flash)
 
-    Los cambios de una fila se guardan al pulsar Enter o salir del campo (passes/types.js):
-      PUT /api/pass-types/{id}  usos y precio del tipo de bono
+    Los cambios de una fila se guardan al pulsar Enter o salir del campo, y el borrado pide confirmación (passes/types.js):
+      PUT    /api/pass-types/{id}  usos y precio del tipo de bono
+      DELETE /api/pass-types/{id}  elimina el tipo de bono
 --%>
 <t:layout titleKey="pass.types.title">
     <c:if test="${not empty mensajeOk}">
@@ -34,6 +35,7 @@
 
     <div id="pass-type-texts" hidden
          data-delete-confirm="<spring:message code='pass.type.delete.confirm' htmlEscape='true'/>"
+         data-empty-msg="<spring:message code='pass.types.empty' htmlEscape='true'/>"
          data-invalid-uses="<spring:message code='error.pass.invalidUses' htmlEscape='true'/>"
          data-invalid-price="<spring:message code='pass.types.invalidPrice' htmlEscape='true'/>"
          data-error-msg="<spring:message code='error.unexpected' htmlEscape='true'/>"></div>
@@ -69,11 +71,9 @@
                                    value="${tipo.basePrice()}" data-saved="${tipo.basePrice()}" aria-label="${txtBasePrice}">
                         </td>
                         <td class="col-actions">
-                            <form method="post" action="<c:url value='/pass-types/${tipo.id()}/delete'/>" class="inline-form" data-confirm-delete>
-                                <button type="submit" class="btn-icon" aria-label="${txtDelete}" title="${txtDelete}">
-                                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                                </button>
-                            </form>
+                            <button type="button" class="btn-icon" data-pass-type-delete aria-label="${txtDelete}" title="${txtDelete}">
+                                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                            </button>
                         </td>
                     </tr>
                 </c:forEach>

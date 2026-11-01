@@ -20,6 +20,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -270,6 +272,37 @@ class PassServiceImplTest {
         when(clientDao.existsActive(CLIENTE_ID)).thenReturn(false);
 
         assertError("forbidden", () -> service.getPasses(CLIENTE_ID));
+        verifyNoInteractions(passDao);
+    }
+
+    @Test
+    void getPassesFiltraPorTipoDeInstalacion() throws ApplicationException {
+        PassDto piscina = new PassDto(1, 3, LocalDateTime.of(2026, 9, 1, 10, 0), "POOL", CLIENTE_ID, PAGO_ID);
+        PassDto gimnasio = new PassDto(2, 5, LocalDateTime.of(2026, 10, 20, 18, 30), "GYM", CLIENTE_ID, PAGO_ID);
+        when(clientDao.existsActive(CLIENTE_ID)).thenReturn(true);
+        when(passDao.getPassesByClientId(CLIENTE_ID)).thenReturn(List.of(gimnasio, piscina));
+
+        assertEquals(List.of(piscina), service.getPasses(CLIENTE_ID, "POOL"));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"  "})
+    void getPassesSinFiltroDevuelveTodosLosBonos(String facilityType) throws ApplicationException {
+        List<PassDto> bonos = List.of(
+                new PassDto(1, 3, LocalDateTime.of(2026, 9, 1, 10, 0), "POOL", CLIENTE_ID, PAGO_ID),
+                new PassDto(2, 5, LocalDateTime.of(2026, 10, 20, 18, 30), "GYM", CLIENTE_ID, PAGO_ID));
+        when(clientDao.existsActive(CLIENTE_ID)).thenReturn(true);
+        when(passDao.getPassesByClientId(CLIENTE_ID)).thenReturn(bonos);
+
+        assertEquals(bonos, service.getPasses(CLIENTE_ID, facilityType));
+    }
+
+    @Test
+    void unClienteInactivoNoPuedeFiltrarSusBonos() {
+        when(clientDao.existsActive(CLIENTE_ID)).thenReturn(false);
+
+        assertError("forbidden", () -> service.getPasses(CLIENTE_ID, "POOL"));
         verifyNoInteractions(passDao);
     }
 

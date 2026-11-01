@@ -3,7 +3,6 @@ package giis.ips.controller.pass;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
-import giis.ips.domain.model.pass.PassDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RequiresRole;
@@ -34,11 +33,7 @@ public class PassController {
     public String getPasses(@RequestParam(required = false) String facilityType, Model model) throws ForbiddenException {
         long clientId = getClientId();
 
-        List<PassDto> passes = passService.getPasses(clientId).stream()
-                .filter(p -> facilityType == null || facilityType.isBlank() || facilityType.equals(p.facilityType()))
-                .toList();
-
-        model.addAttribute("passes", passes);
+        model.addAttribute("passes", passService.getPasses(clientId, facilityType));
         model.addAttribute("facilityTypes", passFacilityTypes());
         model.addAttribute("selectedFacilityType", facilityType);
 

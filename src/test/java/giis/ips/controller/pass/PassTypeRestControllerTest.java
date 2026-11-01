@@ -33,6 +33,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -117,5 +118,33 @@ class PassTypeRestControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(passService, never()).updatePassType(anyLong(), anyInt(), any());
+    }
+
+    @Test
+    void eliminarUnTipoDevuelveElAviso() throws Exception {
+        mockMvc.perform(delete(TIPO).header("Accept-Language", "es"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mensaje").value("Tipo de bono eliminado"));
+
+        verify(passService).deletePassType(1);
+    }
+
+    @Test
+    void eliminarUnTipoInexistenteEsNoEncontrado() throws Exception {
+        doThrow(new NotFoundException("pass.typeNotFound")).when(passService).deletePassType(1);
+
+        mockMvc.perform(delete(TIPO).header("Accept-Language", "es"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("No existe el tipo de bono"));
+    }
+
+    @Test
+    void soloElAdminPuedeEliminarUnTipo() throws Exception {
+        MockHttpSession sesionCliente = new MockHttpSession();
+        mockMvc.perform(post("/profile/change").param("userId", String.valueOf(CLIENT_ID)).session(sesionCliente));
+
+        mockMvc.perform(delete(TIPO).session(sesionCliente)).andExpect(status().isForbidden());
+
+        verify(passService, never()).deletePassType(anyLong());
     }
 }

@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -83,7 +84,7 @@ class PassControllerTest {
 
     @Test
     void elClienteVeSusBonosYSoloLosTiposDeInstalacionDeBono() throws Exception {
-        when(passService.getPasses(CLIENT_ID)).thenReturn(List.of(bonoGimnasio, bonoPiscina));
+        when(passService.getPasses(CLIENT_ID, null)).thenReturn(List.of(bonoGimnasio, bonoPiscina));
 
         mockMvc.perform(get("/passes").session(sesionCliente))
                 .andExpect(status().isOk())
@@ -93,22 +94,13 @@ class PassControllerTest {
     }
 
     @Test
-    void filtrarPorTipoDeInstalacionMuestraSoloSusBonos() throws Exception {
-        when(passService.getPasses(CLIENT_ID)).thenReturn(List.of(bonoGimnasio, bonoPiscina));
+    void filtrarPorTipoDeInstalacionPasaElFiltroAlServicio() throws Exception {
+        when(passService.getPasses(CLIENT_ID, "POOL")).thenReturn(List.of(bonoPiscina));
 
         mockMvc.perform(get("/passes").param("facilityType", "POOL").session(sesionCliente))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("passes", List.of(bonoPiscina)))
                 .andExpect(model().attribute("selectedFacilityType", "POOL"));
-    }
-
-    @Test
-    void unFiltroVacioMuestraTodosLosBonos() throws Exception {
-        when(passService.getPasses(CLIENT_ID)).thenReturn(List.of(bonoGimnasio, bonoPiscina));
-
-        mockMvc.perform(get("/passes").param("facilityType", "").session(sesionCliente))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("passes", List.of(bonoGimnasio, bonoPiscina)));
     }
 
     @Test
@@ -128,6 +120,6 @@ class PassControllerTest {
         mockMvc.perform(get("/passes")).andExpect(status().isForbidden());
         mockMvc.perform(get("/passes/new")).andExpect(status().isForbidden());
 
-        verify(passService, never()).getPasses(anyLong());
+        verify(passService, never()).getPasses(anyLong(), any());
     }
 }

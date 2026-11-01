@@ -1,5 +1,5 @@
 // Cada fila se guarda sola al pulsar Enter o salir de ella si ha cambiado; Esc deshace lo escrito.
-// El alta y el borrado son formularios normales (el borrado pide confirmación).
+// El alta es un formulario normal; el borrado pide confirmación y se hace con DELETE sin recargar.
 document.addEventListener('DOMContentLoaded', function () {
     const textos = document.getElementById('pass-type-texts').dataset;
 
@@ -82,12 +82,45 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    document.querySelectorAll('[data-confirm-delete]').forEach(function (form) {
-        form.addEventListener('submit', async function (event) {
-            event.preventDefault();
-            if (await confirmar(textos.deleteConfirm)) {
-                form.submit();
+    function quitarFila(fila) {
+        const cuerpo = fila.closest('tbody');
+        fila.remove();
+        if (!cuerpo.querySelector('[data-pass-type]')) {
+            const vacia = cuerpo.insertRow();
+            const celda = vacia.insertCell();
+            celda.colSpan = 3;
+            celda.className = 'muted';
+            celda.textContent = textos.emptyMsg;
+        }
+    }
+
+    async function eliminar(boton) {
+        if (!(await confirmar(textos.deleteConfirm))) {
+            return;
+        }
+        const fila = boton.closest('[data-pass-type]');
+        boton.disabled = true;
+        try {
+            const response = await fetch(fila.dataset.url, {
+                method: 'DELETE',
+                headers: { 'Accept': 'application/json' }
+            });
+            const body = await response.json().catch(function () { return {}; });
+            if (response.ok) {
+                quitarFila(fila);
+                mostrarToast('ok', body.mensaje);
+                return;
             }
+            mostrarToast('error', body.detail || textos.errorMsg);
+        } catch (e) {
+            mostrarToast('error', textos.errorMsg);
+        }
+        boton.disabled = false;
+    }
+
+    document.querySelectorAll('[data-pass-type-delete]').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            eliminar(boton);
         });
     });
 });

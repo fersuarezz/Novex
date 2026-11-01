@@ -2,7 +2,6 @@ package giis.ips.controller.pass;
 
 import giis.ips.config.WebConfig;
 import giis.ips.controller.profile.ProfileController;
-import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.pass.PassTypeDto;
 import giis.ips.domain.model.user.Role;
@@ -26,8 +25,6 @@ import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -99,24 +96,6 @@ class PassTypeControllerTest {
     }
 
     @Test
-    void eliminarUnTipoVuelveALaListaConElAviso() throws Exception {
-        mockMvc.perform(post("/pass-types/1/delete").header("Accept-Language", "es"))
-                .andExpect(redirectedUrl("/pass-types"))
-                .andExpect(flash().attribute("mensajeOk", "Tipo de bono eliminado"));
-
-        verify(passService).deletePassType(1);
-    }
-
-    @Test
-    void eliminarUnTipoInexistenteVuelveALaListaConElError() throws Exception {
-        doThrow(new NotFoundException("pass.typeNotFound")).when(passService).deletePassType(99);
-
-        mockMvc.perform(post("/pass-types/99/delete").header("Accept-Language", "es"))
-                .andExpect(redirectedUrl("/pass-types"))
-                .andExpect(flash().attribute("error", "No existe el tipo de bono"));
-    }
-
-    @Test
     void soloElAdminPuedeGestionarLosTiposDeBono() throws Exception {
         MockHttpSession sesionCliente = new MockHttpSession();
         mockMvc.perform(post("/profile/change").param("userId", String.valueOf(CLIENT_ID)).session(sesionCliente));
@@ -124,10 +103,8 @@ class PassTypeControllerTest {
         mockMvc.perform(get("/pass-types").session(sesionCliente)).andExpect(status().isForbidden());
         mockMvc.perform(post("/pass-types").param("uses", "5").param("basePrice", "10").session(sesionCliente))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/pass-types/1/delete").session(sesionCliente)).andExpect(status().isForbidden());
 
         verify(passService, never()).getPassTypes();
         verify(passService, never()).createPassType(anyInt(), any());
-        verify(passService, never()).deletePassType(anyLong());
     }
 }
