@@ -6,15 +6,18 @@ import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.FacilityType;
+import giis.ips.domain.model.facility.FacilityTypeDto;
+import giis.ips.domain.model.facility.NewFacilityDto;
 import giis.ips.domain.model.facility.pool.NewPoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementHistoryDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketType;
+import giis.ips.domain.model.user.Role;
 import giis.ips.service.ticket.TicketDao;
 import giis.ips.service.ticket.TicketService;
+import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.user.UserDao;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -44,6 +47,9 @@ public class FacilityServiceImpl implements FacilityService {
 
     private final static Logger logger = LoggerFactory.getLogger(FacilityServiceImpl.class);
 
+    private final static int MAX_NAME_LENGTH = 150;
+    private final static int MAX_TYPE_NAME_LENGTH = 50;
+
     private final static BigDecimal MAX_PH = new BigDecimal("14");
     private final static BigDecimal MAX_FREE_CHLORINE = new BigDecimal("999.99");
     private final static BigDecimal MAX_LEVEL = new BigDecimal("9999.99");
@@ -61,6 +67,7 @@ public class FacilityServiceImpl implements FacilityService {
 
     private final FacilityDao facilityDao;
     private final UserDao userDao;
+    private final EmployeeDao employeeDao;
     private final TicketService ticketService;
     private final TicketDao ticketDao;
     private final MessageSource messageSource;
@@ -69,13 +76,13 @@ public class FacilityServiceImpl implements FacilityService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<FacilityDto> getFacilities(FacilityType type, long userId) {
+    public List<FacilityDto> getFacilities(String type, long userId) {
         logger.info("Fetching facilities with type filter {} for user {}", type, userId);
-        List<FacilityDto> facilities = type == FacilityType.POOL
+        List<FacilityDto> facilities = FacilityTypeDto.POOL.equals(type)
                 ? facilityDao.getAllPools()
-                : facilityDao.getAll().stream().filter(f -> type == null || f.type() == type).toList();
+                : facilityDao.getAll().stream().filter(f -> type == null || f.type().name().equals(type)).toList();
 
-        if (!userDao.isAdmin(userId)) {
+        if (!seesAllFacilities(userId)) {
             Optional<Long> teamId = teamOf(userId);
             facilities = facilities.stream()
                     .filter(f -> teamId.isPresent() && teamId.get().equals(f.teamId()))
@@ -85,6 +92,46 @@ public class FacilityServiceImpl implements FacilityService {
         return facilities.stream()
                 .sorted(Comparator.comparing(FacilityDto::name))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FacilityTypeDto> getFacilityTypes() {
+        return facilityDao.getAllTypes();
+    }
+
+    @Override
+    public void createFacilityType(FacilityTypeDto type) throws ApplicationException {
+        logger.info("Creating facility type '{}'", type.name());
+
+        if (type.name() == null || type.name().isBlank())
+            throw new ValidationException("facilityType.nameRequired");
+        if (type.name().length() > MAX_TYPE_NAME_LENGTH)
+            throw new ValidationException("facilityType.nameTooLong", MAX_TYPE_NAME_LENGTH);
+        if (type.bookType() == null)
+            throw new ValidationException("facilityType.bookTypeRequired");
+        if (facilityDao.existsTypeByName(type.name()))
+            throw new ValidationException("facilityType.nameTaken", type.name());
+
+        facilityDao.insertType(type);
+    }
+
+    @Override
+    public long createFacility(NewFacilityDto facility) throws ApplicationException {
+        logger.info("Creating facility '{}' of type {}", facility.name(), facility.type());
+
+        if (facility.name() == null || facility.name().isBlank())
+            throw new ValidationException("facility.nameRequired");
+        if (facility.name().length() > MAX_NAME_LENGTH)
+            throw new ValidationException("facility.nameTooLong", MAX_NAME_LENGTH);
+        if (facility.capacity() <= 0)
+            throw new ValidationException("facility.invalidCapacity");
+        if (facilityDao.getAllTypes().stream().noneMatch(type -> type.name().equals(facility.type())))
+            throw new ValidationException("facility.unknownType");
+        if (facilityDao.existsByName(facility.name()))
+            throw new ValidationException("facility.nameTaken", facility.name());
+
+        return facilityDao.insert(facility);
     }
 
     @Override
@@ -137,6 +184,16 @@ public class FacilityServiceImpl implements FacilityService {
 
     @Override
     @Transactional(readOnly = true)
+    public FacilityDto getFacility(long facilityId, long userId) throws ApplicationException {
+        FacilityDto facility = facilityDao.getById(facilityId)
+                .orElseThrow(() -> new NotFoundException("facility.notFound"));
+        if (!seesAllFacilities(userId))
+            checkTeamMember(facility, userId);
+        return facility;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<PoolMeasurementHistoryDto> getMeasurementHistory(long facilityId, long userId) throws ApplicationException {
         logger.info("Fetching measurement history of facility {}", facilityId);
         FacilityDto pool = checkPool(facilityId);
@@ -148,6 +205,14 @@ public class FacilityServiceImpl implements FacilityService {
         return facilityDao.getPoolMeasurements(facilityId).stream()
                 .map(m -> toHistory(m, names.computeIfAbsent(m.userId(), this::fullName), originatedTicket(m.id())))
                 .toList();
+    }
+
+    /**
+     * Los administradores y los clientes ven todas las instalaciones; los empleados, solo las de su equipo.
+     */
+    private boolean seesAllFacilities(long userId) {
+        return userDao.isAdmin(userId)
+                || userDao.getRoles(userId).contains(Role.CLIENT);
     }
 
     private String fullName(long userId) {
@@ -179,7 +244,7 @@ public class FacilityServiceImpl implements FacilityService {
     private FacilityDto checkPool(long facilityId) throws ApplicationException {
         FacilityDto facility = facilityDao.getById(facilityId)
                 .orElseThrow(() -> new NotFoundException("facility.notFound"));
-        if (facility.type() != FacilityType.POOL)
+        if (!facility.isPool())
             throw new ApplicationException("facility.notPool");
         return facility;
     }
@@ -190,7 +255,7 @@ public class FacilityServiceImpl implements FacilityService {
     }
 
     private Optional<Long> teamOf(long userId) {
-        return userDao.getActiveEmployeeById(userId)
+        return employeeDao.getActiveById(userId)
                 .map(EmployeeDto::teamId)
                 .filter(Objects::nonNull);
     }

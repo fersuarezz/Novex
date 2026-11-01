@@ -30,4 +30,22 @@ public record WorkdayDto(
     public boolean isActiveOn(LocalDate date) {
         return overlaps(date, date);
     }
+
+    public LocalTime endHour() {
+        return startHour.plusHours(type.getDailyHours());
+    }
+
+    /**
+     * Indica si el empleado trabaja el día indicado: contrato vigente y día de la semana activo.
+     */
+    public boolean worksOn(LocalDate date) {
+        return isActiveOn(date) && activeDays.contains(date.getDayOfWeek());
+    }
+
+    /**
+     * Indica si el turno contiene por completo el tramo horario {@code [from, to]}.
+     */
+    public boolean covers(LocalTime from, LocalTime to) {
+        return !from.isBefore(startHour) && !to.isAfter(endHour());
+    }
 }

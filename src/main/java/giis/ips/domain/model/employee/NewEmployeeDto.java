@@ -1,7 +1,6 @@
 package giis.ips.domain.model.employee;
 
 import giis.ips.domain.model.user.NewUserDto;
-import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import jakarta.validation.constraints.Email;
@@ -45,11 +44,18 @@ public record NewEmployeeDto(
         LocalDate contractEndDate,
 
         @NotNull
-        WorkdayType workdayType
+        WorkdayType workdayType,
+
+        /** Si es entrenador: puede impartir cursos, pero no puede formar parte de un equipo de trabajo. */
+        Boolean instructor
 ) {
 
+    public NewEmployeeDto {
+        instructor = Boolean.TRUE.equals(instructor);
+    }
+
     public NewUserDto toUser() {
-        return new NewUserDto(nif, name, surname, email, Role.EMPLOYEE, true);
+        return new NewUserDto(nif, name, surname, email, true);
     }
 
     public WorkdayDto toWorkday() {

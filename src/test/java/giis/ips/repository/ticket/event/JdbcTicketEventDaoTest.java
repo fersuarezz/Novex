@@ -145,7 +145,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newCreatedConMedicion() {
-        assertEquals(1L, buscar(1, eventDao.newCreated(new NewCreatedEventDto(1, 2, "Medicion", 1L))).poolMeasurementId());
+        assertEquals(2L, buscar(1, eventDao.newCreated(new NewCreatedEventDto(1, 2, "Medicion", 2L))).poolMeasurementId());
     }
 
     @Test
@@ -187,7 +187,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newReportedConMedicion() {
-        assertEquals(1L, buscar(1, eventDao.newReported(new NewReportedEventDto(1, 5, TicketStatus.OPEN, "Medicion", 1L))).poolMeasurementId());
+        assertEquals(2L, buscar(1, eventDao.newReported(new NewReportedEventDto(1, 5, TicketStatus.OPEN, "Medicion", 2L))).poolMeasurementId());
     }
 
     @Test

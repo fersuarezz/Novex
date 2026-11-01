@@ -25,6 +25,12 @@
     color: var(--color-text-muted);
 }
 
+.page-header__subtitle:has(.chip) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
 .page-header + h2,
 .page-header__subtitle + h2 {
     margin-top: 0;
@@ -495,6 +501,11 @@
     content: "";
     position: absolute;
     inset: 0;
+}
+
+/* Las acciones de la fila quedan por encima del enlace que cubre toda la fila */
+.data-table tr:has(.row-link) .col-actions {
+    position: relative;
 }
 
 .data-table .col-number {
@@ -1166,8 +1177,10 @@ html:has(dialog[open]) {
     color: var(--color-text-muted);
 }
 
-/* Formulario por tarjetas (equipos) */
-.team-form {
+/* Formulario por tarjetas (equipos, cursos) y tarjetas de dev-tools */
+.team-form,
+.course-form,
+.devtools-cards {
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
@@ -1202,7 +1215,8 @@ html:has(dialog[open]) {
     font-size: var(--font-size-small);
 }
 
-.team-form label {
+.team-form label,
+.course-form label {
     min-width: 0;
 }
 
@@ -1771,5 +1785,476 @@ html:has(dialog[open]) {
     .resolve-form {
         flex-direction: column;
         align-items: stretch;
+    }
+}
+
+/* Casilla con su texto y una ayuda debajo (p. ej. "Es entrenador") */
+.form-check {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+    cursor: pointer;
+}
+
+.form-check > small {
+    grid-column: 2;
+}
+
+/* Estado de un curso e inscripción en un curso */
+.badge-ACTIVE,
+.badge-IN_PROGRESS {
+    background: var(--color-success-bg);
+    color: var(--color-success);
+}
+
+.badge-WAITLIST,
+.badge-UPCOMING {
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+
+.badge-ENDED {
+    background: var(--color-gray-100);
+    color: var(--color-text-muted);
+}
+
+/* Listado de cursos: la ocupación se lee de un vistazo con una barra */
+.course-table__occupancy {
+    min-width: 9rem;
+}
+
+.occupancy-bar {
+    margin: var(--space-1) 0;
+}
+
+.occupancy-bar span {
+    background: var(--color-primary);
+}
+
+.occupancy-bar--full span {
+    background: #ff9500;
+}
+
+.filter-chips + .table-card {
+    margin-top: var(--space-4);
+}
+
+/* Horario de un curso: días, hora y periodo, cada uno con su icono */
+.course-schedule {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+}
+
+.course-schedule__time,
+.course-schedule__dates {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    white-space: nowrap;
+}
+
+.course-schedule__time {
+    font-weight: 500;
+}
+
+.course-schedule__dates {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+.course-schedule i {
+    flex: 0 0 1rem;
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
+/* Calendario semanal de una instalación */
+.week-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+}
+
+.week-bar__title {
+    margin: 0;
+}
+
+.week-bar__nav {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.week-bar__nav .btn {
+    margin-left: var(--space-2);
+}
+
+.week-bar__range {
+    min-width: 11rem;
+    text-align: center;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.week-cal {
+    --px-per-min: 1px;
+    --hour-width: 3.25rem;
+}
+
+.week-cal__scroll {
+    overflow-x: auto;
+}
+
+.week-cal__grid {
+    display: grid;
+    grid-template-columns: var(--hour-width) repeat(7, minmax(6.5rem, 1fr));
+    min-width: 54rem;
+    padding: 0 var(--space-3) var(--space-3);
+}
+
+.week-cal__head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: var(--space-3) 0 var(--space-2);
+    border-bottom: 1px solid var(--color-separator);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+.week-cal__daynum {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    color: var(--color-text);
+    font-size: var(--font-size-h3);
+    font-weight: 600;
+}
+
+.week-cal__head.is-today .week-cal__dayname {
+    color: var(--color-primary-strong);
+    font-weight: 600;
+}
+
+.week-cal__head.is-today .week-cal__daynum {
+    background: var(--color-primary);
+    color: var(--color-white);
+}
+
+.week-cal__head.is-closed .week-cal__daynum {
+    color: var(--color-text-muted);
+}
+
+/* Eje de horas y columnas de los días: misma altura, para que las líneas de hora coincidan */
+.week-cal__axis,
+.week-cal__col {
+    position: relative;
+    height: calc(var(--span) * var(--px-per-min));
+    margin-top: var(--space-3);
+}
+
+.week-cal__hour {
+    position: absolute;
+    top: calc(var(--top) * var(--px-per-min));
+    right: var(--space-2);
+    transform: translateY(-50%);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+    font-variant-numeric: tabular-nums;
+}
+
+.week-cal__col {
+    border-left: 1px solid var(--color-separator);
+    background-image: repeating-linear-gradient(to bottom,
+        var(--color-separator) 0, var(--color-separator) 1px,
+        transparent 1px, transparent calc(60 * var(--px-per-min)));
+}
+
+.week-cal__col.is-today {
+    background-color: var(--color-primary-tint);
+}
+
+.week-cal__col.is-closed {
+    background-color: var(--color-gray-50);
+}
+
+.week-cal__closed {
+    position: absolute;
+    top: var(--space-3);
+    left: 0;
+    right: 0;
+    text-align: center;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
+/* Franja ocupada. Sus colores salen del tipo (slot-kind--*), así que cada tipo nuevo solo añade una regla */
+.week-cal__slot {
+    position: absolute;
+    top: calc(var(--top) * var(--px-per-min));
+    height: calc(var(--len) * var(--px-per-min) - 2px);
+    left: calc(var(--lane) / var(--lanes) * 100% + 2px);
+    width: calc(100% / var(--lanes) - 4px);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: var(--space-1) var(--space-2);
+    border-left: 3px solid var(--kind-accent);
+    border-radius: var(--radius-sm);
+    background: var(--kind-bg);
+    color: var(--kind-fg);
+    font-size: var(--font-size-label);
+    line-height: 1.3;
+}
+
+.week-cal__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.week-cal__time,
+.week-cal__meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.week-cal__meta {
+    opacity: .8;
+}
+
+/* Hora actual */
+.week-cal__now {
+    position: absolute;
+    top: calc(var(--top) * var(--px-per-min));
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--color-danger);
+    pointer-events: none;
+}
+
+.week-cal__now::before {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: -4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-danger);
+}
+
+.week-cal__empty {
+    margin: 0;
+    padding: 0 var(--space-4) var(--space-4);
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
+.week-cal__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--color-separator);
+    list-style: none;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+.week-cal__legend li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.week-cal__swatch {
+    width: .75rem;
+    height: .75rem;
+    border-radius: 3px;
+    background: var(--kind-bg);
+    box-shadow: inset 3px 0 0 var(--kind-accent);
+}
+
+/* Colores por tipo de ocupación (SlotKind). Para uno nuevo: copiar una regla y cambiar los tres colores */
+.slot-kind--COURSE {
+    --kind-bg: var(--color-blue-50);
+    --kind-accent: var(--color-primary);
+    --kind-fg: var(--color-primary-strong);
+}
+
+@media (max-width: 40rem) {
+    .week-bar__range {
+        min-width: 0;
+    }
+}
+
+.page-header .actions {
+    margin-top: 0;
+}
+
+/* Ayuda de un campo que avisa de un problema */
+.form-field small.is-error {
+    color: var(--color-danger);
+}
+
+/* Plazas de un curso: cuánto cabe en la instalación y cuánto se reserva */
+.seats {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.seats__summary {
+    margin: 0;
+    color: var(--color-text-muted);
+}
+
+.seats__summary.is-error {
+    color: var(--color-danger);
+}
+
+.seats__meter {
+    display: flex;
+    height: .875rem;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--color-gray-100);
+    box-shadow: inset 0 0 0 .5px var(--color-separator);
+}
+
+.seats__meter[hidden],
+.seats__legend[hidden],
+.seats__overlap[hidden] {
+    display: none;
+}
+
+.seats__taken,
+.seats__mine {
+    flex: 0 0 auto;
+    width: calc(var(--w, 0) * 1%);
+    transition: width var(--duration-fast) var(--ease-default);
+}
+
+.seats__taken {
+    background: repeating-linear-gradient(-45deg,
+        var(--color-gray-300) 0, var(--color-gray-300) 4px,
+        var(--color-gray-200) 4px, var(--color-gray-200) 8px);
+}
+
+.seats__mine {
+    background: var(--color-primary);
+}
+
+.seats.is-over .seats__mine {
+    background: var(--color-danger);
+}
+
+.seats__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-size-small);
+    font-variant-numeric: tabular-nums;
+}
+
+.seats__legend li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.seats__legend li[hidden] {
+    display: none;
+}
+
+.seats__legend li::before {
+    content: "";
+    width: .75rem;
+    height: .75rem;
+    border-radius: 3px;
+    background: var(--color-gray-100);
+    box-shadow: inset 0 0 0 .5px var(--color-border);
+}
+
+.seats__legend li.seats__legend-taken::before {
+    background: repeating-linear-gradient(-45deg,
+        var(--color-gray-300) 0, var(--color-gray-300) 3px,
+        var(--color-gray-200) 3px, var(--color-gray-200) 6px);
+}
+
+.seats__legend li.seats__legend-mine::before {
+    background: var(--color-primary);
+}
+
+.seats.is-over .seats__legend li.seats__legend-mine::before {
+    background: var(--color-danger);
+}
+
+.seats__controls {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-6);
+}
+
+.seats__controls input[type="range"] {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: var(--space-3);
+    accent-color: var(--color-primary);
+}
+
+.seats__number {
+    flex: 0 0 9rem;
+}
+
+.seats__overlap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.seats__overlap-title {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+.seats__courses {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+@media (max-width: 40rem) {
+    .seats__controls {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--space-2);
+    }
+
+    .seats__number {
+        flex-basis: auto;
     }
 }

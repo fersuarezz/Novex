@@ -123,11 +123,12 @@ public class JdbcAbsenceRequestDao implements AbsenceRequestDao {
     public List<PendingAbsenceDto> findPending() {
         return jdbc.query("SELECT a.id, a.type, a.startDate, a.endDate, a.days, a.status, a.resolution_reason,"
                 + " a.created_at, a.resolved_at, a.requester_id, a.approver_id,"
-                + " u.nif, u.name, u.surname, u.email, u.team_id, t.name AS team_name"
+                + " u.nif, u.name, u.surname, u.email, e.team_id, t.name AS team_name"
                 + " FROM absence_request a"
                 + " JOIN `user` u ON u.id = a.requester_id"
-                + " LEFT JOIN team t ON t.id = u.team_id"
-                + " WHERE a.status = ? AND u.active = TRUE AND u.role = 'EMPLOYEE'"
+                + " JOIN employee e ON e.id = u.id"
+                + " LEFT JOIN team t ON t.id = e.team_id"
+                + " WHERE a.status = ? AND u.active = TRUE"
                 + " ORDER BY a.startDate", PENDING_MAPPER, AbsenceStatus.PENDING.name());
     }
 

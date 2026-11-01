@@ -17,35 +17,85 @@ INSERT INTO team (id, name) VALUES
 -- ---------------------------------------------------------------------
 -- user
 -- ---------------------------------------------------------------------
-INSERT INTO `user` (id, nif, name, surname, email, role, active, team_id) VALUES
-                                                                              (1, '12345678Z', 'Laura',  'García López',    'laura.garcia@example.com',    'ADMIN',    TRUE,  NULL),
-                                                                              (2, '11111111H', 'Carlos', 'Martínez Ruiz',   'carlos.martinez@example.com', 'EMPLOYEE', TRUE,  1),
-                                                                              (3, '22222222J', 'Marta',  'Sánchez Díaz',    'marta.sanchez@example.com',   'EMPLOYEE', TRUE,  1),
-                                                                              (4, '33333333P', 'Javier', 'Fernández Gil',   'javier.fernandez@example.com','EMPLOYEE', TRUE,  2),
-                                                                              (5, '44444444A', 'Lucía',  'Romero Vega',     'lucia.romero@example.com',    'EMPLOYEE', TRUE,  2),
-                                                                              (6, '55555555K', 'Pablo',  'Navarro Ortiz',   'pablo.navarro@example.com',   'EMPLOYEE', TRUE,  3),
-                                                                              (7, '66666666Q', 'Elena',  'Torres Molina',   'elena.torres@example.com',    'EMPLOYEE', TRUE,  3),
-                                                                              (8, '77777777B', 'Sergio', 'Ramos Iglesias',  'sergio.ramos@example.com',    'USER',     FALSE, NULL),
-                                                                              (9,  '88888888Y', 'Ana',    'Ruiz Pérez',      'ana.ruiz@example.com',        'EMPLOYEE', TRUE,  NULL),
-                                                                              (10, '99999999R', 'Diego',  'López Sanz',      'diego.lopez@example.com',     'EMPLOYEE', TRUE,  NULL),
-                                                                              (11, '10101010P', 'Raúl',   'Gómez Prieto',    'raul.gomez@example.com',      'EMPLOYEE', TRUE,  NULL),
-                                                                              (12, '20202020K', 'Sofía',  'Díaz Herrero',    'sofia.diaz@example.com',      'EMPLOYEE', TRUE,  NULL),
-                                                                              (13, '30303030V', 'Irene',  'Castro Muñoz',    'irene.castro@example.com',    'EMPLOYEE', TRUE,  NULL),
-                                                                              (14, '40404040W', 'Nuria',  'Prieto Lara',     'nuria.prieto@example.com',    'EMPLOYEE', TRUE,  4),
-                                                                              (15, '50505050X', 'Óscar',  'Vidal Campos',    'oscar.vidal@example.com',     'EMPLOYEE', TRUE,  4),
-                                                                              (16, '60606060Y', 'Teresa', 'Molina Rey',      'teresa.molina@example.com',   'EMPLOYEE', TRUE,  4);
+INSERT INTO `user` (id, nif, name, surname, email, active) VALUES
+    (1, '12345678Z', 'Laura', 'García López', 'laura.garcia@example.com', TRUE),
+    (2, '11111111H', 'Carlos', 'Martínez Ruiz', 'carlos.martinez@example.com', TRUE),
+    (3, '22222222J', 'Marta', 'Sánchez Díaz', 'marta.sanchez@example.com', TRUE),
+    (4, '33333333P', 'Javier', 'Fernández Gil', 'javier.fernandez@example.com', TRUE),
+    (5, '44444444A', 'Lucía', 'Romero Vega', 'lucia.romero@example.com', TRUE),
+    (6, '55555555K', 'Pablo', 'Navarro Ortiz', 'pablo.navarro@example.com', TRUE),
+    (7, '66666666Q', 'Elena', 'Torres Molina', 'elena.torres@example.com', TRUE),
+    (8, '77777777B', 'Sergio', 'Ramos Iglesias', 'sergio.ramos@example.com', FALSE),
+    (9, '88888888Y', 'Ana', 'Ruiz Pérez', 'ana.ruiz@example.com', TRUE),
+    (10, '99999999R', 'Diego', 'López Sanz', 'diego.lopez@example.com', TRUE),
+    (11, '10101010P', 'Raúl', 'Gómez Prieto', 'raul.gomez@example.com', TRUE),
+    (12, '20202020K', 'Sofía', 'Díaz Herrero', 'sofia.diaz@example.com', TRUE),
+    (13, '30303030V', 'Irene', 'Castro Muñoz', 'irene.castro@example.com', TRUE),
+    (14, '40404040W', 'Nuria', 'Prieto Lara', 'nuria.prieto@example.com', TRUE),
+    (15, '50505050X', 'Óscar', 'Vidal Campos', 'oscar.vidal@example.com', TRUE),
+    (16, '60606060Y', 'Teresa', 'Molina Rey', 'teresa.molina@example.com', TRUE),
+    (17, '70707070Z', 'Álvaro', 'Serrano Blanco', 'alvaro.serrano@example.com', TRUE),
+    (18, '80808080S', 'Marina', 'Cortés Ibáñez', 'marina.cortes@example.com', TRUE),
+    (19, '91919191T', 'Hugo', 'Peña Salas', 'hugo.pena@example.com', TRUE),
+    (20, '92929292G', 'Claudia', 'Ferrer Nieto', 'claudia.ferrer@example.com', TRUE),
+    (21, '93939393M', 'Iván', 'Crespo Duarte', 'ivan.crespo@example.com', TRUE),
+    (22, '94949494F', 'Alba', 'Marín Gallego', 'alba.marin@example.com', TRUE);
+
+-- ---------------------------------------------------------------------
+-- admin
+-- ---------------------------------------------------------------------
+INSERT INTO admin (id) VALUES
+    (1);
+
+-- ---------------------------------------------------------------------
+-- employee
+-- ---------------------------------------------------------------------
+INSERT INTO employee (id, team_id, is_instructor) VALUES
+    (2, 1, FALSE),
+    (3, 1, FALSE),
+    (4, 2, FALSE),
+    (5, 2, FALSE),
+    (6, 3, FALSE),
+    (7, 3, FALSE),
+    (9, NULL, FALSE),
+    (10, NULL, FALSE),
+    (11, NULL, FALSE),
+    (12, NULL, FALSE),
+    (13, NULL, FALSE),
+    (14, 4, FALSE),
+    (15, 4, FALSE),
+    (16, 4, FALSE),
+    (17, NULL, TRUE),
+    (18, NULL, TRUE);
+
+-- ---------------------------------------------------------------------
+-- client
+-- ---------------------------------------------------------------------
+INSERT INTO client (id, birth_date, iban, family_id) VALUES
+    (8, '1990-05-14', 'ES9121000418450200051332', NULL),
+    (19, '1985-03-02', 'ES7921000813610123456789', NULL),
+    (20, '1992-11-23', 'ES6621000418401234567891', NULL),
+    (21, '2000-07-09', 'ES1720852066623456789011', NULL),
+    (22, '1978-01-30', 'ES1000492352082414205416', NULL);
+
+-- ---------------------------------------------------------------------
+-- facility_type
+-- ---------------------------------------------------------------------
+INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES
+    ('OTHER', 'NONE', FALSE),
+    ('POOL',  'NONE', TRUE);
 
 -- ---------------------------------------------------------------------
 -- facility
 -- ---------------------------------------------------------------------
-INSERT INTO facility (id, name, type, team_id) VALUES
-                                                   (1, 'Piscina Municipal Centro', 'POOL',  1),
-                                                   (2, 'Piscina Cubierta Norte',   'POOL',  1),
-                                                   (3, 'Piscina de Verano Sur',    'POOL',  2),
-                                                   (4, 'Pabellón Polideportivo',   'OTHER', 2),
-                                                   (5, 'Gimnasio Municipal',       'OTHER', NULL),
-                                                   (6, 'Pistas de Pádel',          'OTHER', NULL),
-                                                   (7, 'Recepción del Club',       'OTHER', 4);
+INSERT INTO facility (id, name, type, capacity, team_id) VALUES
+                                                   (1, 'Piscina Municipal Centro', 'POOL',  60,  1),
+                                                   (2, 'Piscina Cubierta Norte',   'POOL',  40,  1),
+                                                   (3, 'Piscina de Verano Sur',    'POOL',  80,  2),
+                                                   (4, 'Pabellón Polideportivo',   'OTHER', 100, 2),
+                                                   (5, 'Gimnasio Municipal',       'OTHER', 30,  NULL),
+                                                   (6, 'Pistas de Pádel',          'OTHER', 8,   NULL),
+                                                   (7, 'Recepción del Club',       'OTHER', 10,  4);
 
 -- ---------------------------------------------------------------------
 -- workday
@@ -59,7 +109,6 @@ INSERT INTO facility (id, name, type, team_id) VALUES
 --   y se cubren el uno al otro; Teresa trabaja de 14:00 a 22:00 y nadie cubre sus horas de 16 a 22.
 -- ---------------------------------------------------------------------
 INSERT INTO workday (id, type, contractStartDate, contractEndDate, startHour, activeDays, user_id) VALUES
-                                                                                                       ( 1, 'FULL_TIME', CURDATE() - INTERVAL 3 YEAR,   CURDATE() + INTERVAL 1 YEAR,                   '08:00:00', 124,  1),
                                                                                                        ( 2, 'FULL_TIME', CURDATE() - INTERVAL 2 YEAR,   CURDATE() + INTERVAL 1 YEAR,                   '07:00:00', 124,  2),
                                                                                                        ( 3, 'PART_TIME', CURDATE() - INTERVAL 1 YEAR,   CURDATE() - INTERVAL 3 MONTH - INTERVAL 1 DAY, '09:00:00',  84,  3),
                                                                                                        ( 4, 'FULL_TIME', CURDATE() - INTERVAL 3 MONTH,  CURDATE() + INTERVAL 1 YEAR,                   '07:00:00', 124,  3),
@@ -75,6 +124,12 @@ INSERT INTO workday (id, type, contractStartDate, contractEndDate, startHour, ac
                                                                                                        (14, 'FULL_TIME', '2026-01-01', '2027-01-31',         '08:00:00', 124, 14),
                                                                                                        (15, 'FULL_TIME', '2026-01-01', '2027-01-31',         '08:00:00', 124, 15),
                                                                                                        (16, 'FULL_TIME', '2026-01-01', '2027-01-31',         '14:00:00', 124, 16);
+
+
+-- Entrenadores (sin equipo, no cubren instalaciones): 17 a media jornada de L, X, V; 18 de martes a sábado
+INSERT INTO workday (id, type, contractStartDate, contractEndDate, startHour, activeDays, user_id) VALUES
+    (17, 'PART_TIME', CURDATE() - INTERVAL 1 YEAR, CURDATE() + INTERVAL 1 YEAR, '16:00:00',  84, 17),
+    (18, 'FULL_TIME', CURDATE() - INTERVAL 1 YEAR, CURDATE() + INTERVAL 1 YEAR, '14:00:00',  62, 18);
 
 
 -- ---------------------------------------------------------------------
@@ -176,5 +231,34 @@ INSERT INTO ticket_event
       'Una de las duchas del vestuario femenino no tiene agua caliente.',
       '2026-10-02 09:00:00', 5, 6,    NULL, NULL, NULL),
     (14, 'ASSIGNED',       'OPEN',     'ASSIGNED',         NULL, '2026-10-02 09:00:01', 5, NULL, NULL, 3,    NULL);
+
+-- ---------------------------------------------------------------------
+-- event (cursos)
+--   active_days: mismo mapa de bits que workday (L=64 M=32 X=16 J=8 V=4 S=2)
+--   1: en curso, L, X y V a las 17:00 en la Piscina Cubierta Norte (aforo 40) con solo 2 plazas:
+--      llena y con lista de espera
+--   2: empieza dentro de una semana, M y J a las 19:00 en las Pistas de Pádel (aforo 8) con 4 plazas
+--   3: ya finalizado, sábados a las 15:00 en el Gimnasio
+-- ---------------------------------------------------------------------
+INSERT INTO `event` (id, name, type, start_date, end_date, start_time, duration_min, active_days, capacity, facility_id, instructor_id) VALUES
+    (1, 'Natación iniciación', 'COURSE', CURDATE() - INTERVAL 1 MONTH, CURDATE() + INTERVAL 2 MONTH, '17:00:00', 60, 84, 2, 2, 17),
+    (2, 'Pádel adultos',       'COURSE', CURDATE() + INTERVAL 7 DAY,   CURDATE() + INTERVAL 3 MONTH, '19:00:00', 90, 40, 4, 6, 18),
+    (3, 'Pilates',             'COURSE', CURDATE() - INTERVAL 3 MONTH, CURDATE() - INTERVAL 7 DAY,   '15:00:00', 60,  2, 20, 5, 18);
+
+-- ---------------------------------------------------------------------
+-- event_subscription
+--   En el curso 1 (2 plazas) la lista de espera sigue el orden de created_at: 20 y luego 21.
+--   Si 8 o 19 se dan de baja, entra automáticamente el 20.
+--   La 5 es una baja: Alba se dio de baja y podría volver a inscribirse.
+-- ---------------------------------------------------------------------
+INSERT INTO event_subscription (id, status, created_at, cancelled_at, event_id, client_id) VALUES
+    (1, 'ACTIVE',    NOW() - INTERVAL 25 DAY, NULL,                    1, 8),
+    (2, 'ACTIVE',    NOW() - INTERVAL 24 DAY, NULL,                    1, 19),
+    (3, 'WAITLIST',  NOW() - INTERVAL 10 DAY, NULL,                    1, 20),
+    (4, 'WAITLIST',  NOW() - INTERVAL 3 DAY,  NULL,                    1, 21),
+    (5, 'CANCELLED', NOW() - INTERVAL 20 DAY, NOW() - INTERVAL 15 DAY, 1, 22),
+    (6, 'ACTIVE',    NOW() - INTERVAL 2 DAY,  NULL,                    2, 8),
+    (7, 'ACTIVE',    NOW() - INTERVAL 1 DAY,  NULL,                    2, 20),
+    (8, 'ACTIVE',    NOW() - INTERVAL 80 DAY, NULL,                    3, 19);
 
 COMMIT;

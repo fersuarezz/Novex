@@ -1,17 +1,34 @@
-INSERT INTO `user` (id, nif, name, surname, email, role, active, team_id) VALUES
-                                                                              (1, '12345678Z', 'Laura',  'Garcia Lopez',   'laura@example.com',  'ADMIN',    TRUE, NULL),
-                                                                              (2, '11111111H', 'Carlos', 'Martinez Ruiz',  'carlos@example.com', 'EMPLOYEE', TRUE, NULL),
-                                                                              (3, '22222222J', 'Marta',  'Sanchez Diaz',   'marta@example.com',  'EMPLOYEE', TRUE, NULL),
-                                                                              (4, '88888888Y', 'Ana',    'Ruiz Perez',     'ana@example.com',    'EMPLOYEE', TRUE, NULL),
-                                                                              (5, '99999999R', 'Diego',  'Lopez Sanz',     'diego@example.com',  'EMPLOYEE', TRUE, NULL),
-                                                                              (8, '77777777B', 'Sergio', 'Ramos Iglesias', 'sergio@example.com', 'USER',     TRUE, NULL);
+INSERT INTO `user` (id, nif, name, surname, email, active) VALUES
+    (1, '12345678Z', 'Laura', 'Garcia Lopez', 'laura@example.com', TRUE),
+    (2, '11111111H', 'Carlos', 'Martinez Ruiz', 'carlos@example.com', TRUE),
+    (3, '22222222J', 'Marta', 'Sanchez Diaz', 'marta@example.com', TRUE),
+    (4, '88888888Y', 'Ana', 'Ruiz Perez', 'ana@example.com', TRUE),
+    (5, '99999999R', 'Diego', 'Lopez Sanz', 'diego@example.com', TRUE),
+    (8, '77777777B', 'Sergio', 'Ramos Iglesias', 'sergio@example.com', TRUE);
 
-INSERT INTO facility (id, name, type, team_id) VALUES
-                                                   (1, 'Piscina Municipal Centro', 'POOL',  NULL),
-                                                   (2, 'Gimnasio Municipal',       'OTHER', NULL);
+INSERT INTO admin (id) VALUES
+    (1);
+
+INSERT INTO employee (id, team_id) VALUES
+    (2, NULL),
+    (3, NULL),
+    (4, NULL),
+    (5, NULL);
+
+INSERT INTO client (id, birth_date, iban, family_id) VALUES
+    (8, '1990-05-14', 'ES9121000418450200051332', NULL);
+
+INSERT INTO facility_type (name, book_type) VALUES
+    ('OTHER', 'NONE'),
+    ('POOL',  'NONE');
+
+INSERT INTO facility (id, name, type, capacity, team_id) VALUES
+                                                   (1, 'Piscina Municipal Centro', 'POOL',  60, NULL),
+                                                   (2, 'Gimnasio Municipal',       'OTHER', 30, NULL);
 
 INSERT INTO pool_measurement (id, ph, free_chlorine, alcalinity, cyanuric_acid, calcium_hardness, facility_id, user_id) VALUES
-    (1, 7.20, 1.00, 100.00, 30.00, 250.00, 1, 2);
+    (1, 7.20, 1.00, 100.00, 30.00, 250.00, 1, 2),
+    (2, 7.30, 1.10, 100.00, 30.00, 250.00, 1, 2);
 
 INSERT INTO ticket (id, type, status, opened_on, closed_at, facility_id, assignee_id) VALUES
                                                                                           (1, 'INCIDENT',      'ASSIGNED',         CURDATE(),                     NULL,  1, 5),

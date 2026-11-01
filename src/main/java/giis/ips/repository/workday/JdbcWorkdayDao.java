@@ -2,6 +2,7 @@ package giis.ips.repository.workday;
 
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
+import giis.ips.repository.ActiveDays;
 import giis.ips.service.workday.WorkdayDao;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -13,7 +14,6 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -66,7 +66,7 @@ public class JdbcWorkdayDao implements WorkdayDao {
             ps.setObject(2, workday.contractStartDate());
             ps.setObject(3, workday.contractEndDate());
             ps.setObject(4, workday.startHour());
-            ps.setInt(5, toMask(workday.activeDays()));
+            ps.setInt(5, ActiveDays.toMask(workday.activeDays()));
             ps.setLong(6, workday.userId());
             return ps;
         }, keyHolder);
@@ -80,7 +80,7 @@ public class JdbcWorkdayDao implements WorkdayDao {
                 workday.contractStartDate(),
                 workday.contractEndDate(),
                 workday.startHour(),
-                toMask(workday.activeDays()),
+                ActiveDays.toMask(workday.activeDays()),
                 workday.id()
         );
     }
@@ -185,31 +185,8 @@ public class JdbcWorkdayDao implements WorkdayDao {
                 entity.contractStartDate(),
                 entity.contractEndDate(),
                 entity.startHour(),
-                toDays(entity.activeDays()),
+                ActiveDays.toDays(entity.activeDays()),
                 entity.userId()
         );
     }
-
-    private static int toMask(Set<DayOfWeek> days) {
-        int mask = 0;
-        for (DayOfWeek day : days) {
-            mask |= 1 << (7 - day.getValue());
-        }
-        return mask;
-    }
-
-    /**
-     * Convierte el mapa de bits de dias activos: lunes = 64, martes = 32 ... sabado = 2, domingo = 1.
-     */
-    static Set<DayOfWeek> toDays(int activeDays) {
-        Set<DayOfWeek> days = EnumSet.noneOf(DayOfWeek.class);
-        for (DayOfWeek day : DayOfWeek.values()) {
-            int bit = 1 << (DayOfWeek.SUNDAY.getValue() - day.getValue());
-            if ((activeDays & bit) != 0) {
-                days.add(day);
-            }
-        }
-        return days;
-    }
 }
-

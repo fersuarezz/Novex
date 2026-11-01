@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -46,14 +47,16 @@ class RoleInterceptorTest {
     @MockitoBean
     private UserService userService;
 
-    private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
-    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
+    private final UserDto admin = new UserDto(1, "Laura", "García López", true);
+    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", true);
 
     @BeforeEach
     void setUp() throws NotFoundException {
         when(userService.listActiveUsers()).thenReturn(List.of(admin, empleado));
         when(userService.changeToUser(1)).thenReturn(admin);
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
         when(userService.changeToUser(2)).thenReturn(empleado);
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE));
     }
 
     @Test
@@ -72,6 +75,18 @@ class RoleInterceptorTest {
         mockMvc.perform(get("/admin-only").session(session).header("Accept-Language", "es"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.detail").value("No tiene permisos para acceder a este recurso"));
+    }
+
+    @Test
+    void empleadoQueTambienEsAdminPuedeEntrarEnRutaProtegida() throws Exception {
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE, Role.ADMIN));
+        MockHttpSession session = new MockHttpSession();
+
+        mockMvc.perform(post("/profile/change").param("userId", "2").session(session))
+                .andExpect(status().is3xxRedirection());
+
+        mockMvc.perform(get("/admin-only").session(session))
+                .andExpect(status().isOk());
     }
 
     @Test

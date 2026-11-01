@@ -2,7 +2,6 @@ package giis.ips.repository.user;
 
 import giis.ips.domain.exception.DuplicateEmailException;
 import giis.ips.domain.exception.DuplicateNifException;
-import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UpdateUserDto;
@@ -11,27 +10,36 @@ import giis.ips.service.user.UserDao;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Repository
 public class JdbcUserDao implements UserDao {
 
-    private static final String SELECT_USERS =
-            "SELECT id, nif, name, surname, email, role, active, team_id FROM `user`";
+    private static final String SELECT_USERS = "SELECT u.id, u.name, u.surname, u.active FROM `user` u";
+    private static final String SELECT_ROLES =
+            "SELECT 'ADMIN' FROM admin WHERE id = ?"
+                    + " UNION ALL SELECT 'EMPLOYEE' FROM employee WHERE id = ?"
+                    + " UNION ALL SELECT 'CLIENT' FROM client WHERE id = ?";
     private static final String EXISTS_USER =
             "SELECT EXISTS(SELECT 1 FROM `user` WHERE %s = ?)";
     private static final String IS_ACTIVE_ADMIN =
-            "SELECT EXISTS(SELECT 1 FROM `user` WHERE id = ? AND role = ? AND active = true)";
+            "SELECT EXISTS(SELECT 1 FROM `user` u JOIN admin a ON a.id = u.id WHERE u.id = ? AND u.active = true)";
     private static final String INSERT_USER =
-            "INSERT INTO `user` (nif, name, surname, email, role, active) VALUES (?, ?, ?, ?, ?, ?)";
+            "INSERT INTO `user` (nif, name, surname, email, active) VALUES (?, ?, ?, ?, ?)";
     private static final String DEACTIVATE_USER =
             "UPDATE `user` SET active = false WHERE id = ?";
     private static final String UPDATE_USER =
@@ -39,33 +47,24 @@ public class JdbcUserDao implements UserDao {
 
     private static final String NIF_CONSTRAINT = "uq_user_nif";
 
-    private static final String OPEN_ASSIGNED_TICKETS =
-            "(SELECT COUNT(*) FROM ticket t WHERE t.assignee_id = `user`.id AND t.status <> 'CLOSED')";
-    private static final String SELECT_WORKERS_FROM_FACILITY = SELECT_USERS
-            + " WHERE team_id IN (SELECT team_id FROM facility WHERE id = ?)"
-            + " AND role = 'EMPLOYEE' AND active = true"
-            + " ORDER BY " + OPEN_ASSIGNED_TICKETS + ", id";
-
     private static final RowMapper<UserEntity> ENTITY_MAPPER = (rs, rowNum) -> new UserEntity(
             rs.getLong("id"),
-            rs.getString("nif"),
             rs.getString("name"),
             rs.getString("surname"),
-            rs.getString("email"),
-            rs.getString("role"),
-            rs.getBoolean("active"),
-            rs.getObject("team_id", Long.class)
+            rs.getBoolean("active")
     );
 
     private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate namedJdbc;
 
-    public JdbcUserDao(JdbcTemplate jdbc) {
+    public JdbcUserDao(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc) {
         this.jdbc = jdbc;
+        this.namedJdbc = namedJdbc;
     }
 
     @Override
     public List<UserDto> getAllActive() {
-        return jdbc.query(SELECT_USERS + " WHERE active = true", ENTITY_MAPPER)
+        return jdbc.query(SELECT_USERS + " WHERE u.active = true", ENTITY_MAPPER)
                 .stream()
                 .map(this::toDto)
                 .toList();
@@ -73,18 +72,20 @@ public class JdbcUserDao implements UserDao {
 
     @Override
     public Optional<UserDto> getById(long id) {
-        return jdbc.query(SELECT_USERS + " WHERE id = ?", ENTITY_MAPPER, id)
+        return jdbc.query(SELECT_USERS + " WHERE u.id = ?", ENTITY_MAPPER, id)
                 .stream()
                 .map(this::toDto)
                 .findFirst();
     }
 
     @Override
-    public List<EmployeeDto> getAllActiveEmployees() {
-        return jdbc.query(SELECT_USERS + " WHERE active = true AND role = ? ORDER BY surname, name",
-                        ENTITY_MAPPER, Role.EMPLOYEE.name())
+    public List<UserDto> getByIds(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return namedJdbc.query(SELECT_USERS + " WHERE u.id IN (:ids)", Map.of("ids", ids), ENTITY_MAPPER)
                 .stream()
-                .map(this::toEmployeeDto)
+                .map(this::toDto)
                 .toList();
     }
 
@@ -108,8 +109,7 @@ public class JdbcUserDao implements UserDao {
                 ps.setString(2, newUser.name());
                 ps.setString(3, newUser.surname());
                 ps.setString(4, newUser.email());
-                ps.setString(5, newUser.role().name());
-                ps.setBoolean(6, newUser.active());
+                ps.setBoolean(5, newUser.active());
                 return ps;
             }, keyHolder);
         } catch (DuplicateKeyException e) {
@@ -134,38 +134,15 @@ public class JdbcUserDao implements UserDao {
 
     @Override
     public boolean isAdmin(long userId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(IS_ACTIVE_ADMIN, Boolean.class, userId, Role.ADMIN.name()));
+        return Boolean.TRUE.equals(jdbc.queryForObject(IS_ACTIVE_ADMIN, Boolean.class, userId));
     }
 
     @Override
-    public List<UserDto> getWorkingOnFacilityOrderedByOpenedTickets(long facilityId) {
-        return jdbc.query(SELECT_WORKERS_FROM_FACILITY, ENTITY_MAPPER, facilityId)
+    public Set<Role> getRoles(long userId) {
+        return jdbc.queryForList(SELECT_ROLES, String.class, userId, userId, userId)
                 .stream()
-                .map(this::toDto)
-                .toList();
-    }
-
-    @Override
-    public List<UserDto> getActiveEmployeesWithoutTeam() {
-        return jdbc.query(SELECT_USERS + " WHERE active = true AND role = 'EMPLOYEE' AND team_id IS NULL"
-                        + " ORDER BY surname, name", ENTITY_MAPPER)
-                .stream()
-                .map(this::toDto)
-                .toList();
-    }
-
-    @Override
-    public Optional<EmployeeDto> getActiveEmployeeById(long id) {
-        return jdbc.query(SELECT_USERS + " WHERE id = ? AND role = 'EMPLOYEE' AND active = true", ENTITY_MAPPER, id)
-                .stream()
-                .map(this::toEmployeeDto)
-                .findFirst();
-    }
-
-    @Override
-    public List<Long> findActiveTeammateIds(long teamId, long excludedUserId) {
-        return jdbc.queryForList(  "SELECT id from user WHERE role = 'EMPLOYEE'" +
-                " AND team_id=? AND active = true AND id<>?", Long.class, teamId, excludedUserId);
+                .map(Role::valueOf)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(Role.class)));
     }
 
     private RuntimeException translate(DuplicateKeyException e) {
@@ -175,24 +152,11 @@ public class JdbcUserDao implements UserDao {
         return new DuplicateEmailException(e);
     }
 
-    private EmployeeDto toEmployeeDto(UserEntity entity) {
-        return new EmployeeDto(
-                entity.id(),
-                entity.nif(),
-                entity.name(),
-                entity.surname(),
-                entity.email(),
-                null,
-                entity.teamId()
-        );
-    }
-
     private UserDto toDto(UserEntity entity) {
         return new UserDto(
                 entity.id(),
                 entity.name(),
                 entity.surname(),
-                Role.valueOf(entity.role()),
                 entity.active()
         );
     }

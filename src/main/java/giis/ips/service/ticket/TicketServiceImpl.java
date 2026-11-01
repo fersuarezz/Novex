@@ -15,6 +15,7 @@ import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.pool.PoolMeasurementDao;
+import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
 import lombok.RequiredArgsConstructor;
@@ -49,6 +50,7 @@ public class TicketServiceImpl implements TicketService{
     private final TicketDao ticketDao;
     private final TicketEventDao ticketEventDao;
     private final UserDao userDao;
+    private final EmployeeDao employeeDao;
     private final FacilityDao facilityDao;
     private final PoolMeasurementDao poolDao;
     private final WorkdayDao workdayDao;
@@ -259,7 +261,7 @@ public class TicketServiceImpl implements TicketService{
     }
 
     private Optional<Long> getEmployeeForAssigningTo(long facilityId, int windowHours) {
-        List<Long> workerIds = userDao.getWorkingOnFacilityOrderedByOpenedTickets(facilityId).stream()
+        List<Long> workerIds = employeeDao.getWorkingOnFacilityOrderedByOpenedTickets(facilityId).stream()
                 .map(UserDto::id)
                 .toList();
 

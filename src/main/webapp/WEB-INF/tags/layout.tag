@@ -46,42 +46,50 @@
                 <t:sidebar-link href="/home" icon="fa-house" labelKey="nav.home"/>
             </ul>
 
-            <%-- Menú original; se irá repartiendo en grupos propios a medida que avance el sprint --%>
-            <div class="sidebar__group">
-                <button type="button" class="sidebar__group-toggle" aria-expanded="true" aria-controls="sidebar-group-legacy">
-                    <i class="fa-solid fa-folder-open sidebar__icon" aria-hidden="true"></i>
-                    <span class="sidebar__label"><spring:message code="nav.sidebar.legacy"/></span>
-                    <i class="fa-solid fa-chevron-down sidebar__chevron" aria-hidden="true"></i>
-                </button>
-                <ul class="sidebar__list" id="sidebar-group-legacy">
-                    <c:if test="${currentProfile.role() == 'ADMIN'}">
-                        <t:sidebar-link href="/employees" icon="fa-users" labelKey="nav.employees"/>
-                        <t:sidebar-link href="/teams" icon="fa-people-group" labelKey="nav.teams"/>
+            <c:set var="isAdmin" value="${currentRoles.contains('ADMIN')}"/>
+            <c:set var="isEmployee" value="${currentRoles.contains('EMPLOYEE')}"/>
+            <c:set var="isClient" value="${currentRoles.contains('CLIENT')}"/>
+
+            <c:if test="${isAdmin or isClient}">
+                <t:sidebar-group id="activities" icon="fa-graduation-cap" labelKey="nav.sidebar.activities">
+                    <c:if test="${isAdmin}">
+                        <t:sidebar-link href="/courses" icon="fa-chalkboard-user" labelKey="nav.courses"/>
+                    </c:if>
+                    <c:if test="${isClient}">
+                        <t:sidebar-link href="/my-courses" icon="fa-graduation-cap" labelKey="nav.myCourses"/>
+                        <%-- Si además es personal, ya tiene instalaciones en mantenimiento --%>
+                        <c:if test="${not (isAdmin or isEmployee)}">
+                            <t:sidebar-link href="/facilities" icon="fa-building" labelKey="nav.facilities"/>
+                        </c:if>
+                    </c:if>
+                </t:sidebar-group>
+            </c:if>
+
+            <c:if test="${isAdmin or isEmployee}">
+                <t:sidebar-group id="staff" icon="fa-users" labelKey="nav.sidebar.staff">
+                    <c:if test="${isAdmin}">
+                        <t:sidebar-link href="/employees" icon="fa-user-tie" labelKey="nav.employees"/>
                         <t:sidebar-link href="/availability/facilities" icon="fa-calendar-check" labelKey="nav.availability"/>
-                    </c:if>
-                    <c:if test="${currentProfile.role() == 'ADMIN' or currentProfile.role() == 'EMPLOYEE'}">
-                        <t:sidebar-link href="/facilities" icon="fa-building" labelKey="nav.facilities"/>
-                        <t:sidebar-link href="/tickets" icon="fa-ticket" labelKey="nav.tickets"/>
-                    </c:if>
-                    <c:if test="${currentProfile.role() == 'ADMIN'}">
                         <t:sidebar-link href="/absencerequest/pending" icon="fa-inbox" labelKey="nav.absenceAdmin"/>
                     </c:if>
-                    <c:if test="${currentProfile.role() == 'EMPLOYEE'}">
+                    <c:if test="${isEmployee}">
                         <t:sidebar-link href="/absencerequest" icon="fa-umbrella-beach" labelKey="nav.absenceRequest"/>
                     </c:if>
-                </ul>
-            </div>
+                </t:sidebar-group>
 
-            <div class="sidebar__group">
-                <button type="button" class="sidebar__group-toggle" aria-expanded="true" aria-controls="sidebar-group-devtools">
-                    <i class="fa-solid fa-screwdriver-wrench sidebar__icon" aria-hidden="true"></i>
-                    <span class="sidebar__label"><spring:message code="nav.sidebar.devtools"/></span>
-                    <i class="fa-solid fa-chevron-down sidebar__chevron" aria-hidden="true"></i>
-                </button>
-                <ul class="sidebar__list" id="sidebar-group-devtools">
-                    <t:sidebar-link href="/dev-tools" icon="fa-terminal" labelKey="nav.devtools"/>
-                </ul>
-            </div>
+                <t:sidebar-group id="maintenance" icon="fa-wrench" labelKey="nav.sidebar.maintenance">
+                    <t:sidebar-link href="/facilities" icon="fa-building" labelKey="nav.facilities"/>
+                    <c:if test="${isAdmin}">
+                        <t:sidebar-link href="/teams" icon="fa-people-group" labelKey="nav.teams"/>
+                    </c:if>
+                    <t:sidebar-link href="/tickets" icon="fa-ticket" labelKey="nav.tickets"/>
+                </t:sidebar-group>
+            </c:if>
+
+            <t:sidebar-group id="devtools" icon="fa-screwdriver-wrench" labelKey="nav.sidebar.devtools">
+                <t:sidebar-link href="/dev-tools/database" icon="fa-database" labelKey="nav.devtools.database"/>
+                <t:sidebar-link href="/dev-tools/facilities" icon="fa-building" labelKey="nav.devtools.facilities"/>
+            </t:sidebar-group>
         </nav>
 
         <form method="post" action="<c:url value='/profile/change'/>" class="profile-selector sidebar__profile">
@@ -89,7 +97,9 @@
                 <c:forEach var="p" items="${activeProfiles}">
                     <option value="${p.id()}" ${p.id() == currentProfile.id() ? 'selected' : ''}>
                         <c:out value="${p.name()} ${p.surname()}"/>
-                        (<spring:message code="role.${p.role()}"/>)
+                        <c:if test="${not empty profileRoles[p.id()]}">
+                            (<c:forEach var="r" items="${profileRoles[p.id()]}" varStatus="s"><spring:message code="role.${r}"/>${s.last ? '' : ', '}</c:forEach>)
+                        </c:if>
                     </option>
                 </c:forEach>
             </select>
