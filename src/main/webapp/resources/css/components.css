@@ -760,6 +760,35 @@ fieldset li:has(> input[type="checkbox"]) {
     border-bottom: 1px solid var(--color-separator);
 }
 
+/* Paginación bajo una tabla: selector de tamaño a la izquierda, navegación a la derecha */
+.pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+}
+
+.pagination__size {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-small);
+}
+
+.pagination__nav {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.pagination__status {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    white-space: nowrap;
+}
+
 /* Control segmentado */
 .tabs {
     display: inline-flex;

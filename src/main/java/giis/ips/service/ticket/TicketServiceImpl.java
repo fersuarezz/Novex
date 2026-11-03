@@ -22,6 +22,9 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -134,6 +137,18 @@ public class TicketServiceImpl implements TicketService{
             return ticketDao.fetchAllTickets();
         }
         return ticketDao.fetchTicketsCreatedReportedOrAssignedTo(employeeId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<TicketDto> getTicketsPageVisibleTo(long employeeId, Pageable pageable) {
+        logger.info("Fetching page {} (size {}) of tickets visible to employee with ID: {}",
+                pageable.getPageNumber(), pageable.getPageSize(), employeeId);
+
+        List<TicketDto> all = getTicketsVisibleTo(employeeId);
+        int from = (int) Math.min(pageable.getOffset(), all.size());
+        int to = Math.min(from + pageable.getPageSize(), all.size());
+        return new PageImpl<>(all.subList(from, to), pageable, all.size());
     }
 
     @Override

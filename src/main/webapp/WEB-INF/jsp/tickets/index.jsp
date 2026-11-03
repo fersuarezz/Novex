@@ -52,4 +52,52 @@
             </c:otherwise>
         </c:choose>
     </div>
+
+    <c:if test="${ticketPage.totalElements > 0}">
+        <%-- Dentro de Spring la página empieza en 0; en la URL empieza en 1 (WebConfig) --%>
+        <c:url var="prevUrl" value="/tickets">
+            <c:param name="page" value="${ticketPage.number}"/>
+            <c:param name="size" value="${ticketPage.size}"/>
+        </c:url>
+        <c:url var="nextUrl" value="/tickets">
+            <c:param name="page" value="${ticketPage.number + 2}"/>
+            <c:param name="size" value="${ticketPage.size}"/>
+        </c:url>
+
+        <nav class="pagination" aria-label="<spring:message code='ticket.list.pagination'/>">
+            <form method="get" action="<c:url value='/tickets'/>" class="pagination__size">
+                <label for="size"><spring:message code="ticket.list.pageSize"/></label>
+                <%-- No se envía page: al cambiar el tamaño se vuelve a la primera página --%>
+                <select id="size" name="size" onchange="this.form.submit()">
+                    <c:forEach var="s" items="${pageSizes}">
+                        <option value="${s}" ${s == ticketPage.size ? 'selected' : ''}>${s}</option>
+                    </c:forEach>
+                </select>
+            </form>
+
+            <div class="pagination__nav">
+                <c:choose>
+                    <c:when test="${ticketPage.hasPrevious()}">
+                        <a class="btn btn-sm" href="${prevUrl}" rel="prev">&laquo; <spring:message code="ticket.list.previous"/></a>
+                    </c:when>
+                    <c:otherwise>
+                        <span class="btn btn-sm" aria-disabled="true">&laquo; <spring:message code="ticket.list.previous"/></span>
+                    </c:otherwise>
+                </c:choose>
+
+                <span class="pagination__status">
+                    <spring:message code="ticket.list.pageOf" arguments="${ticketPage.number + 1},${ticketPage.totalPages}"/>
+                </span>
+
+                <c:choose>
+                    <c:when test="${ticketPage.hasNext()}">
+                        <a class="btn btn-sm" href="${nextUrl}" rel="next"><spring:message code="ticket.list.next"/> &raquo;</a>
+                    </c:when>
+                    <c:otherwise>
+                        <span class="btn btn-sm" aria-disabled="true"><spring:message code="ticket.list.next"/> &raquo;</span>
+                    </c:otherwise>
+                </c:choose>
+            </div>
+        </nav>
+    </c:if>
 </t:layout>

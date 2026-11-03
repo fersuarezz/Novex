@@ -1,11 +1,13 @@
 package giis.ips.controller.ticket;
 
+import giis.ips.config.WebConfig;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
+import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.controller.ticket.dto.NewCommentDto;
 import giis.ips.domain.model.user.Role;
@@ -14,11 +16,14 @@ import giis.ips.security.RequiresRole;
 import giis.ips.service.facility.FacilityService;
 import giis.ips.service.ticket.TicketService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.ui.Model;
 
+import java.util.List;
 import java.util.stream.Collectors;
 
 
@@ -26,6 +31,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/tickets")
 @RequiresRole({Role.ADMIN, Role.EMPLOYEE})
 public class TicketController {
+    static final List<Integer> PAGE_SIZES = List.of(WebConfig.DEFAULT_PAGE_SIZE, 25, WebConfig.MAX_PAGE_SIZE);
 
     private final TicketService ticketService;
     private final FacilityService facilityService;
@@ -64,10 +70,13 @@ public class TicketController {
     }
 
     @GetMapping
-    public String getTickets(Model model) throws ForbiddenException {
+    public String getTickets(Pageable pageable, Model model) throws ForbiddenException {
         long employeeId = getEmployeeId();
 
-        model.addAttribute("tickets", ticketService.getTicketsVisibleTo(employeeId));
+        Page<TicketDto> ticketPage = ticketService.getTicketsPageVisibleTo(employeeId, pageable);
+        model.addAttribute("tickets", ticketPage.getContent());
+        model.addAttribute("ticketPage", ticketPage);
+        model.addAttribute("pageSizes", PAGE_SIZES);
         model.addAttribute("facilityNames", facilityService.listFacilities().stream()
                 .collect(Collectors.toMap(FacilityDto::id, FacilityDto::name)));
 

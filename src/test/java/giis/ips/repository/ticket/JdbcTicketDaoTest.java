@@ -221,6 +221,16 @@ public class JdbcTicketDaoTest {
     }
 
     @Test
+    void fetchTicketsCreatedReportedOrAssignedToOrdenaDelMasRecienteAlMasAntiguo() {
+        assertEquals(List.of(1L, 4L), ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(5)));
+    }
+
+    @Test
+    void fetchTicketsCreatedReportedOrAssignedToDesempataPorIdDescendenteLosDelMismoDia() {
+        assertEquals(List.of(3L, 2L, 1L), ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3)));
+    }
+
+    @Test
     void fetchTicketIfCreatedReportedOrAssignedToDevuelveElCreadoPorElEmpleado() {
         assertEquals(1L, ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(2, 1).orElseThrow().id());
     }

@@ -42,6 +42,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -49,6 +51,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +60,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
@@ -510,6 +514,57 @@ public class TicketServiceImplTest {
 
         assertEquals(suyos, service.getTicketsVisibleTo(9L));
         verify(ticketDao, never()).fetchAllTickets();
+    }
+
+    // ---------- Listar paginado ----------
+
+    private static List<TicketDto> tickets(long... ids) {
+        return Arrays.stream(ids).mapToObj(id -> ticket(id, TicketStatus.ASSIGNED)).toList();
+    }
+
+    private static List<Long> ids(Page<TicketDto> page) {
+        return page.getContent().stream().map(TicketDto::id).toList();
+    }
+
+    @Test
+    void adminPaginaTodosLosTicketsRespetandoElOrdenDelDao() {
+        when(userDao.isAdmin(1L)).thenReturn(true);
+        when(ticketDao.fetchAllTickets()).thenReturn(tickets(9, 8, 7, 6, 5));
+
+        Page<TicketDto> segunda = service.getTicketsPageVisibleTo(1L, PageRequest.of(1, 2));
+
+        assertEquals(List.of(7L, 6L), ids(segunda));
+        assertEquals(5L, segunda.getTotalElements());
+        assertEquals(3, segunda.getTotalPages());
+        assertTrue(segunda.hasPrevious());
+        assertTrue(segunda.hasNext());
+        verify(ticketDao, never()).fetchTicketsCreatedReportedOrAssignedTo(anyLong());
+    }
+
+    @Test
+    void empleadoPaginaSoloSusTicketsYLaUltimaPaginaPuedeEstarIncompleta() {
+        when(userDao.isAdmin(9L)).thenReturn(false);
+        when(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(9L)).thenReturn(tickets(7, 5, 2, 1));
+
+        Page<TicketDto> primera = service.getTicketsPageVisibleTo(9L, PageRequest.of(0, 3));
+        Page<TicketDto> segunda = service.getTicketsPageVisibleTo(9L, PageRequest.of(1, 3));
+
+        assertEquals(List.of(7L, 5L, 2L), ids(primera));
+        assertEquals(List.of(1L), ids(segunda));
+        assertEquals(2, primera.getTotalPages());
+        assertFalse(segunda.hasNext());
+        verify(ticketDao, never()).fetchAllTickets();
+    }
+
+    @Test
+    void empleadoConPaginaFueraDeRangoRecibePaginaVaciaSinExcepcion() {
+        when(userDao.isAdmin(9L)).thenReturn(false);
+        when(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(9L)).thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED)));
+
+        Page<TicketDto> page = service.getTicketsPageVisibleTo(9L, PageRequest.of(5, 10));
+
+        assertTrue(page.getContent().isEmpty());
+        assertEquals(1L, page.getTotalElements());
     }
 
     // ---------- Usuarios del historial ----------

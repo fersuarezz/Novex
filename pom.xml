@@ -75,6 +75,12 @@
 			<artifactId>spring-boot-starter-jdbc</artifactId>
 		</dependency>
 
+		<!-- Spring Data Commons: Pageable / Page para paginar listados (version gestionada por Spring Boot) -->
+		<dependency>
+			<groupId>org.springframework.data</groupId>
+			<artifactId>spring-data-commons</artifactId>
+		</dependency>
+
 		<!-- Driver de MariaDB (version gestionada por Spring Boot) -->
 		<dependency>
 			<groupId>org.mariadb.jdbc</groupId>

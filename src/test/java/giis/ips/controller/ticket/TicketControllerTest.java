@@ -21,6 +21,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -31,6 +34,7 @@ import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -71,6 +75,44 @@ class TicketControllerTest {
     private void detalle(TicketStatus status, Long assigneeId) throws NotFoundException {
         TicketDto ticket = new TicketDto(3L, TicketType.INCIDENT, status, LocalDate.of(2026, 10, 12), null, 5L, assigneeId);
         when(ticketService.getEventsFromTicket(1L, 3L)).thenReturn(new TicketDetailDto(ticket, "Piscina", List.of(), Map.of()));
+    }
+
+    // --- Listado paginado ---
+
+    private void listado(Pageable pedida) {
+        TicketDto ticket = new TicketDto(3L, TicketType.INCIDENT, TicketStatus.ASSIGNED, LocalDate.of(2026, 10, 12), null, 5L, 1L);
+        when(ticketService.getTicketsPageVisibleTo(eq(1L), eq(pedida)))
+                .thenReturn(new PageImpl<>(List.of(ticket), pedida, 1));
+    }
+
+    @Test
+    void sinParametrosPideLaPrimeraPaginaConElTamanoPorDefecto() throws Exception {
+        listado(PageRequest.of(0, 10));
+
+        mockMvc.perform(get("/tickets"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("tickets/index"))
+                .andExpect(model().attributeExists("tickets", "ticketPage", "pageSizes"));
+    }
+
+    @Test
+    void laPaginaDeLaUrlEmpiezaEnUno() throws Exception {
+        listado(PageRequest.of(1, 25)); // ?page=2 → índice 1 en Spring
+
+        mockMvc.perform(get("/tickets").param("page", "2").param("size", "25"))
+                .andExpect(status().isOk());
+
+        verify(ticketService).getTicketsPageVisibleTo(1L, PageRequest.of(1, 25));
+    }
+
+    @Test
+    void elTamanoDePaginaNoSuperaElMaximo() throws Exception {
+        listado(PageRequest.of(0, 50));
+
+        mockMvc.perform(get("/tickets").param("size", "10000"))
+                .andExpect(status().isOk());
+
+        verify(ticketService).getTicketsPageVisibleTo(1L, PageRequest.of(0, 50));
     }
 
     // --- Detalle ---
