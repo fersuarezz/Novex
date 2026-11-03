@@ -10,7 +10,7 @@
     canceladas por un curso y su motivo.
 
     Modelo esperado:
-      form        BookingFormData          facilities(), partners() (otros socios activos), passes() (bonos sin usar por tipo)
+      form        BookingFormData          facilities(), partners() (otros socios activos), passes() (usos que le quedan por tipo)
       facility    FacilityDto              instalación elegida, o null si aún no se ha elegido
       date        LocalDate                día elegido (hoy por defecto)
       slots       List<AvailableSlotDto>   horas libres de la instalación ese día (solo si hay instalación);
@@ -76,7 +76,7 @@
                         <option value="" disabled ${empty facility ? 'selected' : ''}><spring:message code="booking.chooseFacility"/></option>
                         <c:forEach var="f" items="${form.facilities()}">
                             <option value="${f.id()}" ${facility.id() == f.id() ? 'selected' : ''}>
-                                <c:out value="${f.name()}"/> · <spring:message code="booking.usage.${f.type().typeUsage()}"/>
+                                <c:out value="${f.name()}"/> · <spring:message code="booking.usage.${f.type().bookType()}"/>
                             </option>
                         </c:forEach>
                     </select>
@@ -126,7 +126,7 @@
                             </c:choose>
                         </fieldset>
 
-                        <c:if test="${facility.type().typeUsage() == 'COLLECTIVE'}">
+                        <c:if test="${facility.type().bookType() == 'COLLECTIVE'}">
                             <fieldset class="booking-form__fieldset">
                                 <legend class="booking-form__label"><spring:message code="booking.partners"/></legend>
                                 <p class="muted booking-form__note"><spring:message code="booking.partners.help"/></p>

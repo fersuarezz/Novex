@@ -3,7 +3,7 @@ package giis.ips.repository.booking;
 import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.booking.ClientBookingDto;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.service.booking.BookingDao;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -30,7 +30,7 @@ public class JdbcBookingDao implements BookingDao {
 
     // Reservas del socio con lo que necesita su panel: instalación, curso que la canceló y quién la hizo
     private static final String SELECT_CLIENT_BOOKINGS =
-            "SELECT b.id, b.facility_id, f.name AS facility_name, ft.type_usage, b.reserved_at, b.status,"
+            "SELECT b.id, b.facility_id, f.name AS facility_name, ft.book_type, b.reserved_at, b.status,"
                     + " b.cancelled_at, e.name AS course_name, b.booked_by,"
                     + " CONCAT(bu.name, ' ', bu.surname) AS booked_by_name"
                     + " FROM booking b JOIN `pass` p ON p.id = b.pass_id"
@@ -46,8 +46,9 @@ public class JdbcBookingDao implements BookingDao {
                     + " JOIN `pass` op ON op.id = o.pass_id JOIN `user` u ON u.id = op.client_id"
                     + " WHERE p.client_id = ? ORDER BY u.name, u.surname";
 
+    // Bonos a los que les queda algún uso
     private static final String SELECT_UNUSED_PASSES =
-            "SELECT id, facility_type FROM `pass` WHERE client_id = ? AND used = FALSE";
+            "SELECT id, facility_type, remaining_uses FROM `pass` WHERE client_id = ? AND remaining_uses > 0";
 
     private static final String LOCK_FACILITY = "SELECT id FROM facility WHERE id = ? FOR UPDATE";
     private static final String INSERT_BOOKING =
@@ -55,7 +56,12 @@ public class JdbcBookingDao implements BookingDao {
     private static final String CANCEL_BOOKINGS =
             "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP,"
                     + " b.cancel_event_id = :course WHERE b.id IN (:ids) AND" + ACTIVE;
-    private static final String SET_PASS_USED = "UPDATE `pass` SET used = ";
+    private static final String USE_PASS =
+            "UPDATE `pass` SET remaining_uses = remaining_uses - 1 WHERE id = ? AND remaining_uses > 0";
+    // Devuelve un uso por cada reserva cancelada, aunque varias gastaran el mismo bono
+    private static final String RETURN_USES =
+            "UPDATE `pass` p JOIN (SELECT pass_id, COUNT(*) AS n FROM booking WHERE id IN (:ids) GROUP BY pass_id) c"
+                    + " ON c.pass_id = p.id SET p.remaining_uses = p.remaining_uses + c.n";
 
     private static final RowMapper<ActiveBooking> ACTIVE_MAPPER = (rs, rowNum) -> new ActiveBooking(
             rs.getLong("id"),
@@ -100,15 +106,16 @@ public class JdbcBookingDao implements BookingDao {
 
     @Override
     public Map<String, Integer> countUnusedPasses(long clientId) {
-        return jdbc.query(SELECT_UNUSED_PASSES, (rs, rowNum) -> rs.getString("facility_type"), clientId)
+        return jdbc.query(SELECT_UNUSED_PASSES,
+                        (rs, rowNum) -> Map.entry(rs.getString("facility_type"), rs.getInt("remaining_uses")), clientId)
                 .stream()
-                .collect(Collectors.toMap(type -> type, type -> 1, Integer::sum, TreeMap::new));
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, Integer::sum, TreeMap::new));
     }
 
     @Override
     public long insert(long passId, long facilityId, LocalDateTime start, long bookedBy) {
-        if (jdbc.update(SET_PASS_USED + "TRUE WHERE id = ? AND used = FALSE", passId) != 1)
-            throw new IllegalStateException("El bono " + passId + " ya está usado");
+        if (jdbc.update(USE_PASS, passId) != 1)
+            throw new IllegalStateException("Al bono " + passId + " no le quedan usos");
         Long id = jdbc.queryForObject(INSERT_BOOKING, Long.class, start, passId, facilityId, bookedBy);
         return Objects.requireNonNull(id, "INSERT into booking returned a null id");
     }
@@ -119,7 +126,7 @@ public class JdbcBookingDao implements BookingDao {
             return;
         Map<String, Object> params = Map.of("ids", bookingIds, "course", courseId);
         namedJdbc.update(CANCEL_BOOKINGS, params);
-        namedJdbc.update(SET_PASS_USED + "FALSE WHERE id IN (SELECT pass_id FROM booking WHERE id IN (:ids))", params);
+        namedJdbc.update(RETURN_USES, params);
     }
 
     @Override
@@ -137,7 +144,7 @@ public class JdbcBookingDao implements BookingDao {
                     id,
                     rs.getLong("facility_id"),
                     rs.getString("facility_name"),
-                    TypeUsage.valueOf(rs.getString("type_usage")),
+                    BookType.valueOf(rs.getString("book_type")),
                     rs.getObject("reserved_at", LocalDateTime.class),
                     BookingStatus.valueOf(rs.getString("status")),
                     rs.getObject("cancelled_at", LocalDateTime.class),

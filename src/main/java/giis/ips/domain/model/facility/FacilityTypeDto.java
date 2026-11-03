@@ -2,13 +2,13 @@ package giis.ips.domain.model.facility;
 
 public record FacilityTypeDto(
         String name,
-        TypeUsage typeUsage,
+        BookType bookType,
         boolean allowsConcurrentCourses
 ) {
     public static final String POOL = "POOL";
 
-    public FacilityTypeDto(String name, TypeUsage typeUsage) {
-        this(name, typeUsage, false);
+    public FacilityTypeDto(String name, BookType bookType) {
+        this(name, bookType, false);
     }
 
     public boolean isPool() {

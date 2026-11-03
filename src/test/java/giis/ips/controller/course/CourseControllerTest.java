@@ -12,7 +12,7 @@ import giis.ips.domain.model.course.CreatedCourse;
 import giis.ips.domain.model.course.NewCourseDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.security.ProfileSession;
@@ -108,7 +108,7 @@ class CourseControllerTest {
 
     @Test
     void desdeUnaInstalacionElFormularioLlegaConEllaElegida() throws Exception {
-        FacilityDto piscina = new FacilityDto(4, "Piscina", new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL), 20, null);
+        FacilityDto piscina = new FacilityDto(4, "Piscina", new FacilityTypeDto("POOL", BookType.INDIVIDUAL), 20, null);
         when(facilityService.listFacilities()).thenReturn(List.of(piscina));
 
         mockMvc.perform(get("/courses/new").param("facilityId", "4"))
@@ -197,6 +197,17 @@ class CourseControllerTest {
                 .andExpect(model().attribute("course", new CourseForm("Natación",
                         LocalDate.of(2026, 11, 2), LocalDate.of(2026, 12, 18), LocalTime.of(17, 0), 60,
                         Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), 20, 2L, 5L)));
+    }
+
+    @Test
+    void lasFechasDelErrorSeMuestranEnElIdiomaDelUsuario() throws Exception {
+        when(courseService.createCourse(any())).thenThrow(new ValidationException("course.facilityCapacityExceeded",
+                LocalDate.of(2026, 11, 5), LocalTime.of(17, 0), 40));
+
+        mockMvc.perform(cursoValido().header("Accept-Language", "es"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("error",
+                        "Con los demás cursos de la instalación, el 5 nov 2026 a las 17:00 se superaría su aforo (40)"));
     }
 
     @Test

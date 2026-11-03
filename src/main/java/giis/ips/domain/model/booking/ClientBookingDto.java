@@ -1,6 +1,6 @@
 package giis.ips.domain.model.booking;
 
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import jakarta.annotation.Nullable;
 
 import java.time.LocalDateTime;
@@ -17,7 +17,7 @@ public record ClientBookingDto(
         long id,
         long facilityId,
         String facilityName,
-        TypeUsage usage,
+        BookType usage,
         LocalDateTime start,
         BookingStatus status,
         @Nullable LocalDateTime cancelledAt,

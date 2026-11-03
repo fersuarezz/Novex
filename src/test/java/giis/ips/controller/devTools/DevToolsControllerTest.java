@@ -3,7 +3,7 @@ package giis.ips.controller.devTools;
 import giis.ips.config.ClockConfig;
 import giis.ips.config.WebConfig;
 import giis.ips.controller.profile.ProfileController;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
@@ -66,13 +66,13 @@ class DevToolsControllerTest {
 
     @Test
     void laPaginaDeInstalacionesRecibeLosTiposYLasFormasDeReserva() throws Exception {
-        List<FacilityTypeDto> tipos = List.of(new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL, true));
+        List<FacilityTypeDto> tipos = List.of(new FacilityTypeDto("POOL", BookType.INDIVIDUAL, true));
         when(facilityService.getFacilityTypes()).thenReturn(tipos);
 
         mockMvc.perform(get("/dev-tools/facilities"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("devtools/facilities"))
                 .andExpect(model().attribute("types", tipos))
-                .andExpect(model().attribute("typeUsages", TypeUsage.values()));
+                .andExpect(model().attribute("bookTypes", BookType.values()));
     }
 }

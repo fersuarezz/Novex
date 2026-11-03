@@ -16,7 +16,7 @@ import giis.ips.domain.model.booking.PartnerDto;
 import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.facility.FacilityDao;
@@ -204,7 +204,7 @@ public class BookingServiceImpl implements BookingService {
     }
 
     private static boolean isCollective(FacilityDto facility) {
-        return facility.type().typeUsage() == TypeUsage.COLLECTIVE;
+        return facility.type().bookType() == BookType.COLLECTIVE;
     }
 
     /**

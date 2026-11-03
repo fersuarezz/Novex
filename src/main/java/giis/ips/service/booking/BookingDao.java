@@ -28,24 +28,25 @@ public interface BookingDao {
                                                           LocalDateTime from, LocalDateTime to);
 
     /**
-     * El bono sin usar más antiguo del cliente para ese tipo de instalación.
+     * El bono más antiguo del cliente para ese tipo de instalación al que le queda algún uso.
      */
     Optional<Long> findUnusedPass(long clientId, String facilityType);
 
     /**
-     * Bonos sin usar del cliente por tipo de instalación. Los tipos sin bonos no aparecen.
+     * Usos que le quedan al cliente por tipo de instalación, sumando todos sus bonos. Los tipos sin usos no
+     * aparecen.
      */
     Map<String, Integer> countUnusedPasses(long clientId);
 
     /**
-     * Crea una reserva activa que gasta el bono.
+     * Crea una reserva activa que gasta un uso del bono.
      *
      * @return identificador de la reserva
      */
     long insert(long passId, long facilityId, LocalDateTime start, long bookedBy);
 
     /**
-     * Cancela las reservas por el curso indicado y devuelve sus bonos.
+     * Cancela las reservas por el curso indicado y devuelve a cada bono el uso que gastó.
      */
     void cancelByCourse(Collection<Long> bookingIds, long courseId);
 

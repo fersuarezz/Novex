@@ -2,7 +2,7 @@ package giis.ips.service.team;
 
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.team.EmployeeScheduleDto;
 import giis.ips.domain.model.team.NewTeamDto;
@@ -44,7 +44,7 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class TeamServiceImplTest {
-    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", TypeUsage.INDIVIDUAL);
+    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", BookType.INDIVIDUAL);
 
     private static final LocalDate HOY = LocalDate.of(2026, 10, 4);
 

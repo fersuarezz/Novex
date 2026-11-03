@@ -3,7 +3,7 @@ package giis.ips.service.booking;
 import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.timeline.SlotKind;
 import giis.ips.domain.model.facility.timeline.TimelineSlot;
 import giis.ips.service.facility.FacilityDao;
@@ -50,7 +50,7 @@ class BookingOccupancySourceTest {
     @Test
     void cadaReservaIndividualEsUnaFranja() {
         when(facilityDao.getById(5)).thenReturn(Optional.of(new FacilityDto(5, "Gimnasio",
-                new FacilityTypeDto("GYM", TypeUsage.INDIVIDUAL), 30, null)));
+                new FacilityTypeDto("GYM", BookType.INDIVIDUAL), 30, null)));
         when(bookingDao.findActiveByFacilityBetween(5, LUNES.atStartOfDay(), DOMINGO.plusDays(1).atStartOfDay()))
                 .thenReturn(List.of(
                         new ActiveBooking(1, 20, "Alberto", 5, LUNES.atTime(10, 0)),
@@ -67,7 +67,7 @@ class BookingOccupancySourceTest {
     @Test
     void unaReservaEnGrupoEsUnaSolaFranja() {
         when(facilityDao.getById(6)).thenReturn(Optional.of(new FacilityDto(6, "Pádel",
-                new FacilityTypeDto("PADEL", TypeUsage.COLLECTIVE), 4, null)));
+                new FacilityTypeDto("PADEL", BookType.COLLECTIVE), 4, null)));
         when(bookingDao.findActiveByFacilityBetween(6, LUNES.atStartOfDay(), DOMINGO.plusDays(1).atStartOfDay()))
                 .thenReturn(List.of(
                         new ActiveBooking(1, 20, "Alberto", 6, LUNES.atTime(17, 0)),
@@ -80,7 +80,7 @@ class BookingOccupancySourceTest {
     @Test
     void elAdministradorVeQuienHaReservado() {
         when(facilityDao.getById(6)).thenReturn(Optional.of(new FacilityDto(6, "Pádel",
-                new FacilityTypeDto("PADEL", TypeUsage.COLLECTIVE), 4, null)));
+                new FacilityTypeDto("PADEL", BookType.COLLECTIVE), 4, null)));
         when(bookingDao.findActiveByFacilityBetween(6, LUNES.atStartOfDay(), DOMINGO.plusDays(1).atStartOfDay()))
                 .thenReturn(List.of(
                         new ActiveBooking(1, 20, "Alberto Suárez", 6, LUNES.atTime(17, 0)),

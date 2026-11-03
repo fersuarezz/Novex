@@ -21,7 +21,7 @@ INSERT INTO client (id, birth_date, iban, family_id) VALUES
     (6, '1992-11-23', 'ES6621000418401234567891', NULL),
     (7, '2000-07-09', 'ES1720852066623456789011', NULL);
 
-INSERT INTO facility_type (name, type_usage, allows_concurrent_courses) VALUES
+INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES
     ('OTHER', 'INDIVIDUAL', FALSE),
     ('POOL',  'INDIVIDUAL', TRUE);
 

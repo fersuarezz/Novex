@@ -12,7 +12,7 @@ import giis.ips.domain.model.booking.NewBookingDto;
 import giis.ips.domain.model.booking.PartnerDto;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
@@ -55,7 +55,7 @@ class ClientBookingControllerTest {
     private static final long CLIENT_ID = 3L;
     private static final LocalDate DIA = LocalDate.of(2026, 11, 20);
     private static final FacilityDto PADEL = new FacilityDto(6, "Pádel",
-            new FacilityTypeDto("PADEL", TypeUsage.COLLECTIVE), 4, null);
+            new FacilityTypeDto("PADEL", BookType.COLLECTIVE), 4, null);
 
     @Autowired
     private MockMvc mockMvc;
@@ -155,9 +155,9 @@ class ClientBookingControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("error",
                         "No se ha hecho la reserva: algunos miembros del grupo no cumplen los requisitos. Revisa la lista del grupo."))
-                .andExpect(model().attribute("ownProblems", List.of("No tienes ningún bono sin usar para Pistas de Pádel")))
+                .andExpect(model().attribute("ownProblems", List.of("No te queda ningún uso de bono para Pistas de Pádel")))
                 .andExpect(model().attribute("partnerProblems", Map.of(
-                        "33333333P", List.of("No tiene ningún bono sin usar para Pistas de Pádel",
+                        "33333333P", List.of("No le queda ningún uso de bono para Pistas de Pádel",
                                 "Ya tiene una reserva en Pistas de Pádel el 20-11-2026 a las 20:00: deben pasar al menos 24 horas"),
                         "99999999X", List.of("Ya no es un socio activo"))));
     }

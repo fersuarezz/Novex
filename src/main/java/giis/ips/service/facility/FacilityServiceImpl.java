@@ -8,7 +8,7 @@ import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.NewFacilityDto;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.pool.NewPoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementHistoryDto;
@@ -109,8 +109,8 @@ public class FacilityServiceImpl implements FacilityService {
             throw new ValidationException("facilityType.nameRequired");
         if (type.name().length() > MAX_TYPE_NAME_LENGTH)
             throw new ValidationException("facilityType.nameTooLong", MAX_TYPE_NAME_LENGTH);
-        if (type.typeUsage() == null)
-            throw new ValidationException("facilityType.typeUsageRequired");
+        if (type.bookType() == null)
+            throw new ValidationException("facilityType.bookTypeRequired");
         if (facilityDao.existsTypeByName(type.name()))
             throw new ValidationException("facilityType.nameTaken", type.name());
 
@@ -334,7 +334,7 @@ public class FacilityServiceImpl implements FacilityService {
         Integer min = facility.minCapacity();
         if (min == null)
             return;
-        if (type.typeUsage() != TypeUsage.COLLECTIVE)
+        if (type.bookType() != BookType.COLLECTIVE)
             throw new ValidationException("facility.minCapacityOnlyCollective");
         if (min < FacilityDto.DEFAULT_MIN_CAPACITY)
             throw new ValidationException("facility.minCapacityTooSmall", FacilityDto.DEFAULT_MIN_CAPACITY);

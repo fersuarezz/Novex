@@ -3,7 +3,7 @@ package giis.ips.service.booking;
 import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.BookingSlot;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.timeline.SlotKind;
 import giis.ips.domain.model.facility.timeline.TimelineSlot;
 import giis.ips.service.facility.FacilityDao;
@@ -44,7 +44,7 @@ public class BookingOccupancySource implements FacilityOccupancySource {
                 .collect(Collectors.groupingBy(ActiveBooking::start, TreeMap::new,
                         Collectors.mapping(ActiveBooking::clientName, Collectors.toList())));
 
-        boolean group = facility.type().typeUsage() == TypeUsage.COLLECTIVE;
+        boolean group = facility.type().bookType() == BookType.COLLECTIVE;
         String title = messageSource.getMessage(group ? "booking.timeline.group" : "booking.timeline.individual",
                 null, LocaleContextHolder.getLocale());
         return byStart.entrySet().stream()

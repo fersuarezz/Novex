@@ -1,6 +1,5 @@
 package giis.ips.controller;
 
-import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
@@ -106,12 +105,11 @@ public class RestExceptionHandler {
     }
 
     private String describe(WorkdayDto workday, Locale locale) {
-        DateTimeFormatter date = DateTimeFormatter.ofPattern("dd-MM-yyyy");
         String days = workday.activeDays().stream()
                 .sorted()
                 .map(day -> messageSource.getMessage("day.short." + day, null, locale))
                 .collect(Collectors.joining(" "));
-        return date.format(workday.contractStartDate()) + " - " + date.format(workday.contractEndDate())
+        return DateFormats.date(workday.contractStartDate(), locale) + " – " + DateFormats.date(workday.contractEndDate(), locale)
                 + ", " + messageSource.getMessage("workday." + workday.type(), null, locale)
                 + ", " + workday.startHour() + ", " + days;
     }

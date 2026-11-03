@@ -18,9 +18,9 @@
 --    `allows_concurrent_courses` y la suma de sus plazas no supera el aforo. Al cancelarse una
 --    inscripcion ACTIVE, la aplicacion promociona a la primera en espera
 --    (WAITLIST, por `created_at`).
---  * Reservas (`booking`): cada una gasta un bono (`pass` con used = FALSE)
---    del tipo de la instalacion y ocupa la instalacion entera durante una
---    franja de 1 hora. En INDIVIDUAL cada socio tiene su reserva y caben a la
+--  * Reservas (`booking`): cada una gasta un uso (`pass.remaining_uses`) de
+--    un bono del tipo de la instalacion, asi que un bono puede estar en
+--    varias reservas, y dura una franja de 1 hora. En INDIVIDUAL cada socio tiene su reserva y caben a la
 --    vez tantas como aforo tenga la instalacion. En COLLECTIVE el grupo usa la
 --    instalacion en exclusiva, con una fila por miembro y el mismo `booked_by`;
 --    tiene entre `facility.min_capacity` (aforo minimo) y `facility.capacity`
@@ -28,7 +28,7 @@
 --    COLLECTIVE lo garantiza la aplicacion. Un socio no puede tener dos reservas activas de la misma
 --    instalacion a menos de 24 h. Al crear un curso, las reservas que
 --    coinciden con sus sesiones se cancelan (`cancel_event_id`) y se
---    devuelve el bono. Todo ello lo garantiza la aplicacion.
+--    devuelve el uso al bono. Todo ello lo garantiza la aplicacion.
 --  * Un entrenador (`employee.is_instructor`) no puede pertenecer a un
 --    equipo; MariaDB no permite un CHECK sobre `team_id` por su clave
 --    foranea, asi que lo garantiza la aplicacion.
@@ -120,7 +120,7 @@ CREATE TABLE client (
 
 CREATE TABLE facility_type (
     name       VARCHAR(50)  NOT NULL,
-    type_usage ENUM('INDIVIDUAL', 'COLLECTIVE') NOT NULL,
+    book_type ENUM('INDIVIDUAL', 'COLLECTIVE') NOT NULL,
     allows_concurrent_courses  BOOLEAN NOT NULL DEFAULT FALSE
         COMMENT 'Si admite varios cursos a la vez mientras sus plazas sumen como mucho el aforo',
     PRIMARY KEY (name)
@@ -327,8 +327,8 @@ CREATE TABLE payment (
 
 CREATE TABLE `pass` (
     id             BIGINT       NOT NULL AUTO_INCREMENT,
-    used           BOOLEAN      NOT NULL DEFAULT FALSE,
-    bought_at      TIMESTAMP    NULL DEFAULT NULL,
+    remaining_uses INT          NOT NULL,
+    bought_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     facility_type  VARCHAR(50)  NOT NULL,
     client_id      BIGINT       NOT NULL,
     payment_id     BIGINT       NOT NULL,
@@ -341,7 +341,8 @@ CREATE TABLE `pass` (
             ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_pass_payment
         FOREIGN KEY (payment_id) REFERENCES payment (id)
-            ON DELETE RESTRICT ON UPDATE CASCADE
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT chk_pass_remaining_uses CHECK (remaining_uses >= 0)
 ) ENGINE = InnoDB;
 
 CREATE TABLE booking (
@@ -353,9 +354,7 @@ CREATE TABLE booking (
     status           ENUM('ACTIVE', 'CANCELLED') NOT NULL DEFAULT 'ACTIVE',
     cancelled_at     TIMESTAMP  NULL DEFAULT NULL,
     cancel_event_id  BIGINT     NULL COMMENT 'Curso que provoco la cancelacion',
-    is_current       TINYINT AS (IF(status <> 'CANCELLED', 1, NULL)) PERSISTENT,
     PRIMARY KEY (id),
-    CONSTRAINT uq_booking_pass_current UNIQUE (pass_id, is_current),
     CONSTRAINT fk_booking_pass
         FOREIGN KEY (pass_id) REFERENCES `pass` (id)
             ON DELETE RESTRICT ON UPDATE CASCADE,

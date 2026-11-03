@@ -1,5 +1,6 @@
 package giis.ips.controller.team;
 
+import giis.ips.controller.DateFormats;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.team.NewTeamDto;
 import giis.ips.domain.model.user.Role;
@@ -50,7 +51,7 @@ public class TeamController {
         try {
             teamService.createTeam(team);
         } catch (ValidationException e) {
-            model.addAttribute("error", messageSource.getMessage("error." + e.getKey(), e.getArgs(), locale));
+            model.addAttribute("error", messageSource.getMessage("error." + e.getKey(), DateFormats.localize(e.getArgs(), locale), locale));
             return showForm(model, team);
         }
         redirectAttributes.addFlashAttribute("mensajeOk",

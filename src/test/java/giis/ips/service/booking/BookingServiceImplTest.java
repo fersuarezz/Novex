@@ -14,7 +14,7 @@ import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.facility.FacilityDao;
@@ -64,9 +64,9 @@ class BookingServiceImplTest {
     private static final long CURSO_ID = 30L;
 
     private static final FacilityDto GIMNASIO = new FacilityDto(GIMNASIO_ID, "Gimnasio",
-            new FacilityTypeDto("GYM", TypeUsage.INDIVIDUAL), 2, null);
+            new FacilityTypeDto("GYM", BookType.INDIVIDUAL), 2, null);
     private static final FacilityDto PADEL = new FacilityDto(PADEL_ID, "Pádel",
-            new FacilityTypeDto("PADEL", TypeUsage.COLLECTIVE), 4, null, 2);
+            new FacilityTypeDto("PADEL", BookType.COLLECTIVE), 4, null, 2);
     private static final String COMPANERO_NIF = "21212121A";
     private static final PartnerDto COMPANERO = new PartnerDto(COMPANERO_ID, COMPANERO_NIF, "Beatriz León");
 
@@ -301,7 +301,7 @@ class BookingServiceImplTest {
     @Test
     void elGrupoNecesitaElAforoMinimoDeLaInstalacion() {
         FacilityDto futbol = new FacilityDto(9L, "Campo de fútbol 7",
-                new FacilityTypeDto("FOOTBALL_7", TypeUsage.COLLECTIVE), 32, null, 14);
+                new FacilityTypeDto("FOOTBALL_7", BookType.COLLECTIVE), 32, null, 14);
         stubInstalacion(futbol);
 
         ValidationException e = assertError("booking.groupTooSmall", () -> service.book(SOCIO_ID,
