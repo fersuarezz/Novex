@@ -1,0 +1,119 @@
+package giis.ips.repository.booking;
+
+import giis.ips.config.MariaDbTestConfig;
+import giis.ips.domain.model.booking.ActiveBooking;
+import giis.ips.domain.model.booking.BookingStatus;
+import giis.ips.domain.model.booking.ClientBookingDto;
+import giis.ips.service.booking.BookingDao;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.jdbc.Sql;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@JdbcTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import({JdbcBookingDao.class, MariaDbTestConfig.class})
+@Sql(scripts = {"/schema.sql", "/sql/booking-test-data.sql"})
+class JdbcBookingDaoTest {
+
+    @Autowired
+    private BookingDao dao;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Test
+    void findActiveByFacilityBetweenIncluyeElInicioYExcluyeElFin() {
+        assertEquals(List.of(1L, 2L), ids(dao.findActiveByFacilityBetween(1,
+                LocalDateTime.of(2026, 11, 10, 9, 0), LocalDateTime.of(2026, 11, 13, 0, 0))));
+        assertEquals(List.of(1L), ids(dao.findActiveByFacilityBetween(1,
+                LocalDateTime.of(2026, 11, 10, 9, 0), LocalDateTime.of(2026, 11, 12, 9, 0))));
+    }
+
+    @Test
+    void findActiveOfClientStrictlyBetweenExcluyeLosExtremosYOtrosClientes() {
+        // Beatriz (21) tiene en el gimnasio (5) reservas el 9 a las 10:00, el 10 a las 12:00 y el 11 a las 00:00
+        assertEquals(List.of(4L), ids(dao.findActiveOfClientStrictlyBetween(21, 5,
+                LocalDateTime.of(2026, 11, 9, 10, 0), LocalDateTime.of(2026, 11, 11, 0, 0))));
+        assertTrue(dao.findActiveOfClientStrictlyBetween(22, 5,
+                LocalDateTime.of(2026, 11, 1, 0, 0), LocalDateTime.of(2026, 11, 30, 0, 0)).isEmpty());
+    }
+
+    @Test
+    void findUnusedPassDevuelveUnBonoSinUsarDelTipo() {
+        assertEquals(Optional.of(5L), dao.findUnusedPass(22, "GYM"));
+        assertEquals(Optional.empty(), dao.findUnusedPass(22, "POOL"));
+        assertEquals(Optional.empty(), dao.findUnusedPass(20, "POOL"));
+    }
+
+    @Test
+    void countUnusedPassesCuentaPorTipo() {
+        assertEquals(Map.of("GYM", 1), dao.countUnusedPasses(22));
+        assertEquals(Map.of(), dao.countUnusedPasses(20));
+    }
+
+    @Test
+    void insertGastaElBonoYNoPermiteUsarloDosVeces() {
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 10, 0);
+
+        long id = dao.insert(5, 5, inicio, 22);
+
+        assertEquals(List.of(id), ids(dao.findActiveByFacilityBetween(5, inicio, inicio.plusHours(1))));
+        assertEquals(Optional.empty(), dao.findUnusedPass(22, "GYM"));
+        assertThrows(IllegalStateException.class, () -> dao.insert(5, 5, inicio.plusDays(2), 22));
+    }
+
+    @Test
+    void cancelByCourseCancelaGuardaElCursoYDevuelveElBono() {
+        dao.cancelByCourse(List.of(1L), 1);
+
+        assertTrue(dao.findActiveByFacilityBetween(1, LocalDateTime.of(2026, 11, 10, 0, 0),
+                LocalDateTime.of(2026, 11, 11, 0, 0)).isEmpty());
+        assertEquals(Optional.of(1L), dao.findUnusedPass(20, "POOL"));
+
+        ClientBookingDto cancelada = dao.findByClient(20).stream().filter(b -> b.id() == 1).findFirst().orElseThrow();
+        assertEquals(BookingStatus.CANCELLED, cancelada.status());
+        assertEquals("Cursillo de natacion", cancelada.cancelledByCourse());
+        assertNotNull(cancelada.cancelledAt());
+
+        // El bono devuelto se puede volver a usar
+        dao.insert(1, 1, LocalDateTime.of(2026, 11, 20, 10, 0), 20);
+    }
+
+    @Test
+    void findByClientDevuelveLasReservasDeLaMasRecienteALaMasAntigua() {
+        assertEquals(List.of(2L, 3L, 1L), dao.findByClient(20).stream().map(ClientBookingDto::id).toList());
+        ClientBookingDto padel = dao.findByClient(20).get(1);
+        assertEquals("Pistas de Padel", padel.facilityName());
+        assertEquals(BookingStatus.ACTIVE, padel.status());
+        assertTrue(padel.groupMembers().isEmpty());
+    }
+
+    @Test
+    void findByClientIncluyeAlRestoDelGrupoYQuienReservo() {
+        jdbc.update("INSERT INTO `pass` (id, used, bought_at, facility_type, client_id, payment_id) VALUES"
+                + " (20, FALSE, '2026-11-01 10:00:00', 'PADEL', 20, 1), (21, FALSE, '2026-11-01 10:00:00', 'PADEL', 22, 3)");
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 10, 0);
+        dao.insert(20, 6, inicio, 20);
+        long deHugo = dao.insert(21, 6, inicio, 20);
+
+        ClientBookingDto reserva = dao.findByClient(22).stream().filter(b -> b.id() == deHugo).findFirst().orElseThrow();
+        assertEquals(List.of("Alberto Suarez Blanco"), reserva.groupMembers());
+        assertEquals("Alberto Suarez Blanco", reserva.bookedBy());
+        assertNull(dao.findByClient(20).get(0).bookedBy());
+    }
+
+    private static List<Long> ids(List<ActiveBooking> bookings) {
+        return bookings.stream().map(ActiveBooking::id).toList();
+    }
+}

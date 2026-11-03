@@ -1,0 +1,149 @@
+package giis.ips.repository.booking;
+
+import giis.ips.domain.model.booking.ActiveBooking;
+import giis.ips.domain.model.booking.BookingStatus;
+import giis.ips.domain.model.booking.ClientBookingDto;
+import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.service.booking.BookingDao;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+
+@Repository
+public class JdbcBookingDao implements BookingDao {
+
+    private static final String SELECT_BOOKINGS =
+            "SELECT b.id, p.client_id, CONCAT(u.name, ' ', u.surname) AS client_name, b.facility_id, b.reserved_at"
+                    + " FROM booking b JOIN `pass` p ON p.id = b.pass_id JOIN `user` u ON u.id = p.client_id";
+    private static final String ACTIVE = " b.status = '" + BookingStatus.ACTIVE + "'";
+    private static final String ORDER_BY_START = " ORDER BY b.reserved_at, b.id";
+
+    // Reservas del socio con lo que necesita su panel: instalación, curso que la canceló y quién la hizo
+    private static final String SELECT_CLIENT_BOOKINGS =
+            "SELECT b.id, b.facility_id, f.name AS facility_name, ft.type_usage, b.reserved_at, b.status,"
+                    + " b.cancelled_at, e.name AS course_name, b.booked_by,"
+                    + " CONCAT(bu.name, ' ', bu.surname) AS booked_by_name"
+                    + " FROM booking b JOIN `pass` p ON p.id = b.pass_id"
+                    + " JOIN facility f ON f.id = b.facility_id JOIN facility_type ft ON ft.name = f.type"
+                    + " LEFT JOIN `event` e ON e.id = b.cancel_event_id LEFT JOIN `user` bu ON bu.id = b.booked_by"
+                    + " WHERE p.client_id = ?";
+    // Resto de miembros de cada grupo del socio: misma instalación, hora, estado y socio que reservó
+    private static final String GROUP_MEMBERS =
+            "SELECT b.id, CONCAT(u.name, ' ', u.surname) AS member_name"
+                    + " FROM booking b JOIN `pass` p ON p.id = b.pass_id"
+                    + " JOIN booking o ON o.facility_id = b.facility_id AND o.reserved_at = b.reserved_at"
+                    + " AND o.status = b.status AND o.booked_by = b.booked_by AND o.id <> b.id"
+                    + " JOIN `pass` op ON op.id = o.pass_id JOIN `user` u ON u.id = op.client_id"
+                    + " WHERE p.client_id = ? ORDER BY u.name, u.surname";
+
+    private static final String SELECT_UNUSED_PASSES =
+            "SELECT id, facility_type FROM `pass` WHERE client_id = ? AND used = FALSE";
+
+    private static final String LOCK_FACILITY = "SELECT id FROM facility WHERE id = ? FOR UPDATE";
+    private static final String INSERT_BOOKING =
+            "INSERT INTO booking (reserved_at, pass_id, facility_id, booked_by) VALUES (?, ?, ?, ?) RETURNING id";
+    private static final String CANCEL_BOOKINGS =
+            "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP,"
+                    + " b.cancel_event_id = :course WHERE b.id IN (:ids) AND" + ACTIVE;
+    private static final String SET_PASS_USED = "UPDATE `pass` SET used = ";
+
+    private static final RowMapper<ActiveBooking> ACTIVE_MAPPER = (rs, rowNum) -> new ActiveBooking(
+            rs.getLong("id"),
+            rs.getLong("client_id"),
+            rs.getString("client_name"),
+            rs.getLong("facility_id"),
+            rs.getObject("reserved_at", LocalDateTime.class)
+    );
+
+    private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate namedJdbc;
+
+    public JdbcBookingDao(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc) {
+        this.jdbc = jdbc;
+        this.namedJdbc = namedJdbc;
+    }
+
+    @Override
+    public void lockFacility(long facilityId) {
+        jdbc.queryForList(LOCK_FACILITY, Long.class, facilityId);
+    }
+
+    @Override
+    public List<ActiveBooking> findActiveByFacilityBetween(long facilityId, LocalDateTime from, LocalDateTime to) {
+        return jdbc.query(SELECT_BOOKINGS + " WHERE" + ACTIVE + " AND b.facility_id = ?"
+                + " AND b.reserved_at >= ? AND b.reserved_at < ?" + ORDER_BY_START, ACTIVE_MAPPER, facilityId, from, to);
+    }
+
+    @Override
+    public List<ActiveBooking> findActiveOfClientStrictlyBetween(long clientId, long facilityId,
+                                                                 LocalDateTime from, LocalDateTime to) {
+        return jdbc.query(SELECT_BOOKINGS + " WHERE" + ACTIVE + " AND b.facility_id = ? AND p.client_id = ?"
+                + " AND b.reserved_at > ? AND b.reserved_at < ?" + ORDER_BY_START, ACTIVE_MAPPER,
+                facilityId, clientId, from, to);
+    }
+
+    @Override
+    public Optional<Long> findUnusedPass(long clientId, String facilityType) {
+        return jdbc.query(SELECT_UNUSED_PASSES + " AND facility_type = ? ORDER BY bought_at, id LIMIT 1",
+                (rs, rowNum) -> rs.getLong("id"), clientId, facilityType).stream().findFirst();
+    }
+
+    @Override
+    public Map<String, Integer> countUnusedPasses(long clientId) {
+        return jdbc.query(SELECT_UNUSED_PASSES, (rs, rowNum) -> rs.getString("facility_type"), clientId)
+                .stream()
+                .collect(Collectors.toMap(type -> type, type -> 1, Integer::sum, TreeMap::new));
+    }
+
+    @Override
+    public long insert(long passId, long facilityId, LocalDateTime start, long bookedBy) {
+        if (jdbc.update(SET_PASS_USED + "TRUE WHERE id = ? AND used = FALSE", passId) != 1)
+            throw new IllegalStateException("El bono " + passId + " ya está usado");
+        Long id = jdbc.queryForObject(INSERT_BOOKING, Long.class, start, passId, facilityId, bookedBy);
+        return Objects.requireNonNull(id, "INSERT into booking returned a null id");
+    }
+
+    @Override
+    public void cancelByCourse(Collection<Long> bookingIds, long courseId) {
+        if (bookingIds.isEmpty())
+            return;
+        Map<String, Object> params = Map.of("ids", bookingIds, "course", courseId);
+        namedJdbc.update(CANCEL_BOOKINGS, params);
+        namedJdbc.update(SET_PASS_USED + "FALSE WHERE id IN (SELECT pass_id FROM booking WHERE id IN (:ids))", params);
+    }
+
+    @Override
+    public List<ClientBookingDto> findByClient(long clientId) {
+        Map<Long, List<String>> members = jdbc.query(GROUP_MEMBERS,
+                        (rs, rowNum) -> Map.entry(rs.getLong("id"), rs.getString("member_name")), clientId)
+                .stream()
+                .collect(Collectors.groupingBy(Map.Entry::getKey,
+                        Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
+
+        return jdbc.query(SELECT_CLIENT_BOOKINGS + " ORDER BY b.reserved_at DESC, b.id DESC", (rs, rowNum) -> {
+            long id = rs.getLong("id");
+            Long bookedBy = rs.getObject("booked_by", Long.class);
+            return new ClientBookingDto(
+                    id,
+                    rs.getLong("facility_id"),
+                    rs.getString("facility_name"),
+                    TypeUsage.valueOf(rs.getString("type_usage")),
+                    rs.getObject("reserved_at", LocalDateTime.class),
+                    BookingStatus.valueOf(rs.getString("status")),
+                    rs.getObject("cancelled_at", LocalDateTime.class),
+                    rs.getString("course_name"),
+                    bookedBy == null || bookedBy == clientId ? null : rs.getString("booked_by_name"),
+                    members.getOrDefault(id, List.of()));
+        }, clientId);
+    }
+}

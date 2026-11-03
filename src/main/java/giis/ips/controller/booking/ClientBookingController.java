@@ -1,0 +1,174 @@
+package giis.ips.controller.booking;
+
+import giis.ips.domain.exception.ApplicationException;
+import giis.ips.domain.exception.BookingMembersException;
+import giis.ips.domain.model.booking.BookingFormData;
+import giis.ips.domain.model.booking.MemberProblem;
+import giis.ips.domain.model.booking.NewBookingDto;
+import giis.ips.domain.model.booking.PartnerDto;
+import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.user.Role;
+import giis.ips.security.ProfileSession;
+import giis.ips.security.RequiresRole;
+import giis.ips.service.booking.BookingService;
+import org.springframework.context.MessageSource;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Página de reservas del socio: el formulario para reservar y el panel con sus reservas. Al elegir instalación y
+ * día se vuelve a pedir la página para calcular las horas libres. En las instalaciones de uso colectivo el resto del
+ * grupo se añade por DNI, para no mostrar la lista de socios.
+ */
+@Controller
+@RequestMapping("/my-bookings")
+@RequiresRole(Role.CLIENT)
+public class ClientBookingController {
+
+    private static final String VIEW = "bookings/mine";
+
+    private final BookingService bookingService;
+    private final ProfileSession profileSession;
+    private final MessageSource messageSource;
+    private final Clock clock;
+
+    public ClientBookingController(BookingService bookingService, ProfileSession profileSession,
+                                   MessageSource messageSource, Clock clock) {
+        this.bookingService = bookingService;
+        this.profileSession = profileSession;
+        this.messageSource = messageSource;
+        this.clock = clock;
+    }
+
+    @GetMapping
+    public String show(@RequestParam(required = false) Long facilityId,
+                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                       Model model, Locale locale) {
+        return showPage(model, locale, new Selection(facilityId, date, null, List.of()));
+    }
+
+    @PostMapping
+    public String book(@RequestParam long facilityId,
+                       @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime time,
+                       @RequestParam(required = false) List<String> partnerNifs,
+                       Model model, RedirectAttributes redirectAttributes, Locale locale) {
+        NewBookingDto booking = new NewBookingDto(facilityId, time == null ? null : date.atTime(time), partnerNifs);
+        Selection selection = new Selection(facilityId, date, time, booking.partnerNifs());
+        try {
+            bookingService.book(currentClientId(), booking);
+        } catch (BookingMembersException e) {
+            addProblems(model, locale, e.getProblems());
+            return showPage(model, locale, selection);
+        } catch (ApplicationException e) {
+            model.addAttribute("error", messageSource.getMessage("error." + e.getKey(), e.getArgs(), locale));
+            return showPage(model, locale, selection);
+        }
+        redirectAttributes.addFlashAttribute("mensajeOk", messageSource.getMessage(
+                booking.partnerNifs().isEmpty() ? "booking.created" : "booking.created.group", null, locale));
+        return "redirect:/my-bookings";
+    }
+
+    /**
+     * Añade al grupo el socio con el DNI escrito, o quita al indicado en {@code remove}, sin perder el resto de lo
+     * elegido en el formulario.
+     */
+    @PostMapping("/partners")
+    public String editPartners(@RequestParam long facilityId,
+                               @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime time,
+                               @RequestParam(required = false) List<String> partnerNifs,
+                               @RequestParam(required = false) String nif,
+                               @RequestParam(required = false) String remove,
+                               Model model, Locale locale) {
+        List<String> nifs = new ArrayList<>(new NewBookingDto(facilityId, null, partnerNifs).partnerNifs());
+        if (remove != null) {
+            nifs.remove(PartnerDto.normalizeNif(remove));
+        } else {
+            try {
+                PartnerDto partner = bookingService.findPartner(currentClientId(), nif);
+                if (!nifs.contains(partner.nif()))
+                    nifs.add(partner.nif());
+            } catch (ApplicationException e) {
+                model.addAttribute("partnerError", messageSource.getMessage("error." + e.getKey(), e.getArgs(), locale));
+                model.addAttribute("nif", nif);
+            }
+        }
+        return showPage(model, locale, new Selection(facilityId, date, time, nifs));
+    }
+
+    /**
+     * Separa los fallos de quien reserva, que se muestran en el aviso, de los del resto del grupo, que se muestran
+     * junto a cada uno.
+     */
+    private void addProblems(Model model, Locale locale, List<MemberProblem> problems) {
+        List<String> own = new ArrayList<>();
+        Map<String, List<String>> byPartner = new LinkedHashMap<>();
+        for (MemberProblem problem : problems) {
+            Object[] args = problem.args().toArray();
+            if (problem.isBooker())
+                own.add(messageSource.getMessage("error.booking." + problem.reason() + ".own", args, locale));
+            else
+                byPartner.computeIfAbsent(problem.nif(), nif -> new ArrayList<>())
+                        .add(messageSource.getMessage("booking.problem." + problem.reason(), args, locale));
+        }
+        if (!byPartner.isEmpty())
+            model.addAttribute("error", messageSource.getMessage("error.booking.membersInvalid", null, locale));
+        model.addAttribute("ownProblems", own);
+        model.addAttribute("partnerProblems", byPartner);
+    }
+
+    private String showPage(Model model, Locale locale, Selection selection) {
+        long clientId = currentClientId();
+        LocalDate today = LocalDate.now(clock);
+        BookingFormData form = bookingService.formData(clientId);
+        LocalDate day = selection.date() != null ? selection.date() : today;
+        FacilityDto facility = selection.facilityId() == null ? null : form.facilities().stream()
+                .filter(f -> f.id() == selection.facilityId())
+                .findFirst()
+                .orElse(null);
+
+        if (facility != null) {
+            try {
+                model.addAttribute("slots", bookingService.availableSlots(facility.id(), day));
+            } catch (ApplicationException e) {
+                model.addAttribute("error", messageSource.getMessage("error." + e.getKey(), e.getArgs(), locale));
+            }
+        }
+        model.addAttribute("form", form);
+        model.addAttribute("facility", facility);
+        model.addAttribute("date", day);
+        model.addAttribute("time", selection.time());
+        model.addAttribute("partners", bookingService.findPartners(selection.partnerNifs()));
+        model.addAttribute("bookings", bookingService.listMine(clientId));
+        model.addAttribute("today", today);
+        model.addAttribute("now", LocalDateTime.now(clock));
+        return VIEW;
+    }
+
+    private long currentClientId() {
+        return profileSession.getCurrentUser().orElseThrow().id();
+    }
+
+    /**
+     * Lo elegido en el formulario, para volver a mostrarlo.
+     */
+    private record Selection(Long facilityId, LocalDate date, LocalTime time, List<String> partnerNifs) {
+    }
+}

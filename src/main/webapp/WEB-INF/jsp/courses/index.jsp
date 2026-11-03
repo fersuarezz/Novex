@@ -11,7 +11,9 @@
       courses   List<CourseDto>  todos los cursos, con su ocupación
       today     LocalDate        fecha de hoy, para saber si el curso ha empezado o terminado
       days      Set<DayOfWeek>   días que se muestran (lunes a sábado)
-      mensajeOk String           aviso de éxito (flash)
+      mensajeOk          String                     aviso de éxito (flash)
+      cancelledBookings  List<CancelledBookingDto>  reservas que ha cancelado el curso recién creado (flash);
+                                                    si hay alguna se muestran en un diálogo al cargar
 
     El filtro por estado se hace en el navegador (courses/filter.js) sobre las filas con data-status.
 --%>
@@ -104,6 +106,29 @@
             </div>
         </c:otherwise>
     </c:choose>
+
+    <c:if test="${not empty cancelledBookings}">
+        <t:modal id="cancelled-bookings-modal" titleKey="course.cancelledBookings.title">
+            <jsp:attribute name="actions">
+                <button type="submit" class="btn btn-primary" value="accept" autofocus><spring:message code="common.close"/></button>
+            </jsp:attribute>
+            <jsp:body>
+                <p><spring:message code="course.cancelledBookings.intro" arguments="${cancelledBookings.size()}"/></p>
+                <ul class="cancelled-bookings-list">
+                    <c:forEach var="b" items="${cancelledBookings}">
+                        <c:set var="bookingDate"><t:date-label value="${b.start()}"/></c:set>
+                        <li>
+                            <spring:message code="course.cancelledBookings.item"
+                                            arguments="${b.clientName()};${b.facilityName()};${bookingDate};${b.start().toLocalTime()};${b.end().toLocalTime()}"
+                                            argumentSeparator=";"/>
+                        </li>
+                    </c:forEach>
+                </ul>
+            </jsp:body>
+        </t:modal>
+        <script src="<c:url value='/resources/scripts/modal.js'/>"></script>
+        <script>abrirModal('cancelled-bookings-modal');</script>
+    </c:if>
 
     <script src="<c:url value='/resources/scripts/courses/filter.js'/>"></script>
 </t:layout>

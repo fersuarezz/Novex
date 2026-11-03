@@ -1,0 +1,15 @@
+package giis.ips.domain.model.booking;
+
+import giis.ips.domain.model.facility.FacilityDto;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Lo que necesita el formulario de reserva de un socio.
+ *
+ * @param facilities instalaciones que se pueden reservar
+ * @param passes     bonos sin usar del socio, por tipo de instalación
+ */
+public record BookingFormData(List<FacilityDto> facilities, Map<String, Integer> passes) {
+}

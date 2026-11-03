@@ -8,6 +8,7 @@ import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.NewFacilityDto;
+import giis.ips.domain.model.facility.TypeUsage;
 import giis.ips.domain.model.facility.pool.NewPoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementHistoryDto;
@@ -108,8 +109,8 @@ public class FacilityServiceImpl implements FacilityService {
             throw new ValidationException("facilityType.nameRequired");
         if (type.name().length() > MAX_TYPE_NAME_LENGTH)
             throw new ValidationException("facilityType.nameTooLong", MAX_TYPE_NAME_LENGTH);
-        if (type.bookType() == null)
-            throw new ValidationException("facilityType.bookTypeRequired");
+        if (type.typeUsage() == null)
+            throw new ValidationException("facilityType.typeUsageRequired");
         if (facilityDao.existsTypeByName(type.name()))
             throw new ValidationException("facilityType.nameTaken", type.name());
 
@@ -126,8 +127,11 @@ public class FacilityServiceImpl implements FacilityService {
             throw new ValidationException("facility.nameTooLong", MAX_NAME_LENGTH);
         if (facility.capacity() <= 0)
             throw new ValidationException("facility.invalidCapacity");
-        if (facilityDao.getAllTypes().stream().noneMatch(type -> type.name().equals(facility.type())))
-            throw new ValidationException("facility.unknownType");
+        FacilityTypeDto type = facilityDao.getAllTypes().stream()
+                .filter(t -> t.name().equals(facility.type()))
+                .findFirst()
+                .orElseThrow(() -> new ValidationException("facility.unknownType"));
+        validateMinCapacity(facility, type);
         if (facilityDao.existsByName(facility.name()))
             throw new ValidationException("facility.nameTaken", facility.name());
 
@@ -320,5 +324,21 @@ public class FacilityServiceImpl implements FacilityService {
 
     private static boolean inRange(BigDecimal value, BigDecimal max) {
         return value != null && value.signum() >= 0 && value.compareTo(max) <= 0;
+    }
+
+    /**
+     * El aforo mínimo solo tiene sentido en las de uso colectivo: es lo que necesita como poco un grupo para reservar,
+     * así que no puede pasar del aforo.
+     */
+    private static void validateMinCapacity(NewFacilityDto facility, FacilityTypeDto type) throws ValidationException {
+        Integer min = facility.minCapacity();
+        if (min == null)
+            return;
+        if (type.typeUsage() != TypeUsage.COLLECTIVE)
+            throw new ValidationException("facility.minCapacityOnlyCollective");
+        if (min < FacilityDto.DEFAULT_MIN_CAPACITY)
+            throw new ValidationException("facility.minCapacityTooSmall", FacilityDto.DEFAULT_MIN_CAPACITY);
+        if (min > facility.capacity())
+            throw new ValidationException("facility.minCapacityAboveCapacity", facility.capacity());
     }
 }

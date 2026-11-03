@@ -57,6 +57,7 @@
                     </c:if>
                     <c:if test="${isClient}">
                         <t:sidebar-link href="/my-courses" icon="fa-graduation-cap" labelKey="nav.myCourses"/>
+                        <t:sidebar-link href="/my-bookings" icon="fa-calendar-plus" labelKey="nav.myBookings"/>
                         <%-- Si además es personal, ya tiene instalaciones en mantenimiento --%>
                         <c:if test="${not (isAdmin or isEmployee)}">
                             <t:sidebar-link href="/facilities" icon="fa-building" labelKey="nav.facilities"/>

@@ -7,6 +7,7 @@ import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.absence.AbsenceRequestDto;
 import giis.ips.domain.model.absence.AbsenceStatus;
 import giis.ips.domain.model.absence.AbsenceType;
+import giis.ips.domain.model.booking.CancelledBookingDto;
 import giis.ips.domain.model.course.ClientCourseDto;
 import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseDto;
@@ -17,13 +18,14 @@ import giis.ips.domain.model.course.NewCourseDto;
 import giis.ips.domain.model.course.SeatAvailability;
 import giis.ips.domain.model.course.SubscriptionStatus;
 import giis.ips.domain.model.employee.EmployeeDto;
-import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.TypeUsage;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.absence.AbsenceRequestDao;
+import giis.ips.service.booking.BookingService;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.employee.EmployeeDao;
@@ -76,9 +78,9 @@ class CourseServiceImplTest {
     private static final long INSCRIPCION_ID = 100L;
 
     private static final FacilityDto PISCINA = new FacilityDto(INSTALACION_ID, "Piscina",
-            new FacilityTypeDto("POOL", BookType.NONE), 40, null);
+            new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL), 40, null);
     private static final FacilityDto PISCINA_COMPARTIDA = new FacilityDto(INSTALACION_ID, "Piscina",
-            new FacilityTypeDto("POOL", BookType.NONE, true), 40, null);
+            new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL, true), 40, null);
     private static final EmployeeDto ENTRENADOR = new EmployeeDto(ENTRENADOR_ID, "11111111H", "Ana", "Perez",
             "ana@example.com", null, null);
 
@@ -106,13 +108,16 @@ class CourseServiceImplTest {
     @Mock
     private AbsenceRequestDao absenceRequestDao;
 
+    @Mock
+    private BookingService bookingService;
+
     private CourseServiceImpl service;
 
     @BeforeEach
     void setUp() {
         CourseValidator validator = new CourseValidator(new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ);
         service = new CourseServiceImpl(courseDao, subscriptionDao, facilityDao, employeeDao, userDao, clientDao, workdayDao,
-                absenceRequestDao, validator, RELOJ);
+                absenceRequestDao, bookingService, validator, RELOJ);
     }
 
     // --- Crear cursos ---
@@ -126,7 +131,30 @@ class CourseServiceImplTest {
         stubSinOtrosEventos();
         when(courseDao.insert(curso)).thenReturn(7L);
 
-        assertEquals(7L, service.createCourse(curso));
+        assertEquals(7L, service.createCourse(curso).id());
+    }
+
+    @Test
+    void alCrearElCursoCancelaLasReservasQueCoincidenYLasDevuelve() throws ApplicationException {
+        NewCourseDto curso = cursoNuevo();
+        stubInstalacionYEntrenador();
+        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
+        stubSinAusencias();
+        stubSinOtrosEventos();
+        when(courseDao.insert(curso)).thenReturn(7L);
+        List<CancelledBookingDto> canceladas = List.of(
+                new CancelledBookingDto("Alberto Suárez", "Piscina", INICIO.atTime(17, 0)));
+        when(bookingService.cancelForCourse(7L, INSTALACION_ID, curso.schedule())).thenReturn(canceladas);
+
+        assertEquals(canceladas, service.createCourse(curso).cancelledBookings());
+    }
+
+    @Test
+    void unCursoQueNoSePuedeCrearNoCancelaReservas() {
+        when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.empty());
+
+        assertError("course.facilityNotFound", () -> service.createCourse(cursoNuevo()));
+        verifyNoInteractions(bookingService);
     }
 
     @Test
@@ -165,7 +193,7 @@ class CourseServiceImplTest {
         stubSinOtrosEventos();
         when(courseDao.insert(curso)).thenReturn(7L);
 
-        assertEquals(7L, service.createCourse(curso));
+        assertEquals(7L, service.createCourse(curso).id());
     }
 
     @Test
@@ -228,7 +256,7 @@ class CourseServiceImplTest {
         stubSinOtrosEventos();
         when(courseDao.insert(curso)).thenReturn(7L);
 
-        assertEquals(7L, service.createCourse(curso));
+        assertEquals(7L, service.createCourse(curso).id());
     }
 
     @Test
@@ -266,7 +294,7 @@ class CourseServiceImplTest {
         stubCompartidaConCursos(cursoConPlazas(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES, 30));
         when(courseDao.insert(curso)).thenReturn(7L);
 
-        assertEquals(7L, service.createCourse(curso));
+        assertEquals(7L, service.createCourse(curso).id());
     }
 
     @Test
@@ -291,7 +319,7 @@ class CourseServiceImplTest {
                 cursoConPlazas(2L, "Natacion avanzada", LocalTime.of(17, 30), 90, LUNES_Y_MIERCOLES, 30));
         when(courseDao.insert(curso)).thenReturn(7L);
 
-        assertEquals(7L, service.createCourse(curso));
+        assertEquals(7L, service.createCourse(curso).id());
     }
 
     @Test
@@ -318,7 +346,7 @@ class CourseServiceImplTest {
                 .thenReturn(List.of(curso(2L, "Aquagym", LocalTime.of(17, 0), 60, EnumSet.of(DayOfWeek.TUESDAY))));
         when(courseDao.insert(curso)).thenReturn(7L);
 
-        assertEquals(7L, service.createCourse(curso));
+        assertEquals(7L, service.createCourse(curso).id());
     }
 
     // --- Plazas disponibles ---
@@ -698,7 +726,7 @@ class CourseServiceImplTest {
     /** Nombres de la instalacion 1 y del entrenador 2, y la ocupacion indicada por curso. */
     private void stubNombresYOcupacion(Map<Long, EnrollmentCount> ocupacion) {
         when(facilityDao.getAll()).thenReturn(List.of(PISCINA,
-                new FacilityDto(2L, "Pistas", new FacilityTypeDto("OTHER", BookType.NONE), 8, null)));
+                new FacilityDto(2L, "Pistas", new FacilityTypeDto("OTHER", TypeUsage.INDIVIDUAL), 8, null)));
         when(userDao.getByIds(any())).thenReturn(List.of(
                 new UserDto(ENTRENADOR_ID, "Ana", "Perez", true)));
         when(subscriptionDao.countByCourses(any())).thenReturn(ocupacion);

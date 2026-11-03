@@ -81,21 +81,28 @@ INSERT INTO client (id, birth_date, iban, family_id) VALUES
 -- ---------------------------------------------------------------------
 -- facility_type
 -- ---------------------------------------------------------------------
-INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES
-    ('OTHER', 'NONE', FALSE),
-    ('POOL',  'NONE', TRUE);
+-- type_usage: en las INDIVIDUAL reserva cada socio, hasta llenar el aforo; en las COLLECTIVE un grupo, en
+-- exclusiva, de entre el aforo mínimo y el aforo de la instalación
+INSERT INTO facility_type (name, type_usage, allows_concurrent_courses) VALUES
+    ('FOOTBALL_7', 'COLLECTIVE', FALSE),
+    ('GYM',        'INDIVIDUAL', FALSE),
+    ('OTHER',      'COLLECTIVE', FALSE),
+    ('PADEL',      'COLLECTIVE', FALSE),
+    ('POOL',       'INDIVIDUAL', TRUE);
 
 -- ---------------------------------------------------------------------
 -- facility
 -- ---------------------------------------------------------------------
-INSERT INTO facility (id, name, type, capacity, team_id) VALUES
-                                                   (1, 'Piscina Municipal Centro', 'POOL',  60,  1),
-                                                   (2, 'Piscina Cubierta Norte',   'POOL',  40,  1),
-                                                   (3, 'Piscina de Verano Sur',    'POOL',  80,  2),
-                                                   (4, 'Pabellón Polideportivo',   'OTHER', 100, 2),
-                                                   (5, 'Gimnasio Municipal',       'OTHER', 30,  NULL),
-                                                   (6, 'Pistas de Pádel',          'OTHER', 8,   NULL),
-                                                   (7, 'Recepción del Club',       'OTHER', 10,  4);
+-- capacity es el aforo (máximo); min_capacity el aforo mínimo de una reserva en grupo (NULL: 2)
+INSERT INTO facility (id, name, type, capacity, team_id, min_capacity) VALUES
+    (1, 'Piscina Municipal Centro', 'POOL',       60,  1,    NULL),
+    (2, 'Piscina Cubierta Norte',   'POOL',       40,  1,    NULL),
+    (3, 'Piscina de Verano Sur',    'POOL',       80,  2,    NULL),
+    (4, 'Pabellón Polideportivo',   'OTHER',      100, 2,    NULL),
+    (5, 'Gimnasio Municipal',       'GYM',        30,  NULL, NULL),
+    (6, 'Pistas de Pádel',          'PADEL',      4,   NULL, 2),
+    (7, 'Recepción del Club',       'OTHER',      10,  4,    NULL),
+    (8, 'Campo de Fútbol 7',        'FOOTBALL_7', 32,  NULL, 14);
 
 -- ---------------------------------------------------------------------
 -- workday
@@ -260,5 +267,32 @@ INSERT INTO event_subscription (id, status, created_at, cancelled_at, event_id, 
     (6, 'ACTIVE',    NOW() - INTERVAL 2 DAY,  NULL,                    2, 8),
     (7, 'ACTIVE',    NOW() - INTERVAL 1 DAY,  NULL,                    2, 20),
     (8, 'ACTIVE',    NOW() - INTERVAL 80 DAY, NULL,                    3, 19);
+
+-- ---------------------------------------------------------------------
+-- payment / pass / booking (reservas de instalaciones)
+--   Cada bono sin usar (used = FALSE) sirve para una reserva de su tipo de instalación.
+--   * Hugo (19) y Claudia (20) tienen bonos de pádel: pueden reservar juntos las Pistas de
+--     Pádel (uso colectivo). Iván (21) no tiene bono de pádel: si se le añade al grupo, nadie reserva.
+--   * Hugo (19) tiene además bonos de gimnasio y piscina; Alba (22) de piscina (uso individual).
+--   * Hugo tiene una reserva del gimnasio dentro de dos días a las 10:00: no puede volver a
+--     reservarlo hasta 24 horas después.
+-- ---------------------------------------------------------------------
+INSERT INTO payment (id, amount, created_at) VALUES
+    (1, 20.00, CURDATE() - INTERVAL 3 DAY),
+    (2, 10.00, CURDATE() - INTERVAL 2 DAY),
+    (3,  5.00, CURDATE() - INTERVAL 1 DAY);
+
+INSERT INTO `pass` (id, used, bought_at, facility_type, client_id, payment_id) VALUES
+    (1, FALSE, CURDATE() - INTERVAL 3 DAY, 'PADEL', 19, 1),
+    (2, FALSE, CURDATE() - INTERVAL 3 DAY, 'PADEL', 19, 1),
+    (3, TRUE,  CURDATE() - INTERVAL 3 DAY, 'GYM',   19, 1),
+    (4, FALSE, CURDATE() - INTERVAL 3 DAY, 'GYM',   19, 1),
+    (5, FALSE, CURDATE() - INTERVAL 3 DAY, 'POOL',  19, 1),
+    (6, FALSE, CURDATE() - INTERVAL 2 DAY, 'PADEL', 20, 2),
+    (7, FALSE, CURDATE() - INTERVAL 2 DAY, 'GYM',   21, 2),
+    (8, FALSE, CURDATE() - INTERVAL 1 DAY, 'POOL',  22, 3);
+
+INSERT INTO booking (id, reserved_at, pass_id, facility_id, booked_by) VALUES
+    (1, CURDATE() + INTERVAL 2 DAY + INTERVAL 10 HOUR, 3, 5, 19);
 
 COMMIT;

@@ -4,9 +4,10 @@ record FacilityEntity(
         Long id,
         String name,
         String type,
-        String bookType,
+        String typeUsage,
         boolean allowsConcurrentCourses,
         int capacity,
-        Long teamId
+        Long teamId,
+        Integer minCapacity
 ) {
 }

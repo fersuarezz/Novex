@@ -2,6 +2,7 @@ package giis.ips.controller.course;
 
 import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ApplicationException;
+import giis.ips.domain.model.course.CreatedCourse;
 import giis.ips.domain.model.course.NewCourseDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.RequiresRole;
@@ -80,14 +81,17 @@ public class CourseController {
             return showForm(model, form);
         }
         NewCourseDto course = form.toNewCourse();
+        CreatedCourse created;
         try {
-            courseService.createCourse(course);
+            created = courseService.createCourse(course);
         } catch (ApplicationException e) {
             model.addAttribute("error", messageSource.getMessage("error." + e.getKey(), e.getArgs(), locale));
             return showForm(model, form);
         }
         redirectAttributes.addFlashAttribute("mensajeOk",
                 messageSource.getMessage("course.created", new Object[]{course.name()}, locale));
+        // El listado avisa en un diálogo de las reservas que ha cancelado el curso
+        redirectAttributes.addFlashAttribute("cancelledBookings", created.cancelledBookings());
         return "redirect:/courses";
     }
 

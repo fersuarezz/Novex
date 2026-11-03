@@ -18,9 +18,9 @@ INSERT INTO employee (id, team_id) VALUES
 INSERT INTO client (id, birth_date, iban, family_id) VALUES
     (8, '1990-05-14', 'ES9121000418450200051332', NULL);
 
-INSERT INTO facility_type (name, book_type) VALUES
-    ('OTHER', 'NONE'),
-    ('POOL',  'NONE');
+INSERT INTO facility_type (name, type_usage) VALUES
+    ('OTHER', 'INDIVIDUAL'),
+    ('POOL',  'INDIVIDUAL');
 
 INSERT INTO facility (id, name, type, capacity, team_id) VALUES
                                                    (1, 'Piscina Municipal Centro', 'POOL',  60, NULL),

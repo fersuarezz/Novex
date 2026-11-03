@@ -9,7 +9,7 @@
 
     Modelo esperado:
       types      List<FacilityTypeDto>  tipos de instalación existentes
-      bookTypes  BookType[]             formas de reserva posibles de un tipo
+      typeUsages TypeUsage[]            tipos de reserva posibles (individual o colectiva)
 
     Peticiones (devtools.js, a la API):
       POST /api/dev-tools/facility-types   crear un tipo de instalación
@@ -33,10 +33,10 @@
                         <input type="text" name="name" maxlength="50" required autocomplete="off">
                     </label>
                     <label class="form-field">
-                        <spring:message code="devtools.facilityType.bookType"/>
-                        <select name="bookType" required>
-                            <c:forEach var="bookType" items="${bookTypes}">
-                                <option value="${bookType}">${bookType}</option>
+                        <spring:message code="devtools.facilityType.typeUsage"/>
+                        <select name="typeUsage" required>
+                            <c:forEach var="typeUsage" items="${typeUsages}">
+                                <option value="${typeUsage}"><spring:message code="typeUsage.${typeUsage}"/></option>
                             </c:forEach>
                         </select>
                     </label>
@@ -79,6 +79,11 @@
                         <spring:message code="devtools.facility.capacity"/>
                         <input type="number" name="capacity" min="1" step="1" required>
                     </label>
+                    <label class="form-field">
+                        <spring:message code="devtools.facility.minCapacity"/>
+                        <input type="number" name="minCapacity" min="2" step="1">
+                    </label>
+                    <p class="form-field--full muted"><spring:message code="devtools.facility.minCapacityHint"/></p>
                 </div>
                 <div class="actions actions--right">
                     <button type="submit" class="btn btn-primary"><spring:message code="devtools.create"/></button>

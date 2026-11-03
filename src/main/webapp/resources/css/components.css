@@ -1778,6 +1778,12 @@ html:has(dialog[open]) {
 }
 
 @media (max-width: 40rem) {
+    .absence-layout .booking-form__where {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 40rem) {
     .page-header {
         flex-wrap: wrap;
     }
@@ -2101,6 +2107,12 @@ html:has(dialog[open]) {
     --kind-fg: var(--color-primary-strong);
 }
 
+.slot-kind--BOOKING {
+    --kind-bg: var(--color-success-bg);
+    --kind-accent: var(--color-success);
+    --kind-fg: var(--color-success);
+}
+
 @media (max-width: 40rem) {
     .week-bar__range {
         min-width: 0;
@@ -2257,4 +2269,227 @@ html:has(dialog[open]) {
     .seats__number {
         flex-basis: auto;
     }
+}
+
+/* Reservas canceladas al crear un curso (diálogo de la página de cursos) */
+.cancelled-bookings-list {
+    margin: 0;
+    padding-left: 1.25rem;
+    display: grid;
+    gap: var(--space-2);
+}
+
+/* Página de reservas del socio: mismo esquema que la de ausencias (formulario a la izquierda, lista a la derecha) */
+.booking-form {
+    padding: var(--space-6);
+}
+
+.booking-form__label {
+    margin: 0 0 var(--space-2);
+    padding: 0;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.booking-form__note,
+.booking-form__empty {
+    margin: 0 0 var(--space-3);
+    font-size: .9rem;
+}
+
+.absence-layout .booking-form__where {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--space-3);
+    margin: var(--space-6) 0;
+}
+
+.booking-form__where .form-field {
+    margin-bottom: 0;
+    font-weight: 600;
+}
+
+.booking-form__hint {
+    padding: var(--space-6) var(--space-4);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.booking-form__fieldset {
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    border: 0;
+}
+
+/* Bonos sin usar: una ficha por tipo de instalación */
+.booking-passes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.booking-pass {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.booking-pass > i {
+    color: var(--color-primary);
+}
+
+.booking-pass small {
+    display: block;
+    color: var(--color-text-muted);
+}
+
+/* Horas libres y compañeros: opciones que se marcan como las fichas de tipo de ausencia */
+.booking-times {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+    gap: var(--space-2);
+}
+
+/* Resto del grupo: se añade por DNI y se lista con los fallos de cada uno */
+.booking-partner-add {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+}
+
+.booking-partner-add .form-field {
+    flex: 1;
+    margin-bottom: 0;
+    font-weight: 600;
+}
+
+.booking-partner-add + .field-error {
+    margin: var(--space-2) 0 0;
+}
+
+.booking-partner-list {
+    display: grid;
+    gap: var(--space-2);
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.booking-partner {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.booking-partner.is-invalid {
+    border-color: var(--color-danger);
+    background: var(--color-danger-bg);
+}
+
+.booking-partner__icon {
+    margin-top: .2em;
+    color: var(--color-primary);
+}
+
+.booking-partner.is-invalid .booking-partner__icon {
+    color: var(--color-danger);
+}
+
+.booking-partner__main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.booking-partner__main small {
+    color: var(--color-text-muted);
+}
+
+.booking-partner__problem {
+    font-size: .875rem;
+    color: var(--color-danger);
+}
+
+/* Con varios elementos dentro, los saltos de línea del JSP no deben verse (.alert usa pre-line) */
+.booking-errors {
+    white-space: normal;
+}
+
+.booking-errors p,
+.booking-errors ul {
+    margin: 0;
+}
+
+.booking-errors ul {
+    padding-left: 1.25rem;
+}
+
+.booking-errors p + ul {
+    margin-top: var(--space-2);
+}
+
+.booking-option {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: border-color var(--duration-fast) var(--ease-default),
+                background-color var(--duration-fast) var(--ease-default);
+}
+
+.booking-option--time {
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+}
+
+
+/* Como .day-toggle: la casilla ocupa toda la ficha y no se ve */
+.booking-option--time input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.booking-option:has(input:checked) {
+    border-color: var(--color-primary);
+    background: var(--color-primary-tint);
+    color: var(--color-primary-strong);
+    font-weight: 600;
+}
+
+.booking-option:has(input:focus-visible) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.request-item--ACTIVE::before  { background: #34c759; }
+.request-item--ONGOING::before { background: var(--color-primary); }
+.request-item--PAST::before    { background: var(--color-gray-300); }
+
+.request-item--PAST .request-item__title {
+    color: var(--color-text-muted);
+}
+
+.badge-PAST {
+    background: var(--color-gray-100);
+    color: var(--color-text-muted);
 }
