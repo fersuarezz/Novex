@@ -1,0 +1,51 @@
+package giis.ips.service.dashboard.kpi;
+
+import giis.ips.domain.model.dashboard.ChartDto;
+import giis.ips.domain.model.dashboard.ChartPointDto;
+import giis.ips.domain.model.dashboard.ChartType;
+import giis.ips.domain.model.dashboard.DashboardFilter;
+import giis.ips.domain.model.dashboard.DateRange;
+import giis.ips.domain.model.dashboard.FacilityUsageDto;
+import giis.ips.domain.model.dashboard.KpiDto;
+import giis.ips.domain.model.dashboard.KpiKey;
+import giis.ips.domain.model.dashboard.KpiMetricDto;
+import giis.ips.domain.model.dashboard.KpiUnit;
+import giis.ips.service.dashboard.KpiProvider;
+import giis.ips.service.dashboard.UsageStatsDao;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+
+/** Uso de las instalaciones: reservas del periodo y su media por socio del club. */
+@Component
+@RequiredArgsConstructor
+public class FacilityUsageKpi implements KpiProvider {
+
+    private final UsageStatsDao usageStatsDao;
+
+    @Override
+    public KpiKey key() {
+        return KpiKey.FACILITY_USAGE;
+    }
+
+    @Override
+    public KpiDto compute(DateRange range, DashboardFilter filter) {
+        List<FacilityUsageDto> usage = usageStatsDao.bookingsByFacility(range, filter);
+        long bookings = usage.stream().mapToLong(FacilityUsageDto::bookings).sum();
+        long members = usageStatsDao.countActiveMembers();
+        BigDecimal perMember = members == 0 ? null
+                : BigDecimal.valueOf(bookings).divide(BigDecimal.valueOf(members), 1, RoundingMode.HALF_UP);
+        List<ChartPointDto> points = usage.stream()
+                .map(facility -> ChartPointDto.literal(facility.facilityName(),
+                        BigDecimal.valueOf(facility.bookings()), Paths.facility(facility.facilityId())))
+                .toList();
+        return new KpiDto(key(),
+                List.of(KpiMetricDto.count("dashboard.metric.bookings", bookings),
+                        KpiMetricDto.count("dashboard.metric.bookingsPerMember", perMember)),
+                new ChartDto(ChartType.BAR, KpiUnit.COUNT, points),
+                Paths.FACILITIES);
+    }
+}

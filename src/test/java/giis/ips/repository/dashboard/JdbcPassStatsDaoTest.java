@@ -1,0 +1,64 @@
+package giis.ips.repository.dashboard;
+
+import giis.ips.config.MariaDbTestConfig;
+import giis.ips.domain.model.dashboard.DashboardFilter;
+import giis.ips.domain.model.dashboard.DateRange;
+import giis.ips.domain.model.dashboard.PassSalesDto;
+import giis.ips.service.dashboard.PassStatsDao;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.jdbc.Sql;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@JdbcTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import({JdbcPassStatsDao.class, MariaDbTestConfig.class})
+@Sql(scripts = {"/schema.sql", "/sql/dashboard-test-data.sql"})
+class JdbcPassStatsDaoTest {
+
+    private static final DateRange OCTUBRE = new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
+
+    @Autowired
+    private PassStatsDao dao;
+
+    @Test
+    void sumaLasComprasDelRangoIncluidaLaDelUltimoDiaALasOnceYMedia() {
+        assertEquals(new PassSalesDto(2, 7, new BigDecimal("130.00")), dao.salesIn(OCTUBRE, DashboardFilter.NONE));
+    }
+
+    @Test
+    void conFiltroDeTipoUnaCompraMixtaAportaSoloLaParteDeEseTipo() {
+        // El pago 1 (90 €) tiene 2 usos de piscina y 1 de otra: a la piscina le tocan 60 €
+        assertEquals(new PassSalesDto(1, 2, new BigDecimal("60.00")), dao.salesIn(OCTUBRE, new DashboardFilter(null, "POOL")));
+        assertEquals(new PassSalesDto(2, 5, new BigDecimal("70.00")), dao.salesIn(OCTUBRE, new DashboardFilter(null, "OTHER")));
+    }
+
+    @Test
+    void sinVentasDevuelveCeros() {
+        DateRange agosto = new DateRange(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31));
+
+        assertEquals(new PassSalesDto(0, 0, new BigDecimal("0.00")), dao.salesIn(agosto, DashboardFilter.NONE));
+    }
+
+    @Test
+    void cuentaLosUsosPorTipoIncluidosLosTiposSinVentas() {
+        Map<String, Long> porTipo = dao.passesByFacilityType(OCTUBRE, DashboardFilter.NONE);
+
+        assertEquals(List.of("OTHER", "POOL", "TENNIS"), List.copyOf(porTipo.keySet()));
+        assertEquals(List.of(5L, 2L, 0L), List.copyOf(porTipo.values()));
+    }
+
+    @Test
+    void conFiltroDeTipoSoloApareceEseTipo() {
+        assertEquals(Map.of("POOL", 2L), dao.passesByFacilityType(OCTUBRE, new DashboardFilter(1L, "POOL")));
+    }
+}

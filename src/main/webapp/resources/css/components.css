@@ -2258,3 +2258,301 @@ html:has(dialog[open]) {
         flex-basis: auto;
     }
 }
+
+/* ===================================================================
+ * Dashboard
+ * Tarjetas genéricas de KPI: cifras destacadas, barras horizontales
+ * (como «Tiempo de uso») y anillo con leyenda (como el almacenamiento).
+ * =================================================================== */
+:root {
+    /* Variantes de alto contraste de Apple: >= 3:1 sobre blanco, como pide WCAG para gráficos */
+    --chart-PRIMARY: #0071e3;
+    --chart-SUCCESS: #248a3d;
+    --chart-WARNING: #c93400;
+    --chart-DANGER: #d70015;
+    --chart-NEUTRAL: #8e8e93;
+
+    /* Serie para sectores sin significado propio */
+    --chart-series-0: #0071e3;
+    --chart-series-1: #3634a3;
+    --chart-series-2: #0071a4;
+    --chart-series-3: #8944ab;
+    --chart-series-4: #c93400;
+    --chart-series-5: #6c6c70;
+}
+
+.filter select {
+    min-width: 12rem;
+}
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    align-items: start;
+    gap: var(--space-4);
+}
+
+.kpi-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.kpi-card__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    /* Misma altura con o sin «Ver todo», para que los títulos queden alineados en la rejilla */
+    min-height: var(--size-control-sm);
+}
+
+.kpi-card__more {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--size-control-sm);
+    color: var(--color-primary);
+    font-size: var(--font-size-small);
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.kpi-card__more i {
+    font-size: .7rem;
+}
+
+.kpi-card__more:hover {
+    color: var(--color-primary-hover);
+    text-decoration: none;
+}
+
+.kpi-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-6);
+    margin: 0;
+}
+
+/* La cifra principal ocupa su propia línea; las secundarias se alinean debajo */
+.kpi-metric--primary {
+    flex-basis: 100%;
+}
+
+.kpi-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.kpi-metric__label {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+}
+
+.kpi-metric__value {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--font-size-h2);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.01em;
+    line-height: 1.15;
+}
+
+.kpi-metric--primary .kpi-metric__value {
+    font-size: var(--font-size-h1);
+    font-weight: 700;
+    letter-spacing: -.02em;
+}
+
+.kpi-card__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-6) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-alt);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    text-align: center;
+}
+
+.kpi-card__empty i {
+    font-size: 1.5rem;
+}
+
+/* --- Barras --- */
+.kpi-bars,
+.kpi-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.kpi-bars__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+        "label value chevron"
+        "track track track";
+    align-items: center;
+    gap: 6px var(--space-2);
+    min-height: var(--size-control);
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    text-decoration: none;
+}
+
+.kpi-bars__label {
+    grid-area: label;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.kpi-bars__value {
+    grid-area: value;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.kpi-bars__chevron {
+    grid-area: chevron;
+}
+
+.kpi-bars__track {
+    grid-area: track;
+    display: block;
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--color-gray-200);
+    overflow: hidden;
+}
+
+.kpi-bars__fill {
+    display: block;
+    height: 100%;
+    border-radius: var(--radius-pill);
+    background: var(--tone);
+}
+
+/* --- Anillo --- */
+.kpi-donut {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.kpi-donut__ring {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    /* Recorta el centro para convertir el círculo en anillo */
+    -webkit-mask: radial-gradient(farthest-side, transparent 62%, #000 63%);
+    mask: radial-gradient(farthest-side, transparent 62%, #000 63%);
+}
+
+.kpi-legend__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--size-control);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    text-decoration: none;
+}
+
+.kpi-legend__swatch {
+    width: .625rem;
+    height: .625rem;
+    border-radius: 50%;
+    background: var(--tone);
+}
+
+.kpi-legend__label {
+    overflow-wrap: anywhere;
+}
+
+.kpi-legend__value {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Filas enlazadas: indicador de navegación (›) y respuesta al tocar --- */
+.kpi-bars__chevron,
+.kpi-legend__chevron {
+    color: var(--color-gray-300);
+    font-size: .7rem;
+}
+
+.kpi-bars__row--link,
+.kpi-legend__row--link {
+    transition: background-color var(--duration-fast) var(--ease-default),
+                transform var(--duration-instant) var(--ease-out);
+}
+
+.kpi-bars__row--link:hover,
+.kpi-legend__row--link:hover {
+    background: rgba(118, 118, 128, .08);
+    text-decoration: none;
+}
+
+.kpi-bars__row--link:hover .kpi-bars__chevron,
+.kpi-legend__row--link:hover .kpi-legend__chevron {
+    color: var(--color-text-muted);
+}
+
+.kpi-bars__row--link:active,
+.kpi-legend__row--link:active {
+    transform: scale(.99);
+}
+
+.kpi-bars__row--link:focus-visible,
+.kpi-legend__row--link:focus-visible,
+.kpi-card__more:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+@media (max-width: 40rem) {
+    .kpi-donut {
+        grid-template-columns: 1fr;
+        justify-items: center;
+    }
+
+    .kpi-donut__ring {
+        max-width: 9rem;
+    }
+
+    .kpi-legend {
+        width: 100%;
+    }
+
+    .filter select {
+        min-width: 0;
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .kpi-bars__row--link,
+    .kpi-legend__row--link {
+        transition: none;
+    }
+
+    .kpi-bars__row--link:active,
+    .kpi-legend__row--link:active {
+        transform: none;
+    }
+}

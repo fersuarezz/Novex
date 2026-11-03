@@ -1,29 +1,46 @@
 package giis.ips.service.dashboard;
 
+import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.dashboard.DashboardDto;
+import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DashboardPeriod;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.KpiDto;
 import giis.ips.domain.model.dashboard.KpiKey;
+import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.facility.FacilityTypeDto;
+import giis.ips.service.facility.FacilityDao;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class DashboardServiceImplTest {
 
-    private static final LocalDate MITAD_DE_OCTUBRE = LocalDate.of(2026, 10, 15);
+    private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
+    /** Jueves 15 de octubre de 2026 */
+    private static final Clock JUEVES = Clock.fixed(LocalDate.of(2026, 10, 15).atTime(12, 0).atZone(MADRID).toInstant(), MADRID);
     private static final DateRange OCTUBRE = new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
 
-    /** Proveedor falso que anota los rangos con los que se le llama. */
+    private final FacilityDao facilityDao = mock(FacilityDao.class);
+
+    /** Proveedor falso que anota los rangos y filtros con los que se le llama. */
     private static class FakeProvider implements KpiProvider {
         private final KpiKey key;
         final List<DateRange> receivedRanges = new ArrayList<>();
+        final List<DashboardFilter> receivedFilters = new ArrayList<>();
 
         FakeProvider(KpiKey key) {
             this.key = key;
@@ -35,73 +52,139 @@ class DashboardServiceImplTest {
         }
 
         @Override
-        public KpiDto compute(DateRange range) {
+        public KpiDto compute(DateRange range, DashboardFilter filter) {
             receivedRanges.add(range);
+            receivedFilters.add(filter);
             return new KpiDto(key, List.of(), null, null);
         }
     }
 
-    @Test
-    void sinProveedoresElDashboardNoTieneKpis() {
-        DashboardDto dashboard = new DashboardServiceImpl(List.of())
-                .getDashboard(DashboardPeriod.MONTH, MITAD_DE_OCTUBRE);
-
-        assertTrue(dashboard.kpis().isEmpty());
+    private DashboardServiceImpl serviceWith(KpiProvider... providers) {
+        return new DashboardServiceImpl(List.of(providers), facilityDao, JUEVES);
     }
 
+    // --- Periodo en curso ---
+
     @Test
-    void elDashboardIndicaElPeriodoYElRangoConsultados() {
-        DashboardDto dashboard = new DashboardServiceImpl(List.of())
-                .getDashboard(DashboardPeriod.MONTH, MITAD_DE_OCTUBRE);
+    void elMesEsElMesEnCurso() throws NotFoundException {
+        DashboardDto dashboard = serviceWith().getDashboard(DashboardPeriod.MONTH, DashboardFilter.NONE);
 
         assertEquals(DashboardPeriod.MONTH, dashboard.period());
         assertEquals(OCTUBRE, dashboard.range());
     }
 
     @Test
-    void cadaProveedorRecibeElRangoDelPeriodo() {
-        FakeProvider estado = new FakeProvider(KpiKey.INCIDENT_STATUS);
-        FakeProvider resolucion = new FakeProvider(KpiKey.INCIDENT_RESOLUTION_TIME);
+    void laSemanaEsLaSemanaEnCursoDeLunesADomingo() throws NotFoundException {
+        DashboardDto dashboard = serviceWith().getDashboard(DashboardPeriod.WEEK, DashboardFilter.NONE);
 
-        new DashboardServiceImpl(List.of(estado, resolucion)).getDashboard(DashboardPeriod.MONTH, MITAD_DE_OCTUBRE);
-
-        assertEquals(List.of(OCTUBRE), estado.receivedRanges);
-        assertEquals(List.of(OCTUBRE), resolucion.receivedRanges);
+        assertEquals(new DateRange(LocalDate.of(2026, 10, 12), LocalDate.of(2026, 10, 18)), dashboard.range());
     }
 
     @Test
-    void losKpisSalenOrdenadosPorSuClaveSeaCualSeaElOrdenDeRegistro() {
-        DashboardServiceImpl service = new DashboardServiceImpl(List.of(
-                new FakeProvider(KpiKey.INCIDENT_RESOLUTION_TIME),
-                new FakeProvider(KpiKey.INCIDENT_STATUS)));
+    void elAnioEsElAnioEnCurso() throws NotFoundException {
+        DashboardDto dashboard = serviceWith().getDashboard(DashboardPeriod.YEAR, DashboardFilter.NONE);
 
-        List<KpiKey> orden = service.getDashboard(DashboardPeriod.WEEK, MITAD_DE_OCTUBRE).kpis().stream()
+        assertEquals(new DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)), dashboard.range());
+    }
+
+    // --- Proveedores ---
+
+    @Test
+    void sinProveedoresElDashboardNoTieneKpis() throws NotFoundException {
+        assertTrue(serviceWith().getDashboard(DashboardPeriod.MONTH, DashboardFilter.NONE).kpis().isEmpty());
+    }
+
+    @Test
+    void cadaProveedorRecibeElRangoYElFiltro() throws NotFoundException {
+        FakeProvider estado = new FakeProvider(KpiKey.INCIDENT_STATUS);
+        FakeProvider resolucion = new FakeProvider(KpiKey.INCIDENT_RESOLUTION_TIME);
+
+        serviceWith(estado, resolucion).getDashboard(DashboardPeriod.MONTH, DashboardFilter.NONE);
+
+        assertEquals(List.of(OCTUBRE), estado.receivedRanges);
+        assertEquals(List.of(OCTUBRE), resolucion.receivedRanges);
+        assertEquals(List.of(DashboardFilter.NONE), estado.receivedFilters);
+    }
+
+    @Test
+    void losKpisSalenOrdenadosPorSuClaveSeaCualSeaElOrdenDeRegistro() throws NotFoundException {
+        DashboardServiceImpl service = serviceWith(
+                new FakeProvider(KpiKey.INCIDENT_RESOLUTION_TIME),
+                new FakeProvider(KpiKey.REVENUE),
+                new FakeProvider(KpiKey.INCIDENT_STATUS));
+
+        List<KpiKey> orden = service.getDashboard(DashboardPeriod.WEEK, DashboardFilter.NONE).kpis().stream()
                 .map(KpiDto::key)
                 .toList();
 
-        assertEquals(List.of(KpiKey.INCIDENT_STATUS, KpiKey.INCIDENT_RESOLUTION_TIME), orden);
+        assertEquals(List.of(KpiKey.REVENUE, KpiKey.INCIDENT_STATUS, KpiKey.INCIDENT_RESOLUTION_TIME), orden);
+    }
+
+    @Test
+    void unProveedorQueFallaSaleComoNoDisponibleYElRestoSeCalcula() throws NotFoundException {
+        KpiProvider roto = new FakeProvider(KpiKey.REVENUE) {
+            @Override
+            public KpiDto compute(DateRange range, DashboardFilter filter) {
+                throw new IllegalStateException("tabla cambiada");
+            }
+        };
+        FakeProvider sano = new FakeProvider(KpiKey.INCIDENT_STATUS);
+
+        List<KpiDto> kpis = serviceWith(roto, sano).getDashboard(DashboardPeriod.MONTH, DashboardFilter.NONE).kpis();
+
+        assertEquals(KpiDto.unavailable(KpiKey.REVENUE), kpis.get(0));
+        assertFalse(kpis.get(1).unavailable());
+        assertEquals(List.of(OCTUBRE), sano.receivedRanges);
     }
 
     @Test
     void dosProveedoresConLaMismaClaveSonUnError() {
-        List<KpiProvider> duplicados = List.of(
+        assertThrows(IllegalArgumentException.class, () -> serviceWith(
                 new FakeProvider(KpiKey.INCIDENT_STATUS),
-                new FakeProvider(KpiKey.INCIDENT_STATUS));
+                new FakeProvider(KpiKey.INCIDENT_STATUS)));
+    }
 
-        assertThrows(IllegalArgumentException.class, () -> new DashboardServiceImpl(duplicados));
+    // --- Filtros ---
+
+    @Test
+    void alFiltrarPorInstalacionSuTipoSustituyeAlDelFiltro() throws NotFoundException {
+        FacilityDto piscina = new FacilityDto(1, "Piscina", new FacilityTypeDto("POOL", BookType.NONE), 40, null);
+        when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
+        FakeProvider proveedor = new FakeProvider(KpiKey.INCIDENT_STATUS);
+
+        DashboardDto dashboard = serviceWith(proveedor)
+                .getDashboard(DashboardPeriod.MONTH, new DashboardFilter(1L, "OTHER"));
+
+        DashboardFilter esperado = new DashboardFilter(1L, "POOL");
+        assertEquals(esperado, dashboard.filter());
+        assertEquals(List.of(esperado), proveedor.receivedFilters);
     }
 
     @Test
-    void elServicioSePuedeConsultarVariasVecesConRangosDistintos() {
-        FakeProvider proveedor = new FakeProvider(KpiKey.INCIDENT_STATUS);
-        DashboardServiceImpl service = new DashboardServiceImpl(List.of(proveedor));
+    void filtrarPorUnaInstalacionQueNoExisteEsUnError() {
+        when(facilityDao.getById(99)).thenReturn(Optional.empty());
 
-        service.getDashboard(DashboardPeriod.YEAR, MITAD_DE_OCTUBRE);
-        service.getDashboard(DashboardPeriod.WEEK, MITAD_DE_OCTUBRE);
+        NotFoundException e = assertThrows(NotFoundException.class,
+                () -> serviceWith().getDashboard(DashboardPeriod.MONTH, new DashboardFilter(99L, null)));
+        assertEquals("facility.notFound", e.getKey());
+    }
 
-        assertEquals(List.of(
-                new DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)),
-                new DateRange(LocalDate.of(2026, 10, 12), LocalDate.of(2026, 10, 18))),
-                proveedor.receivedRanges);
+    @Test
+    void filtrarPorUnTipoQueNoExisteEsUnError() {
+        when(facilityDao.existsTypeByName("SAUNA")).thenReturn(false);
+
+        NotFoundException e = assertThrows(NotFoundException.class,
+                () -> serviceWith().getDashboard(DashboardPeriod.MONTH, new DashboardFilter(null, "SAUNA")));
+        assertEquals("facilityType.notFound", e.getKey());
+    }
+
+    @Test
+    void unTipoExistenteLlegaTalCualALosProveedores() throws NotFoundException {
+        when(facilityDao.existsTypeByName("POOL")).thenReturn(true);
+        FakeProvider proveedor = new FakeProvider(KpiKey.PASS_SALES);
+
+        serviceWith(proveedor).getDashboard(DashboardPeriod.YEAR, new DashboardFilter(null, "POOL"));
+
+        assertEquals(List.of(new DashboardFilter(null, "POOL")), proveedor.receivedFilters);
     }
 }
