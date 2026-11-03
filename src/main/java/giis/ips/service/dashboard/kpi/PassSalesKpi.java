@@ -20,7 +20,8 @@ import java.util.List;
 
 /**
  * Bonos vendidos en el periodo. El tipo de bono es el tipo de instalación en el que se puede usar.
- * TODO: cuando exista la vista de bonos (HU 35914), enlazar a ella en lugar de a las instalaciones del tipo.
+ * TODO: la vista de bonos de la HU 35914 ({@code /passes}) es solo para clientes; si se hace una para el administrador,
+ * enlazar a ella en lugar de a las instalaciones del tipo.
  */
 @Component
 @RequiredArgsConstructor

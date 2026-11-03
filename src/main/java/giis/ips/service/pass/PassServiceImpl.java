@@ -43,8 +43,9 @@ public class PassServiceImpl implements PassService{
         PassPurchaseDto purchase = consultPrice(clientId, passes);
 
         long paymentId = paymentDao.addPayment(purchase.total());
-        for (NewPassDto pass : passes) {
-            passDao.addPass(clientId, pass.facilityType(), pass.uses(), paymentId);
+        for (PassDetail detail : purchase.passes()) {
+            NewPassDto pass = detail.pass();
+            passDao.addPass(clientId, pass.facilityType(), pass.uses(), detail.price(), paymentId);
         }
         return purchase;
     }

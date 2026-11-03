@@ -5,9 +5,9 @@ import java.math.BigDecimal;
 /**
  * Ventas de bonos en un periodo.
  *
- * @param purchases compras (pagos) que incluyen algún pase del filtro
- * @param passes    pases (usos) vendidos
- * @param revenue   importe cobrado por esos pases, ya con descuentos
+ * @param purchases compras (pagos) que incluyen algún bono del filtro
+ * @param passes    bonos vendidos
+ * @param revenue   importe cobrado por esos bonos, ya con descuentos
  */
 public record PassSalesDto(long purchases, long passes, BigDecimal revenue) {
 

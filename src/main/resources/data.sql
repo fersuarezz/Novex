@@ -279,9 +279,10 @@ INSERT INTO payment (id, amount, created_at) VALUES
     (1, 22.40, NOW() - INTERVAL 30 DAY),
     (2, 10.00, NOW() - INTERVAL 2 DAY);
 
-INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, payment_id) VALUES
-    (1, 3, NOW() - INTERVAL 30 DAY, 'POOL',  19, 1),
-    (2, 0, NOW() - INTERVAL 30 DAY, 'COURT', 19, 1),
-    (3, 5, NOW() - INTERVAL 2 DAY,  'POOL',  19, 2);
+-- Pago 1: bono de 10 usos de piscina (18 €) y de 5 de pista (10 €), con un 20 % por pack -> 22,40 €
+INSERT INTO `pass` (id, remaining_uses, price, bought_at, facility_type, client_id, payment_id) VALUES
+    (1, 3, 18.00, NOW() - INTERVAL 30 DAY, 'POOL',  19, 1),
+    (2, 0, 10.00, NOW() - INTERVAL 30 DAY, 'COURT', 19, 1),
+    (3, 5, 10.00, NOW() - INTERVAL 2 DAY,  'POOL',  19, 2);
 
 COMMIT;

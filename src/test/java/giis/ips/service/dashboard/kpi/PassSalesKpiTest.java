@@ -27,7 +27,7 @@ class PassSalesKpiTest {
     private final PassSalesKpi kpi = new PassSalesKpi(dao);
 
     @Test
-    void muestraRecaudacionUsosYCompras() {
+    void muestraRecaudacionBonosYCompras() {
         when(dao.salesIn(OCTUBRE, DashboardFilter.NONE)).thenReturn(new PassSalesDto(2, 7, new BigDecimal("130.00")));
         when(dao.passesByFacilityType(OCTUBRE, DashboardFilter.NONE)).thenReturn(Map.of());
 

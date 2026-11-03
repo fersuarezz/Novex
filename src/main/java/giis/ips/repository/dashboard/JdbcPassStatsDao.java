@@ -20,23 +20,29 @@ public class JdbcPassStatsDao implements PassStatsDao {
     private final JdbcTemplate jdbc;
 
     /**
-     * Por cada pago se cuentan sus pases ({@code total}) y los que cumplen el filtro ({@code matching}); el pago
-     * aporta {@code amount * matching / total}. Sin filtro, {@code matching = total} y aporta el importe entero.
+     * Por cada pago se suman los precios base de sus bonos ({@code total_price}) y los de los bonos que cumplen el
+     * filtro ({@code matching_price}); el pago aporta {@code amount * matching_price / total_price}. Como los
+     * descuentos son porcentajes sobre toda la compra, así cada bono se lleva la parte que pagó de verdad. Sin
+     * filtro, {@code matching_price = total_price} y aporta el importe entero. Si todos los bonos son gratis, el pago
+     * es de 0 € y no aporta nada.
      */
     @Override
     @SuppressWarnings("SqlSourceToSinkFlow") // "matching" es una de dos expresiones fijas; los valores van como argumentos
     public PassSalesDto salesIn(DateRange range, DashboardFilter filter) {
         boolean byType = filter.facilityType() != null;
-        String matching = byType ? "SUM(CASE WHEN ps.facility_type = ? THEN 1 ELSE 0 END)" : "COUNT(*)";
+        String matching = byType
+                ? "SUM(CASE WHEN ps.facility_type = ? THEN 1 ELSE 0 END) AS matching,"
+                + " SUM(CASE WHEN ps.facility_type = ? THEN ps.price ELSE 0 END) AS matching_price"
+                : "COUNT(*) AS matching, SUM(ps.price) AS matching_price";
         String sql = "SELECT COUNT(*) AS purchases, COALESCE(SUM(x.matching), 0) AS passes,"
-                + " COALESCE(SUM(x.amount * x.matching / x.total), 0) AS revenue"
-                + " FROM (SELECT pay.amount, COUNT(*) AS total, " + matching + " AS matching"
+                + " COALESCE(SUM(x.amount * x.matching_price / NULLIF(x.total_price, 0)), 0) AS revenue"
+                + " FROM (SELECT pay.amount, SUM(ps.price) AS total_price, " + matching
                 + "       FROM payment pay JOIN `pass` ps ON ps.payment_id = pay.id"
                 + "       WHERE pay.created_at >= ? AND pay.created_at < ?"
                 + "       GROUP BY pay.id, pay.amount) x"
                 + " WHERE x.matching > 0";
         Object[] args = byType
-                ? new Object[]{filter.facilityType(), range.fromDateTime(), range.toExclusiveDateTime()}
+                ? new Object[]{filter.facilityType(), filter.facilityType(), range.fromDateTime(), range.toExclusiveDateTime()}
                 : new Object[]{range.fromDateTime(), range.toExclusiveDateTime()};
         return jdbc.queryForObject(sql, (rs, rowNum) -> new PassSalesDto(
                 rs.getLong("purchases"),

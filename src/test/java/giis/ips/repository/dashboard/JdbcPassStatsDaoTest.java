@@ -32,14 +32,14 @@ class JdbcPassStatsDaoTest {
 
     @Test
     void sumaLasComprasDelRangoIncluidaLaDelUltimoDiaALasOnceYMedia() {
-        assertEquals(new PassSalesDto(2, 7, new BigDecimal("130.00")), dao.salesIn(OCTUBRE, DashboardFilter.NONE));
+        assertEquals(new PassSalesDto(2, 3, new BigDecimal("51.60")), dao.salesIn(OCTUBRE, DashboardFilter.NONE));
     }
 
     @Test
-    void conFiltroDeTipoUnaCompraMixtaAportaSoloLaParteDeEseTipo() {
-        // El pago 1 (90 €) tiene 2 usos de piscina y 1 de otra: a la piscina le tocan 60 €
-        assertEquals(new PassSalesDto(1, 2, new BigDecimal("60.00")), dao.salesIn(OCTUBRE, new DashboardFilter(null, "POOL")));
-        assertEquals(new PassSalesDto(2, 5, new BigDecimal("70.00")), dao.salesIn(OCTUBRE, new DashboardFilter(null, "OTHER")));
+    void conFiltroDeTipoUnaCompraMixtaSeRepartePorElPrecioDeCadaBono() {
+        // El pago 1 (33,60 €) tiene un bono de piscina de 10 € y otro de 32 €: a la piscina le tocan 10/42, 8 €
+        assertEquals(new PassSalesDto(1, 1, new BigDecimal("8.00")), dao.salesIn(OCTUBRE, new DashboardFilter(null, "POOL")));
+        assertEquals(new PassSalesDto(2, 2, new BigDecimal("43.60")), dao.salesIn(OCTUBRE, new DashboardFilter(null, "OTHER")));
     }
 
     @Test
@@ -50,15 +50,15 @@ class JdbcPassStatsDaoTest {
     }
 
     @Test
-    void cuentaLosUsosPorTipoIncluidosLosTiposSinVentas() {
+    void cuentaLosBonosPorTipoIncluidosLosTiposSinVentas() {
         Map<String, Long> porTipo = dao.passesByFacilityType(OCTUBRE, DashboardFilter.NONE);
 
         assertEquals(List.of("OTHER", "POOL", "TENNIS"), List.copyOf(porTipo.keySet()));
-        assertEquals(List.of(5L, 2L, 0L), List.copyOf(porTipo.values()));
+        assertEquals(List.of(2L, 1L, 0L), List.copyOf(porTipo.values()));
     }
 
     @Test
     void conFiltroDeTipoSoloApareceEseTipo() {
-        assertEquals(Map.of("POOL", 2L), dao.passesByFacilityType(OCTUBRE, new DashboardFilter(1L, "POOL")));
+        assertEquals(Map.of("POOL", 1L), dao.passesByFacilityType(OCTUBRE, new DashboardFilter(1L, "POOL")));
     }
 }

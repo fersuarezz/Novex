@@ -315,6 +315,7 @@ CREATE TABLE payment (
 CREATE TABLE `pass` (
     id             BIGINT       NOT NULL AUTO_INCREMENT,
     remaining_uses INT          NOT NULL,
+    price          DECIMAL(10, 2) NOT NULL COMMENT 'Precio base al comprarlo, sin descuentos: reparte el pago entre sus bonos',
     bought_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     facility_type  VARCHAR(50)  NOT NULL,
     client_id      BIGINT       NOT NULL,
@@ -329,7 +330,8 @@ CREATE TABLE `pass` (
     CONSTRAINT fk_pass_payment
         FOREIGN KEY (payment_id) REFERENCES payment (id)
             ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT chk_pass_remaining_uses CHECK (remaining_uses >= 0)
+    CONSTRAINT chk_pass_remaining_uses CHECK (remaining_uses >= 0),
+    CONSTRAINT chk_pass_price CHECK (price >= 0)
 ) ENGINE = InnoDB;
 
 CREATE TABLE booking (
@@ -338,7 +340,6 @@ CREATE TABLE booking (
     pass_id      BIGINT     NOT NULL,
     facility_id  BIGINT     NOT NULL,
     PRIMARY KEY (id),
-    CONSTRAINT uq_booking_pass UNIQUE (pass_id),
     CONSTRAINT fk_booking_pass
         FOREIGN KEY (pass_id) REFERENCES `pass` (id)
             ON DELETE RESTRICT ON UPDATE CASCADE,

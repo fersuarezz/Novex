@@ -56,35 +56,32 @@ INSERT INTO ticket_event (id, type, from_status, to_status, created_at, ticket_i
     (6, 'CREATED', NULL,       'OPEN',   '2026-10-31 09:00:00', 5);
 
 -- ---------------------------------------------------------------------
--- Bonos: cada pass es un uso y cada payment una compra
---   Pago 1 (octubre): 90 € por 2 usos POOL y 1 OTHER  -> 60 € POOL, 30 € OTHER
---   Pago 2 (31 oct, 23:30): 40 € por 4 usos OTHER
+-- Bonos: cada pass es un bono con varios usos y cada payment una compra de uno o varios bonos
+--   Pago 1 (octubre): bono POOL de 5 usos (10 €) y OTHER de 20 (32 €), con un 20 % por pack -> 33,60 €
+--     Se reparte por precio base: 8,00 € POOL (10/42) y 25,60 € OTHER (32/42)
+--   Pago 2 (31 oct, 23:30): bono OTHER de 10 usos, 18 €
 --   Pago 3 (1 nov) y pago 4 (30 sep, 23:59:59) quedan fuera
 -- ---------------------------------------------------------------------
 INSERT INTO payment (id, amount, created_at) VALUES
-    (1,  90.00, '2026-10-03 10:00:00'),
-    (2,  40.00, '2026-10-31 23:30:00'),
-    (3, 100.00, '2026-11-01 00:00:00'),
-    (4,  10.00, '2026-09-30 23:59:59');
+    (1, 33.60, '2026-10-03 10:00:00'),
+    (2, 18.00, '2026-10-31 23:30:00'),
+    (3, 10.00, '2026-11-01 00:00:00'),
+    (4, 10.00, '2026-09-30 23:59:59');
 
-INSERT INTO `pass` (id, used, bought_at, facility_type, client_id, payment_id) VALUES
-    (1,  TRUE,  '2026-10-03 10:00:00', 'POOL',  4, 1),
-    (2,  TRUE,  '2026-10-03 10:00:00', 'POOL',  4, 1),
-    (3,  FALSE, '2026-10-03 10:00:00', 'OTHER', 4, 1),
-    (4,  TRUE,  '2026-10-31 23:30:00', 'OTHER', 5, 2),
-    (5,  FALSE, '2026-10-31 23:30:00', 'OTHER', 5, 2),
-    (6,  FALSE, '2026-10-31 23:30:00', 'OTHER', 5, 2),
-    (7,  FALSE, '2026-10-31 23:30:00', 'OTHER', 5, 2),
-    (8,  TRUE,  '2026-11-01 00:00:00', 'POOL',  6, 3),
-    (9,  FALSE, '2026-11-01 00:00:00', 'POOL',  6, 3),
-    (10, FALSE, '2026-09-30 23:59:59', 'POOL',  6, 4);
+INSERT INTO `pass` (id, remaining_uses, price, bought_at, facility_type, client_id, payment_id) VALUES
+    (1, 3,  10.00, '2026-10-03 10:00:00', 'POOL',  4, 1),
+    (2, 19, 32.00, '2026-10-03 10:00:00', 'OTHER', 4, 1),
+    (3, 10, 18.00, '2026-10-31 23:30:00', 'OTHER', 5, 2),
+    (4, 4,  10.00, '2026-11-01 00:00:00', 'POOL',  6, 3),
+    (5, 5,  10.00, '2026-09-30 23:59:59', 'POOL',  6, 4);
 
--- Reservas en octubre: 2 en la piscina (una el día 31) y 1 en el pádel; la del 1 de noviembre queda fuera
+-- Reservas en octubre: 2 en la piscina con el mismo bono (una el día 31) y 1 en el pádel;
+-- la del 1 de noviembre queda fuera
 INSERT INTO booking (id, reserved_at, pass_id, facility_id) VALUES
     (1, '2026-10-05 10:00:00', 1, 1),
-    (2, '2026-10-31 20:00:00', 2, 1),
-    (3, '2026-10-15 10:00:00', 4, 2),
-    (4, '2026-11-01 10:00:00', 8, 1);
+    (2, '2026-10-31 20:00:00', 1, 1),
+    (3, '2026-10-15 10:00:00', 2, 2),
+    (4, '2026-11-01 10:00:00', 4, 1);
 
 -- ---------------------------------------------------------------------
 -- Cursos
