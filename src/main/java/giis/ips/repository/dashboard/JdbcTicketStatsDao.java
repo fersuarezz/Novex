@@ -19,8 +19,8 @@ public class JdbcTicketStatsDao implements TicketStatsDao {
 
     private final JdbcTemplate jdbc;
 
-    //TODO: Revisar sihace falta prparedStatement
     @Override
+    @SuppressWarnings("SqlSourceToSinkFlow") // where.sql() solo contiene fragmentos fijos con "?"; los valores van como argumentos
     public Map<TicketStatus, Long> countByStatus(DashboardFilter filter) {
         SqlFilter where = SqlFilter.onFacility(filter, "f.id", "f.type");
         Map<TicketStatus, Long> countByStatus = new EnumMap<>(TicketStatus.class);
@@ -37,6 +37,7 @@ public class JdbcTicketStatsDao implements TicketStatsDao {
      * únicamente si el ticket no tuviera eventos.
      */
     @Override
+    @SuppressWarnings("SqlSourceToSinkFlow") // where.sql() solo contiene fragmentos fijos con "?"; los valores van como argumentos
     public TicketResolutionStatsDto resolutionStatsClosedIn(DateRange range, DashboardFilter filter) {
         SqlFilter where = SqlFilter.onFacility(filter, "f.id", "f.type");
         String sql = "SELECT COUNT(*) AS closed_count,"

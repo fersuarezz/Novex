@@ -18,8 +18,8 @@ public class JdbcUsageStatsDao implements UsageStatsDao {
 
     private final JdbcTemplate jdbc;
 
-    //TODO: Revisar si hay que cambiarloa preparedStatement
     @Override
+    @SuppressWarnings("SqlSourceToSinkFlow") // where.sql() solo contiene fragmentos fijos con "?"; los valores van como argumentos
     public List<FacilityUsageDto> bookingsByFacility(DateRange range, DashboardFilter filter) {
         SqlFilter where = SqlFilter.onFacility(filter, "f.id", "f.type");
         return jdbc.query("SELECT f.id, f.name, COUNT(b.id) AS bookings FROM facility f"

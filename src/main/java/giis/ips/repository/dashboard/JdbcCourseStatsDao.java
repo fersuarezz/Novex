@@ -22,8 +22,8 @@ public class JdbcCourseStatsDao implements CourseStatsDao {
 
     private final JdbcTemplate jdbc;
 
-    //TODO: Revisar si hace falta preparedStatement
     @Override
+    @SuppressWarnings("SqlSourceToSinkFlow") // where.sql() solo contiene fragmentos fijos con "?"; los valores van como argumentos
     public BigDecimal invoicedRevenue(DateRange range, DashboardFilter filter) {
         SqlFilter where = SqlFilter.onFacility(filter, "f.id", "f.type");
         BigDecimal revenue = jdbc.queryForObject("SELECT COALESCE(SUM(i.amount), 0) FROM invoice i"
@@ -35,6 +35,7 @@ public class JdbcCourseStatsDao implements CourseStatsDao {
     }
 
     @Override
+    @SuppressWarnings("SqlSourceToSinkFlow") // where.sql() solo contiene fragmentos fijos con "?"; los valores van como argumentos
     public long newEnrolments(DateRange range, DashboardFilter filter) {
         SqlFilter where = SqlFilter.onFacility(filter, "f.id", "f.type");
         Long count = jdbc.queryForObject("SELECT COUNT(*) FROM event_subscription s"
@@ -46,6 +47,7 @@ public class JdbcCourseStatsDao implements CourseStatsDao {
     }
 
     @Override
+    @SuppressWarnings("SqlSourceToSinkFlow") // where.sql() solo contiene fragmentos fijos con "?"; los valores van como argumentos
     public List<CourseEnrolmentDto> enrolmentsByCourse(DateRange range, DashboardFilter filter) {
         SqlFilter where = SqlFilter.onFacility(filter, "f.id", "f.type");
         return jdbc.query("SELECT e.id, e.name, e.capacity,"

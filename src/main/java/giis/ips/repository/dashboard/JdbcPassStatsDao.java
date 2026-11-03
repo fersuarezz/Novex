@@ -24,6 +24,7 @@ public class JdbcPassStatsDao implements PassStatsDao {
      * aporta {@code amount * matching / total}. Sin filtro, {@code matching = total} y aporta el importe entero.
      */
     @Override
+    @SuppressWarnings("SqlSourceToSinkFlow") // "matching" es una de dos expresiones fijas; los valores van como argumentos
     public PassSalesDto salesIn(DateRange range, DashboardFilter filter) {
         boolean byType = filter.facilityType() != null;
         String matching = byType ? "SUM(CASE WHEN ps.facility_type = ? THEN 1 ELSE 0 END)" : "COUNT(*)";
@@ -43,8 +44,8 @@ public class JdbcPassStatsDao implements PassStatsDao {
                 rs.getBigDecimal("revenue").setScale(2, RoundingMode.HALF_UP)), args);
     }
 
-    //TODO: Revisar si hace falta preparedStatemnt
     @Override
+    @SuppressWarnings("SqlSourceToSinkFlow") // where.sql() solo contiene fragmentos fijos con "?"; los valores van como argumentos
     public Map<String, Long> passesByFacilityType(DateRange range, DashboardFilter filter) {
         SqlFilter where = SqlFilter.onFacilityType(filter, "ft.name");
         Map<String, Long> passesByType = new LinkedHashMap<>();
