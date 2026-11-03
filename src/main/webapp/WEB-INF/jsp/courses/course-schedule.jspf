@@ -21,12 +21,6 @@
     </span>
     <span class="course-schedule__dates">
         <i class="fa-regular fa-calendar" aria-hidden="true"></i>
-        <c:choose>
-            <c:when test="${schedule.startDate() == schedule.endDate()}"><t:date-short value="${schedule.startDate()}" withYear="${true}"/></c:when>
-            <c:otherwise>
-                <t:date-short value="${schedule.startDate()}" withYear="${schedule.startDate().year != schedule.endDate().year}"/>
-                &rarr; <t:date-short value="${schedule.endDate()}" withYear="${true}"/>
-            </c:otherwise>
-        </c:choose>
+        <t:date-range start="${schedule.startDate()}" end="${schedule.endDate()}"/>
     </span>
 </div>

@@ -1,5 +1,6 @@
 package giis.ips.controller.course;
 
+import giis.ips.controller.DateFormats;
 import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.model.course.NewCourseDto;
@@ -83,7 +84,7 @@ public class CourseController {
         try {
             courseService.createCourse(course);
         } catch (ApplicationException e) {
-            model.addAttribute("error", messageSource.getMessage("error." + e.getKey(), e.getArgs(), locale));
+            model.addAttribute("error", messageSource.getMessage("error." + e.getKey(), DateFormats.localize(e.getArgs(), locale), locale));
             return showForm(model, form);
         }
         redirectAttributes.addFlashAttribute("mensajeOk",
