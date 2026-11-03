@@ -63,6 +63,12 @@ public class JdbcTicketEventDao implements TicketEventDao {
     }
 
     @Override
+    public long newUnassigned(NewUnassignedEventDto event) {
+        return insert(TicketEventType.ASSIGNED, event.from(), TicketStatus.OPEN, null,
+                event.ticketId(), event.actorId(), event.previousAssigneeId(), null, null);
+    }
+
+    @Override
     public long newClosed(NewClosedEventDto event) {
         return insert(TicketEventType.CLOSED, event.from(), TicketStatus.CLOSED, null,
                 event.ticketId(), event.actorId(), null, null, null);
@@ -77,6 +83,12 @@ public class JdbcTicketEventDao implements TicketEventDao {
     @Override
     public long newInfoAnswered(NewInfoAnsweredEventDto event) {
         return insert(TicketEventType.STATUS_CHANGED, event.from(), TicketStatus.ASSIGNED, null,
+                event.ticketId(), event.actorId(), null, null, null);
+    }
+
+    @Override
+    public long newStatusChanged(NewStatusChangedEventDto event) {
+        return insert(TicketEventType.STATUS_CHANGED, event.from(), event.to(), null,
                 event.ticketId(), event.actorId(), null, null, null);
     }
 

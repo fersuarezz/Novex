@@ -10,9 +10,11 @@ public interface TicketEventDao {
     long newReported(NewReportedEventDto event);
     long newCommented(NewCommentedEventDto event);
     long newAssigned(NewAssignedEventDto event);
+    long newUnassigned(NewUnassignedEventDto event);
     long newClosed(NewClosedEventDto event);
     long newInfoRequested(NewInfoRequestedEventDto event);
     long newInfoAnswered(NewInfoAnsweredEventDto event);
+    long newStatusChanged(NewStatusChangedEventDto event);
     List<TicketEventDto> getLinkedTo(long ticketId);
     Optional<TicketEventDto> getCreationEvent(long ticketId);
     boolean isReporter(long ticketId, long employeeId);

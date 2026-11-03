@@ -6,6 +6,7 @@ import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.absence.AbsenceRequestDto;
 import giis.ips.domain.model.absence.AbsenceStatus;
 import giis.ips.domain.model.absence.AbsenceType;
+import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
@@ -21,6 +22,8 @@ import giis.ips.domain.model.ticket.event.NewCreatedEventDto;
 import giis.ips.domain.model.ticket.event.NewInfoAnsweredEventDto;
 import giis.ips.domain.model.ticket.event.NewInfoRequestedEventDto;
 import giis.ips.domain.model.ticket.event.NewReportedEventDto;
+import giis.ips.domain.model.ticket.event.NewStatusChangedEventDto;
+import giis.ips.domain.model.ticket.event.NewUnassignedEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventType;
 import giis.ips.domain.model.user.UserDto;
@@ -42,6 +45,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 
@@ -567,6 +571,187 @@ public class TicketServiceImplTest {
         assertEquals(1L, page.getTotalElements());
     }
 
+    // ---------- Gestión del administrador: reasignar ----------
+
+    private void esAdmin(long id) {
+        lenient().when(userDao.isAdmin(id)).thenReturn(true);
+    }
+
+    private void existeTicket(TicketStatus status, Long assigneeId) {
+        lenient().when(ticketDao.fetchTicket(3L)).thenReturn(Optional.of(
+                new TicketDto(3L, TicketType.INCIDENT, status, LocalDate.of(2026, 10, 12), null, 5L, assigneeId)));
+    }
+
+    private void empleadoActivo(long id) {
+        lenient().when(employeeDao.getActiveById(id)).thenReturn(Optional.of(
+                new EmployeeDto(id, "00000000T", "Ana", "Pérez", "ana@club.es", null, null)));
+    }
+
+    @Test
+    void adminReasignaYRegistraElEventoConElAnteriorAsignado() throws Exception {
+        esAdmin(1L);
+        existeTicket(TicketStatus.PENDING_RESPONSE, 20L);
+        empleadoActivo(7L);
+
+        service.adminReassign(1L, 3L, 7L);
+
+        verify(ticketDao).assignTo(3L, 7L);
+        verify(ticketEventDao).newAssigned(new NewAssignedEventDto(3L, 1L, TicketStatus.PENDING_RESPONSE, 20L, 7L));
+    }
+
+    @Test
+    void adminReasignaUnTicketSinAsignar() throws Exception {
+        esAdmin(1L);
+        existeTicket(TicketStatus.OPEN, null);
+        empleadoActivo(7L);
+
+        service.adminReassign(1L, 3L, 7L);
+
+        verify(ticketEventDao).newAssigned(new NewAssignedEventDto(3L, 1L, TicketStatus.OPEN, null, 7L));
+    }
+
+    @Test
+    void adminDejaSinAsignarYRegistraElEventoSinNuevoAsignado() throws Exception {
+        esAdmin(1L);
+        existeTicket(TicketStatus.PENDING_RESPONSE, 20L);
+        when(ticketDao.unAssign(3L)).thenReturn(1);
+
+        service.adminReassign(1L, 3L, null);
+
+        verify(ticketDao).unAssign(3L);
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+        verify(ticketEventDao).newUnassigned(new NewUnassignedEventDto(3L, 1L, TicketStatus.PENDING_RESPONSE, 20L));
+        verify(ticketEventDao, never()).newAssigned(any());
+        verify(employeeDao, never()).getActiveById(anyLong());
+    }
+
+    @Test
+    void adminReasignaAUnEmpleadoNoDesasigna() throws Exception {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+        empleadoActivo(7L);
+
+        service.adminReassign(1L, 3L, 7L);
+
+        verify(ticketDao, never()).unAssign(anyLong());
+        verify(ticketEventDao, never()).newUnassigned(any());
+    }
+
+    @Test
+    void dejarSinAsignarUnTicketYaSinAsignarFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.OPEN, null);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.adminReassign(1L, 3L, null));
+        assertEquals("ticket.sameAssignee", e.getKey());
+        verify(ticketDao, never()).unAssign(anyLong());
+    }
+
+    @Test
+    void reasignarSinSerAdminEsForbidden() {
+        when(userDao.isAdmin(9L)).thenReturn(false);
+
+        assertThrows(ForbiddenException.class, () -> service.adminReassign(9L, 3L, 7L));
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+    }
+
+    @Test
+    void reasignarTicketInexistenteEsNotFound() {
+        esAdmin(1L);
+        when(ticketDao.fetchTicket(3L)).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class, () -> service.adminReassign(1L, 3L, 7L));
+    }
+
+    @Test
+    void reasignarTicketCerradoFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.CLOSED, 20L);
+        empleadoActivo(7L);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.adminReassign(1L, 3L, 7L));
+        assertEquals("ticket.alreadyClosed", e.getKey());
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+    }
+
+    @Test
+    void reasignarAlMismoEmpleadoFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 7L);
+        empleadoActivo(7L);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.adminReassign(1L, 3L, 7L));
+        assertEquals("ticket.sameAssignee", e.getKey());
+    }
+
+    @Test
+    void reasignarAEmpleadoInactivoOInexistenteFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+        when(employeeDao.getActiveById(7L)).thenReturn(Optional.empty());
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.adminReassign(1L, 3L, 7L));
+        assertEquals("ticket.assigneeNotFound", e.getKey());
+        verify(ticketEventDao, never()).newAssigned(any());
+    }
+
+    // ---------- Gestión del administrador: cambiar estado ----------
+
+    @ParameterizedTest
+    @EnumSource(value = TicketStatus.class, names = "CLOSED", mode = EnumSource.Mode.EXCLUDE)
+    void adminPuedeCambiarDesdeCerradoACualquierOtroEstado(TicketStatus destino) throws Exception {
+        esAdmin(1L);
+        existeTicket(TicketStatus.CLOSED, 20L);
+
+        service.adminChangeStatus(1L, 3L, destino);
+
+        verify(ticketDao).changeStatus(3L, destino);
+        verify(ticketEventDao).newStatusChanged(new NewStatusChangedEventDto(3L, 1L, TicketStatus.CLOSED, destino));
+    }
+
+    @Test
+    void adminCerrarRegistraUnEventoDeCierre() throws Exception {
+        esAdmin(1L);
+        existeTicket(TicketStatus.OPEN, null);
+
+        service.adminChangeStatus(1L, 3L, TicketStatus.CLOSED);
+
+        verify(ticketDao).changeStatus(3L, TicketStatus.CLOSED);
+        verify(ticketEventDao).newClosed(new NewClosedEventDto(3L, 1L, TicketStatus.OPEN));
+        verify(ticketEventDao, never()).newStatusChanged(any());
+    }
+
+    @Test
+    void cambiarAlMismoEstadoFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.adminChangeStatus(1L, 3L, TicketStatus.ASSIGNED));
+        assertEquals("ticket.sameStatus", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+    }
+
+    @Test
+    void reabrirQueChocaConOtraIncidenciaAbiertaFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.CLOSED, 20L);
+        when(ticketDao.changeStatus(3L, TicketStatus.ASSIGNED)).thenThrow(new DuplicateKeyException("uq_ticket_open_per_facility_type_day"));
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.adminChangeStatus(1L, 3L, TicketStatus.ASSIGNED));
+        assertEquals("ticket.reopenConflict", e.getKey());
+        verify(ticketEventDao, never()).newStatusChanged(any());
+    }
+
+    @Test
+    void cambiarEstadoSinSerAdminEsForbidden() {
+        when(userDao.isAdmin(9L)).thenReturn(false);
+
+        assertThrows(ForbiddenException.class, () -> service.adminChangeStatus(9L, 3L, TicketStatus.CLOSED));
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+    }
+
     // ---------- Usuarios del historial ----------
 
     @Test
@@ -723,6 +908,24 @@ public class TicketServiceImplTest {
         when(facilityDao.getById(5L)).thenReturn(Optional.of(piscina));
 
         assertEquals("Piscina", service.getEventsFromTicket(9L, 3L).facilityName());
+    }
+
+    @Test
+    void detalleParaUnAdminIncluyeLosEmpleadosActivosAsignables() throws Exception {
+        List<EmployeeDto> activos = List.of(new EmployeeDto(7L, "00000000T", "Ana", "Pérez", "ana@club.es", null, null));
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+        when(employeeDao.getAllActive()).thenReturn(activos);
+
+        assertEquals(activos, service.getEventsFromTicket(1L, 3L).assignableEmployees());
+    }
+
+    @Test
+    void detalleParaUnEmpleadoNoIncluyeEmpleadosAsignables() throws Exception {
+        ticketVisible(TicketStatus.ASSIGNED);
+
+        assertTrue(service.getEventsFromTicket(9L, 3L).assignableEmployees().isEmpty());
+        verify(employeeDao, never()).getAllActive();
     }
 
     @Test

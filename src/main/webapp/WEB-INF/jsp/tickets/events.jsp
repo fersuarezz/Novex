@@ -22,6 +22,37 @@
         </c:choose>
     </p>
 
+    <c:if test="${not empty errorKey}">
+        <spring:message code="${errorKey}" var="errorMsg"/>
+        <t:alert tipo="error" mensaje="${errorMsg}"/>
+    </c:if>
+
+    <c:if test="${currentRoles.contains('ADMIN')}">
+        <div class="toolbar">
+            <form method="post" action="<c:url value='/tickets/${ticketId}/admin/reassign'/>">
+                <label for="assigneeId"><spring:message code="ticket.admin.assignee"/></label>
+                <select id="assigneeId" name="assigneeId" onchange="this.form.submit()"
+                        ${ticketStatus == 'CLOSED' ? 'disabled' : ''}>
+                    <option value="" ${empty assigneeId ? 'selected' : ''}><spring:message code="ticket.admin.unassigned"/></option>
+                    <c:forEach var="emp" items="${employees}">
+                        <option value="${emp.id()}" ${emp.id() == assigneeId ? 'selected' : ''}>
+                            <c:out value="${emp.name()} ${emp.surname()}"/>
+                        </option>
+                    </c:forEach>
+                </select>
+            </form>
+
+            <form method="post" action="<c:url value='/tickets/${ticketId}/admin/status'/>">
+                <label for="status"><spring:message code="ticket.admin.status"/></label>
+                <select id="status" name="status" onchange="this.form.submit()">
+                    <c:forEach var="s" items="${ticketStatuses}">
+                        <option value="${s}" ${s == ticketStatus ? 'selected' : ''}><spring:message code="ticket.status.${s}"/></option>
+                    </c:forEach>
+                </select>
+            </form>
+        </div>
+    </c:if>
+
     <h2><spring:message code="ticket.events.titulo"/></h2>
     <c:choose>
         <c:when test="${empty events}">
@@ -89,10 +120,15 @@
                                 </span>
                                 <p class="timeline-text">
                                     <strong><c:out value="${actorName}"/></strong>
-                                    <spring:message code="ticket.event.action.${e.type()}"/>
+                                    <c:set var="unassigned" value="${e.type() == 'ASSIGNED' and empty e.newAssigneeId()}"/>
+                                    <spring:message code="ticket.event.action.${unassigned ? 'UNASSIGNED' : e.type()}"/>
                                     <c:choose>
+                                        <c:when test="${unassigned}">
+                                            <c:set var="previous" value="${users[e.previousAssigneeId()]}"/>
+                                            <strong><c:out value="${previous.name()} ${previous.surname()}"/></strong>
+                                        </c:when>
                                         <c:when test="${e.type() == 'ASSIGNED'}">
-                                            <c:set var="assignee" value="${empty e.newAssigneeId() ? null : users[e.newAssigneeId()]}"/>
+                                            <c:set var="assignee" value="${users[e.newAssigneeId()]}"/>
                                             <strong><c:out value="${assignee.name()} ${assignee.surname()}"/></strong>
                                             <c:if test="${not empty e.previousAssigneeId()}">
                                                 <c:set var="previous" value="${users[e.previousAssigneeId()]}"/>

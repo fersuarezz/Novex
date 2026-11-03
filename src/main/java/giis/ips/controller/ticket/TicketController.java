@@ -8,6 +8,7 @@ import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
+import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.controller.ticket.dto.NewCommentDto;
 import giis.ips.domain.model.user.Role;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.ui.Model;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -122,6 +124,30 @@ public class TicketController {
         return "redirect:/tickets/" + id;
     }
 
+    @RequiresRole(Role.ADMIN)
+    @PostMapping("/{id}/admin/reassign")
+    public String adminReassign(@PathVariable long id, @RequestParam(required = false) Long assigneeId,
+                                RedirectAttributes redirectAttributes) throws ForbiddenException, NotFoundException {
+        try {
+            ticketService.adminReassign(getEmployeeId(), id, assigneeId);
+        } catch (ValidationException e) {
+            redirectAttributes.addFlashAttribute("errorKey", "error." + e.getKey());
+        }
+        return "redirect:/tickets/" + id;
+    }
+
+    @RequiresRole(Role.ADMIN)
+    @PostMapping("/{id}/admin/status")
+    public String adminChangeStatus(@PathVariable long id, @RequestParam TicketStatus status,
+                                    RedirectAttributes redirectAttributes) throws ForbiddenException, NotFoundException {
+        try {
+            ticketService.adminChangeStatus(getEmployeeId(), id, status);
+        } catch (ValidationException e) {
+            redirectAttributes.addFlashAttribute("errorKey", "error." + e.getKey());
+        }
+        return "redirect:/tickets/" + id;
+    }
+
     private String showTicketDetail(long id, Model model) throws ForbiddenException, NotFoundException {
         long employeeId = getEmployeeId();
 
@@ -134,6 +160,10 @@ public class TicketController {
         model.addAttribute("isAssignee", Long.valueOf(employeeId).equals(detail.ticket().assigneeId()));
         model.addAttribute("events", detail.events());
         model.addAttribute("users", detail.users());
+
+        model.addAttribute("assigneeId", detail.ticket().assigneeId());
+        model.addAttribute("employees", detail.assignableEmployees());
+        model.addAttribute("ticketStatuses", TicketStatus.values());
 
         return "tickets/events";
     }

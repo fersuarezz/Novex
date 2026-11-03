@@ -4,6 +4,7 @@ import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.absence.AbsenceRequestDto;
+import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
@@ -162,7 +163,11 @@ public class TicketServiceImpl implements TicketService{
                 .map(FacilityDto::name)
                 .orElse(null);
 
-        return new TicketDetailDto(ticket, facilityName, events, getUsersInEvents(events));
+        List<EmployeeDto> assignable = userDao.isAdmin(employeeId)
+                ? employeeDao.getAllActive()
+                : List.of();
+
+        return new TicketDetailDto(ticket, facilityName, events, getUsersInEvents(events), assignable);
     }
 
     @Override
@@ -256,6 +261,72 @@ public class TicketServiceImpl implements TicketService{
         } else {
             logger.info("Info requested on ticket with ID: {}, status was already {}, not changed", ticketId, previous);
         }
+    }
+
+    @Override
+    @Transactional(rollbackFor = ValidationException.class)
+    public void adminReassign(long adminId, long ticketId, Long newAssigneeId)
+            throws ForbiddenException, NotFoundException, ValidationException {
+        logger.info("Admin with ID: {} reassigning ticket with ID: {} to employee with ID: {}", adminId, ticketId, newAssigneeId);
+
+        TicketDto ticket = getTicketAsAdmin(adminId, ticketId);
+        if (ticket.status() == TicketStatus.CLOSED) {
+            throw new ValidationException("ticket.alreadyClosed");
+        }
+        if (Objects.equals(newAssigneeId, ticket.assigneeId())) {
+            throw new ValidationException("ticket.sameAssignee");
+        }
+        if (newAssigneeId != null && employeeDao.getActiveById(newAssigneeId).isEmpty()) {
+            throw new ValidationException("ticket.assigneeNotFound");
+        }
+
+        if (newAssigneeId == null) {
+            if (ticketDao.unAssign(ticketId) != 1) {
+                throw new NotFoundException("notFound", ticketId);
+            }
+            ticketEventDao.newUnassigned(new NewUnassignedEventDto(ticketId, adminId, ticket.status(), ticket.assigneeId()));
+        } else {
+            if (ticketDao.assignTo(ticketId, newAssigneeId) != 1) {
+                throw new NotFoundException("notFound", ticketId);
+            }
+            ticketEventDao.newAssigned(new NewAssignedEventDto(ticketId, adminId, ticket.status(), ticket.assigneeId(), newAssigneeId));
+        }
+        logger.info("Ticket with ID: {} reassigned from employee {} to employee {}", ticketId, ticket.assigneeId(), newAssigneeId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = ValidationException.class)
+    public void adminChangeStatus(long adminId, long ticketId, TicketStatus newStatus)
+            throws ForbiddenException, NotFoundException, ValidationException {
+        logger.info("Admin with ID: {} changing status of ticket with ID: {} to {}", adminId, ticketId, newStatus);
+
+        TicketDto ticket = getTicketAsAdmin(adminId, ticketId);
+        if (newStatus == ticket.status()) {
+            throw new ValidationException("ticket.sameStatus");
+        }
+
+        try {
+            if (ticketDao.changeStatus(ticketId, newStatus) != 1) {
+                throw new NotFoundException("notFound", ticketId);
+            }
+        } catch (DuplicateKeyException e) {
+            // Reabrir choca con otra incidencia abierta del mismo tipo, instalación y día
+            throw new ValidationException("ticket.reopenConflict");
+        }
+
+        if (newStatus == TicketStatus.CLOSED) {
+            ticketEventDao.newClosed(new NewClosedEventDto(ticketId, adminId, ticket.status()));
+        } else {
+            ticketEventDao.newStatusChanged(new NewStatusChangedEventDto(ticketId, adminId, ticket.status(), newStatus));
+        }
+        logger.info("Ticket with ID: {} status changed manually from {} to {}", ticketId, ticket.status(), newStatus);
+    }
+
+    private TicketDto getTicketAsAdmin(long adminId, long ticketId) throws ForbiddenException, NotFoundException {
+        if (!userDao.isAdmin(adminId)) {
+            throw new ForbiddenException("forbidden");
+        }
+        return ticketDao.fetchTicket(ticketId).orElseThrow(() -> new NotFoundException("notFound", ticketId));
     }
 
     private Map<Long, UserDto> getUsersInEvents(List<TicketEventDto> events) {

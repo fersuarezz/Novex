@@ -19,6 +19,7 @@ public interface TicketDao {
     long create(TicketType type, long facilityId);
 
     int assignTo(long ticketId, long employeeId);
+    int unAssign(long ticketId);
     boolean isAssignedTo(long ticketId, long employeeId);
     int changeStatus(long ticketId, TicketStatus ticketStatus);
 }

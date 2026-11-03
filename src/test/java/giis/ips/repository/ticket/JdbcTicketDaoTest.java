@@ -257,41 +257,62 @@ public class JdbcTicketDaoTest {
 
     @Test
     void assignToGuardaElAsignado() {
-        assertEquals(1, ticketDao.assignTo(1, 4));
+        assertEquals(1, ticketDao.assignTo(1, 4L));
 
         assertEquals(4L, ticketDao.fetchTicket(1).orElseThrow().assigneeId());
     }
 
     @Test
     void assignToCambiaElEstadoAAsignado() {
-        ticketDao.assignTo(5, 3);
+        ticketDao.assignTo(5, 3L);
 
         assertEquals(TicketStatus.ASSIGNED, ticketDao.fetchTicket(5).orElseThrow().status());
     }
 
     @Test
     void assignToReasignaUnTicketYaAsignado() {
-        ticketDao.assignTo(2, 2);
+        ticketDao.assignTo(2, 2L);
 
         assertEquals(2L, ticketDao.fetchTicket(2).orElseThrow().assigneeId());
     }
 
     @Test
     void assignToNoTocaOtrosTickets() {
-        ticketDao.assignTo(1, 4);
+        ticketDao.assignTo(1, 4L);
 
         assertEquals(5L, ticketDao.fetchTicket(4).orElseThrow().assigneeId());
         assertEquals(3L, ticketDao.fetchTicket(2).orElseThrow().assigneeId());
     }
 
     @Test
+    void unAssignDejaElTicketSinAsignarYAbierto() {
+        assertEquals(1, ticketDao.unAssign(2));
+
+        TicketDto ticket = ticketDao.fetchTicket(2).orElseThrow();
+        assertNull(ticket.assigneeId());
+        assertEquals(TicketStatus.OPEN, ticket.status());
+    }
+
+    @Test
+    void unAssignNoTocaOtrosTickets() {
+        ticketDao.unAssign(2);
+
+        assertEquals(5L, ticketDao.fetchTicket(1).orElseThrow().assigneeId());
+    }
+
+    @Test
+    void unAssignTicketInexistenteNoModificaFilas() {
+        assertEquals(0, ticketDao.unAssign(999));
+    }
+
+    @Test
     void assignToEmpleadoInexistenteFalla() {
-        assertThrows(DataIntegrityViolationException.class, () -> ticketDao.assignTo(1, 999));
+        assertThrows(DataIntegrityViolationException.class, () -> ticketDao.assignTo(1, 999L));
     }
 
     @Test
     void assignToTicketInexistenteNoModificaFilas() {
-        assertEquals(0, ticketDao.assignTo(999, 5));
+        assertEquals(0, ticketDao.assignTo(999, 5L));
     }
 
     @Test
@@ -342,6 +363,14 @@ public class JdbcTicketDaoTest {
         ticketDao.changeStatus(1, TicketStatus.CLOSED);
 
         assertNotNull(ticketDao.fetchTicket(1).orElseThrow().closedAt());
+    }
+
+    @Test
+    void changeStatusAlReabrirBorraClosedAt() {
+        // El ticket 3 está cerrado en los datos de prueba
+        ticketDao.changeStatus(3, TicketStatus.ASSIGNED);
+
+        assertNull(ticketDao.fetchTicket(3).orElseThrow().closedAt());
     }
 
     @Test

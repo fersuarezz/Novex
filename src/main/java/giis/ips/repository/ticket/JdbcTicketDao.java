@@ -117,6 +117,11 @@ public class JdbcTicketDao implements TicketDao {
     }
 
     @Override
+    public int unAssign(long ticketId) {
+        return jdbc.update("UPDATE ticket SET assignee_id = NULL, status = '" + TicketStatus.OPEN.name() + "' WHERE id = ?", ticketId);
+    }
+
+    @Override
     public boolean isAssignedTo(long ticketId, long employeeId) {
         return Boolean.TRUE.equals(
                 jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM ticket WHERE assignee_id = ? AND id = ?)", Boolean.class, employeeId, ticketId)
@@ -127,7 +132,7 @@ public class JdbcTicketDao implements TicketDao {
     public int changeStatus(long ticketId, TicketStatus ticketStatus) {
         String sql = ticketStatus == TicketStatus.CLOSED
                 ? "UPDATE ticket SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?"
-                : "UPDATE ticket SET status = ? WHERE id = ?";
+                : "UPDATE ticket SET status = ?, closed_at = NULL WHERE id = ?"; // Al reabrir deja de estar cerrada
         return jdbc.update(sql, ticketStatus.name(), ticketId);
     }
 

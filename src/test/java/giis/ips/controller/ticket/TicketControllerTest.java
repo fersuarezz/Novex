@@ -5,6 +5,7 @@ import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
@@ -41,6 +42,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -73,8 +75,13 @@ class TicketControllerTest {
     }
 
     private void detalle(TicketStatus status, Long assigneeId) throws NotFoundException {
+        detalle(status, assigneeId, List.of());
+    }
+
+    private void detalle(TicketStatus status, Long assigneeId, List<EmployeeDto> asignables) throws NotFoundException {
         TicketDto ticket = new TicketDto(3L, TicketType.INCIDENT, status, LocalDate.of(2026, 10, 12), null, 5L, assigneeId);
-        when(ticketService.getEventsFromTicket(1L, 3L)).thenReturn(new TicketDetailDto(ticket, "Piscina", List.of(), Map.of()));
+        when(ticketService.getEventsFromTicket(1L, 3L))
+                .thenReturn(new TicketDetailDto(ticket, "Piscina", List.of(), Map.of(), asignables));
     }
 
     // --- Listado paginado ---
@@ -212,5 +219,106 @@ class TicketControllerTest {
 
         mockMvc.perform(post("/tickets/3/request-info").param("comment", "¿Qué vestuario?"))
                 .andExpect(status().isForbidden());
+    }
+
+    // --- Gestión del administrador ---
+
+    private void sesionDeEmpleado() {
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.EMPLOYEE));
+    }
+
+    @Test
+    void elDetallePasaLosEmpleadosAsignablesQueDevuelveElServicio() throws Exception {
+        List<EmployeeDto> asignables = List.of(new EmployeeDto(7L, "00000000T", "Ana", "Pérez", "ana@club.es", null, null));
+        detalle(TicketStatus.ASSIGNED, 20L, asignables);
+
+        mockMvc.perform(get("/tickets/3"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("assigneeId", 20L))
+                .andExpect(model().attribute("employees", asignables))
+                .andExpect(model().attribute("ticketStatuses", TicketStatus.values()))
+                .andExpect(model().attribute("currentRoles", Set.of("ADMIN")));
+    }
+
+    @Test
+    void unEmpleadoNoTieneRolDeAdminEnLaVista() throws Exception {
+        sesionDeEmpleado();
+        detalle(TicketStatus.ASSIGNED, 1L);
+
+        mockMvc.perform(get("/tickets/3"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("employees", List.of()))
+                .andExpect(model().attribute("currentRoles", Set.of("EMPLOYEE")));
+    }
+
+    @Test
+    void adminReasignaYVuelveAlDetalle() throws Exception {
+        mockMvc.perform(post("/tickets/3/admin/reassign").param("assigneeId", "7"))
+                .andExpect(redirectedUrl("/tickets/3"));
+
+        verify(ticketService).adminReassign(1L, 3L, 7L);
+    }
+
+    @Test
+    void adminReasignaConErrorDeNegocioMuestraElErrorEnElDetalle() throws Exception {
+        doThrow(new ValidationException("ticket.sameAssignee")).when(ticketService).adminReassign(1L, 3L, 7L);
+
+        mockMvc.perform(post("/tickets/3/admin/reassign").param("assigneeId", "7"))
+                .andExpect(redirectedUrl("/tickets/3"))
+                .andExpect(flash().attribute("errorKey", "error.ticket.sameAssignee"));
+    }
+
+    @Test
+    void adminDejaSinAsignarConLaOpcionVacia() throws Exception {
+        mockMvc.perform(post("/tickets/3/admin/reassign").param("assigneeId", ""))
+                .andExpect(redirectedUrl("/tickets/3"));
+
+        verify(ticketService).adminReassign(1L, 3L, null);
+    }
+
+    @Test
+    void unEmpleadoNoPuedeReasignar() throws Exception {
+        sesionDeEmpleado();
+
+        mockMvc.perform(post("/tickets/3/admin/reassign").param("assigneeId", "7"))
+                .andExpect(status().isForbidden());
+
+        verify(ticketService, never()).adminReassign(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void adminCambiaElEstadoYVuelveAlDetalle() throws Exception {
+        mockMvc.perform(post("/tickets/3/admin/status").param("status", "CLOSED"))
+                .andExpect(redirectedUrl("/tickets/3"));
+
+        verify(ticketService).adminChangeStatus(1L, 3L, TicketStatus.CLOSED);
+    }
+
+    @Test
+    void adminCambiaElEstadoConErrorDeNegocioMuestraElErrorEnElDetalle() throws Exception {
+        doThrow(new ValidationException("ticket.reopenConflict"))
+                .when(ticketService).adminChangeStatus(1L, 3L, TicketStatus.ASSIGNED);
+
+        mockMvc.perform(post("/tickets/3/admin/status").param("status", "ASSIGNED"))
+                .andExpect(redirectedUrl("/tickets/3"))
+                .andExpect(flash().attribute("errorKey", "error.ticket.reopenConflict"));
+    }
+
+    @Test
+    void cambiarAUnEstadoInexistenteDa400() throws Exception {
+        mockMvc.perform(post("/tickets/3/admin/status").param("status", "PATATA"))
+                .andExpect(status().isBadRequest());
+
+        verify(ticketService, never()).adminChangeStatus(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void unEmpleadoNoPuedeCambiarElEstado() throws Exception {
+        sesionDeEmpleado();
+
+        mockMvc.perform(post("/tickets/3/admin/status").param("status", "CLOSED"))
+                .andExpect(status().isForbidden());
+
+        verify(ticketService, never()).adminChangeStatus(anyLong(), anyLong(), any());
     }
 }
