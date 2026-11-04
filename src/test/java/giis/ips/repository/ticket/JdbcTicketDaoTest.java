@@ -366,14 +366,6 @@ public class JdbcTicketDaoTest {
     }
 
     @Test
-    void changeStatusAlReabrirBorraClosedAt() {
-        // El ticket 3 está cerrado en los datos de prueba
-        ticketDao.changeStatus(3, TicketStatus.ASSIGNED);
-
-        assertNull(ticketDao.fetchTicket(3).orElseThrow().closedAt());
-    }
-
-    @Test
     void changeStatusSinCerrarNoRellenaClosedAt() {
         ticketDao.changeStatus(1, TicketStatus.PENDING_RESPONSE);
 

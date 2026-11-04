@@ -132,7 +132,7 @@ public class JdbcTicketDao implements TicketDao {
     public int changeStatus(long ticketId, TicketStatus ticketStatus) {
         String sql = ticketStatus == TicketStatus.CLOSED
                 ? "UPDATE ticket SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?"
-                : "UPDATE ticket SET status = ?, closed_at = NULL WHERE id = ?"; // Al reabrir deja de estar cerrada
+                : "UPDATE ticket SET status = ? WHERE id = ?";
         return jdbc.update(sql, ticketStatus.name(), ticketId);
     }
 

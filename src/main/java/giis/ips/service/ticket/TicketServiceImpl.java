@@ -301,17 +301,15 @@ public class TicketServiceImpl implements TicketService{
         logger.info("Admin with ID: {} changing status of ticket with ID: {} to {}", adminId, ticketId, newStatus);
 
         TicketDto ticket = getTicketAsAdmin(adminId, ticketId);
+        if (ticket.status() == TicketStatus.CLOSED) {
+            throw new ValidationException("ticket.alreadyClosed");
+        }
         if (newStatus == ticket.status()) {
             throw new ValidationException("ticket.sameStatus");
         }
 
-        try {
-            if (ticketDao.changeStatus(ticketId, newStatus) != 1) {
-                throw new NotFoundException("notFound", ticketId);
-            }
-        } catch (DuplicateKeyException e) {
-            // Reabrir choca con otra incidencia abierta del mismo tipo, instalación y día
-            throw new ValidationException("ticket.reopenConflict");
+        if (ticketDao.changeStatus(ticketId, newStatus) != 1) {
+            throw new NotFoundException("notFound", ticketId);
         }
 
         if (newStatus == TicketStatus.CLOSED) {

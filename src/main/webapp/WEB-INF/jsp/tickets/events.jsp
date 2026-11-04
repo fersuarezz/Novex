@@ -44,7 +44,8 @@
 
             <form method="post" action="<c:url value='/tickets/${ticketId}/admin/status'/>">
                 <label for="status"><spring:message code="ticket.admin.status"/></label>
-                <select id="status" name="status" onchange="this.form.submit()">
+                <select id="status" name="status" onchange="this.form.submit()"
+                        ${ticketStatus == 'CLOSED' ? 'disabled' : ''}>
                     <c:forEach var="s" items="${ticketStatuses}">
                         <option value="${s}" ${s == ticketStatus ? 'selected' : ''}><spring:message code="ticket.status.${s}"/></option>
                     </c:forEach>

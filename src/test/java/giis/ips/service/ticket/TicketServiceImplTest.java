@@ -45,7 +45,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 
@@ -698,15 +697,28 @@ public class TicketServiceImplTest {
     // ---------- Gestión del administrador: cambiar estado ----------
 
     @ParameterizedTest
-    @EnumSource(value = TicketStatus.class, names = "CLOSED", mode = EnumSource.Mode.EXCLUDE)
-    void adminPuedeCambiarDesdeCerradoACualquierOtroEstado(TicketStatus destino) throws Exception {
+    @EnumSource(TicketStatus.class)
+    void cambiarEstadoDeUnTicketCerradoFalla(TicketStatus destino) {
         esAdmin(1L);
         existeTicket(TicketStatus.CLOSED, 20L);
 
-        service.adminChangeStatus(1L, 3L, destino);
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.adminChangeStatus(1L, 3L, destino));
+        assertEquals("ticket.alreadyClosed", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+        verify(ticketEventDao, never()).newStatusChanged(any());
+    }
 
-        verify(ticketDao).changeStatus(3L, destino);
-        verify(ticketEventDao).newStatusChanged(new NewStatusChangedEventDto(3L, 1L, TicketStatus.CLOSED, destino));
+    @Test
+    void adminCambiaEntreEstadosAbiertosYRegistraElEvento() throws Exception {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+        when(ticketDao.changeStatus(3L, TicketStatus.PENDING_RESPONSE)).thenReturn(1);
+
+        service.adminChangeStatus(1L, 3L, TicketStatus.PENDING_RESPONSE);
+
+        verify(ticketEventDao).newStatusChanged(
+                new NewStatusChangedEventDto(3L, 1L, TicketStatus.ASSIGNED, TicketStatus.PENDING_RESPONSE));
     }
 
     @Test
@@ -730,18 +742,6 @@ public class TicketServiceImplTest {
                 () -> service.adminChangeStatus(1L, 3L, TicketStatus.ASSIGNED));
         assertEquals("ticket.sameStatus", e.getKey());
         verify(ticketDao, never()).changeStatus(anyLong(), any());
-    }
-
-    @Test
-    void reabrirQueChocaConOtraIncidenciaAbiertaFalla() {
-        esAdmin(1L);
-        existeTicket(TicketStatus.CLOSED, 20L);
-        when(ticketDao.changeStatus(3L, TicketStatus.ASSIGNED)).thenThrow(new DuplicateKeyException("uq_ticket_open_per_facility_type_day"));
-
-        ValidationException e = assertThrows(ValidationException.class,
-                () -> service.adminChangeStatus(1L, 3L, TicketStatus.ASSIGNED));
-        assertEquals("ticket.reopenConflict", e.getKey());
-        verify(ticketEventDao, never()).newStatusChanged(any());
     }
 
     @Test

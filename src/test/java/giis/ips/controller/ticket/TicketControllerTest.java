@@ -296,12 +296,12 @@ class TicketControllerTest {
 
     @Test
     void adminCambiaElEstadoConErrorDeNegocioMuestraElErrorEnElDetalle() throws Exception {
-        doThrow(new ValidationException("ticket.reopenConflict"))
+        doThrow(new ValidationException("ticket.alreadyClosed"))
                 .when(ticketService).adminChangeStatus(1L, 3L, TicketStatus.ASSIGNED);
 
         mockMvc.perform(post("/tickets/3/admin/status").param("status", "ASSIGNED"))
                 .andExpect(redirectedUrl("/tickets/3"))
-                .andExpect(flash().attribute("errorKey", "error.ticket.reopenConflict"));
+                .andExpect(flash().attribute("errorKey", "error.ticket.alreadyClosed"));
     }
 
     @Test
