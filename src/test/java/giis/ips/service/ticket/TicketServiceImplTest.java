@@ -6,7 +6,6 @@ import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.absence.AbsenceRequestDto;
 import giis.ips.domain.model.absence.AbsenceStatus;
 import giis.ips.domain.model.absence.AbsenceType;
-import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
@@ -581,16 +580,18 @@ public class TicketServiceImplTest {
                 new TicketDto(3L, TicketType.INCIDENT, status, LocalDate.of(2026, 10, 12), null, 5L, assigneeId)));
     }
 
-    private void empleadoActivo(long id) {
-        lenient().when(employeeDao.getActiveById(id)).thenReturn(Optional.of(
-                new EmployeeDto(id, "00000000T", "Ana", "Pérez", "ana@club.es", null, null)));
+    private void empleadoAsignable(long id) {
+        UserDto asignable = new UserDto(id, "Ana", "Pérez", true);
+        lenient().when(employeeDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(asignable));
+        lenient().when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class)))
+                .thenReturn(List.of(jornada(asignable, EnumSet.allOf(DayOfWeek.class))));
     }
 
     @Test
     void adminReasignaYRegistraElEventoConElAnteriorAsignado() throws Exception {
         esAdmin(1L);
         existeTicket(TicketStatus.PENDING_RESPONSE, 20L);
-        empleadoActivo(7L);
+        empleadoAsignable(7L);
 
         service.adminReassign(1L, 3L, 7L);
 
@@ -602,7 +603,7 @@ public class TicketServiceImplTest {
     void adminReasignaUnTicketSinAsignar() throws Exception {
         esAdmin(1L);
         existeTicket(TicketStatus.OPEN, null);
-        empleadoActivo(7L);
+        empleadoAsignable(7L);
 
         service.adminReassign(1L, 3L, 7L);
 
@@ -621,14 +622,14 @@ public class TicketServiceImplTest {
         verify(ticketDao, never()).assignTo(anyLong(), anyLong());
         verify(ticketEventDao).newUnassigned(new NewUnassignedEventDto(3L, 1L, TicketStatus.PENDING_RESPONSE, 20L));
         verify(ticketEventDao, never()).newAssigned(any());
-        verify(employeeDao, never()).getActiveById(anyLong());
+        verify(employeeDao, never()).getWorkingOnFacilityOrderedByOpenedTickets(anyLong());
     }
 
     @Test
     void adminReasignaAUnEmpleadoNoDesasigna() throws Exception {
         esAdmin(1L);
         existeTicket(TicketStatus.ASSIGNED, 20L);
-        empleadoActivo(7L);
+        empleadoAsignable(7L);
 
         service.adminReassign(1L, 3L, 7L);
 
@@ -666,7 +667,7 @@ public class TicketServiceImplTest {
     void reasignarTicketCerradoFalla() {
         esAdmin(1L);
         existeTicket(TicketStatus.CLOSED, 20L);
-        empleadoActivo(7L);
+        empleadoAsignable(7L);
 
         ValidationException e = assertThrows(ValidationException.class, () -> service.adminReassign(1L, 3L, 7L));
         assertEquals("ticket.alreadyClosed", e.getKey());
@@ -677,21 +678,49 @@ public class TicketServiceImplTest {
     void reasignarAlMismoEmpleadoFalla() {
         esAdmin(1L);
         existeTicket(TicketStatus.ASSIGNED, 7L);
-        empleadoActivo(7L);
+        empleadoAsignable(7L);
 
         ValidationException e = assertThrows(ValidationException.class, () -> service.adminReassign(1L, 3L, 7L));
         assertEquals("ticket.sameAssignee", e.getKey());
     }
 
+    private void reasignarA7FallaPorNoCumplirRequisitos() {
+        ValidationException e = assertThrows(ValidationException.class, () -> service.adminReassign(1L, 3L, 7L));
+        assertEquals("ticket.assigneeNotEligible", e.getKey());
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(any());
+    }
+
     @Test
-    void reasignarAEmpleadoInactivoOInexistenteFalla() {
+    void reasignarAEmpleadoDeOtroEquipoFalla() {
         esAdmin(1L);
         existeTicket(TicketStatus.ASSIGNED, 20L);
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.empty());
+        trabajanTodosLosDias(empleado);
 
-        ValidationException e = assertThrows(ValidationException.class, () -> service.adminReassign(1L, 3L, 7L));
-        assertEquals("ticket.assigneeNotFound", e.getKey());
-        verify(ticketEventDao, never()).newAssigned(any());
+        reasignarA7FallaPorNoCumplirRequisitos();
+    }
+
+    @Test
+    void reasignarAEmpleadoSinTurnoEnLaVentanaFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+        when(employeeDao.getWorkingOnFacilityOrderedByOpenedTickets(5L))
+                .thenReturn(List.of(new UserDto(7L, "Ana", "Pérez", true)));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of());
+
+        reasignarA7FallaPorNoCumplirRequisitos();
+    }
+
+    @Test
+    void reasignarAEmpleadoConPermisoEnLaVentanaFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+        empleadoAsignable(7L);
+        when(absenceDao.findApprovedCovering(any())).thenAnswer(inv -> List.of(new AbsenceRequestDto(
+                null, AbsenceType.VACATION, inv.getArgument(0), inv.getArgument(0), 1,
+                AbsenceStatus.APPROVED, null, null, null, 7L, null)));
+
+        reasignarA7FallaPorNoCumplirRequisitos();
     }
 
     // ---------- Gestión del administrador: cambiar estado ----------
@@ -713,8 +742,6 @@ public class TicketServiceImplTest {
     void adminCambiaEntreEstadosAbiertosYRegistraElEvento() throws Exception {
         esAdmin(1L);
         existeTicket(TicketStatus.ASSIGNED, 20L);
-        when(ticketDao.changeStatus(3L, TicketStatus.PENDING_RESPONSE)).thenReturn(1);
-
         service.adminChangeStatus(1L, 3L, TicketStatus.PENDING_RESPONSE);
 
         verify(ticketEventDao).newStatusChanged(
@@ -911,13 +938,26 @@ public class TicketServiceImplTest {
     }
 
     @Test
-    void detalleParaUnAdminIncluyeLosEmpleadosActivosAsignables() throws Exception {
-        List<EmployeeDto> activos = List.of(new EmployeeDto(7L, "00000000T", "Ana", "Pérez", "ana@club.es", null, null));
+    void detalleParaUnAdminSoloIncluyeLosEmpleadosQueCumplenLosRequisitos() throws Exception {
+        UserDto sinTurno = new UserDto(8L, "Luis", "Gómez", true);
+        esAdmin(1L);
+        existeTicket(TicketStatus.OPEN, null);
+        when(employeeDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(marta, sinTurno));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class)))
+                .thenReturn(List.of(jornada(marta, EnumSet.allOf(DayOfWeek.class))));
+
+        assertEquals(List.of(marta), service.getEventsFromTicket(1L, 3L).assignableEmployees());
+    }
+
+    @Test
+    void detalleParaUnAdminMantieneAlAsignadoActualAunqueNoCumplaLosRequisitos() throws Exception {
+        UserDto asignado = new UserDto(20L, "Luis", "Gómez", true);
         esAdmin(1L);
         existeTicket(TicketStatus.ASSIGNED, 20L);
-        when(employeeDao.getAllActive()).thenReturn(activos);
+        trabajanTodosLosDias(marta);
+        when(userDao.getById(20L)).thenReturn(Optional.of(asignado));
 
-        assertEquals(activos, service.getEventsFromTicket(1L, 3L).assignableEmployees());
+        assertEquals(List.of(marta, asignado), service.getEventsFromTicket(1L, 3L).assignableEmployees());
     }
 
     @Test
@@ -925,7 +965,7 @@ public class TicketServiceImplTest {
         ticketVisible(TicketStatus.ASSIGNED);
 
         assertTrue(service.getEventsFromTicket(9L, 3L).assignableEmployees().isEmpty());
-        verify(employeeDao, never()).getAllActive();
+        verify(employeeDao, never()).getWorkingOnFacilityOrderedByOpenedTickets(anyLong());
     }
 
     @Test

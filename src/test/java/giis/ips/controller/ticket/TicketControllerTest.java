@@ -5,7 +5,6 @@ import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
-import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketStatus;
@@ -78,7 +77,7 @@ class TicketControllerTest {
         detalle(status, assigneeId, List.of());
     }
 
-    private void detalle(TicketStatus status, Long assigneeId, List<EmployeeDto> asignables) throws NotFoundException {
+    private void detalle(TicketStatus status, Long assigneeId, List<UserDto> asignables) throws NotFoundException {
         TicketDto ticket = new TicketDto(3L, TicketType.INCIDENT, status, LocalDate.of(2026, 10, 12), null, 5L, assigneeId);
         when(ticketService.getEventsFromTicket(1L, 3L))
                 .thenReturn(new TicketDetailDto(ticket, "Piscina", List.of(), Map.of(), asignables));
@@ -229,7 +228,7 @@ class TicketControllerTest {
 
     @Test
     void elDetallePasaLosEmpleadosAsignablesQueDevuelveElServicio() throws Exception {
-        List<EmployeeDto> asignables = List.of(new EmployeeDto(7L, "00000000T", "Ana", "Pérez", "ana@club.es", null, null));
+        List<UserDto> asignables = List.of(new UserDto(7L, "Ana", "Pérez", true));
         detalle(TicketStatus.ASSIGNED, 20L, asignables);
 
         mockMvc.perform(get("/tickets/3"))

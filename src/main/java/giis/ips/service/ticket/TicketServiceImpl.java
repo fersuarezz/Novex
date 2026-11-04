@@ -4,7 +4,6 @@ import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.absence.AbsenceRequestDto;
-import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
@@ -32,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -100,8 +100,10 @@ public class TicketServiceImpl implements TicketService{
         }
 
         if (ticket.assigneeId() == null) {
-            Optional<Long> newAssignee = getEmployeeForAssigningTo(newTicket.facilityId(), ASSIGNMENT_WINDOW_HOURS);
-            long assigneeId = newAssignee.orElseThrow(() -> new ValidationException("ticket.noAvailableEmployee"));
+            long assigneeId = getEmployeesForAssigningTo(newTicket.facilityId(), ASSIGNMENT_WINDOW_HOURS).stream()
+                    .findFirst()
+                    .map(UserDto::id)
+                    .orElseThrow(() -> new ValidationException("ticket.noAvailableEmployee"));
             int rows = ticketDao.assignTo(ticketId, assigneeId);
             if (rows != 1) {
                 throw new IllegalStateException("Asignar el ticket " + ticketId + " modificó " + rows + " filas en vez de 1");
@@ -118,7 +120,9 @@ public class TicketServiceImpl implements TicketService{
         logger.info("Reassigning open tickets of employee with ID: {}", employeeId);
 
         for (TicketDto ticket : ticketDao.fetchOpenAssignedTo(employeeId)) {
-            long newAssigneeId = getEmployeeForAssigningTo(ticket.facilityId(), REASSIGNMENT_WINDOW_HOURS)
+            long newAssigneeId = getEmployeesForAssigningTo(ticket.facilityId(), REASSIGNMENT_WINDOW_HOURS).stream()
+                    .findFirst()
+                    .map(UserDto::id)
                     .orElseThrow(() -> new ValidationException("ticket.noAvailableEmployee"));
             int rows = ticketDao.assignTo(ticket.id(), newAssigneeId);
             if (rows != 1) {
@@ -163,8 +167,8 @@ public class TicketServiceImpl implements TicketService{
                 .map(FacilityDto::name)
                 .orElse(null);
 
-        List<EmployeeDto> assignable = userDao.isAdmin(employeeId)
-                ? employeeDao.getAllActive()
+        List<UserDto> assignable = userDao.isAdmin(employeeId)
+                ? getEmployeesForReassigning(ticket)
                 : List.of();
 
         return new TicketDetailDto(ticket, facilityName, events, getUsersInEvents(events), assignable);
@@ -276,8 +280,9 @@ public class TicketServiceImpl implements TicketService{
         if (Objects.equals(newAssigneeId, ticket.assigneeId())) {
             throw new ValidationException("ticket.sameAssignee");
         }
-        if (newAssigneeId != null && employeeDao.getActiveById(newAssigneeId).isEmpty()) {
-            throw new ValidationException("ticket.assigneeNotFound");
+        if (newAssigneeId != null && getEmployeesForAssigningTo(ticket.facilityId(), REASSIGNMENT_WINDOW_HOURS).stream()
+                .noneMatch(employee -> employee.id() == newAssigneeId)) {
+            throw new ValidationException("ticket.assigneeNotEligible");
         }
 
         if (newAssigneeId == null) {
@@ -344,8 +349,20 @@ public class TicketServiceImpl implements TicketService{
         return ticket.orElseThrow(() -> new NotFoundException("notFound", ticketId)); // NotFound en vez de forbidden por seguridad
     }
 
-    private Optional<Long> getEmployeeForAssigningTo(long facilityId, int windowHours) {
-        List<Long> workerIds = employeeDao.getWorkingOnFacilityOrderedByOpenedTickets(facilityId).stream()
+    private List<UserDto> getEmployeesForReassigning(TicketDto ticket) {
+        List<UserDto> employees = new ArrayList<>(getEmployeesForAssigningTo(ticket.facilityId(), REASSIGNMENT_WINDOW_HOURS));
+
+        // El asignado actual se muestra aunque ya no cumpla los requisitos, para no aparecer como sin asignar
+        Long assigneeId = ticket.assigneeId();
+        if (assigneeId != null && employees.stream().noneMatch(employee -> employee.id() == assigneeId)) {
+            userDao.getById(assigneeId).ifPresent(employees::add);
+        }
+        return employees;
+    }
+
+    private List<UserDto> getEmployeesForAssigningTo(long facilityId, int windowHours) {
+        List<UserDto> workers = employeeDao.getWorkingOnFacilityOrderedByOpenedTickets(facilityId);
+        List<Long> workerIds = workers.stream()
                 .map(UserDto::id)
                 .toList();
 
@@ -375,8 +392,8 @@ public class TicketServiceImpl implements TicketService{
                 })
                 .collect(Collectors.toSet());
 
-        return workerIds.stream()
-                .filter(workingInWindow::contains)
-                .findFirst();
+        return workers.stream()
+                .filter(worker -> workingInWindow.contains(worker.id()))
+                .toList();
     }
 }
