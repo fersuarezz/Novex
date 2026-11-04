@@ -6,9 +6,17 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+import giis.ips.domain.model.client.ClientDto;
+
+import java.util.Optional;
+
 public interface ClientDao {
 
     boolean existsActive(long clientId);
+
+    Optional<ClientDto> getById(long clientId);
+
+    boolean hasFamily(long clientId);
 
     /**
      * Todos los clientes, activos o no, ordenados por nombre y apellidos.

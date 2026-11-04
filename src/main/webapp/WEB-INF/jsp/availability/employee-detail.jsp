@@ -33,7 +33,7 @@
 
         <dl class="detail-list">
             <dt><spring:message code="availability.instant"/></dt>
-            <dd><t:instant-label value="${instant}"/></dd>
+            <dd><t:datetime-label value="${instant}"/></dd>
 
             <dt><spring:message code="availability.team"/></dt>
             <dd>

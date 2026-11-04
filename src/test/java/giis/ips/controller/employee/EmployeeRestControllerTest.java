@@ -257,8 +257,8 @@ class EmployeeRestControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(EDICION_JSON))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value(containsString("01-01-2026 - 31-12-2026, Jornada completa, 08:00, L M X J V")))
-                .andExpect(jsonPath("$.detail").value(containsString("01-03-2026 - 30-06-2026, Media jornada, 10:00, M X J V S")));
+                .andExpect(jsonPath("$.detail").value(containsString("1 ene 2026 – 31 dic 2026, Jornada completa, 08:00, L M X J V")))
+                .andExpect(jsonPath("$.detail").value(containsString("1 mar 2026 – 30 jun 2026, Media jornada, 10:00, M X J V S")));
     }
 
     @Test

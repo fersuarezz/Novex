@@ -323,8 +323,8 @@ CREATE TABLE payment (
 
 CREATE TABLE `pass` (
     id             BIGINT       NOT NULL AUTO_INCREMENT,
-    used           BOOLEAN      NOT NULL DEFAULT FALSE,
-    bought_at      TIMESTAMP    NULL DEFAULT NULL,
+    remaining_uses INT          NOT NULL,
+    bought_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     facility_type  VARCHAR(50)  NOT NULL,
     client_id      BIGINT       NOT NULL,
     payment_id     BIGINT       NOT NULL,
@@ -337,7 +337,8 @@ CREATE TABLE `pass` (
             ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_pass_payment
         FOREIGN KEY (payment_id) REFERENCES payment (id)
-            ON DELETE RESTRICT ON UPDATE CASCADE
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT chk_pass_remaining_uses CHECK (remaining_uses >= 0)
 ) ENGINE = InnoDB;
 
 CREATE TABLE booking (

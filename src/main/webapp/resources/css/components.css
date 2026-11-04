@@ -2295,3 +2295,50 @@ html:has(dialog[open]) {
         flex-basis: auto;
     }
 }
+
+/* Compra de bonos: pack y precio desglosado */
+.pass-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+}
+
+.pass-form [hidden] {
+    display: none;
+}
+
+.col-price {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.price-summary {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-2) var(--space-4);
+    margin: var(--space-4) 0 0;
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-separator);
+}
+
+.price-summary dt {
+    color: var(--color-text-muted);
+}
+
+.price-summary dd {
+    margin: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.price-summary__discount {
+    color: var(--color-success, inherit);
+}
+
+.price-summary .price-summary__total {
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-separator);
+    color: var(--color-text);
+    font-size: var(--font-size-h3);
+    font-weight: 600;
+}

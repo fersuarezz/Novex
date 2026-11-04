@@ -39,7 +39,10 @@ INSERT INTO `user` (id, nif, name, surname, email, active) VALUES
     (19, '91919191T', 'Hugo', 'Peña Salas', 'hugo.pena@example.com', TRUE),
     (20, '92929292G', 'Claudia', 'Ferrer Nieto', 'claudia.ferrer@example.com', TRUE),
     (21, '93939393M', 'Iván', 'Crespo Duarte', 'ivan.crespo@example.com', TRUE),
-    (22, '94949494F', 'Alba', 'Marín Gallego', 'alba.marin@example.com', TRUE);
+    (22, '94949494F', 'Alba', 'Marín Gallego', 'alba.marin@example.com', TRUE),
+    (23, '95959595F', 'Mario', 'Marín Gallego', 'mario.marin@example.com', TRUE),
+    (24, '96969696V', 'Rosa', 'Pardo Esteban', 'rosa.pardo@example.com', TRUE),
+    (25, '97979797G', 'Daniel', 'Soto Vera', 'daniel.soto@example.com', TRUE);
 
 -- ---------------------------------------------------------------------
 -- admin
@@ -68,22 +71,30 @@ INSERT INTO employee (id, team_id, is_instructor) VALUES
     (17, NULL, TRUE),
     (18, NULL, TRUE);
 
+INSERT INTO family (id) VALUES
+    (1);
+
 -- ---------------------------------------------------------------------
 -- client
 -- ---------------------------------------------------------------------
 INSERT INTO client (id, birth_date, iban, family_id) VALUES
     (8, '1990-05-14', 'ES9121000418450200051332', NULL),
     (19, '1985-03-02', 'ES7921000813610123456789', NULL),
-    (20, '1992-11-23', 'ES6621000418401234567891', NULL),
-    (21, '2000-07-09', 'ES1720852066623456789011', NULL),
-    (22, '1978-01-30', 'ES1000492352082414205416', NULL);
+    (20, '2010-04-12', 'ES6621000418401234567891', NULL),
+    (21, '1955-02-20', 'ES1720852066623456789011', NULL),
+    (22, '1978-01-30', 'ES1000492352082414205416', 1),
+    (23, '2012-06-15', 'ES4721000418450200051333', 1),
+    (24, CURDATE() - INTERVAL 65 YEAR, 'ES2321000418450200051334', NULL),
+    (25, CURDATE() - INTERVAL 18 YEAR, 'ES9921000418450200051335', NULL);
 
 -- ---------------------------------------------------------------------
 -- facility_type
 -- ---------------------------------------------------------------------
 INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES
-    ('OTHER', 'NONE', FALSE),
-    ('POOL',  'NONE', TRUE);
+    ('COURT', 'PASS', FALSE),
+    ('GYM',   'PASS', FALSE),
+    ('OTHER', 'PASS', FALSE),
+    ('POOL',  'PASS', TRUE);
 
 -- ---------------------------------------------------------------------
 -- facility
@@ -93,8 +104,8 @@ INSERT INTO facility (id, name, type, capacity, team_id) VALUES
                                                    (2, 'Piscina Cubierta Norte',   'POOL',  40,  1),
                                                    (3, 'Piscina de Verano Sur',    'POOL',  80,  2),
                                                    (4, 'Pabellón Polideportivo',   'OTHER', 100, 2),
-                                                   (5, 'Gimnasio Municipal',       'OTHER', 30,  NULL),
-                                                   (6, 'Pistas de Pádel',          'OTHER', 8,   NULL),
+                                                   (5, 'Gimnasio Municipal',       'GYM',   30,  NULL),
+                                                   (6, 'Pistas de Pádel',          'COURT', 8,   NULL),
                                                    (7, 'Recepción del Club',       'OTHER', 10,  4);
 
 -- ---------------------------------------------------------------------
@@ -260,6 +271,18 @@ INSERT INTO event_subscription (id, status, created_at, cancelled_at, event_id, 
     (6, 'ACTIVE',    NOW() - INTERVAL 2 DAY,  NULL,                    2, 8),
     (7, 'ACTIVE',    NOW() - INTERVAL 1 DAY,  NULL,                    2, 20),
     (8, 'ACTIVE',    NOW() - INTERVAL 80 DAY, NULL,                    3, 19);
+
+-- ---------------------------------------------------------------------
+-- payment y pass
+-- ---------------------------------------------------------------------
+INSERT INTO payment (id, amount, created_at) VALUES
+    (1, 22.40, NOW() - INTERVAL 30 DAY),
+    (2, 10.00, NOW() - INTERVAL 2 DAY);
+
+INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, payment_id) VALUES
+    (1, 3, NOW() - INTERVAL 30 DAY, 'POOL',  19, 1),
+    (2, 0, NOW() - INTERVAL 30 DAY, 'COURT', 19, 1),
+    (3, 5, NOW() - INTERVAL 2 DAY,  'POOL',  19, 2);
 
 -- ---------------------------------------------------------------------
 -- Casos de prueba de recibos
