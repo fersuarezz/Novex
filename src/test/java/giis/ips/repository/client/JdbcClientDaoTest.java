@@ -1,6 +1,7 @@
 package giis.ips.repository.client;
 
 import giis.ips.config.MariaDbTestConfig;
+import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.client.ClientDao;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +11,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -46,5 +51,27 @@ class JdbcClientDaoTest {
     @Test
     void existsActiveEsFalsoParaUnUsuarioInexistente() {
         assertFalse(dao.existsActive(999));
+    }
+
+    @Test
+    void getIbansDevuelveElIbanDeCadaCliente() {
+        assertEquals(Map.of(4L, "ES9121000418450200051332", 5L, "ES7921000813610123456789"),
+                dao.getIbans(List.of(4L, 5L, 999L)));
+    }
+
+    @Test
+    void getIbansSinIdentificadoresDevuelveVacio() {
+        assertTrue(dao.getIbans(List.of()).isEmpty());
+    }
+
+    @Test
+    void findAllDevuelveTodosLosClientesOrdenadosPorNombre() {
+        jdbc.update("UPDATE `user` SET active = FALSE WHERE id = 5");
+
+        assertEquals(List.of(
+                new UserDto(4L, "Carla", "Soto Mora", true),
+                new UserDto(5L, "Dario", "Lara Cano", false),
+                new UserDto(6L, "Elisa", "Rey Sanz", true),
+                new UserDto(7L, "Fabio", "Gil Pardo", true)), dao.findAll());
     }
 }

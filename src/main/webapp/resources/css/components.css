@@ -377,8 +377,14 @@
     white-space: pre-line;
 }
 
-.alert[hidden] {
+.alert[hidden],
+.badge[hidden],
+.field-error[hidden] {
     display: none;
+}
+
+.cell-secondary.is-error {
+    color: var(--color-danger);
 }
 
 /* El icono lo pone el CSS: sirve igual para avisos de servidor, de JS y estáticos */
@@ -1818,6 +1824,37 @@ html:has(dialog[open]) {
 .badge-ENDED {
     background: var(--color-gray-100);
     color: var(--color-text-muted);
+}
+
+/* Estado de un recibo */
+.badge-NOT_GENERATED {
+    background: var(--color-gray-100);
+    color: var(--color-text-muted);
+}
+
+.badge-GENERATED {
+    background: var(--color-primary-tint);
+    color: var(--color-primary-strong);
+}
+
+.badge-ISSUED {
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+
+.badge-COLLECTED {
+    background: var(--color-success-bg);
+    color: var(--color-success);
+}
+
+.badge-RETURNED {
+    background: var(--color-danger-bg);
+    color: var(--color-danger);
+}
+
+/* Cabecera de un grupo de filas dentro de una tabla, p. ej. los recibos de una entidad */
+.data-table tr.group-row td {
+    background: var(--color-surface-alt);
 }
 
 /* Listado de cursos: la ocupación se lee de un vistazo con una barra */
