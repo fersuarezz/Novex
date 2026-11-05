@@ -18,17 +18,21 @@
 --    `allows_concurrent_courses` y la suma de sus plazas no supera el aforo. Al cancelarse una
 --    inscripcion ACTIVE, la aplicacion promociona a la primera en espera
 --    (WAITLIST, por `created_at`).
---  * Reservas (`booking`): cada una gasta un uso (`pass.remaining_uses`) de
---    un bono del tipo de la instalacion, asi que un bono puede estar en
---    varias reservas, y dura una franja de 1 hora. En INDIVIDUAL cada socio tiene su reserva y caben a la
---    vez tantas como aforo tenga la instalacion. En COLLECTIVE el grupo usa la
---    instalacion en exclusiva, con una fila por miembro y el mismo `booked_by`;
---    tiene entre `facility.min_capacity` (aforo minimo) y `facility.capacity`
---    (aforo) socios. Que `min_capacity` solo se use en instalaciones de tipo
---    COLLECTIVE lo garantiza la aplicacion. Un socio no puede tener dos reservas activas de la misma
---    instalacion a menos de 24 h. Al crear un curso, las reservas que
---    coinciden con sus sesiones se cancelan (`cancel_event_id`) y se
---    devuelve el uso al bono. Todo ello lo garantiza la aplicacion.
+--  * Reservas (`booking`): solo de instalaciones cuyo tipo no es NONE. Cada
+--    una gasta un uso (`pass.remaining_uses`) de un bono del tipo de la
+--    instalacion, asi que un bono puede estar en varias reservas. Empieza a una
+--    hora en punto, dura 1 o 2 horas (`duration_hours`) y como mucho 72 h
+--    despues de reservarla. En INDIVIDUAL cada socio tiene su reserva y caben a
+--    la vez tantas como aforo tenga la instalacion. En COLLECTIVE el grupo usa
+--    la instalacion en exclusiva, con una fila por miembro y el mismo
+--    `booked_by`; tiene entre `facility.min_capacity` (aforo minimo) y
+--    `facility.capacity` (aforo) socios. Que `min_capacity` solo se use en
+--    instalaciones de tipo COLLECTIVE lo garantiza la aplicacion. Un socio
+--    puede sumar como mucho 2 horas de un mismo tipo de instalacion en las
+--    24 h antes y despues de cada reserva. No puede haber cursos y reservas a la vez: al crear un
+--    curso, las reservas que coinciden con sus sesiones se cancelan
+--    (`cancel_event_id`) y se devuelve el uso al bono. Todo ello lo garantiza
+--    la aplicacion.
 --  * Un entrenador (`employee.is_instructor`) no puede pertenecer a un
 --    equipo; MariaDB no permite un CHECK sobre `team_id` por su clave
 --    foranea, asi que lo garantiza la aplicacion.
@@ -120,7 +124,7 @@ CREATE TABLE client (
 
 CREATE TABLE facility_type (
     name       VARCHAR(50)  NOT NULL,
-    book_type ENUM('INDIVIDUAL', 'COLLECTIVE') NOT NULL,
+    book_type ENUM('NONE', 'INDIVIDUAL', 'COLLECTIVE') NOT NULL COMMENT 'NONE: no se reserva',
     allows_concurrent_courses  BOOLEAN NOT NULL DEFAULT FALSE
         COMMENT 'Si admite varios cursos a la vez mientras sus plazas sumen como mucho el aforo',
     PRIMARY KEY (name)
@@ -347,7 +351,8 @@ CREATE TABLE `pass` (
 
 CREATE TABLE booking (
     id               BIGINT     NOT NULL AUTO_INCREMENT,
-    reserved_at      TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Inicio de la franja reservada (dura 1 hora)',
+    reserved_at      TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Inicio de la franja reservada',
+    duration_hours   TINYINT    NOT NULL DEFAULT 1 COMMENT 'Horas que dura la reserva',
     pass_id          BIGINT     NOT NULL,
     facility_id      BIGINT     NOT NULL,
     booked_by        BIGINT     NULL COMMENT 'Socio que hizo la reserva; en grupo es el mismo para todos los miembros',
@@ -368,6 +373,7 @@ CREATE TABLE booking (
         FOREIGN KEY (cancel_event_id) REFERENCES `event` (id)
             ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT chk_booking_cancelled CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL)),
+    CONSTRAINT chk_booking_duration CHECK (duration_hours BETWEEN 1 AND 2),
     INDEX idx_booking_facility_time (facility_id, status, reserved_at)
 ) ENGINE = InnoDB;
 

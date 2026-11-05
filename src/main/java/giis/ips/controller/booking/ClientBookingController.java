@@ -3,10 +3,7 @@ package giis.ips.controller.booking;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.BookingMembersException;
 import giis.ips.domain.model.booking.BookingFormData;
-import giis.ips.domain.model.booking.MemberProblem;
 import giis.ips.domain.model.booking.NewBookingDto;
-import giis.ips.domain.model.booking.PartnerDto;
-import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RequiresRole;
@@ -25,23 +22,22 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 /**
- * Página de reservas del socio: el formulario para reservar y el panel con sus reservas. Al elegir instalación y
- * día se vuelve a pedir la página para calcular las horas libres. En las instalaciones de uso colectivo el resto del
- * grupo se añade por DNI, para no mostrar la lista de socios.
+ * Reservas del socio en dos vistas: la lista de instalaciones que se pueden reservar con sus reservas, y el formulario
+ * para reservar una de ellas. En las instalaciones de uso colectivo el resto del grupo se añade por DNI, para no
+ * mostrar la lista de socios.
  */
 @Controller
 @RequestMapping("/my-bookings")
 @RequiresRole(Role.CLIENT)
 public class ClientBookingController {
 
-    private static final String VIEW = "bookings/mine";
+    private static final String LIST_VIEW = "bookings/mine";
+    private static final String NEW_VIEW = "bookings/new";
+    private static final String REDIRECT_LIST = "redirect:/my-bookings";
 
     private final BookingService bookingService;
     private final ProfileSession profileSession;
@@ -56,33 +52,52 @@ public class ClientBookingController {
         this.clock = clock;
     }
 
+    /**
+     * Instalaciones que se pueden reservar y reservas del socio.
+     */
     @GetMapping
-    public String show(@RequestParam(required = false) Long facilityId,
-                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-                       Model model, Locale locale) {
-        return showPage(model, locale, new Selection(facilityId, date, null, List.of()));
+    public String list(Model model) {
+        long clientId = currentClientId();
+        model.addAttribute("form", bookingService.formData(clientId, null, null, null));
+        model.addAttribute("upcoming", bookingService.listMine(clientId));
+        model.addAttribute("now", LocalDateTime.now(clock));
+        return LIST_VIEW;
+    }
+
+    /**
+     * Formulario para reservar una instalación. Al cambiar el día o la duración se vuelve a pedir para recalcular
+     * las horas libres.
+     */
+    @GetMapping("/new")
+    public String newBooking(@RequestParam(required = false) Long facilityId,
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                             @RequestParam(required = false) Integer hours,
+                             Model model) {
+        return showForm(model, new Selection(facilityId, date, hours, null, List.of()));
     }
 
     @PostMapping
     public String book(@RequestParam long facilityId,
                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                       @RequestParam(defaultValue = "1") int hours,
                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime time,
                        @RequestParam(required = false) List<String> partnerNifs,
                        Model model, RedirectAttributes redirectAttributes, Locale locale) {
-        NewBookingDto booking = new NewBookingDto(facilityId, time == null ? null : date.atTime(time), partnerNifs);
-        Selection selection = new Selection(facilityId, date, time, booking.partnerNifs());
+        NewBookingDto booking = new NewBookingDto(facilityId, time == null ? null : date.atTime(time), partnerNifs, hours);
+        Selection selection = new Selection(facilityId, date, hours, time, booking.partnerNifs());
         try {
             bookingService.book(currentClientId(), booking);
         } catch (BookingMembersException e) {
-            addProblems(model, locale, e.getProblems());
-            return showPage(model, locale, selection);
+            model.addAttribute("ownProblems", e.getBookerProblems());
+            model.addAttribute("partnerProblems", e.getPartnerProblems());
+            return showForm(model, selection);
         } catch (ApplicationException e) {
             model.addAttribute("error", messageSource.getMessage("error." + e.getKey(), e.getArgs(), locale));
-            return showPage(model, locale, selection);
+            return showForm(model, selection);
         }
         redirectAttributes.addFlashAttribute("mensajeOk", messageSource.getMessage(
                 booking.partnerNifs().isEmpty() ? "booking.created" : "booking.created.group", null, locale));
-        return "redirect:/my-bookings";
+        return REDIRECT_LIST;
     }
 
     /**
@@ -92,74 +107,44 @@ public class ClientBookingController {
     @PostMapping("/partners")
     public String editPartners(@RequestParam long facilityId,
                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                               @RequestParam(defaultValue = "1") int hours,
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime time,
                                @RequestParam(required = false) List<String> partnerNifs,
                                @RequestParam(required = false) String nif,
                                @RequestParam(required = false) String remove,
                                Model model, Locale locale) {
-        List<String> nifs = new ArrayList<>(new NewBookingDto(facilityId, null, partnerNifs).partnerNifs());
+        List<String> group = partnerNifs;
         if (remove != null) {
-            nifs.remove(PartnerDto.normalizeNif(remove));
+            group = bookingService.removePartner(partnerNifs, remove);
         } else {
             try {
-                PartnerDto partner = bookingService.findPartner(currentClientId(), nif);
-                if (!nifs.contains(partner.nif()))
-                    nifs.add(partner.nif());
+                group = bookingService.addPartner(currentClientId(), partnerNifs, nif);
             } catch (ApplicationException e) {
                 model.addAttribute("partnerError", messageSource.getMessage("error." + e.getKey(), e.getArgs(), locale));
                 model.addAttribute("nif", nif);
             }
         }
-        return showPage(model, locale, new Selection(facilityId, date, time, nifs));
+        return showForm(model, new Selection(facilityId, date, hours, time, group));
     }
 
     /**
-     * Separa los fallos de quien reserva, que se muestran en el aviso, de los del resto del grupo, que se muestran
-     * junto a cada uno.
+     * Pinta el formulario con lo que devuelve el servicio; aquí no se filtra ni se calcula nada. Si la instalación no
+     * existe o no se puede reservar, se vuelve a la lista.
      */
-    private void addProblems(Model model, Locale locale, List<MemberProblem> problems) {
-        List<String> own = new ArrayList<>();
-        Map<String, List<String>> byPartner = new LinkedHashMap<>();
-        for (MemberProblem problem : problems) {
-            Object[] args = problem.args().toArray();
-            if (problem.isBooker())
-                own.add(messageSource.getMessage("error.booking." + problem.reason() + ".own", args, locale));
-            else
-                byPartner.computeIfAbsent(problem.nif(), nif -> new ArrayList<>())
-                        .add(messageSource.getMessage("booking.problem." + problem.reason(), args, locale));
-        }
-        if (!byPartner.isEmpty())
-            model.addAttribute("error", messageSource.getMessage("error.booking.membersInvalid", null, locale));
-        model.addAttribute("ownProblems", own);
-        model.addAttribute("partnerProblems", byPartner);
-    }
-
-    private String showPage(Model model, Locale locale, Selection selection) {
-        long clientId = currentClientId();
-        LocalDate today = LocalDate.now(clock);
-        BookingFormData form = bookingService.formData(clientId);
-        LocalDate day = selection.date() != null ? selection.date() : today;
-        FacilityDto facility = selection.facilityId() == null ? null : form.facilities().stream()
-                .filter(f -> f.id() == selection.facilityId())
-                .findFirst()
-                .orElse(null);
-
-        if (facility != null) {
-            try {
-                model.addAttribute("slots", bookingService.availableSlots(facility.id(), day));
-            } catch (ApplicationException e) {
-                model.addAttribute("error", messageSource.getMessage("error." + e.getKey(), e.getArgs(), locale));
-            }
-        }
+    private String showForm(Model model, Selection selection) {
+        BookingFormData form = bookingService.formData(currentClientId(), selection.facilityId(), selection.date(),
+                selection.hours());
+        if (form.facility() == null)
+            return REDIRECT_LIST;
         model.addAttribute("form", form);
-        model.addAttribute("facility", facility);
-        model.addAttribute("date", day);
+        model.addAttribute("facility", form.facility());
+        model.addAttribute("date", form.date());
+        model.addAttribute("hours", form.hours());
+        model.addAttribute("slots", form.slots());
         model.addAttribute("time", selection.time());
         model.addAttribute("partners", bookingService.findPartners(selection.partnerNifs()));
-        model.addAttribute("bookings", bookingService.listMine(clientId));
-        model.addAttribute("today", today);
-        model.addAttribute("now", LocalDateTime.now(clock));
-        return VIEW;
+        model.addAttribute("today", LocalDate.now(clock));
+        return NEW_VIEW;
     }
 
     private long currentClientId() {
@@ -169,6 +154,6 @@ public class ClientBookingController {
     /**
      * Lo elegido en el formulario, para volver a mostrarlo.
      */
-    private record Selection(Long facilityId, LocalDate date, LocalTime time, List<String> partnerNifs) {
+    private record Selection(Long facilityId, LocalDate date, Integer hours, LocalTime time, List<String> partnerNifs) {
     }
 }

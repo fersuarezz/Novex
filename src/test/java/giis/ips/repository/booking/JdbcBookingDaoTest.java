@@ -41,11 +41,11 @@ class JdbcBookingDaoTest {
     }
 
     @Test
-    void findActiveOfClientStrictlyBetweenExcluyeLosExtremosYOtrosClientes() {
-        // Beatriz (21) tiene en el gimnasio (5) reservas el 9 a las 10:00, el 10 a las 12:00 y el 11 a las 00:00
-        assertEquals(List.of(4L), ids(dao.findActiveOfClientStrictlyBetween(21, 5,
+    void findActiveOfClientByTypeStrictlyBetweenExcluyeLosExtremosYOtrosClientes() {
+        // Beatriz (21) tiene en el gimnasio (5, tipo GYM) reservas el 9 a las 10:00, el 10 a las 12:00 y el 11 a las 00:00
+        assertEquals(List.of(4L), ids(dao.findActiveOfClientByTypeStrictlyBetween(21, "GYM",
                 LocalDateTime.of(2026, 11, 9, 10, 0), LocalDateTime.of(2026, 11, 11, 0, 0))));
-        assertTrue(dao.findActiveOfClientStrictlyBetween(22, 5,
+        assertTrue(dao.findActiveOfClientByTypeStrictlyBetween(22, "GYM",
                 LocalDateTime.of(2026, 11, 1, 0, 0), LocalDateTime.of(2026, 11, 30, 0, 0)).isEmpty());
     }
 
@@ -66,11 +66,11 @@ class JdbcBookingDaoTest {
     void insertGastaUnUsoYNoPermiteUsarUnBonoAgotado() {
         LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 10, 0);
 
-        long id = dao.insert(5, 5, inicio, 22);
+        long id = dao.insert(5, 5, inicio, 1, 22);
 
         assertEquals(List.of(id), ids(dao.findActiveByFacilityBetween(5, inicio, inicio.plusHours(1))));
         assertEquals(Optional.empty(), dao.findUnusedPass(22, "GYM"));
-        assertThrows(IllegalStateException.class, () -> dao.insert(5, 5, inicio.plusDays(2), 22));
+        assertThrows(IllegalStateException.class, () -> dao.insert(5, 5, inicio.plusDays(2), 1, 22));
     }
 
     @Test
@@ -79,8 +79,8 @@ class JdbcBookingDaoTest {
         assertEquals(Map.of("GYM", 3), dao.countUnusedPasses(22));
         LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 10, 0);
 
-        dao.insert(5, 5, inicio, 22);
-        dao.insert(5, 5, inicio.plusDays(2), 22);
+        dao.insert(5, 5, inicio, 1, 22);
+        dao.insert(5, 5, inicio.plusDays(2), 1, 22);
 
         assertEquals(Map.of("GYM", 1), dao.countUnusedPasses(22));
         assertEquals(Optional.of(5L), dao.findUnusedPass(22, "GYM"));
@@ -90,8 +90,8 @@ class JdbcBookingDaoTest {
     void cancelByCourseDevuelveUnUsoPorCadaReservaDelMismoBono() {
         jdbc.update("UPDATE `pass` SET remaining_uses = 2 WHERE id = 5");
         LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 10, 0);
-        long primera = dao.insert(5, 5, inicio, 22);
-        long segunda = dao.insert(5, 5, inicio.plusDays(2), 22);
+        long primera = dao.insert(5, 5, inicio, 1, 22);
+        long segunda = dao.insert(5, 5, inicio.plusDays(2), 1, 22);
         assertEquals(Map.of(), dao.countUnusedPasses(22));
 
         dao.cancelByCourse(List.of(primera, segunda), 1);
@@ -113,7 +113,7 @@ class JdbcBookingDaoTest {
         assertNotNull(cancelada.cancelledAt());
 
         // El bono devuelto se puede volver a usar
-        dao.insert(1, 1, LocalDateTime.of(2026, 11, 20, 10, 0), 20);
+        dao.insert(1, 1, LocalDateTime.of(2026, 11, 20, 10, 0), 1, 20);
     }
 
     @Test
@@ -130,13 +130,42 @@ class JdbcBookingDaoTest {
         jdbc.update("INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, payment_id) VALUES"
                 + " (20, 1, '2026-11-01 10:00:00', 'PADEL', 20, 1), (21, 1, '2026-11-01 10:00:00', 'PADEL', 22, 3)");
         LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 10, 0);
-        dao.insert(20, 6, inicio, 20);
-        long deHugo = dao.insert(21, 6, inicio, 20);
+        dao.insert(20, 6, inicio, 1, 20);
+        long deHugo = dao.insert(21, 6, inicio, 1, 20);
 
         ClientBookingDto reserva = dao.findByClient(22).stream().filter(b -> b.id() == deHugo).findFirst().orElseThrow();
         assertEquals(List.of("Alberto Suarez Blanco"), reserva.groupMembers());
         assertEquals("Alberto Suarez Blanco", reserva.bookedBy());
         assertNull(dao.findByClient(20).get(0).bookedBy());
+    }
+
+    @Test
+    void laDuracionSeGuardaYSeLeeConLaReserva() {
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 10, 0);
+
+        long id = dao.insert(5, 5, inicio, 2, 22);
+
+        ActiveBooking activa = dao.findActiveByFacilityBetween(5, inicio, inicio.plusHours(1)).get(0);
+        assertEquals(2, activa.hours());
+        assertEquals(inicio.plusHours(2), activa.slot().end());
+        assertEquals("Gimnasio Municipal", activa.facilityName());
+        ClientBookingDto delSocio = dao.findByClient(22).stream().filter(b -> b.id() == id).findFirst().orElseThrow();
+        assertEquals(inicio.plusHours(2), delSocio.end());
+    }
+
+    @Test
+    void lasReservasDelMismoTipoCuentanAunqueSeanDeOtraInstalacion() {
+        jdbc.update("INSERT INTO facility (id, name, type, capacity) VALUES (9, 'Gimnasio Norte', 'GYM', 20)");
+        jdbc.update("INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, payment_id) VALUES"
+                + " (30, 1, '2026-11-01 10:00:00', 'GYM', 21, 1)");
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 10, 0);
+        dao.insert(30, 9, inicio, 1, 21);
+
+        List<ActiveBooking> deGimnasio = dao.findActiveOfClientByTypeStrictlyBetween(21, "GYM",
+                inicio.minusHours(1), inicio.plusHours(1));
+        assertEquals("Gimnasio Norte", deGimnasio.get(0).facilityName());
+        assertTrue(dao.findActiveOfClientByTypeStrictlyBetween(21, "POOL",
+                inicio.minusHours(1), inicio.plusHours(1)).isEmpty());
     }
 
     private static List<Long> ids(List<ActiveBooking> bookings) {

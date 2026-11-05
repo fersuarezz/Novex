@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -78,9 +79,19 @@ class ClientBookingControllerTest {
         when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
         when(userService.changeToUser(CLIENT_ID)).thenReturn(cliente);
         when(userService.getRoles(CLIENT_ID)).thenReturn(Set.of(Role.CLIENT));
-        when(bookingService.formData(CLIENT_ID)).thenReturn(new BookingFormData(List.of(PADEL), Map.of()));
+        // El servicio resuelve lo elegido: aquí, la instalación 6 es la de pádel y cualquier otra no existe
+        when(bookingService.formData(eq(CLIENT_ID), any(), any(), any())).thenAnswer(inv -> formulario(
+                inv.getArgument(1), inv.getArgument(2), inv.getArgument(3), List.of()));
+        when(bookingService.listMine(CLIENT_ID)).thenReturn(List.of());
 
         sesionCliente = sesionDe(CLIENT_ID);
+    }
+
+    private static BookingFormData formulario(Long facilityId, LocalDate date, Integer hours,
+                                              List<AvailableSlotDto> slots) {
+        return new BookingFormData(List.of(PADEL), Map.of(), Map.of("PADEL", 1L), List.of(),
+                facilityId != null && facilityId == 6 ? PADEL : null, date != null ? date : DIA,
+                hours != null ? hours : 1, slots, List.of());
     }
 
     private MockHttpSession sesionDe(long userId) throws Exception {
@@ -90,27 +101,39 @@ class ClientBookingControllerTest {
     }
 
     @Test
-    void sinInstalacionElegidaNoHayHorasLibres() throws Exception {
+    void laListaMuestraLasInstalacionesYLasReservasDelSocio() throws Exception {
         mockMvc.perform(get("/my-bookings").session(sesionCliente))
                 .andExpect(status().isOk())
                 .andExpect(view().name("bookings/mine"))
-                .andExpect(model().attributeExists("form", "bookings", "date", "today", "now"))
-                .andExpect(model().attributeDoesNotExist("slots"));
+                .andExpect(model().attributeExists("form", "upcoming", "now"))
+                .andExpect(model().attributeDoesNotExist("facility", "slots"));
 
-        verify(bookingService, never()).availableSlots(anyLong(), any());
+        verify(bookingService).formData(CLIENT_ID, null, null, null);
+        verify(bookingService).listMine(CLIENT_ID);
     }
 
     @Test
-    void alElegirInstalacionYDiaSeMuestranSusHorasLibres() throws Exception {
+    void reservarUnaInstalacionAbreSuFormularioConLoQueDevuelveElServicio() throws Exception {
         List<AvailableSlotDto> horas = List.of(new AvailableSlotDto(LocalTime.of(18, 0)));
-        when(bookingService.availableSlots(6, DIA)).thenReturn(horas);
+        when(bookingService.formData(CLIENT_ID, 6L, DIA, 2)).thenReturn(formulario(6L, DIA, 2, horas));
 
-        mockMvc.perform(get("/my-bookings").param("facilityId", "6").param("date", "2026-11-20")
-                        .session(sesionCliente))
+        mockMvc.perform(get("/my-bookings/new").param("facilityId", "6").param("date", "2026-11-20")
+                        .param("hours", "2").session(sesionCliente))
                 .andExpect(status().isOk())
+                .andExpect(view().name("bookings/new"))
                 .andExpect(model().attribute("facility", PADEL))
                 .andExpect(model().attribute("date", DIA))
+                .andExpect(model().attribute("hours", 2))
                 .andExpect(model().attribute("slots", horas));
+    }
+
+    @Test
+    void sinUnaInstalacionQueSePuedaReservarSeVuelveALaLista() throws Exception {
+        mockMvc.perform(get("/my-bookings/new").session(sesionCliente))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/my-bookings"));
+        mockMvc.perform(get("/my-bookings/new").param("facilityId", "7").session(sesionCliente))
+                .andExpect(redirectedUrl("/my-bookings"));
     }
 
     @Test
@@ -127,6 +150,16 @@ class ClientBookingControllerTest {
     }
 
     @Test
+    void reservarDosHorasPasaLaDuracionAlServicio() throws Exception {
+        mockMvc.perform(post("/my-bookings").session(sesionCliente)
+                        .param("facilityId", "6").param("date", "2026-11-20").param("hours", "2").param("time", "18:00"))
+                .andExpect(status().is3xxRedirection());
+
+        verify(bookingService).book(CLIENT_ID,
+                new NewBookingDto(6, LocalDateTime.of(2026, 11, 20, 18, 0), List.of(), 2));
+    }
+
+    @Test
     void siNoSePuedeReservarSeVuelveALaPaginaConElMotivoYLoElegido() throws Exception {
         when(bookingService.book(anyLong(), any())).thenThrow(new ValidationException("booking.slotTaken"));
 
@@ -134,7 +167,7 @@ class ClientBookingControllerTest {
                         .param("facilityId", "6").param("date", "2026-11-20").param("time", "18:00")
                         .param("partnerNifs", "33333333P"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("bookings/mine"))
+                .andExpect(view().name("bookings/new"))
                 .andExpect(model().attribute("error", "La instalación ya está reservada a esa hora"))
                 .andExpect(model().attribute("facility", PADEL))
                 .andExpect(model().attribute("time", LocalTime.of(18, 0)));
@@ -142,36 +175,35 @@ class ClientBookingControllerTest {
     }
 
     @Test
-    void losFallosDeCadaMiembroSeMuestranJuntoASuDni() throws Exception {
-        when(bookingService.book(anyLong(), any())).thenThrow(new BookingMembersException(List.of(
-                new MemberProblem(null, "noPass", List.of("Pistas de Pádel")),
-                new MemberProblem("33333333P", "noPass", List.of("Pistas de Pádel")),
-                new MemberProblem("33333333P", "tooSoon", List.of("Pistas de Pádel", "20-11-2026", LocalTime.of(20, 0))),
-                new MemberProblem("99999999X", "notFound", List.of()))));
+    void losFallosSePasanALaVistaSeparadosPorMiembro() throws Exception {
+        MemberProblem propio = new MemberProblem(null, "noPass", List.of("Pistas de Pádel"));
+        MemberProblem sinBono = new MemberProblem("33333333P", "noPass", List.of("Pistas de Pádel"));
+        MemberProblem pronto = new MemberProblem("33333333P", "hoursLimit", List.of("Pistas de Pádel", "20-11-2026", LocalTime.of(20, 0), 2));
+        MemberProblem desconocido = new MemberProblem("99999999X", "notFound", List.of());
+        when(bookingService.book(anyLong(), any()))
+                .thenThrow(new BookingMembersException(List.of(propio, sinBono, pronto, desconocido)));
 
-        mockMvc.perform(post("/my-bookings").session(sesionCliente).header("Accept-Language", "es")
+        mockMvc.perform(post("/my-bookings").session(sesionCliente)
                         .param("facilityId", "6").param("date", "2026-11-20").param("time", "18:00")
                         .param("partnerNifs", "33333333P", "99999999X"))
                 .andExpect(status().isOk())
-                .andExpect(model().attribute("error",
-                        "No se ha hecho la reserva: algunos miembros del grupo no cumplen los requisitos. Revisa la lista del grupo."))
-                .andExpect(model().attribute("ownProblems", List.of("No te queda ningún uso de bono para Pistas de Pádel")))
+                .andExpect(model().attributeDoesNotExist("error"))
+                .andExpect(model().attribute("ownProblems", List.of(propio)))
                 .andExpect(model().attribute("partnerProblems", Map.of(
-                        "33333333P", List.of("No le queda ningún uso de bono para Pistas de Pádel",
-                                "Ya tiene una reserva en Pistas de Pádel el 20-11-2026 a las 20:00: deben pasar al menos 24 horas"),
-                        "99999999X", List.of("Ya no es un socio activo"))));
+                        "33333333P", List.of(sinBono, pronto),
+                        "99999999X", List.of(desconocido))));
     }
 
     @Test
-    void anadirUnCompaneroPorDniLoSumaAlGrupoSinReservar() throws Exception {
-        when(bookingService.findPartner(CLIENT_ID, "44444444a"))
-                .thenReturn(new PartnerDto(5, "44444444A", "Dario Lara Cano"));
+    void anadirUnCompaneroPorDniPideAlServicioElGrupoNuevoSinReservar() throws Exception {
+        when(bookingService.addPartner(CLIENT_ID, List.of("33333333P"), "44444444a"))
+                .thenReturn(List.of("33333333P", "44444444A"));
 
         mockMvc.perform(post("/my-bookings/partners").session(sesionCliente)
                         .param("facilityId", "6").param("date", "2026-11-20").param("time", "18:00")
                         .param("partnerNifs", "33333333P").param("nif", "44444444a"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("bookings/mine"))
+                .andExpect(view().name("bookings/new"))
                 .andExpect(model().attribute("time", LocalTime.of(18, 0)));
 
         verify(bookingService).findPartners(List.of("33333333P", "44444444A"));
@@ -180,7 +212,7 @@ class ClientBookingControllerTest {
 
     @Test
     void siElDniNoEsDeUnSocioSeAvisaYElGrupoNoCambia() throws Exception {
-        when(bookingService.findPartner(CLIENT_ID, "99999999X"))
+        when(bookingService.addPartner(CLIENT_ID, List.of("33333333P"), "99999999X"))
                 .thenThrow(new ValidationException("booking.partnerNotFound", "99999999X"));
 
         mockMvc.perform(post("/my-bookings/partners").session(sesionCliente).header("Accept-Language", "es")
@@ -194,14 +226,17 @@ class ClientBookingControllerTest {
     }
 
     @Test
-    void quitarUnCompaneroLoSacaDelGrupo() throws Exception {
+    void quitarUnCompaneroPideAlServicioElGrupoQueQueda() throws Exception {
+        when(bookingService.removePartner(List.of("33333333P", "44444444A"), "33333333P"))
+                .thenReturn(List.of("44444444A"));
+
         mockMvc.perform(post("/my-bookings/partners").session(sesionCliente)
                         .param("facilityId", "6").param("date", "2026-11-20")
                         .param("partnerNifs", "33333333P", "44444444A").param("remove", "33333333P"))
                 .andExpect(status().isOk());
 
         verify(bookingService).findPartners(List.of("44444444A"));
-        verify(bookingService, never()).findPartner(anyLong(), any());
+        verify(bookingService, never()).addPartner(anyLong(), any(), any());
     }
 
     @Test

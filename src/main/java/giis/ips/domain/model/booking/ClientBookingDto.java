@@ -12,6 +12,7 @@ import java.util.List;
  * @param bookedBy          quién hizo la reserva, si fue otro miembro del grupo
  * @param groupMembers      resto de miembros del grupo; vacío en las individuales
  * @param cancelledByCourse curso que provocó la cancelación, si se canceló por uno
+ * @param hours             horas que dura (1 o 2)
  */
 public record ClientBookingDto(
         long id,
@@ -23,11 +24,12 @@ public record ClientBookingDto(
         @Nullable LocalDateTime cancelledAt,
         @Nullable String cancelledByCourse,
         @Nullable String bookedBy,
-        List<String> groupMembers
+        List<String> groupMembers,
+        int hours
 ) {
 
     public LocalDateTime end() {
-        return new BookingSlot(start).end();
+        return new BookingSlot(start, hours).end();
     }
 
     public boolean isPast(LocalDateTime now) {

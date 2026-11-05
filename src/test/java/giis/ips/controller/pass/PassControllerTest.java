@@ -10,7 +10,6 @@ import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RoleInterceptor;
-import giis.ips.service.facility.FacilityService;
 import giis.ips.service.pass.PassService;
 import giis.ips.service.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,8 +56,6 @@ class PassControllerTest {
     @MockitoBean
     private PassService passService;
 
-    @MockitoBean
-    private FacilityService facilityService;
 
     private final UserDto admin = new UserDto(1, "Laura", "García López", true);
     private final UserDto cliente = new UserDto(CLIENT_ID, "Sergio", "Ramos Iglesias", true);
@@ -75,7 +72,7 @@ class PassControllerTest {
         when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
         when(userService.changeToUser(CLIENT_ID)).thenReturn(cliente);
         when(userService.getRoles(CLIENT_ID)).thenReturn(Set.of(Role.CLIENT));
-        when(facilityService.getFacilityTypes()).thenReturn(List.of(GIMNASIO, PISTA, PISCINA));
+        when(passService.getPassFacilityTypes()).thenReturn(List.of(GIMNASIO, PISTA, PISCINA));
 
         sesionCliente = new MockHttpSession();
         mockMvc.perform(post("/profile/change").param("userId", String.valueOf(CLIENT_ID)).session(sesionCliente))
@@ -83,7 +80,7 @@ class PassControllerTest {
     }
 
     @Test
-    void elClienteVeSusBonosYTodosLosTiposDeInstalacion() throws Exception {
+    void elClienteVeSusBonosYLosTiposDeInstalacionQueSeReservan() throws Exception {
         when(passService.getPasses(CLIENT_ID, null)).thenReturn(List.of(bonoGimnasio, bonoPiscina));
 
         mockMvc.perform(get("/passes").session(sesionCliente))
@@ -104,7 +101,7 @@ class PassControllerTest {
     }
 
     @Test
-    void laPantallaDeCompraOfreceTodosLosTiposDeInstalacionYLosTiposDeBono() throws Exception {
+    void laPantallaDeCompraOfreceLosTiposDeInstalacionQueSeReservanYLosTiposDeBono() throws Exception {
         List<PassTypeDto> tipos = List.of(new PassTypeDto(5, new BigDecimal("10.00")));
         when(passService.getPassTypes()).thenReturn(tipos);
 

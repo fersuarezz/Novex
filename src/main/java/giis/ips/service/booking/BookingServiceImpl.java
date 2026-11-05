@@ -6,20 +6,23 @@ import giis.ips.domain.exception.BookingMembersException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.AvailableSlotDto;
+import giis.ips.domain.model.booking.BookingDay;
 import giis.ips.domain.model.booking.BookingFormData;
 import giis.ips.domain.model.booking.BookingSlot;
 import giis.ips.domain.model.booking.CancelledBookingDto;
 import giis.ips.domain.model.booking.ClientBookingDto;
+import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.booking.MemberProblem;
 import giis.ips.domain.model.booking.NewBookingDto;
 import giis.ips.domain.model.booking.PartnerDto;
 import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseSchedule;
-import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.facility.FacilityDao;
+import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,10 +35,13 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -58,12 +64,11 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     public long book(long clientId, NewBookingDto booking) throws ApplicationException {
-        logger.info("Client {} booking facility {} at {} with partners {}",
-                clientId, booking.facilityId(), booking.start(), booking.partnerNifs());
+        logger.info("Client {} booking facility {} at {} for {} hour(s) with partners {}",
+                clientId, booking.facilityId(), booking.start(), booking.hours(), booking.partnerNifs());
 
-        FacilityDto facility = facilityDao.getById(booking.facilityId())
-                .orElseThrow(() -> new ValidationException("booking.facilityNotFound"));
-        BookingSlot slot = validateSlot(booking.start());
+        FacilityDto facility = bookableFacility(booking.facilityId());
+        BookingSlot slot = validateSlot(booking.start(), booking.hours());
         validateGroupSize(facility, booking.partnerNifs().size());
         if (!clientDao.existsActive(clientId))
             throw new ValidationException("booking.clientNotFound");
@@ -72,8 +77,7 @@ public class BookingServiceImpl implements BookingService {
         Optional<Course> course = clashingCourse(facility.id(), slot);
         if (course.isPresent())
             throw new ValidationException("booking.courseClash", course.get().name());
-        int taken = overlappingBookings(facility.id(), slot).size();
-        if (freePlaces(facility, taken) == 0)
+        if (freePlaces(facility, overlappingBookings(facility.id(), slot), slot) == 0)
             throw isCollective(facility)
                     ? new ValidationException("booking.slotTaken")
                     : new ValidationException("booking.slotFull", facility.capacity());
@@ -93,8 +97,9 @@ public class BookingServiceImpl implements BookingService {
         if (!problems.isEmpty())
             throw new BookingMembersException(problems);
 
-        long ownBookingId = bookingDao.insert(ownPass.orElseThrow(), facility.id(), slot.start(), clientId);
-        partnerPasses.values().forEach(pass -> bookingDao.insert(pass, facility.id(), slot.start(), clientId));
+        long ownBookingId = bookingDao.insert(ownPass.orElseThrow(), facility.id(), slot.start(), slot.hours(), clientId);
+        partnerPasses.values().forEach(pass ->
+                bookingDao.insert(pass, facility.id(), slot.start(), slot.hours(), clientId));
         logger.info("Client {} booked facility {} at {} for {} member(s)",
                 clientId, facility.id(), slot.start(), 1 + partnerPasses.size());
         return ownBookingId;
@@ -116,49 +121,112 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<PartnerDto> findPartners(List<String> nifs) {
-        Map<String, PartnerDto> found = clientDao.findActiveByNifs(nifs).stream()
+    public List<PartnerDto> findPartners(@Nullable List<String> nifs) {
+        List<String> normalized = normalizeNifs(nifs);
+        Map<String, PartnerDto> found = clientDao.findActiveByNifs(normalized).stream()
                 .collect(Collectors.toMap(PartnerDto::nif, Function.identity()));
-        return nifs.stream()
+        return normalized.stream()
                 .map(nif -> found.getOrDefault(nif, PartnerDto.unknown(nif)))
                 .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<AvailableSlotDto> availableSlots(long facilityId, LocalDate date) throws ApplicationException {
-        FacilityDto facility = facilityDao.getById(facilityId)
-                .orElseThrow(() -> new ValidationException("booking.facilityNotFound"));
-        LocalDateTime now = LocalDateTime.now(clock);
-        if (!clubHours.isOpenOn(date.getDayOfWeek()) || date.isBefore(now.toLocalDate()))
-            return List.of();
+    public List<String> addPartner(long clientId, @Nullable List<String> partnerNifs, String nif)
+            throws ApplicationException {
+        PartnerDto partner = findPartner(clientId, nif);
+        List<String> group = new ArrayList<>(normalizeNifs(partnerNifs));
+        if (!group.contains(partner.nif()))
+            group.add(partner.nif());
+        return group;
+    }
 
-        List<Course> courses = coursesOn(facilityId, date);
-        List<ActiveBooking> bookings = bookingDao.findActiveByFacilityBetween(facilityId,
-                date.atStartOfDay().minus(BookingSlot.DURATION), date.plusDays(1).atStartOfDay());
+    @Override
+    public List<String> removePartner(@Nullable List<String> partnerNifs, String nif) {
+        String removed = PartnerDto.normalizeNif(nif);
+        return normalizeNifs(partnerNifs).stream()
+                .filter(partner -> !partner.equals(removed))
+                .toList();
+    }
 
-        List<AvailableSlotDto> slots = new ArrayList<>();
-        for (LocalTime time = clubHours.opening(); fitsInClubHours(time); time = time.plus(BookingSlot.DURATION)) {
-            BookingSlot slot = new BookingSlot(date.atTime(time));
-            if (!slot.start().isAfter(now) || courses.stream().anyMatch(c -> clashes(c, slot)))
-                continue;
-            int free = freePlaces(facility, (int) bookings.stream().filter(b -> overlaps(b, slot)).count());
-            if (free > 0)
-                slots.add(new AvailableSlotDto(time, isCollective(facility) ? null : free));
-        }
-        return slots;
+    /**
+     * DNI tal como se guardan, sin vacíos ni repetidos.
+     */
+    private static List<String> normalizeNifs(@Nullable List<String> nifs) {
+        return new NewBookingDto(0, null, nifs).partnerNifs();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public BookingFormData formData(long clientId) {
-        return new BookingFormData(facilityDao.getAll(), bookingDao.countUnusedPasses(clientId));
+    public List<AvailableSlotDto> availableSlots(long facilityId, LocalDate date, int hours)
+            throws ApplicationException {
+        if (!BookingSlot.isValidHours(hours))
+            throw new ValidationException("booking.invalidHours", BookingSlot.MIN_HOURS, BookingSlot.MAX_HOURS);
+        return availableSlots(bookableFacility(facilityId), date, hours);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BookingFormData formData(long clientId, @Nullable Long facilityId, @Nullable LocalDate date,
+                                    @Nullable Integer hours) {
+        List<FacilityDto> facilities = facilityDao.getAll().stream()
+                .filter(f -> f.type().isBookable())
+                .toList();
+        Map<String, Long> typeCounts = facilities.stream()
+                .collect(Collectors.groupingBy(f -> f.type().name(), TreeMap::new, Collectors.counting()));
+
+        // Días que se ofrecen: de hoy al día en que acaba el plazo de 72 horas
+        LocalDate today = LocalDate.now(clock);
+        LocalDate lastDay = LocalDateTime.now(clock).plus(BookingSlot.MAX_AHEAD).toLocalDate();
+        List<BookingDay> days = today.datesUntil(lastDay.plusDays(1))
+                .map(day -> new BookingDay(day, clubHours.isOpenOn(day.getDayOfWeek())))
+                .toList();
+
+        LocalDate day = date != null && !date.isBefore(today) && !date.isAfter(lastDay) ? date : today;
+        int duration = hours != null && BookingSlot.isValidHours(hours) ? hours : BookingSlot.MIN_HOURS;
+        FacilityDto facility = facilityId == null ? null : facilities.stream()
+                .filter(f -> f.id() == facilityId)
+                .findFirst()
+                .orElse(null);
+        Map<String, Integer> passes = bookingDao.countUnusedPasses(clientId);
+        if (facility == null)
+            return new BookingFormData(facilities, passes, typeCounts, days, null, day, duration, List.of(), List.of());
+
+        // Reservas del socio del mismo tipo que pueden caer en el margen de 24 horas de alguna franja del día
+        List<ActiveBooking> sameType = bookingDao.findActiveOfClientByTypeStrictlyBetween(clientId,
+                facility.type().name(), day.atStartOfDay().minus(BookingSlot.DAY).minus(BookingSlot.MAX_DURATION),
+                day.plusDays(1).atStartOfDay().plus(BookingSlot.DAY).plus(BookingSlot.MAX_DURATION));
+        List<ClientBookingDto> dayBookings = bookingDao.findByClient(clientId).stream()
+                .filter(b -> b.status() == BookingStatus.ACTIVE && b.start().toLocalDate().equals(day))
+                .sorted(Comparator.comparing(ClientBookingDto::start))
+                .toList();
+
+        // Sus reservas en esta instalación ese día se ven como suyas, en lugar de las franjas libres que pisan
+        List<BookingSlot> mine = dayBookings.stream()
+                .filter(b -> b.facilityId() == facility.id())
+                .map(b -> new BookingSlot(b.start(), b.hours()))
+                .toList();
+        List<AvailableSlotDto> slots = new ArrayList<>();
+        for (AvailableSlotDto slot : availableSlots(facility, day, duration)) {
+            BookingSlot candidate = new BookingSlot(day.atTime(slot.start()), duration);
+            if (mine.stream().noneMatch(candidate::overlaps))
+                slots.add(slot.withOverLimit(findHoursLimitConflict(sameType, candidate).isPresent()));
+        }
+        mine.forEach(own -> slots.add(AvailableSlotDto.mine(own.start().toLocalTime(), own.end().toLocalTime())));
+        slots.sort(Comparator.comparing(AvailableSlotDto::start));
+        return new BookingFormData(facilities, passes, typeCounts, days, facility, day, duration, slots, dayBookings);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<ClientBookingDto> listMine(long clientId) {
-        return bookingDao.findByClient(clientId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        // findByClient las da de la más reciente a la más antigua; aquí se ven de la más cercana a la más lejana
+        List<ClientBookingDto> upcoming = new ArrayList<>(bookingDao.findByClient(clientId).stream()
+                .filter(b -> !b.isPast(now))
+                .toList());
+        Collections.reverse(upcoming);
+        return upcoming;
     }
 
     @Override
@@ -166,7 +234,7 @@ public class BookingServiceImpl implements BookingService {
         bookingDao.lockFacility(facilityId);
         LocalDateTime now = LocalDateTime.now(clock);
         List<ActiveBooking> clashing = bookingDao.findActiveByFacilityBetween(facilityId,
-                        schedule.startDate().atStartOfDay().minus(BookingSlot.DURATION),
+                        schedule.startDate().atStartOfDay().minus(BookingSlot.MAX_DURATION),
                         schedule.endDate().plusDays(1).atStartOfDay())
                 .stream()
                 .filter(b -> b.slot().end().isAfter(now))
@@ -180,26 +248,66 @@ public class BookingServiceImpl implements BookingService {
         logger.info("Course {} cancelled {} booking(s) in facility {}", courseId, clashing.size(), facilityId);
         String facilityName = facilityDao.getById(facilityId).map(FacilityDto::name).orElse("");
         return clashing.stream()
-                .map(b -> new CancelledBookingDto(b.clientName(), facilityName, b.start()))
+                .map(b -> new CancelledBookingDto(b.clientName(), facilityName, b.start(), b.hours()))
                 .toList();
     }
 
-    private BookingSlot validateSlot(LocalDateTime start) throws ValidationException {
+    /**
+     * Horas del día a las que empieza una franja libre de esa duración: dentro del horario del club y del plazo de
+     * 72 horas, sin curso y con sitio en todas sus horas.
+     */
+    private List<AvailableSlotDto> availableSlots(FacilityDto facility, LocalDate date, int hours) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime latestStart = now.plus(BookingSlot.MAX_AHEAD);
+        if (!clubHours.isOpenOn(date.getDayOfWeek()) || date.isBefore(now.toLocalDate()))
+            return List.of();
+
+        List<Course> courses = coursesOn(facility.id(), date);
+        List<ActiveBooking> bookings = bookingDao.findActiveByFacilityBetween(facility.id(),
+                date.atStartOfDay().minus(BookingSlot.MAX_DURATION), date.plusDays(1).atStartOfDay());
+
+        List<AvailableSlotDto> slots = new ArrayList<>();
+        for (LocalTime time = clubHours.opening(); fitsInClubHours(time, hours); time = time.plus(BookingSlot.HOUR)) {
+            BookingSlot slot = new BookingSlot(date.atTime(time), hours);
+            if (!slot.start().isAfter(now) || slot.start().isAfter(latestStart)
+                    || courses.stream().anyMatch(c -> clashes(c, slot)))
+                continue;
+            int free = freePlaces(facility, bookings, slot);
+            if (free > 0)
+                slots.add(new AvailableSlotDto(time, isCollective(facility) ? null : free));
+        }
+        return slots;
+    }
+
+    private FacilityDto bookableFacility(long facilityId) throws ValidationException {
+        FacilityDto facility = facilityDao.getById(facilityId)
+                .orElseThrow(() -> new ValidationException("booking.facilityNotFound"));
+        if (!facility.type().isBookable())
+            throw new ValidationException("booking.notBookable");
+        return facility;
+    }
+
+    private BookingSlot validateSlot(LocalDateTime start, int hours) throws ValidationException {
         if (start == null)
             throw new ValidationException("booking.startRequired");
-        BookingSlot slot = new BookingSlot(start);
+        if (!BookingSlot.isValidHours(hours))
+            throw new ValidationException("booking.invalidHours", BookingSlot.MIN_HOURS, BookingSlot.MAX_HOURS);
+        BookingSlot slot = new BookingSlot(start, hours);
         if (!slot.isOnTheHour())
             throw new ValidationException("booking.notOnTheHour");
         if (!clubHours.isOpenOn(start.getDayOfWeek()) || start.toLocalTime().isBefore(clubHours.opening())
-                || !fitsInClubHours(start.toLocalTime()))
+                || !fitsInClubHours(start.toLocalTime(), hours))
             throw new ValidationException("booking.outsideClubHours", clubHours.opening(), clubHours.closing());
-        if (!start.isAfter(LocalDateTime.now(clock)))
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (!start.isAfter(now))
             throw new ValidationException("booking.pastStart");
+        if (start.isAfter(now.plus(BookingSlot.MAX_AHEAD)))
+            throw new ValidationException("booking.tooFarAhead", BookingSlot.MAX_AHEAD.toHours());
         return slot;
     }
 
-    private boolean fitsInClubHours(LocalTime start) {
-        long endSecond = start.toSecondOfDay() + BookingSlot.DURATION.toSeconds();
+    private boolean fitsInClubHours(LocalTime start, int hours) {
+        long endSecond = start.toSecondOfDay() + BookingSlot.HOUR.multipliedBy(hours).toSeconds();
         return endSecond <= clubHours.closing().toSecondOfDay();
     }
 
@@ -208,14 +316,17 @@ public class BookingServiceImpl implements BookingService {
     }
 
     /**
-     * Plazas que quedan en una franja con {@code taken} reservas activas. Las de uso individual admiten tantas
-     * reservas como aforo tenga la instalación; las de uso colectivo son para un único grupo, en exclusiva, así que
+     * Plazas que quedan en la franja, mirando cada una de sus horas. Las de uso individual admiten tantas reservas
+     * a la vez como aforo tenga la instalación; las de uso colectivo son para un único grupo, en exclusiva, así que
      * quedan libres (1) o no (0).
      */
-    private static int freePlaces(FacilityDto facility, int taken) {
-        if (isCollective(facility))
-            return taken == 0 ? 1 : 0;
-        return Math.max(0, facility.capacity() - taken);
+    private static int freePlaces(FacilityDto facility, List<ActiveBooking> bookings, BookingSlot slot) {
+        int free = isCollective(facility) ? 1 : facility.capacity();
+        for (LocalDateTime hour : slot.hourStarts()) {
+            long taken = bookings.stream().filter(b -> b.slot().covers(hour)).count();
+            free = (int) Math.min(free, isCollective(facility) ? (taken == 0 ? 1 : 0) : facility.capacity() - taken);
+        }
+        return Math.max(0, free);
     }
 
     /**
@@ -238,21 +349,42 @@ public class BookingServiceImpl implements BookingService {
 
     /**
      * Comprueba que el miembro pueda reservar y devuelve el bono que gastará. Lo que no cumpla se añade a
-     * {@code problems}.
+     * {@code problems}: no tener usos de un bono del tipo de la instalación o pasar de
+     * {@link BookingSlot#MAX_HOURS_PER_DAY} horas de ese tipo de instalación en las 24 horas antes o después.
      *
      * @param nif DNI del miembro del grupo, o null si es el socio que reserva
      */
     private Optional<Long> validateMember(long clientId, String nif, FacilityDto facility, BookingSlot slot,
                                           List<MemberProblem> problems) {
-        Optional<Long> pass = bookingDao.findUnusedPass(clientId, facility.type().name());
+        String type = facility.type().name();
+        Optional<Long> pass = bookingDao.findUnusedPass(clientId, type);
         if (pass.isEmpty())
             problems.add(new MemberProblem(nif, "noPass", List.of(facility.name())));
-        List<ActiveBooking> near = bookingDao.findActiveOfClientStrictlyBetween(clientId, facility.id(),
-                slot.start().minus(BookingSlot.MIN_GAP), slot.start().plus(BookingSlot.MIN_GAP));
-        if (!near.isEmpty())
-            problems.add(new MemberProblem(nif, "tooSoon", List.of(facility.name(),
-                    DATE.format(near.get(0).start()), near.get(0).start().toLocalTime())));
+        // Las que empiezan hasta 2 horas antes del margen pueden terminar dentro de él
+        List<ActiveBooking> sameType = bookingDao.findActiveOfClientByTypeStrictlyBetween(clientId, type,
+                slot.start().minus(BookingSlot.DAY).minus(BookingSlot.MAX_DURATION), slot.end().plus(BookingSlot.DAY));
+        findHoursLimitConflict(sameType, slot).ifPresent(other -> problems.add(new MemberProblem(nif, "hoursLimit", List.of(
+                other.facilityName() != null ? other.facilityName() : facility.name(),
+                DATE.format(other.start()), other.start().toLocalTime(), BookingSlot.MAX_HOURS_PER_DAY))));
         return pass;
+    }
+
+    /**
+     * Comprueba que, con la nueva franja, el socio no pase de {@link BookingSlot#MAX_HOURS_PER_DAY} horas del mismo
+     * tipo de instalación en su margen: desde 24 horas antes de que empiece hasta 24 horas después de que acabe.
+     * Cuenta toda reserva que se solape con ese margen, así que de las anteriores importa cuándo terminan.
+     *
+     * @param sameType reservas activas del socio del mismo tipo de instalación alrededor de la franja
+     * @return una de las reservas del margen, para el aviso, si se pasa; vacío si no
+     */
+    private static Optional<ActiveBooking> findHoursLimitConflict(List<ActiveBooking> sameType, BookingSlot slot) {
+        LocalDateTime from = slot.start().minus(BookingSlot.DAY);
+        LocalDateTime to = slot.end().plus(BookingSlot.DAY);
+        List<ActiveBooking> near = sameType.stream()
+                .filter(b -> b.slot().end().isAfter(from) && b.start().isBefore(to))
+                .toList();
+        int hours = slot.hours() + near.stream().mapToInt(ActiveBooking::hours).sum();
+        return hours > BookingSlot.MAX_HOURS_PER_DAY ? near.stream().findFirst() : Optional.empty();
     }
 
     private Optional<Course> clashingCourse(long facilityId, BookingSlot slot) {
@@ -272,13 +404,9 @@ public class BookingServiceImpl implements BookingService {
     }
 
     private List<ActiveBooking> overlappingBookings(long facilityId, BookingSlot slot) {
-        return bookingDao.findActiveByFacilityBetween(facilityId, slot.start().minus(BookingSlot.DURATION), slot.end())
+        return bookingDao.findActiveByFacilityBetween(facilityId, slot.start().minus(BookingSlot.MAX_DURATION), slot.end())
                 .stream()
-                .filter(b -> overlaps(b, slot))
+                .filter(b -> b.slot().overlaps(slot))
                 .toList();
-    }
-
-    private static boolean overlaps(ActiveBooking booking, BookingSlot slot) {
-        return booking.slot().start().isBefore(slot.end()) && slot.start().isBefore(booking.slot().end());
     }
 }

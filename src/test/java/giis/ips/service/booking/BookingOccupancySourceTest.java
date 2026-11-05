@@ -42,30 +42,36 @@ class BookingOccupancySourceTest {
     @BeforeEach
     void setUp() {
         StaticMessageSource messages = new StaticMessageSource();
-        messages.addMessage("booking.timeline.individual", Locale.getDefault(), "Reserva individual");
-        messages.addMessage("booking.timeline.group", Locale.getDefault(), "Reserva en grupo");
+        Locale locale = Locale.getDefault();
+        messages.addMessage("booking.timeline.individual", locale, "{0,choice,1#1 reserva|1<{0} reservas}");
+        messages.addMessage("booking.timeline.group", locale, "Grupo de {0}");
+        messages.addMessage("booking.timeline.free", locale, "Quedan {0} plazas");
+        messages.addMessage("booking.timeline.occupied", locale, "{0} de {1} plazas ocupadas");
+        messages.addMessage("booking.timeline.groupSummary", locale, "{0} personas");
+        messages.addMessage("booking.timeline.more", locale, "{0} y {1} más");
         source = new BookingOccupancySource(bookingDao, facilityDao, messages);
     }
 
     @Test
-    void cadaReservaIndividualEsUnaFranja() {
+    void lasReservasIndividualesDeLaMismaHoraSonUnaFranjaConLasPlazasQueQuedan() {
         when(facilityDao.getById(5)).thenReturn(Optional.of(new FacilityDto(5, "Gimnasio",
                 new FacilityTypeDto("GYM", BookType.INDIVIDUAL), 30, null)));
         when(bookingDao.findActiveByFacilityBetween(5, LUNES.atStartOfDay(), DOMINGO.plusDays(1).atStartOfDay()))
                 .thenReturn(List.of(
-                        new ActiveBooking(1, 20, "Alberto", 5, LUNES.atTime(10, 0)),
-                        new ActiveBooking(3, 20, "Alberto", 5, LUNES.plusDays(2).atTime(18, 0))));
+                        new ActiveBooking(1, 20, "Alberto Suárez", 5, LUNES.atTime(10, 0)),
+                        new ActiveBooking(2, 21, "Beatriz León", 5, LUNES.atTime(10, 0)),
+                        new ActiveBooking(3, 20, "Alberto Suárez", 5, LUNES.plusDays(2).atTime(18, 0))));
 
         assertEquals(List.of(
-                new TimelineSlot(SlotKind.BOOKING, "Reserva individual", null, LUNES,
-                        LocalTime.of(10, 0), LocalTime.of(11, 0), 1),
-                new TimelineSlot(SlotKind.BOOKING, "Reserva individual", null, LUNES.plusDays(2),
-                        LocalTime.of(18, 0), LocalTime.of(19, 0), 1)
+                new TimelineSlot(SlotKind.BOOKING, "2 reservas", null, LUNES,
+                        LocalTime.of(10, 0), LocalTime.of(11, 0), 2, "Quedan 28 plazas", "2 de 30 plazas ocupadas"),
+                new TimelineSlot(SlotKind.BOOKING, "1 reserva", null, LUNES.plusDays(2),
+                        LocalTime.of(18, 0), LocalTime.of(19, 0), 1, "Quedan 29 plazas", "1 de 30 plazas ocupadas")
         ), source.slots(5, LUNES, DOMINGO, false));
     }
 
     @Test
-    void unaReservaEnGrupoEsUnaSolaFranja() {
+    void unaReservaEnGrupoEsUnaSolaFranjaConElTamanoDelGrupo() {
         when(facilityDao.getById(6)).thenReturn(Optional.of(new FacilityDto(6, "Pádel",
                 new FacilityTypeDto("PADEL", BookType.COLLECTIVE), 4, null)));
         when(bookingDao.findActiveByFacilityBetween(6, LUNES.atStartOfDay(), DOMINGO.plusDays(1).atStartOfDay()))
@@ -73,20 +79,25 @@ class BookingOccupancySourceTest {
                         new ActiveBooking(1, 20, "Alberto", 6, LUNES.atTime(17, 0)),
                         new ActiveBooking(2, 21, "Beatriz", 6, LUNES.atTime(17, 0))));
 
-        assertEquals(List.of(new TimelineSlot(SlotKind.BOOKING, "Reserva en grupo", null, LUNES,
-                LocalTime.of(17, 0), LocalTime.of(18, 0), 2)), source.slots(6, LUNES, DOMINGO, false));
+        // El tamaño ya va en el título: el socio no ve más líneas
+        assertEquals(List.of(new TimelineSlot(SlotKind.BOOKING, "Grupo de 2", null, LUNES,
+                LocalTime.of(17, 0), LocalTime.of(18, 0), 2, "", "2 personas")), source.slots(6, LUNES, DOMINGO, false));
     }
 
     @Test
-    void elAdministradorVeQuienHaReservado() {
-        when(facilityDao.getById(6)).thenReturn(Optional.of(new FacilityDto(6, "Pádel",
-                new FacilityTypeDto("PADEL", BookType.COLLECTIVE), 4, null)));
-        when(bookingDao.findActiveByFacilityBetween(6, LUNES.atStartOfDay(), DOMINGO.plusDays(1).atStartOfDay()))
+    void elAdministradorVeLosNombresDePilaYLosCompletosAlPasarElRaton() {
+        when(facilityDao.getById(5)).thenReturn(Optional.of(new FacilityDto(5, "Gimnasio",
+                new FacilityTypeDto("GYM", BookType.INDIVIDUAL), 30, null)));
+        when(bookingDao.findActiveByFacilityBetween(5, LUNES.atStartOfDay(), DOMINGO.plusDays(1).atStartOfDay()))
                 .thenReturn(List.of(
-                        new ActiveBooking(1, 20, "Alberto Suárez", 6, LUNES.atTime(17, 0)),
-                        new ActiveBooking(2, 21, "Beatriz León", 6, LUNES.atTime(17, 0))));
+                        new ActiveBooking(1, 20, "Alberto Suárez", 5, LUNES.atTime(10, 0)),
+                        new ActiveBooking(2, 21, "Beatriz León", 5, LUNES.atTime(10, 0)),
+                        new ActiveBooking(3, 22, "Carla Soto", 5, LUNES.atTime(10, 0))));
 
-        assertEquals("Alberto Suárez, Beatriz León", source.slots(6, LUNES, DOMINGO, true).get(0).detail());
+        TimelineSlot franja = source.slots(5, LUNES, DOMINGO, true).get(0);
+
+        assertEquals("Alberto, Beatriz y 1 más", franja.occupancy());
+        assertEquals("3 de 30 plazas ocupadas: Alberto Suárez, Beatriz León, Carla Soto", franja.tooltip());
     }
 
     @Test

@@ -77,8 +77,11 @@ INSERT INTO family (id) VALUES
 -- ---------------------------------------------------------------------
 -- client
 -- ---------------------------------------------------------------------
+-- La administradora (1) y una empleada (9) también son socias: tienen a la vez sus roles y el de cliente
 INSERT INTO client (id, birth_date, iban, family_id) VALUES
+    (1, '1980-09-23', 'ES1121000418450200051336', NULL),
     (8, '1990-05-14', 'ES9121000418450200051332', NULL),
+    (9, '1994-02-11', 'ES3321000418450200051337', NULL),
     (19, '1985-03-02', 'ES7921000813610123456789', NULL),
     (20, '2010-04-12', 'ES6621000418401234567891', NULL),
     (21, '1955-02-20', 'ES1720852066623456789011', NULL),
@@ -91,12 +94,13 @@ INSERT INTO client (id, birth_date, iban, family_id) VALUES
 -- facility_type
 -- ---------------------------------------------------------------------
 -- book_type: en las INDIVIDUAL reserva cada socio, hasta llenar el aforo; en las COLLECTIVE un grupo, en
--- exclusiva, de entre el aforo mínimo y el aforo de la instalación
+-- exclusiva, de entre el aforo mínimo y el aforo de la instalación; las NONE no se reservan (ni tienen bonos)
 INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES
     ('COURT',      'COLLECTIVE', FALSE),
-    ('FOOTBALL_7', 'COLLECTIVE', FALSE),
+    ('FOOTBALL',   'COLLECTIVE', FALSE),
     ('GYM',        'INDIVIDUAL', FALSE),
-    ('OTHER',      'COLLECTIVE', FALSE),
+    ('HALL',       'COLLECTIVE', FALSE),
+    ('OTHER',      'NONE',       FALSE),
     ('POOL',       'INDIVIDUAL', TRUE);
 
 -- ---------------------------------------------------------------------
@@ -107,11 +111,11 @@ INSERT INTO facility (id, name, type, capacity, team_id, min_capacity) VALUES
     (1, 'Piscina Municipal Centro', 'POOL',       60,  1,    NULL),
     (2, 'Piscina Cubierta Norte',   'POOL',       40,  1,    NULL),
     (3, 'Piscina de Verano Sur',    'POOL',       80,  2,    NULL),
-    (4, 'Pabellón Polideportivo',   'OTHER',      100, 2,    NULL),
+    (4, 'Pabellón Polideportivo',   'HALL',       100, 2,    NULL),
     (5, 'Gimnasio Municipal',       'GYM',        30,  NULL, NULL),
     (6, 'Pistas de Pádel',          'COURT',      4,   NULL, 2),
     (7, 'Recepción del Club',       'OTHER',      10,  4,    NULL),
-    (8, 'Campo de Fútbol 7',        'FOOTBALL_7', 32,  NULL, 14);
+    (8, 'Campo de Fútbol 7',        'FOOTBALL',   32,  NULL, 14);
 
 -- ---------------------------------------------------------------------
 -- workday
@@ -293,7 +297,9 @@ INSERT INTO payment (id, amount, created_at) VALUES
     (3, 20.00, NOW() - INTERVAL 3 DAY),
     (4, 10.00, NOW() - INTERVAL 2 DAY),
     (5, 10.00, NOW() - INTERVAL 2 DAY),
-    (6, 10.00, NOW() - INTERVAL 1 DAY);
+    (6, 10.00, NOW() - INTERVAL 1 DAY),
+    (7, 28.00, NOW() - INTERVAL 5 DAY),
+    (8, 10.00, NOW() - INTERVAL 4 DAY);
 
 INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, payment_id) VALUES
     (1, 3, NOW() - INTERVAL 30 DAY, 'POOL',  19, 1),
@@ -303,7 +309,10 @@ INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, pay
     (5, 4, NOW() - INTERVAL 3 DAY,  'GYM',   19, 3),
     (6, 5, NOW() - INTERVAL 2 DAY,  'COURT', 20, 4),
     (7, 5, NOW() - INTERVAL 2 DAY,  'GYM',   21, 5),
-    (8, 5, NOW() - INTERVAL 1 DAY,  'POOL',  22, 6);
+    (8, 5, NOW() - INTERVAL 1 DAY,  'POOL',  22, 6),
+    (9, 5, NOW() - INTERVAL 5 DAY,  'GYM',   1,  7),
+    (10, 5, NOW() - INTERVAL 5 DAY, 'COURT', 1,  7),
+    (11, 5, NOW() - INTERVAL 4 DAY, 'POOL',  9,  8);
 
 INSERT INTO booking (id, reserved_at, pass_id, facility_id, booked_by) VALUES
     (1, CURDATE() + INTERVAL 2 DAY + INTERVAL 10 HOUR, 5, 5, 19);

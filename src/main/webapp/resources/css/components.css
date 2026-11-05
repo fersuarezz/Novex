@@ -189,6 +189,12 @@
     margin-bottom: var(--space-4);
 }
 
+/* Campos que el script oculta según lo elegido (p. ej. el aforo mínimo, solo en instalaciones colectivas) */
+.form-field[hidden],
+[data-collective-only][hidden] {
+    display: none;
+}
+
 .form-field > input,
 .form-field > select,
 .form-field > textarea {
@@ -1778,12 +1784,6 @@ html:has(dialog[open]) {
 }
 
 @media (max-width: 40rem) {
-    .absence-layout .booking-form__where {
-        grid-template-columns: 1fr;
-    }
-}
-
-@media (max-width: 40rem) {
     .page-header {
         flex-wrap: wrap;
     }
@@ -2279,187 +2279,59 @@ html:has(dialog[open]) {
     gap: var(--space-2);
 }
 
-/* Página de reservas del socio: mismo esquema que la de ausencias (formulario a la izquierda, lista a la derecha) */
-.booking-form {
-    padding: var(--space-6);
+/* Reservas del socio: tabla de instalaciones que se pueden reservar */
+.booking-section {
+    margin-bottom: var(--space-8);
 }
 
-.booking-form__label {
-    margin: 0 0 var(--space-2);
-    padding: 0;
-    font-size: 1rem;
-    font-weight: 600;
+.booking-section .data-table tr[hidden] {
+    display: none;
 }
 
-.booking-form__note,
-.booking-form__empty {
-    margin: 0 0 var(--space-3);
-    font-size: .9rem;
-}
-
-.absence-layout .booking-form__where {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: var(--space-3);
-    margin: var(--space-6) 0;
-}
-
-.booking-form__where .form-field {
-    margin-bottom: 0;
-    font-weight: 600;
-}
-
-.booking-form__hint {
-    padding: var(--space-6) var(--space-4);
-    border: 1px dashed var(--color-border);
-    border-radius: var(--radius-md);
-}
-
-.booking-form__fieldset {
-    margin: 0 0 var(--space-6);
-    padding: 0;
-    border: 0;
-}
-
-/* Bonos sin usar: una ficha por tipo de instalación */
-.booking-passes {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.booking-pass {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-}
-
-.booking-pass > i {
-    color: var(--color-primary);
-}
-
-.booking-pass small {
-    display: block;
-    color: var(--color-text-muted);
-}
-
-/* Horas libres y compañeros: opciones que se marcan como las fichas de tipo de ausencia */
-.booking-times {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
-    gap: var(--space-2);
-}
-
-/* Resto del grupo: se añade por DNI y se lista con los fallos de cada uno */
-.booking-partner-add {
-    display: flex;
-    align-items: flex-end;
-    gap: var(--space-2);
-}
-
-.booking-partner-add .form-field {
-    flex: 1;
-    margin-bottom: 0;
-    font-weight: 600;
-}
-
-.booking-partner-add + .field-error {
-    margin: var(--space-2) 0 0;
-}
-
-.booking-partner-list {
-    display: grid;
-    gap: var(--space-2);
-    margin: var(--space-3) 0 0;
-    padding: 0;
-    list-style: none;
-}
-
-.booking-partner {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-}
-
-.booking-partner.is-invalid {
-    border-color: var(--color-danger);
-    background: var(--color-danger-bg);
-}
-
-.booking-partner__icon {
-    margin-top: .2em;
-    color: var(--color-primary);
-}
-
-.booking-partner.is-invalid .booking-partner__icon {
-    color: var(--color-danger);
-}
-
-.booking-partner__main {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-}
-
-.booking-partner__main small {
-    color: var(--color-text-muted);
-}
-
-.booking-partner__problem {
-    font-size: .875rem;
-    color: var(--color-danger);
-}
-
-/* Con varios elementos dentro, los saltos de línea del JSP no deben verse (.alert usa pre-line) */
-.booking-errors {
-    white-space: normal;
-}
-
-.booking-errors p,
-.booking-errors ul {
-    margin: 0;
-}
-
-.booking-errors ul {
-    padding-left: 1.25rem;
-}
-
-.booking-errors p + ul {
-    margin-top: var(--space-2);
-}
-
-.booking-option {
-    position: relative;
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    cursor: pointer;
-    transition: border-color var(--duration-fast) var(--ease-default),
-                background-color var(--duration-fast) var(--ease-default);
-}
-
-.booking-option--time {
-    justify-content: center;
+/* Usos que le quedan al socio para el tipo de la instalación */
+.booking-uses {
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
+.booking-uses.is-empty {
+    color: var(--color-warning);
+}
 
-/* Como .day-toggle: la casilla ocupa toda la ficha y no se ve */
-.booking-option--time input {
+/* Formulario de reserva: fecha y hora, acompañantes y barra de reservar */
+.booking-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    margin-bottom: var(--space-8);
+}
+
+.booking-form label {
+    min-width: 0;
+}
+
+/* Fecha y hora: día y duración como controles segmentados, uno junto a otro */
+.booking-when {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-6);
+    margin-bottom: var(--space-6);
+}
+
+.booking-segmented {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: var(--radius-sm);
+    background: var(--color-gray-100);
+}
+
+.booking-segmented label {
+    position: relative;
+    cursor: pointer;
+}
+
+.booking-segmented input {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -2469,17 +2341,451 @@ html:has(dialog[open]) {
     cursor: pointer;
 }
 
-.booking-option:has(input:checked) {
+.booking-segmented span {
+    display: block;
+    padding: var(--space-1) var(--space-4);
+    border-radius: 6px;
+    font-size: var(--font-size-small);
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.booking-segmented span::first-letter {
+    text-transform: uppercase;
+}
+
+.booking-segmented input:checked + span {
+    background: var(--color-surface);
+    box-shadow: var(--shadow-1);
+}
+
+.booking-segmented input:focus-visible + span {
+    box-shadow: var(--focus-ring);
+}
+
+.booking-segmented input:disabled,
+.booking-segmented label:has(input:disabled) {
+    cursor: not-allowed;
+}
+
+.booking-segmented input:disabled + span {
+    color: var(--color-gray-300);
+}
+
+.booking-note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+/* Horas: botones de texto, con las plazas libres debajo */
+.booking-slots {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: var(--space-2);
+}
+
+.booking-slot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-default),
+                border-color var(--duration-fast) var(--ease-default);
+}
+
+.booking-slot input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.booking-slot:hover {
+    border-color: var(--color-gray-300);
+}
+
+.booking-slot:has(input:checked) {
     border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: var(--color-white);
+}
+
+.booking-slot:has(input:focus-visible) {
+    box-shadow: var(--focus-ring);
+}
+
+.booking-slot__time {
+    font-size: var(--font-size-small);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.booking-slot__places {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+    white-space: nowrap;
+}
+
+.booking-slot:has(input:checked) .booking-slot__places {
+    color: rgba(255, 255, 255, .85);
+}
+
+/* Ocupación de la franja: lo reservado sobre el aforo (solo en las individuales) */
+.booking-slot__bar {
+    align-self: stretch;
+    height: 3px;
+    margin-top: var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--color-gray-100);
+    overflow: hidden;
+}
+
+.booking-slot__bar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-gray-300);
+}
+
+.booking-slot:has(input:checked) .booking-slot__bar {
+    background: rgba(255, 255, 255, .3);
+}
+
+.booking-slot:has(input:checked) .booking-slot__bar > span {
+    background: var(--color-white);
+}
+
+/* Reserva que ya tiene el socio a esa hora: en azul suave, para no confundirla con la elegida */
+.booking-slot.is-mine {
+    border-color: var(--color-primary-tint);
     background: var(--color-primary-tint);
+    color: var(--color-primary-strong);
+    cursor: default;
+}
+
+.booking-slot.is-mine input {
+    cursor: default;
+}
+
+.booking-slot.is-mine .booking-slot__places {
     color: var(--color-primary-strong);
     font-weight: 600;
 }
 
-.booking-option:has(input:focus-visible) {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
+/* Fuera del límite de horas cada 24 h: se ve, pero no se puede elegir */
+.booking-slot.is-blocked {
+    border-style: dashed;
+    color: var(--color-text-muted);
+    cursor: not-allowed;
 }
+
+.booking-slot.is-blocked input {
+    cursor: not-allowed;
+}
+
+.booking-slot.is-blocked:hover {
+    border-color: var(--color-border);
+}
+
+.booking-slot.is-blocked .booking-slot__places {
+    color: var(--color-warning);
+}
+
+/* Acompañantes: lista con separadores; el socio que reserva va el primero */
+.booking-group__header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.booking-group__count {
+    color: var(--color-success);
+    font-size: var(--font-size-small);
+    font-variant-numeric: tabular-nums;
+}
+
+.booking-group__count.is-short {
+    color: var(--color-warning);
+}
+
+.booking-members {
+    margin: 0 0 var(--space-4);
+    padding: 0;
+    border-top: 1px solid var(--color-separator);
+    list-style: none;
+}
+
+.booking-member {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-separator);
+}
+
+.booking-member__main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.booking-member__problem {
+    color: var(--color-danger);
+    font-size: var(--font-size-small);
+}
+
+.booking-member.is-invalid .cell-primary {
+    color: var(--color-danger);
+}
+
+.booking-member__remove {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-danger);
+    font: inherit;
+    font-size: var(--font-size-small);
+    cursor: pointer;
+}
+
+.booking-member__remove:hover {
+    text-decoration: underline;
+}
+
+.booking-members__add {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    max-width: 30rem;
+}
+
+.booking-members__add .form-field {
+    flex: 1;
+    margin: 0;
+}
+
+.booking-members__add .form-field > input {
+    margin: 0;
+}
+
+.booking-members__add input[aria-invalid="true"] {
+    border-color: var(--color-danger);
+}
+
+/* El error del DNI va debajo del campo, que no deja margen como los de los formularios normales */
+.booking-members__error {
+    margin: var(--space-2) 0 0;
+    font-size: var(--font-size-small);
+}
+
+/* Reservas del socio ese día */
+.booking-day-list__items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-size-small);
+}
+
+.booking-day-list__items li {
+    display: flex;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--color-separator);
+}
+
+.booking-day-list__items li:first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.booking-day-list__time {
+    flex: 0 0 auto;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Formulario de reserva en dos columnas: lo que se elige y el panel con la reserva y el botón */
+.booking-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    align-items: start;
+    gap: var(--space-6);
+}
+
+.booking-layout__main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-width: 0;
+}
+
+.booking-panel {
+    position: sticky;
+    top: var(--space-6);
+}
+
+/* Reservas del socio ese día: dentro del panel, separadas del botón por una línea */
+.booking-panel__day-list {
+    margin-top: var(--space-6);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-separator);
+}
+
+.booking-panel__subtitle {
+    margin: 0 0 var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+    font-weight: 600;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+}
+
+.booking-panel__details {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-3) var(--space-4);
+    margin: 0 0 var(--space-6);
+    font-size: var(--font-size-small);
+}
+
+.booking-panel__details dt {
+    color: var(--color-text-muted);
+}
+
+.booking-panel__details dd {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.booking-panel__details .booking-panel__day {
+    display: block;
+}
+
+.booking-panel__day::first-letter {
+    text-transform: uppercase;
+}
+
+.booking-panel__warning {
+    margin: 0 0 var(--space-4);
+    padding: var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+    font-size: var(--font-size-small);
+}
+
+.booking-panel__warning a {
+    color: inherit;
+    font-weight: 600;
+}
+
+.booking-panel__submit {
+    width: 100%;
+}
+
+@media (max-width: 62rem) {
+    .booking-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .booking-panel {
+        position: static;
+    }
+}
+
+
+/* Próximas reservas: una tarjeta por reserva, con la fecha a la izquierda */
+.booking-upcoming {
+    margin-bottom: var(--space-8);
+}
+
+.booking-upcoming .section-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.booking-tickets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.booking-ticket {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-4);
+}
+
+.booking-ticket__date {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    width: 3rem;
+    padding-right: var(--space-4);
+    border-right: 1px solid var(--color-separator);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+    line-height: 1.3;
+    text-transform: capitalize;
+}
+
+.booking-ticket__date strong {
+    color: var(--color-text);
+    font-size: var(--font-size-h2);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Cancelada por un curso: atenuada, con el aviso */
+.booking-ticket--CANCELLED .booking-ticket__date,
+.booking-ticket--CANCELLED .booking-ticket__date strong,
+.booking-ticket--CANCELLED .cell-primary {
+    color: var(--color-text-muted);
+}
+
+.booking-ticket__body > .booking-ticket__reason {
+    color: var(--color-danger);
+    font-size: var(--font-size-small);
+    white-space: normal;
+}
+
+.booking-ticket--ONGOING .booking-ticket__date,
+.booking-ticket--ONGOING .booking-ticket__date strong {
+    color: var(--color-primary);
+}
+
+.booking-ticket__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.booking-ticket__body > span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
 
 .request-item--ACTIVE::before  { background: #34c759; }
 .request-item--ONGOING::before { background: var(--color-primary); }

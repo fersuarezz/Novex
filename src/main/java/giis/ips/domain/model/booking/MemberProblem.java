@@ -8,8 +8,9 @@ import java.util.List;
  * Requisito que un miembro de la reserva no cumple.
  *
  * @param nif    DNI del miembro del grupo, o null si es el socio que reserva
- * @param reason qué falla: {@code noPass}, {@code tooSoon} o {@code notFound}
- * @param args   datos del mensaje: instalación y, en {@code tooSoon}, fecha y hora de la otra reserva
+ * @param reason qué falla: {@code noPass}, {@code hoursLimit} o {@code notFound}
+ * @param args   datos del mensaje: instalación y, en {@code hoursLimit}, fecha y hora de otra reserva suya del mismo
+ *               tipo y el máximo de horas cada 24 horas
  */
 public record MemberProblem(@Nullable String nif, String reason, List<Object> args) {
 

@@ -516,9 +516,9 @@ class FacilityServiceImplTest {
 
     @Test
     void unaInstalacionColectivaGuardaSuAforoMinimo() throws ApplicationException {
-        FacilityTypeDto futbol = new FacilityTypeDto("FOOTBALL_7", BookType.COLLECTIVE);
+        FacilityTypeDto futbol = new FacilityTypeDto("FOOTBALL", BookType.COLLECTIVE);
         when(facilityDao.getAllTypes()).thenReturn(List.of(futbol));
-        NewFacilityDto campo = new NewFacilityDto("Campo de fútbol 7", "FOOTBALL_7", 32, 14);
+        NewFacilityDto campo = new NewFacilityDto("Campo de fútbol 7", "FOOTBALL", 32, 14);
         when(facilityDao.insert(campo)).thenReturn(9L);
 
         assertEquals(9L, service.createFacility(campo));

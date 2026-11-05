@@ -180,10 +180,10 @@ class JdbcFacilityDaoTest {
 
     @Test
     void elAforoMinimoSeGuardaConLaInstalacion() {
-        dao.insertType(new FacilityTypeDto("FOOTBALL_7", BookType.COLLECTIVE));
+        dao.insertType(new FacilityTypeDto("FOOTBALL", BookType.COLLECTIVE));
 
-        FacilityDto campo = dao.getById(dao.insert(new NewFacilityDto("Campo 1", "FOOTBALL_7", 32, 14))).orElseThrow();
-        FacilityDto pista = dao.getById(dao.insert(new NewFacilityDto("Campo 2", "FOOTBALL_7", 32))).orElseThrow();
+        FacilityDto campo = dao.getById(dao.insert(new NewFacilityDto("Campo 1", "FOOTBALL", 32, 14))).orElseThrow();
+        FacilityDto pista = dao.getById(dao.insert(new NewFacilityDto("Campo 2", "FOOTBALL", 32))).orElseThrow();
 
         assertEquals(14, campo.minCapacity());
         assertEquals(32, campo.capacity());

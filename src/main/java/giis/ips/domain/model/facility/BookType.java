@@ -1,8 +1,8 @@
 package giis.ips.domain.model.facility;
 
 /**
- * Tipo de reserva de un tipo de instalación: la usa una persona o un grupo.
+ * Cómo se reserva un tipo de instalación: no se reserva, la usa una persona o la usa un grupo.
  */
 public enum BookType {
-    INDIVIDUAL, COLLECTIVE
+    NONE, INDIVIDUAL, COLLECTIVE
 }

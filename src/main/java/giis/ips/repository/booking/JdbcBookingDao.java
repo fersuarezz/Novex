@@ -23,14 +23,16 @@ import java.util.stream.Collectors;
 public class JdbcBookingDao implements BookingDao {
 
     private static final String SELECT_BOOKINGS =
-            "SELECT b.id, p.client_id, CONCAT(u.name, ' ', u.surname) AS client_name, b.facility_id, b.reserved_at"
-                    + " FROM booking b JOIN `pass` p ON p.id = b.pass_id JOIN `user` u ON u.id = p.client_id";
+            "SELECT b.id, p.client_id, CONCAT(u.name, ' ', u.surname) AS client_name, b.facility_id, b.reserved_at,"
+                    + " b.duration_hours, f.name AS facility_name"
+                    + " FROM booking b JOIN `pass` p ON p.id = b.pass_id JOIN `user` u ON u.id = p.client_id"
+                    + " JOIN facility f ON f.id = b.facility_id";
     private static final String ACTIVE = " b.status = '" + BookingStatus.ACTIVE + "'";
     private static final String ORDER_BY_START = " ORDER BY b.reserved_at, b.id";
 
     // Reservas del socio con lo que necesita su panel: instalación, curso que la canceló y quién la hizo
     private static final String SELECT_CLIENT_BOOKINGS =
-            "SELECT b.id, b.facility_id, f.name AS facility_name, ft.book_type, b.reserved_at, b.status,"
+            "SELECT b.id, b.facility_id, f.name AS facility_name, ft.book_type, b.reserved_at, b.duration_hours, b.status,"
                     + " b.cancelled_at, e.name AS course_name, b.booked_by,"
                     + " CONCAT(bu.name, ' ', bu.surname) AS booked_by_name"
                     + " FROM booking b JOIN `pass` p ON p.id = b.pass_id"
@@ -52,7 +54,8 @@ public class JdbcBookingDao implements BookingDao {
 
     private static final String LOCK_FACILITY = "SELECT id FROM facility WHERE id = ? FOR UPDATE";
     private static final String INSERT_BOOKING =
-            "INSERT INTO booking (reserved_at, pass_id, facility_id, booked_by) VALUES (?, ?, ?, ?) RETURNING id";
+            "INSERT INTO booking (reserved_at, duration_hours, pass_id, facility_id, booked_by) VALUES (?, ?, ?, ?, ?)"
+                    + " RETURNING id";
     private static final String CANCEL_BOOKINGS =
             "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP,"
                     + " b.cancel_event_id = :course WHERE b.id IN (:ids) AND" + ACTIVE;
@@ -68,7 +71,9 @@ public class JdbcBookingDao implements BookingDao {
             rs.getLong("client_id"),
             rs.getString("client_name"),
             rs.getLong("facility_id"),
-            rs.getObject("reserved_at", LocalDateTime.class)
+            rs.getObject("reserved_at", LocalDateTime.class),
+            rs.getInt("duration_hours"),
+            rs.getString("facility_name")
     );
 
     private final JdbcTemplate jdbc;
@@ -91,11 +96,11 @@ public class JdbcBookingDao implements BookingDao {
     }
 
     @Override
-    public List<ActiveBooking> findActiveOfClientStrictlyBetween(long clientId, long facilityId,
-                                                                 LocalDateTime from, LocalDateTime to) {
-        return jdbc.query(SELECT_BOOKINGS + " WHERE" + ACTIVE + " AND b.facility_id = ? AND p.client_id = ?"
+    public List<ActiveBooking> findActiveOfClientByTypeStrictlyBetween(long clientId, String facilityType,
+                                                                       LocalDateTime from, LocalDateTime to) {
+        return jdbc.query(SELECT_BOOKINGS + " WHERE" + ACTIVE + " AND f.type = ? AND p.client_id = ?"
                 + " AND b.reserved_at > ? AND b.reserved_at < ?" + ORDER_BY_START, ACTIVE_MAPPER,
-                facilityId, clientId, from, to);
+                facilityType, clientId, from, to);
     }
 
     @Override
@@ -113,10 +118,10 @@ public class JdbcBookingDao implements BookingDao {
     }
 
     @Override
-    public long insert(long passId, long facilityId, LocalDateTime start, long bookedBy) {
+    public long insert(long passId, long facilityId, LocalDateTime start, int hours, long bookedBy) {
         if (jdbc.update(USE_PASS, passId) != 1)
             throw new IllegalStateException("Al bono " + passId + " no le quedan usos");
-        Long id = jdbc.queryForObject(INSERT_BOOKING, Long.class, start, passId, facilityId, bookedBy);
+        Long id = jdbc.queryForObject(INSERT_BOOKING, Long.class, start, hours, passId, facilityId, bookedBy);
         return Objects.requireNonNull(id, "INSERT into booking returned a null id");
     }
 
@@ -150,7 +155,8 @@ public class JdbcBookingDao implements BookingDao {
                     rs.getObject("cancelled_at", LocalDateTime.class),
                     rs.getString("course_name"),
                     bookedBy == null || bookedBy == clientId ? null : rs.getString("booked_by_name"),
-                    members.getOrDefault(id, List.of()));
+                    members.getOrDefault(id, List.of()),
+                    rs.getInt("duration_hours"));
         }, clientId);
     }
 }

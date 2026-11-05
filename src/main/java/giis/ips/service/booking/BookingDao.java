@@ -1,6 +1,7 @@
 package giis.ips.service.booking;
 
 import giis.ips.domain.model.booking.ActiveBooking;
+import giis.ips.domain.model.booking.BookingSlot;
 import giis.ips.domain.model.booking.ClientBookingDto;
 
 import java.time.LocalDateTime;
@@ -17,15 +18,16 @@ public interface BookingDao {
     void lockFacility(long facilityId);
 
     /**
-     * Reservas activas de la instalación que empiezan en {@code [from, to)}, ordenadas por hora.
+     * Reservas activas de la instalación que empiezan en {@code [from, to)}, ordenadas por hora. Para encontrar las
+     * que siguen en curso a una hora, {@code from} debe retrasarse {@link BookingSlot#MAX_DURATION}.
      */
     List<ActiveBooking> findActiveByFacilityBetween(long facilityId, LocalDateTime from, LocalDateTime to);
 
     /**
-     * Reservas activas del cliente en la instalación que empiezan en {@code (from, to)}.
+     * Reservas activas del cliente en instalaciones de ese tipo que empiezan en {@code (from, to)}.
      */
-    List<ActiveBooking> findActiveOfClientStrictlyBetween(long clientId, long facilityId,
-                                                          LocalDateTime from, LocalDateTime to);
+    List<ActiveBooking> findActiveOfClientByTypeStrictlyBetween(long clientId, String facilityType,
+                                                                LocalDateTime from, LocalDateTime to);
 
     /**
      * El bono más antiguo del cliente para ese tipo de instalación al que le queda algún uso.
@@ -39,11 +41,11 @@ public interface BookingDao {
     Map<String, Integer> countUnusedPasses(long clientId);
 
     /**
-     * Crea una reserva activa que gasta un uso del bono.
+     * Crea una reserva activa de {@code hours} horas que gasta un uso del bono.
      *
      * @return identificador de la reserva
      */
-    long insert(long passId, long facilityId, LocalDateTime start, long bookedBy);
+    long insert(long passId, long facilityId, LocalDateTime start, int hours, long bookedBy);
 
     /**
      * Cancela las reservas por el curso indicado y devuelve a cada bono el uso que gastó.

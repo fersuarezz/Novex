@@ -49,6 +49,25 @@ document.addEventListener('DOMContentLoaded', function () {
         return datos;
     }
 
+    // El aforo mínimo solo se muestra si el tipo elegido es de uso colectivo; si se oculta, se vacía para no enviarlo
+    document.querySelectorAll('[data-book-type-select]').forEach(function (select) {
+        const form = select.form;
+        function actualizar() {
+            const opcion = select.selectedOptions[0];
+            const colectiva = !!opcion && opcion.dataset.bookType === 'COLLECTIVE';
+            form.querySelectorAll('[data-collective-only]').forEach(function (el) {
+                el.hidden = !colectiva;
+                if (!colectiva) {
+                    el.querySelectorAll('input').forEach(function (input) { input.value = ''; });
+                }
+            });
+        }
+        select.addEventListener('change', actualizar);
+        // form.reset() cambia el desplegable sin lanzar 'change'
+        form.addEventListener('reset', function () { setTimeout(actualizar, 0); });
+        actualizar();
+    });
+
     document.querySelectorAll('.json-form').forEach(function (form) {
         form.addEventListener('submit', async function (event) {
             event.preventDefault();
