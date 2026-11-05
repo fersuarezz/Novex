@@ -239,3 +239,4 @@ modules.xml
 *.ipr
 
 # End of https://www.toptal.com/developers/gitignore/api/intellij,intellij+iml,intellij+all
+.smarttomcat/
