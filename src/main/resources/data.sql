@@ -284,4 +284,62 @@ INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, pay
     (2, 0, NOW() - INTERVAL 30 DAY, 'COURT', 19, 1),
     (3, 5, NOW() - INTERVAL 2 DAY,  'POOL',  19, 2);
 
+-- ---------------------------------------------------------------------
+-- Casos de prueba de recibos
+--   Fechas relativas a CURDATE(), con la misma cuota que invoice.monthly-fee (30,00).
+--   1. Clientes de entidades distintas: Lucía (0049) y Mateo (0182) tienen ya un recibo generado de este
+--      mes. Al exportar, marcar el de una bloquea el de la otra; cada uno va en su lote.
+--   2. Cuota retrasada: Paula recibió el recibo del mes pasado el día 10 y el día 15 se apuntó a Spinning.
+--      Aparece como no generado con 3 líneas (90,00): Yoga de este mes, cuota retroactiva de Spinning
+--      del mes pasado y Spinning de este mes.
+--   3. Todo correcto: Daniel tiene cobrado el mes pasado. Aparece como no generado solo con Yoga de
+--      este mes (30,00); una vez generado ya no tiene cuotas pendientes.
+--   Paula y Daniel son de la entidad 1465: el lote 1 es el que el banco cobró el mes pasado.
+-- ---------------------------------------------------------------------
+INSERT INTO `user` (id, nif, name, surname, email, active) VALUES
+    (23, '95959595F', 'Lucía', 'Vega Ortiz', 'lucia.vega@example.com', TRUE),
+    (24, '96969696V', 'Mateo', 'Rubio Santos', 'mateo.rubio@example.com', TRUE),
+    (25, '97979797G', 'Paula', 'Núñez Arias', 'paula.nunez@example.com', TRUE),
+    (26, '98989898Z', 'Daniel', 'Ríos Campos', 'daniel.rios@example.com', TRUE);
+
+INSERT INTO client (id, birth_date, iban, family_id) VALUES
+    (23, '1994-02-11', 'ES6000491500051234567892', NULL),
+    (24, '1988-09-27', 'ES5601822370410201504321', NULL),
+    (25, '1996-06-05', 'ES8014650100911000000011', NULL),
+    (26, '1983-12-19', 'ES1214650100921000000022', NULL);
+
+-- Yoga: X y V (16 + 4); Spinning: M y J (32 + 8); ambos a las 16:00 en el Pabellón con Marina
+INSERT INTO `event` (id, name, type, start_date, end_date, start_time, duration_min, active_days, capacity, facility_id, instructor_id) VALUES
+    (4, 'Yoga',     'COURSE', DATE_FORMAT(CURDATE() - INTERVAL 2 MONTH, '%Y-%m-01'), CURDATE() + INTERVAL 3 MONTH, '16:00:00', 60, 20, 20, 4, 18),
+    (5, 'Spinning', 'COURSE', DATE_FORMAT(CURDATE() - INTERVAL 2 MONTH, '%Y-%m-01'), CURDATE() + INTERVAL 3 MONTH, '16:00:00', 60, 40, 20, 4, 18);
+
+INSERT INTO event_subscription (id, status, created_at, cancelled_at, event_id, client_id) VALUES
+    (9,  'ACTIVE', DATE_FORMAT(CURDATE(), '%Y-%m-01 09:00:00'),                       NULL, 4, 23),
+    (10, 'ACTIVE', DATE_FORMAT(CURDATE(), '%Y-%m-01 09:00:00'),                       NULL, 4, 24),
+    (11, 'ACTIVE', DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-02 09:00:00'),    NULL, 4, 25),
+    (12, 'ACTIVE', DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-15 09:00:00'),    NULL, 5, 25),
+    (13, 'ACTIVE', DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-02 09:00:00'),    NULL, 4, 26);
+
+INSERT INTO receipt_batch (id, created_at, bank_code) VALUES
+    (1, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-11 09:00:00'), '1465');
+
+INSERT INTO intake (id, date, bank, receipt_batch_id) VALUES
+    (1, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-20'), '1465', 1);
+
+INSERT INTO receipt (id, created_at, client_id, receipt_batch_id, status) VALUES
+    (1, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-10 09:00:00'), 25, 1,    'COLLECTED'),
+    (2, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-10 09:00:00'), 26, 1,    'COLLECTED'),
+    (3, DATE_FORMAT(CURDATE(), '%Y-%m-01 09:00:00'),                    23, NULL, 'GENERATED'),
+    (4, DATE_FORMAT(CURDATE(), '%Y-%m-01 09:00:00'),                    24, NULL, 'GENERATED');
+
+INSERT INTO invoice (id, issue_date, value_date, period, concept, amount, activeDays, client_id, event_id, receipt_id, rejected_intake_id) VALUES
+    (1, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-10'), DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-01'), DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-01'),
+        CONCAT('Yoga - ', DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%M %Y', 'es_ES')), 30.00, 20, 25, 4, 1, NULL),
+    (2, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-10'), DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-01'), DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-01'),
+        CONCAT('Yoga - ', DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%M %Y', 'es_ES')), 30.00, 20, 26, 4, 2, NULL),
+    (3, DATE_FORMAT(CURDATE(), '%Y-%m-01'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), DATE_FORMAT(CURDATE(), '%Y-%m-01'),
+        CONCAT('Yoga - ', DATE_FORMAT(CURDATE(), '%M %Y', 'es_ES')), 30.00, 20, 23, 4, 3, NULL),
+    (4, DATE_FORMAT(CURDATE(), '%Y-%m-01'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), DATE_FORMAT(CURDATE(), '%Y-%m-01'),
+        CONCAT('Yoga - ', DATE_FORMAT(CURDATE(), '%M %Y', 'es_ES')), 30.00, 20, 24, 4, 4, NULL);
+
 COMMIT;

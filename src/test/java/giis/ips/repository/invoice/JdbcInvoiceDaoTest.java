@@ -1,0 +1,109 @@
+package giis.ips.repository.invoice;
+
+import giis.ips.config.MariaDbTestConfig;
+import giis.ips.domain.model.invoice.InvoiceDto;
+import giis.ips.domain.model.invoice.NewInvoiceDto;
+import giis.ips.service.invoice.InvoiceDao;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.test.context.jdbc.Sql;
+
+import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@JdbcTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import({JdbcInvoiceDao.class, MariaDbTestConfig.class})
+@Sql(scripts = {"/schema.sql", "/sql/invoices-test-data.sql"})
+class JdbcInvoiceDaoTest {
+
+    private static final long BRUNO = 2L;
+    private static final long CARLA = 3L;
+    private static final long NATACION = 1L;
+
+    @Autowired
+    private InvoiceDao dao;
+
+    @Test
+    void findByClientDevuelveSusFacturasPorFechaDeEmision() {
+        assertEquals(List.of(1L, 3L, 2L), ids(dao.findByClient(BRUNO)));
+    }
+
+    @Test
+    void findByClientConvierteLasColumnas() {
+        InvoiceDto factura = dao.findByClient(CARLA).get(0);
+
+        assertEquals(4L, factura.id());
+        assertEquals(LocalDate.of(2026, 10, 31), factura.issueDate());
+        assertEquals(LocalDate.of(2026, 10, 1), factura.valueDate());
+        assertEquals(YearMonth.of(2026, 10), factura.period());
+        assertEquals("Natacion octubre", factura.concept());
+        assertEquals(new BigDecimal("25.50"), factura.amount());
+        assertEquals(Set.of(DayOfWeek.MONDAY), factura.activeDays());
+        assertEquals(CARLA, factura.clientId());
+        assertEquals(NATACION, factura.eventId());
+        assertEquals(4L, factura.receiptId());
+        assertNull(factura.rejectedIntakeId());
+    }
+
+    @Test
+    void noSePuedeCobrarDosVecesElMismoMesDeUnEvento() {
+        assertThrows(DuplicateKeyException.class, () -> dao.insert(4L, new NewInvoiceDto(LocalDate.of(2026, 11, 3),
+                LocalDate.of(2026, 11, 1), YearMonth.of(2026, 10), "Natacion octubre", new BigDecimal("30.00"),
+                Set.of(DayOfWeek.MONDAY), CARLA, NATACION)));
+    }
+
+    @Test
+    void findByClientDevuelveVacioSiNoTieneFacturas() {
+        assertTrue(dao.findByClient(99L).isEmpty());
+    }
+
+    @Test
+    void findByIssueMonthIncluyeElPrimerYElUltimoDiaDelMes() {
+        assertEquals(List.of(3L, 4L), ids(dao.findByIssueMonth(YearMonth.of(2026, 10))));
+    }
+
+    @Test
+    void findByIssueMonthDevuelveVacioSiNoHayFacturasEseMes() {
+        assertTrue(dao.findByIssueMonth(YearMonth.of(2025, 10)).isEmpty());
+    }
+
+    @Test
+    void insertGuardaLaFacturaEnSuReciboSinDevolucion() {
+        long id = dao.insert(4L, new NewInvoiceDto(LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 1),
+                YearMonth.of(2026, 11), "Natacion noviembre", new BigDecimal("30.00"),
+                Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), CARLA, NATACION));
+
+        InvoiceDto factura = dao.findByClient(CARLA).get(1);
+        assertEquals(new InvoiceDto(id, LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 1), YearMonth.of(2026, 11),
+                "Natacion noviembre", new BigDecimal("30.00"), Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY),
+                CARLA, NATACION, 4L, null), factura);
+    }
+
+    @Test
+    void findByReceiptsDevuelveLasFacturasDeEsosRecibos() {
+        assertEquals(List.of(3L, 4L, 2L), ids(dao.findByReceipts(List.of(2L, 3L, 4L))));
+    }
+
+    @Test
+    void findByReceiptsSinIdentificadoresDevuelveVacio() {
+        assertTrue(dao.findByReceipts(List.of()).isEmpty());
+    }
+
+    private static List<Long> ids(List<InvoiceDto> invoices) {
+        return invoices.stream().map(InvoiceDto::id).toList();
+    }
+}
