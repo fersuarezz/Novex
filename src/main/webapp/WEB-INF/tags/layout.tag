@@ -67,6 +67,12 @@
                 </t:sidebar-group>
             </c:if>
 
+            <c:if test="${isAdmin}">
+                <t:sidebar-group id="billing" icon="fa-file-invoice-dollar" labelKey="nav.sidebar.billing">
+                    <t:sidebar-link href="/receipts" icon="fa-receipt" labelKey="nav.receipts"/>
+                </t:sidebar-group>
+            </c:if>
+
             <c:if test="${isAdmin or isEmployee}">
                 <t:sidebar-group id="staff" icon="fa-users" labelKey="nav.sidebar.staff">
                     <c:if test="${isAdmin}">
