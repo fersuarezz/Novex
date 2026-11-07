@@ -100,7 +100,8 @@ INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES
     ('FOOTBALL',   'COLLECTIVE', FALSE),
     ('GYM',        'INDIVIDUAL', FALSE),
     ('HALL',       'COLLECTIVE', FALSE),
-    ('OTHER',      'NONE',       FALSE),
+    ('NON_BOOKABLE', 'NONE',     FALSE),
+    ('OTHER',      'COLLECTIVE', FALSE),
     ('POOL',       'INDIVIDUAL', TRUE);
 
 -- ---------------------------------------------------------------------
@@ -131,10 +132,11 @@ INSERT INTO facility (id, name, type, capacity, team_id, min_capacity, latitude,
     (6, 'Pistas de Pádel', 'COURT', 4, NULL, 2, 43.532291, -5.639161,
      '[[43.532473,-5.639121],[43.532428,-5.639335],[43.532111,-5.639196],[43.532153,-5.638991]]'),
     -- edificio de entrada (OpenStreetMap, way 732478364)
-    (7, 'Recepción del Club', 'OTHER', 10, 4, NULL, 43.531269, -5.639688,
+    (7, 'Recepción del Club', 'NON_BOOKABLE', 10, 4, NULL, 43.531269, -5.639688,
      '[[43.531391,-5.639729],[43.53133,-5.639519],[43.53114,-5.639623],[43.531214,-5.639881]]'),
-    -- sin ubicación en el mapa
-    (8, 'Campo de Fútbol 7', 'FOOTBALL', 32, NULL, 14, NULL, NULL, NULL),
+    -- campo de fútbol (OpenStreetMap, way 293976033)
+    (8, 'Campo de Fútbol 7', 'FOOTBALL', 32, NULL, 14, 43.530195, -5.639572,
+     '[[43.530674,-5.639666],[43.530481,-5.639033],[43.529716,-5.639479],[43.529909,-5.640111]]'),
     -- pista de tenis/pádel (OpenStreetMap, way 567836650)
     (9, 'Pista de Pádel 3', 'COURT', 4, NULL, NULL, 43.532570, -5.639491,
      '[[43.532749,-5.639478],[43.532707,-5.639653],[43.532395,-5.639499],[43.532428,-5.639335]]'),

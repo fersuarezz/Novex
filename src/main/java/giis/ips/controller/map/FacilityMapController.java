@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.time.DayOfWeek;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -58,6 +59,10 @@ public class FacilityMapController {
         model.addAttribute("types", types);
         model.addAttribute("selectedType", type);
         model.addAttribute("statuses", FacilityStatus.values());
+        // "Reservada por ti" sale en la leyenda, pero no como filtro: para eso está el de "Mis reservas"
+        model.addAttribute("filterStatuses", Arrays.stream(FacilityStatus.values())
+                .filter(s -> s != FacilityStatus.MINE)
+                .toList());
         model.addAttribute("selectedStatus", status);
         model.addAttribute("selectedMine", mine);
         model.addAttribute("clubHours", clubHours);

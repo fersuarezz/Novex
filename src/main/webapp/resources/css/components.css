@@ -1862,7 +1862,7 @@ main:has(> .facility-map) {
 .facility-map__filters {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5, 1.25rem);
+    gap: var(--space-6, 1.5rem);
     margin: var(--space-2) 0 0;
 }
 
@@ -1874,6 +1874,11 @@ main:has(> .facility-map) {
     margin: 0;
     padding: 0;
     border: 0;
+}
+
+/* Una leyenda no respeta el gap de su fieldset: necesita su propio margen */
+.facility-map__field > legend {
+    margin-bottom: var(--space-3);
 }
 
 .facility-map__label {

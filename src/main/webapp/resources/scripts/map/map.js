@@ -44,6 +44,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const nuevo = L.map(contenedor, { scrollWheelZoom: false, zoomControl: false, maxZoom: 19 })
             .setView(CENTRO_CLUB, 18);
         L.control.zoom({ position: 'bottomright' }).addTo(nuevo);
+        // Capas propias para que el orden no dependa de qué instalación se dibuje antes (las zonas van en la 400):
+        // los halos, debajo de todas las zonas, y el borde de "tu reserva más tarde", encima
+        nuevo.createPane('halos').style.zIndex = 350;
+        nuevo.createPane('reservasPropias').style.zIndex = 450;
         // Mapa base de OpenStreetMap (no necesita clave de API)
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
@@ -72,7 +76,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         // Halo blanco bajo el borde: separa la zona del mapa sea cual sea su color
-        forma({ color: '#ffffff', weight: 8, opacity: .95, fill: false, interactive: false }).addTo(mapa);
+        forma({ pane: 'halos', color: '#ffffff', weight: 8, opacity: .95, fill: false, interactive: false }).addTo(mapa);
 
         forma({ color: color, weight: 3, opacity: 1, fillColor: color, fillOpacity: .7 })
             .bindTooltip(nombreDe(tarjeta), { direction: 'top' })
@@ -84,10 +88,14 @@ document.addEventListener('DOMContentLoaded', function () {
             .addTo(mapa);
 
         // Si el usuario tiene una reserva más tarde (no en curso: entonces la zona ya es azul, estado MINE),
-        // borde azul discontinuo encima del de su estado
+        // borde azul discontinuo sobre una línea blanca, para que los huecos se vean igual en todo el contorno
         if (tarjeta.dataset.reserved === 'true' && tarjeta.dataset.status !== 'MINE') {
-            forma({ color: colorDe('MINE'), weight: 4, opacity: 1, dashArray: '8 6', fill: false, interactive: false })
+            forma({ pane: 'reservasPropias', color: '#ffffff', weight: 5, opacity: 1, fill: false, interactive: false })
                 .addTo(mapa);
+            forma({
+                pane: 'reservasPropias', color: colorDe('MINE'), weight: 4, opacity: 1, dashArray: '10 6',
+                lineCap: 'butt', fill: false, interactive: false
+            }).addTo(mapa);
         }
         return contorno || [centro];
     }

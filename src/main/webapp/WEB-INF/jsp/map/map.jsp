@@ -56,7 +56,7 @@
                     <legend class="facility-map__label"><spring:message code="map.filter.status"/></legend>
                     <div class="facility-map__chips">
                         <t:facility-map-status-chip value="" labelKey="map.filter.status.all" checked="${empty selectedStatus}"/>
-                        <c:forEach var="estado" items="${statuses}">
+                        <c:forEach var="estado" items="${filterStatuses}">
                             <t:facility-map-status-chip value="${estado}" labelKey="map.status.${estado}"
                                                         checked="${selectedStatus == estado}"/>
                         </c:forEach>
@@ -66,10 +66,15 @@
                 <%-- 3. Instalaciones en las que el usuario tiene reservas hoy que no han terminado --%>
                 <fieldset class="facility-map__field">
                     <legend class="facility-map__label"><spring:message code="map.filter.mine"/></legend>
-                    <label>
-                        <input type="checkbox" name="mine" value="true" ${selectedMine ? 'checked' : ''}>
-                        <spring:message code="map.filter.mine.label"/>
-                    </label>
+                    <div class="facility-map__chips">
+                        <label class="status-chip status-chip--MINE map-status--MINE">
+                            <input type="checkbox" name="mine" value="true" ${selectedMine ? 'checked' : ''}>
+                            <span>
+                                <span class="status-chip__dot" aria-hidden="true"></span>
+                                <spring:message code="map.filter.mine.label"/>
+                            </span>
+                        </label>
+                    </div>
                 </fieldset>
 
                 <noscript>
