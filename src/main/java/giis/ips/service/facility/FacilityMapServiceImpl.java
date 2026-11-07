@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
@@ -32,9 +31,6 @@ public class FacilityMapServiceImpl implements FacilityMapService {
 
     // TODO: en un futuro se tendrá la duración de las reservas de las instalaciones.
     //  Mientras tanto se supone 60 minutos para el estado (MINE/RESERVED), el borde de "tu reserva más tarde"
-    //  y la hora de fin que se muestra en la ficha
-    static final Duration BOOKING_DURATION = Duration.ofMinutes(60);
-
     private final FacilityDao facilityDao;
     private final CourseDao courseDao;
     private final BookingDao bookingDao;
@@ -43,9 +39,9 @@ public class FacilityMapServiceImpl implements FacilityMapService {
     private final Clock clock;
 
     @Override
-    public List<FacilityMapItemDto> getMap(long userId, String type, FacilityStatus status) {
-        logger.info("Fetching facility map for user {} with type filter {} and status filter {}",
-                userId, type, status);
+    public List<FacilityMapItemDto> getMap(long userId, String type, FacilityStatus status, boolean onlyMine) {
+        logger.info("Fetching facility map for user {} with type filter {}, status filter {} and only mine {}",
+                userId, type, status, onlyMine);
         LocalDateTime now = LocalDateTime.now(clock);
 
         Map<Long, List<Course>> coursesByFacility = courseDao.findOn(now.toLocalDate()).stream()
@@ -72,8 +68,9 @@ public class FacilityMapServiceImpl implements FacilityMapService {
                 .map(BookingSlotDto::facilityId)
                 .collect(Collectors.toSet());
 
-        // Todas las reservas de hoy por instalación y por hora, marcando las del usuario
+        // Las reservas de hoy que no han terminado, por instalación y por hora, marcando las del usuario
         Map<Long, List<BookedSlot>> bookingsToday = bookings.stream()
+                .filter(b -> now.isBefore(b.end()))
                 .collect(Collectors.groupingBy(BookingSlotDto::facilityId,
                         Collectors.mapping(b -> new BookedSlot(b.reservedAt().toLocalTime(),
                                 endOf(b).toLocalTime(), isActiveAt(b, now), b.clientId() == userId),
@@ -92,6 +89,7 @@ public class FacilityMapServiceImpl implements FacilityMapService {
                             myReservations.contains(f.id()));
                 })
                 .filter(item -> status == null || item.status() == status)
+                .filter(item -> !onlyMine || item.hasReservation())
                 .toList();
     }
 
@@ -114,6 +112,6 @@ public class FacilityMapServiceImpl implements FacilityMapService {
     }
 
     private static LocalDateTime endOf(BookingSlotDto booking) {
-        return booking.reservedAt().plus(BOOKING_DURATION);
+        return booking.end();
     }
 }

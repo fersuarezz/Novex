@@ -11,7 +11,7 @@ INSERT INTO client (id, birth_date, iban, family_id) VALUES
     (5, '1985-03-02', 'ES7921000813610123456789', NULL);
 
 INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES
-    ('OTHER', 'NONE', FALSE),
+    ('OTHER', 'COLLECTIVE', FALSE),
     ('POOL',  'INDIVIDUAL', TRUE);
 
 INSERT INTO payment (id, amount, created_at) VALUES

@@ -63,12 +63,12 @@ public class PassServiceImpl implements PassService{
         ClientDto client = clientDao.getById(clientId)
                 .orElseThrow(() -> new IllegalStateException("Cliente " + clientId + " recién encontrado no existe"));
 
-        Set<String> bookableTypes = facilityDao.getAllTypes().stream()
-                .filter(FacilityTypeDto::isBookable)
+        // Solo se venden bonos de los tipos de instalación que se reservan
+        Set<String> facilityTypes = getPassFacilityTypes().stream()
                 .map(FacilityTypeDto::name)
                 .collect(Collectors.toSet());
         for (NewPassDto pass : passes) {
-            if (!bookableTypes.contains(pass.facilityType())) {
+            if (!facilityTypes.contains(pass.facilityType())) {
                 throw new ValidationException("pass.invalidFacilityType", pass.facilityType());
             }
         }
@@ -137,6 +137,13 @@ public class PassServiceImpl implements PassService{
 
         return passes.stream()
                 .filter(p -> facilityType.equals(p.facilityType()))
+                .toList();
+    }
+
+    @Override
+    public List<FacilityTypeDto> getPassFacilityTypes() {
+        return facilityDao.getAllTypes().stream()
+                .filter(FacilityTypeDto::isBookable)
                 .toList();
     }
 

@@ -19,10 +19,10 @@ public class FacilityTimelineServiceImpl implements FacilityTimelineService {
     private final ClubHours clubHours;
 
     @Override
-    public FacilityTimeline getWeek(long facilityId, LocalDate date) {
+    public FacilityTimeline getWeek(long facilityId, LocalDate date, boolean forAdmin) {
         LocalDate monday = FacilityTimeline.weekOf(date);
         List<TimelineSlot> slots = sources.stream()
-                .flatMap(source -> source.slots(facilityId, monday, monday.plusDays(6)).stream())
+                .flatMap(source -> source.slots(facilityId, monday, monday.plusDays(6), forAdmin).stream())
                 .toList();
         return FacilityTimeline.of(monday, slots, clubHours.opening(), clubHours.closing(), clubHours::isOpenOn);
     }

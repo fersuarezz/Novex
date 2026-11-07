@@ -23,12 +23,13 @@ import java.util.Optional;
 @Repository
 public class JdbcFacilityDao implements FacilityDao {
 
-    private static final String SELECT_FACILITIES = "SELECT f.id, f.name, f.type, ft.book_type, ft.allows_concurrent_courses, f.capacity, f.team_id"
+    private static final String SELECT_FACILITIES = "SELECT f.id, f.name, f.type, ft.book_type, ft.allows_concurrent_courses, f.capacity,"
+            + " f.team_id, f.min_capacity"
             + " FROM facility f JOIN facility_type ft ON ft.name = f.type";
 
     private static final String SELECT_TYPES = "SELECT name, book_type, allows_concurrent_courses FROM facility_type ORDER BY name";
 
-    private static final String SQL_INSERT_FACILITY = "INSERT INTO facility (name, type, capacity) VALUES (?, ?, ?)";
+    private static final String SQL_INSERT_FACILITY = "INSERT INTO facility (name, type, capacity, min_capacity) VALUES (?, ?, ?, ?)";
 
     private static final String SQL_INSERT_TYPE =
             "INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES (?, ?, ?)";
@@ -88,7 +89,8 @@ public class JdbcFacilityDao implements FacilityDao {
             rs.getString("book_type"),
             rs.getBoolean("allows_concurrent_courses"),
             rs.getInt("capacity"),
-            rs.getObject("team_id", Long.class)
+            rs.getObject("team_id", Long.class),
+            rs.getObject("min_capacity", Integer.class)
     );
 
     private static final RowMapper<FacilityTypeDto> TYPE_MAPPER = (rs, rowNum) -> new FacilityTypeDto(
@@ -144,6 +146,7 @@ public class JdbcFacilityDao implements FacilityDao {
             ps.setString(1, facility.name());
             ps.setString(2, facility.type());
             ps.setInt(3, facility.capacity());
+            ps.setObject(4, facility.minCapacity());
             return ps;
         }, keyHolder);
         return Objects.requireNonNull(keyHolder.getKey()).longValue();
@@ -216,7 +219,8 @@ public class JdbcFacilityDao implements FacilityDao {
                 entity.name(),
                 new FacilityTypeDto(entity.type(), BookType.valueOf(entity.bookType()), entity.allowsConcurrentCourses()),
                 entity.capacity(),
-                entity.teamId()
+                entity.teamId(),
+                entity.minCapacity()
         );
     }
 }

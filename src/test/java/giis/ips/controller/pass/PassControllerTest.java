@@ -10,7 +10,6 @@ import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RoleInterceptor;
-import giis.ips.service.facility.FacilityService;
 import giis.ips.service.pass.PassService;
 import giis.ips.service.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,7 +45,7 @@ class PassControllerTest {
 
     private static final FacilityTypeDto PISCINA = new FacilityTypeDto("POOL", BookType.INDIVIDUAL);
     private static final FacilityTypeDto GIMNASIO = new FacilityTypeDto("GYM", BookType.INDIVIDUAL);
-    private static final FacilityTypeDto OTRA = new FacilityTypeDto("OTHER", BookType.NONE);
+    private static final FacilityTypeDto PISTA = new FacilityTypeDto("COURT", BookType.COLLECTIVE);
 
     @Autowired
     private MockMvc mockMvc;
@@ -57,8 +56,6 @@ class PassControllerTest {
     @MockitoBean
     private PassService passService;
 
-    @MockitoBean
-    private FacilityService facilityService;
 
     private final UserDto admin = new UserDto(1, "Laura", "García López", true);
     private final UserDto cliente = new UserDto(CLIENT_ID, "Sergio", "Ramos Iglesias", true);
@@ -75,7 +72,7 @@ class PassControllerTest {
         when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
         when(userService.changeToUser(CLIENT_ID)).thenReturn(cliente);
         when(userService.getRoles(CLIENT_ID)).thenReturn(Set.of(Role.CLIENT));
-        when(facilityService.getFacilityTypes()).thenReturn(List.of(GIMNASIO, OTRA, PISCINA));
+        when(passService.getPassFacilityTypes()).thenReturn(List.of(GIMNASIO, PISTA, PISCINA));
 
         sesionCliente = new MockHttpSession();
         mockMvc.perform(post("/profile/change").param("userId", String.valueOf(CLIENT_ID)).session(sesionCliente))
@@ -83,14 +80,14 @@ class PassControllerTest {
     }
 
     @Test
-    void elClienteVeSusBonosYSoloLosTiposDeInstalacionDeBono() throws Exception {
+    void elClienteVeSusBonosYLosTiposDeInstalacionQueSeReservan() throws Exception {
         when(passService.getPasses(CLIENT_ID, null)).thenReturn(List.of(bonoGimnasio, bonoPiscina));
 
         mockMvc.perform(get("/passes").session(sesionCliente))
                 .andExpect(status().isOk())
                 .andExpect(view().name("passes/index"))
                 .andExpect(model().attribute("passes", List.of(bonoGimnasio, bonoPiscina)))
-                .andExpect(model().attribute("facilityTypes", List.of(GIMNASIO, PISCINA)));
+                .andExpect(model().attribute("facilityTypes", List.of(GIMNASIO, PISTA, PISCINA)));
     }
 
     @Test
@@ -104,14 +101,14 @@ class PassControllerTest {
     }
 
     @Test
-    void laPantallaDeCompraOfreceLosTiposDeInstalacionDeBonoYLosTiposDeBono() throws Exception {
+    void laPantallaDeCompraOfreceLosTiposDeInstalacionQueSeReservanYLosTiposDeBono() throws Exception {
         List<PassTypeDto> tipos = List.of(new PassTypeDto(5, new BigDecimal("10.00")));
         when(passService.getPassTypes()).thenReturn(tipos);
 
         mockMvc.perform(get("/passes/new").session(sesionCliente))
                 .andExpect(status().isOk())
                 .andExpect(view().name("passes/new"))
-                .andExpect(model().attribute("facilityTypes", List.of(GIMNASIO, PISCINA)))
+                .andExpect(model().attribute("facilityTypes", List.of(GIMNASIO, PISTA, PISCINA)))
                 .andExpect(model().attribute("passTypes", tipos));
     }
 

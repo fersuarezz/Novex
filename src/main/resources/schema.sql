@@ -26,6 +26,21 @@
 --    `allows_concurrent_courses` y la suma de sus plazas no supera el aforo. Al cancelarse una
 --    inscripcion ACTIVE, la aplicacion promociona a la primera en espera
 --    (WAITLIST, por `created_at`).
+--  * Reservas (`booking`): solo de instalaciones cuyo tipo no es NONE. Cada
+--    una gasta un uso (`pass.remaining_uses`) de un bono del tipo de la
+--    instalacion, asi que un bono puede estar en varias reservas. Empieza a una
+--    hora en punto, dura 1 o 2 horas (`duration_hours`) y como mucho 72 h
+--    despues de reservarla. En INDIVIDUAL cada socio tiene su reserva y caben a
+--    la vez tantas como aforo tenga la instalacion. En COLLECTIVE el grupo usa
+--    la instalacion en exclusiva, con una fila por miembro y el mismo
+--    `booked_by`; tiene entre `facility.min_capacity` (aforo minimo) y
+--    `facility.capacity` (aforo) socios. Que `min_capacity` solo se use en
+--    instalaciones de tipo COLLECTIVE lo garantiza la aplicacion. Un socio
+--    puede sumar como mucho 2 horas de un mismo tipo de instalacion en las
+--    24 h antes y despues de cada reserva. No puede haber cursos y reservas a la vez: al crear un
+--    curso, las reservas que coinciden con sus sesiones se cancelan
+--    (`cancel_event_id`) y se devuelve el uso al bono. Todo ello lo garantiza
+--    la aplicacion.
 --  * Un entrenador (`employee.is_instructor`) no puede pertenecer a un
 --    equipo; MariaDB no permite un CHECK sobre `team_id` por su clave
 --    foranea, asi que lo garantiza la aplicacion.
@@ -130,12 +145,15 @@ CREATE TABLE facility (
                           type      VARCHAR(50)   NOT NULL,
                           capacity  INTEGER       NOT NULL COMMENT 'Aforo maximo de la instalacion',
                           team_id   BIGINT        NULL,
+                          min_capacity INTEGER    NULL COMMENT 'Aforo minimo de una reserva en grupo; NULL = 2. Solo en tipos COLLECTIVE',
                           latitude   DECIMAL(9, 6) NULL COMMENT 'Centro de la instalacion en el mapa (grados, WGS84)',
                           longitude  DECIMAL(9, 6) NULL COMMENT 'Centro de la instalacion en el mapa (grados, WGS84)',
                           outline    JSON          NULL COMMENT 'Contorno en el mapa: [[lat, lng], ...]',
                           PRIMARY KEY (id),
                           CONSTRAINT uq_facility_name UNIQUE (name),
                           CONSTRAINT chk_facility_capacity CHECK (capacity > 0),
+                          CONSTRAINT chk_facility_min_capacity
+                              CHECK (min_capacity IS NULL OR (min_capacity >= 2 AND min_capacity <= capacity)),
                           CONSTRAINT fk_facility_type
                               FOREIGN KEY (type) REFERENCES facility_type (name)
                                   ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -344,18 +362,31 @@ CREATE TABLE `pass` (
 ) ENGINE = InnoDB;
 
 CREATE TABLE booking (
-    id           BIGINT     NOT NULL AUTO_INCREMENT,
-    reserved_at  TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    pass_id      BIGINT     NOT NULL,
-    facility_id  BIGINT     NOT NULL,
+    id               BIGINT     NOT NULL AUTO_INCREMENT,
+    reserved_at      TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Inicio de la franja reservada',
+    duration_hours   TINYINT    NOT NULL DEFAULT 1 COMMENT 'Horas que dura la reserva',
+    pass_id          BIGINT     NOT NULL,
+    facility_id      BIGINT     NOT NULL,
+    booked_by        BIGINT     NULL COMMENT 'Socio que hizo la reserva; en grupo es el mismo para todos los miembros',
+    status           ENUM('ACTIVE', 'CANCELLED') NOT NULL DEFAULT 'ACTIVE',
+    cancelled_at     TIMESTAMP  NULL DEFAULT NULL,
+    cancel_event_id  BIGINT     NULL COMMENT 'Curso que provoco la cancelacion',
     PRIMARY KEY (id),
-    CONSTRAINT uq_booking_pass UNIQUE (pass_id),
     CONSTRAINT fk_booking_pass
         FOREIGN KEY (pass_id) REFERENCES `pass` (id)
             ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_booking_facility
         FOREIGN KEY (facility_id) REFERENCES facility (id)
-            ON DELETE RESTRICT ON UPDATE CASCADE
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_booking_booked_by
+        FOREIGN KEY (booked_by) REFERENCES client (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_booking_cancel_event
+        FOREIGN KEY (cancel_event_id) REFERENCES `event` (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT chk_booking_cancelled CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL)),
+    CONSTRAINT chk_booking_duration CHECK (duration_hours BETWEEN 1 AND 2),
+    INDEX idx_booking_facility_time (facility_id, status, reserved_at)
 ) ENGINE = InnoDB;
 
 CREATE TABLE receipt_batch (

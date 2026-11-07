@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.anyLong;
 import static org.mockito.Mockito.never;
@@ -150,7 +151,7 @@ class FacilityControllerTest {
         CourseDto curso = new CourseDto(5, "Natación", horario, 10, 1, "Piscina Centro", 3L, "Ana Pérez", 4, 0);
         when(facilityService.getFacility(1, 2)).thenReturn(piscina);
         when(courseService.listCoursesByFacility(1)).thenReturn(List.of(curso));
-        when(timelineService.getWeek(eq(1L), any())).thenReturn(semanaVacia());
+        when(timelineService.getWeek(eq(1L), any(), anyBoolean())).thenReturn(semanaVacia());
 
         mockMvc.perform(get("/facilities/1").session(sesionDe(2)))
                 .andExpect(status().isOk())
@@ -165,7 +166,7 @@ class FacilityControllerTest {
         when(facilityService.getFacility(1, 2)).thenReturn(piscina);
         FacilityTimeline semana = FacilityTimeline.of(LocalDate.of(2020, 11, 2), List.of(),
                 LocalTime.of(8, 0), LocalTime.of(22, 0), day -> true);
-        when(timelineService.getWeek(1, LocalDate.of(2020, 11, 4))).thenReturn(semana);
+        when(timelineService.getWeek(1, LocalDate.of(2020, 11, 4), false)).thenReturn(semana);
 
         mockMvc.perform(get("/facilities/1").param("week", "2020-11-04").session(sesionDe(2)))
                 .andExpect(status().isOk())
@@ -180,7 +181,7 @@ class FacilityControllerTest {
         when(facilityService.getFacility(1, 2)).thenReturn(piscina);
         LocalDate hoy = LocalDate.now(clock);
         FacilityTimeline semana = FacilityTimeline.of(hoy, List.of(), LocalTime.of(8, 0), LocalTime.of(22, 0), day -> true);
-        when(timelineService.getWeek(1, hoy)).thenReturn(semana);
+        when(timelineService.getWeek(1, hoy, false)).thenReturn(semana);
 
         mockMvc.perform(get("/facilities/1").session(sesionDe(2)))
                 .andExpect(status().isOk())
@@ -214,7 +215,7 @@ class FacilityControllerTest {
     @Test
     void unClientePuedeVerLaVistaDeUnaInstalacion() throws Exception {
         when(facilityService.getFacility(1, 8)).thenReturn(piscina);
-        when(timelineService.getWeek(eq(1L), any())).thenReturn(semanaVacia());
+        when(timelineService.getWeek(eq(1L), any(), anyBoolean())).thenReturn(semanaVacia());
 
         mockMvc.perform(get("/facilities/1").session(sesionDe(8)))
                 .andExpect(status().isOk())
@@ -267,6 +268,17 @@ class FacilityControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(facilityService, never()).getMeasurementHistory(anyLong(), anyLong());
+    }
+
+    @Test
+    void soloElAdministradorPideElCalendarioConLosDatosDeQuienReserva() throws Exception {
+        when(timelineService.getWeek(eq(1L), any(), anyBoolean())).thenReturn(semanaVacia());
+
+        mockMvc.perform(get("/facilities/1").session(sesionDe(1))).andExpect(status().isOk());
+        verify(timelineService).getWeek(eq(1L), any(), eq(true));
+
+        mockMvc.perform(get("/facilities/1").session(sesionDe(8))).andExpect(status().isOk());
+        verify(timelineService).getWeek(eq(1L), any(), eq(false));
     }
 
     private MockHttpSession sesionDe(long userId) throws Exception {

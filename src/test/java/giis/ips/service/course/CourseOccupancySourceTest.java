@@ -39,7 +39,7 @@ class CourseOccupancySourceTest {
         when(courseService.listCoursesByFacility(4)).thenReturn(List.of(course("Natación",
                 LocalDate.of(2026, 10, 1), LocalDate.of(2026, 12, 31), DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)));
 
-        List<TimelineSlot> slots = source.slots(4, LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8));
+        List<TimelineSlot> slots = source.slots(4, LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8), false);
 
         assertEquals(2, slots.size());
         TimelineSlot first = slots.get(0);
@@ -59,6 +59,6 @@ class CourseOccupancySourceTest {
                 course("Terminado", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 10, 30), DayOfWeek.MONDAY),
                 course("Futuro", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), DayOfWeek.MONDAY)));
 
-        assertTrue(source.slots(4, LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8)).isEmpty());
+        assertTrue(source.slots(4, LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8), false).isEmpty());
     }
 }

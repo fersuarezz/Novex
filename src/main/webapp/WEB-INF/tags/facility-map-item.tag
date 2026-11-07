@@ -1,7 +1,7 @@
 <%@ tag pageEncoding="UTF-8" trimDirectiveWhitespaces="true" %>
 <%@ attribute name="item" required="true" type="giis.ips.domain.model.facility.map.FacilityMapItemDto" %>
 <%-- Ficha de una instalación: estado actual, tipo, horario de hoy, cursillos de hoy
-     (con su horario y los días en que se imparten) y reservas de hoy (las del usuario se marcan como suyas).
+     (con su horario y los días en que se imparten) y reservas de hoy que no han terminado (las del usuario se marcan como suyas).
      No se muestra en la página: resources/scripts/map/map.js lee los atributos data-* para dibujar
      la zona en el mapa y copia el contenido de la ficha al diálogo que se abre al pulsarla.
      Usa el atributo "clubHours" del modelo para el horario. Cada cursillo lo pinta facility-map-course.tag. --%>
@@ -13,9 +13,7 @@
 <c:set var="f" value="${item.facility()}"/>
 <c:set var="clubHours" value="${requestScope.clubHours}"/>
 <%-- Destinos de los botones "Reservar" y "Más información" del diálogo --%>
-<%-- TODO: /bookings/new todavía no existe (da 404). Hablar con el equipo: ocultar "Reservar" hasta que esté
-     la HU de reservas, o dejarlo si esa HU va a crear esta ruta --%>
-<c:url var="bookUrl" value="/bookings/new"><c:param name="facilityId" value="${f.id()}"/></c:url>
+<c:url var="bookUrl" value="/my-bookings/new"><c:param name="facilityId" value="${f.id()}"/></c:url>
 <c:url var="infoUrl" value="/facilities/${f.id()}"/>
 <article id="facility-${f.id()}" class="facility-card map-status--${item.status()}"
          data-status="${item.status()}"
@@ -56,10 +54,7 @@
         </section>
 
         <section class="facility-card__group">
-            <%-- TODO: las reservas que ya terminaron se ven igual que las pendientes. ¿Marcarlas como "Terminada"
-                 o en gris (añadiendo un campo finished a BookedSlot)? Revisar también si hace falta enseñar las
-                 pasadas o basta con las que quedan, según lo que pida la HU.
-                 Además, esta lista reutiliza las clases de los cursillos (facility-card__course...): renombrarlas
+            <%-- TODO: esta lista reutiliza las clases de los cursillos (facility-card__course...): renombrarlas
                  a algo genérico para que no confundan --%>
             <h4 class="facility-card__section"><spring:message code="map.bookings.today"/></h4>
             <c:choose>

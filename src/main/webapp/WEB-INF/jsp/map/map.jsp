@@ -63,6 +63,15 @@
                     </div>
                 </fieldset>
 
+                <%-- 3. Instalaciones en las que el usuario tiene reservas hoy que no han terminado --%>
+                <fieldset class="facility-map__field">
+                    <legend class="facility-map__label"><spring:message code="map.filter.mine"/></legend>
+                    <label>
+                        <input type="checkbox" name="mine" value="true" ${selectedMine ? 'checked' : ''}>
+                        <spring:message code="map.filter.mine.label"/>
+                    </label>
+                </fieldset>
+
                 <noscript>
                     <button type="submit" class="btn btn-sm btn-primary"><spring:message code="map.filter.apply"/></button>
                 </noscript>

@@ -22,8 +22,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
-// TODO: repasar los criterios de aceptación de la HU 35913 (no estaban en el repositorio) y comprobar que el mapa
-//  los cumple: estados que se muestran, filtros disponibles y qué reservas se enseñan en la ficha
 @Controller
 @RequestMapping("/map")
 @RequiresRole({Role.ADMIN,Role.EMPLOYEE,Role.CLIENT})
@@ -45,6 +43,7 @@ public class FacilityMapController {
     @GetMapping
     public String getMap(@RequestParam(required = false) String type,
                          @RequestParam(required = false) FacilityStatus status,
+                         @RequestParam(defaultValue = "false") boolean mine,
                          Model model) throws ApplicationException {
         List<FacilityTypeDto> types = facilityService.getFacilityTypes();
         if (type != null && types.stream().noneMatch(t -> t.name().equals(type)))
@@ -52,7 +51,7 @@ public class FacilityMapController {
 
         Optional<UserDto> user = profileSession.getCurrentUser();
         List<FacilityMapItemDto> items = user
-                .map(u -> facilityMapService.getMap(u.id(), type, status))
+                .map(u -> facilityMapService.getMap(u.id(), type, status, mine))
                 .orElse(List.of());
 
         model.addAttribute("items", items);
@@ -60,6 +59,7 @@ public class FacilityMapController {
         model.addAttribute("selectedType", type);
         model.addAttribute("statuses", FacilityStatus.values());
         model.addAttribute("selectedStatus", status);
+        model.addAttribute("selectedMine", mine);
         model.addAttribute("clubHours", clubHours);
         model.addAttribute("dias", EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.SATURDAY));
         return "map/map";

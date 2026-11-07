@@ -4,8 +4,11 @@ import giis.ips.config.ClockConfig;
 import giis.ips.config.ClubHours;
 import giis.ips.config.WebConfig;
 import giis.ips.controller.profile.ProfileController;
+import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.booking.CancelledBookingDto;
+import giis.ips.domain.model.course.CreatedCourse;
 import giis.ips.domain.model.course.NewCourseDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
@@ -29,6 +32,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Set;
@@ -69,7 +73,7 @@ class CourseControllerTest {
     private final UserDto cliente = new UserDto(3, "Sergio", "Ramos Iglesias", true);
 
     @BeforeEach
-    void setUp() throws NotFoundException {
+    void setUp() throws ApplicationException {
         when(userService.listActiveUsers()).thenReturn(List.of(admin, empleado, cliente));
         when(userService.changeToUser(1)).thenReturn(admin);
         when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
@@ -79,6 +83,7 @@ class CourseControllerTest {
         when(userService.getRoles(3)).thenReturn(Set.of(Role.CLIENT));
         when(clubHours.opening()).thenReturn(LocalTime.of(8, 0));
         when(clubHours.closing()).thenReturn(LocalTime.of(10, 0));
+        when(courseService.createCourse(any())).thenReturn(new CreatedCourse(7L, List.of()));
     }
 
     @Test
@@ -150,6 +155,24 @@ class CourseControllerTest {
         verify(courseService).createCourse(new NewCourseDto("Natación",
                 LocalDate.of(2026, 11, 2), LocalDate.of(2026, 12, 18), LocalTime.of(17, 0), 60,
                 Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), 20, 2L, 5L));
+    }
+
+    @Test
+    void siNoSeCancelaNingunaReservaNoHayNadaQueAvisar() throws Exception {
+        mockMvc.perform(cursoValido())
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("cancelledBookings", List.of()));
+    }
+
+    @Test
+    void lasReservasCanceladasSePasanAlListadoParaAvisarAlAdministrador() throws Exception {
+        List<CancelledBookingDto> canceladas = List.of(
+                new CancelledBookingDto("Alberto Suárez", "Piscina", LocalDateTime.of(2026, 11, 2, 17, 0)));
+        when(courseService.createCourse(any())).thenReturn(new CreatedCourse(7L, canceladas));
+
+        mockMvc.perform(cursoValido())
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("cancelledBookings", canceladas));
     }
 
     @Test

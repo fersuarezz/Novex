@@ -210,9 +210,9 @@ class JdbcFacilityDaoTest {
 
     @Test
     void insertTypeGuardaElTipoYApareceEnElListado() {
-        dao.insertType(new FacilityTypeDto("SAUNA", BookType.INDIVIDUAL, true));
+        dao.insertType(new FacilityTypeDto("SAUNA", BookType.COLLECTIVE, true));
 
-        assertTrue(dao.getAllTypes().contains(new FacilityTypeDto("SAUNA", BookType.INDIVIDUAL, true)));
+        assertTrue(dao.getAllTypes().contains(new FacilityTypeDto("SAUNA", BookType.COLLECTIVE, true)));
         assertTrue(dao.existsTypeByName("SAUNA"));
     }
 
@@ -228,5 +228,18 @@ class JdbcFacilityDaoTest {
     @Test
     void insertTypeRechazaUnNombreRepetido() {
         assertThrows(DuplicateKeyException.class, () -> dao.insertType(new FacilityTypeDto("POOL", BookType.INDIVIDUAL)));
+    }
+
+    @Test
+    void elAforoMinimoSeGuardaConLaInstalacion() {
+        dao.insertType(new FacilityTypeDto("FOOTBALL", BookType.COLLECTIVE));
+
+        FacilityDto campo = dao.getById(dao.insert(new NewFacilityDto("Campo 1", "FOOTBALL", 32, 14))).orElseThrow();
+        FacilityDto pista = dao.getById(dao.insert(new NewFacilityDto("Campo 2", "FOOTBALL", 32))).orElseThrow();
+
+        assertEquals(14, campo.minCapacity());
+        assertEquals(32, campo.capacity());
+        assertEquals(null, pista.minCapacity());
+        assertEquals(FacilityDto.DEFAULT_MIN_CAPACITY, pista.effectiveMinCapacity());
     }
 }

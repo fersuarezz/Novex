@@ -20,7 +20,7 @@ public class CourseOccupancySource implements FacilityOccupancySource {
     private final CourseService courseService;
 
     @Override
-    public List<TimelineSlot> slots(long facilityId, LocalDate from, LocalDate to) {
+    public List<TimelineSlot> slots(long facilityId, LocalDate from, LocalDate to, boolean forAdmin) {
         return courseService.listCoursesByFacility(facilityId).stream()
                 .flatMap(course -> course.schedule().sessionDates()
                         .filter(date -> !date.isBefore(from) && !date.isAfter(to))

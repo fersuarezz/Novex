@@ -43,14 +43,21 @@
                         <spring:message code="facility.timeline.kind.${slot.kind()}" var="kindLabel"/>
                         <article class="week-cal__slot slot-kind--${slot.kind()}"
                                  style="--top: ${placed.offsetMin()}; --len: ${placed.lengthMin()}; --lane: ${placed.lane()}; --lanes: ${placed.lanes()}"
-                                 title="<c:out value='${slot.title()}'/> &middot; ${slot.start()} &ndash; ${slot.end()}">
+                                 title="<c:out value='${slot.title()}'/> &middot; ${slot.start()} &ndash; ${slot.end()}<c:if test='${not empty slot.tooltip()}'> &middot; <c:out value='${slot.tooltip()}'/></c:if>">
                             <span class="visually-hidden">${kindLabel}:</span>
                             <strong class="week-cal__title"><c:out value="${slot.title()}"/></strong>
                             <span class="week-cal__time">${slot.start()} &ndash; ${slot.end()}</span>
                             <c:if test="${not empty slot.detail()}">
                                 <span class="week-cal__meta"><c:out value="${slot.detail()}"/></span>
                             </c:if>
-                            <span class="week-cal__meta"><spring:message code="facility.timeline.seats" arguments="${slot.seats()}"/></span>
+                            <c:choose>
+                                <c:when test="${slot.occupancy() == null}">
+                                    <span class="week-cal__meta"><spring:message code="facility.timeline.seats" arguments="${slot.seats()}"/></span>
+                                </c:when>
+                                <c:when test="${not empty slot.occupancy()}">
+                                    <span class="week-cal__meta"><c:out value="${slot.occupancy()}"/></span>
+                                </c:when>
+                            </c:choose>
                         </article>
                     </c:forEach>
 
