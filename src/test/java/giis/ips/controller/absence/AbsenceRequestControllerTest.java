@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -55,8 +56,8 @@ class AbsenceRequestControllerTest {
     @MockitoBean
     private AbsenceRequestService absenceRequestService;
 
-    private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
-    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
+    private final UserDto admin = new UserDto(1, "Laura", "García López", true);
+    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", true);
 
     // Sin cambiar de perfil, la sesion es la del primer administrador
     private MockHttpSession sesionEmpleado;
@@ -65,7 +66,9 @@ class AbsenceRequestControllerTest {
     void setUp() throws Exception {
         when(userService.listActiveUsers()).thenReturn(List.of(admin, empleado));
         when(userService.changeToUser(1)).thenReturn(admin);
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
         when(userService.changeToUser(2)).thenReturn(empleado);
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE));
 
         sesionEmpleado = new MockHttpSession();
         mockMvc.perform(post("/profile/change").param("userId", "2").session(sesionEmpleado))

@@ -8,7 +8,7 @@ import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementHistoryDto;
 import giis.ips.domain.model.facility.timeline.FacilityTimeline;
@@ -54,7 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = {FacilityController.class, ProfileController.class})
 @Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class, ClockConfig.class})
 class FacilityControllerTest {
-    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL);
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.INDIVIDUAL);
 
     @Autowired
     private MockMvc mockMvc;
@@ -74,9 +74,9 @@ class FacilityControllerTest {
     @Autowired
     private Clock clock;
 
-    private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
-    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
-    private final UserDto usuario = new UserDto(8, "Sergio", "Ramos", Role.CLIENT, true);
+    private final UserDto admin = new UserDto(1, "Laura", "García López", true);
+    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", true);
+    private final UserDto usuario = new UserDto(8, "Sergio", "Ramos", true);
 
     private final FacilityDto piscina = new FacilityDto(1, "Piscina Centro", POOL, 20, 1L);
 
@@ -84,8 +84,11 @@ class FacilityControllerTest {
     void setUp() throws Exception {
         when(userService.listActiveUsers()).thenReturn(List.of(admin, empleado, usuario));
         when(userService.changeToUser(1)).thenReturn(admin);
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
         when(userService.changeToUser(2)).thenReturn(empleado);
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE));
         when(userService.changeToUser(8)).thenReturn(usuario);
+        when(userService.getRoles(8)).thenReturn(Set.of(Role.CLIENT));
     }
 
     @Test
@@ -160,15 +163,15 @@ class FacilityControllerTest {
     @Test
     void elCalendarioMuestraLaSemanaPedida() throws Exception {
         when(facilityService.getFacility(1, 2)).thenReturn(piscina);
-        FacilityTimeline semana = FacilityTimeline.of(LocalDate.of(2026, 11, 2), List.of(),
+        FacilityTimeline semana = FacilityTimeline.of(LocalDate.of(2020, 11, 2), List.of(),
                 LocalTime.of(8, 0), LocalTime.of(22, 0), day -> true);
-        when(timelineService.getWeek(1, LocalDate.of(2026, 11, 4))).thenReturn(semana);
+        when(timelineService.getWeek(1, LocalDate.of(2020, 11, 4))).thenReturn(semana);
 
-        mockMvc.perform(get("/facilities/1").param("week", "2026-11-04").session(sesionDe(2)))
+        mockMvc.perform(get("/facilities/1").param("week", "2020-11-04").session(sesionDe(2)))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("timeline", semana))
-                .andExpect(model().attribute("previousWeek", LocalDate.of(2026, 10, 26)))
-                .andExpect(model().attribute("nextWeek", LocalDate.of(2026, 11, 9)))
+                .andExpect(model().attribute("previousWeek", LocalDate.of(2020, 10, 26)))
+                .andExpect(model().attribute("nextWeek", LocalDate.of(2020, 11, 9)))
                 .andExpect(model().attribute("isCurrentWeek", false));
     }
 

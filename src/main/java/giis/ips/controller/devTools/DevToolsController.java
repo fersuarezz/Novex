@@ -1,6 +1,6 @@
 package giis.ips.controller.devTools;
 
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.service.facility.FacilityService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -30,7 +30,7 @@ public class DevToolsController {
     @GetMapping("/facilities")
     public String facilities(Model model) {
         model.addAttribute("types", facilityService.getFacilityTypes());
-        model.addAttribute("typeUsages", TypeUsage.values());
+        model.addAttribute("bookTypes", BookType.values());
         return "devtools/facilities";
     }
 

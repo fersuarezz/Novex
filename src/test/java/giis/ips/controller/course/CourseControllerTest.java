@@ -9,7 +9,7 @@ import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.course.NewCourseDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.security.ProfileSession;
@@ -64,16 +64,19 @@ class CourseControllerTest {
     @MockitoBean
     private ClubHours clubHours;
 
-    private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
-    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
-    private final UserDto cliente = new UserDto(3, "Sergio", "Ramos Iglesias", Role.CLIENT, true);
+    private final UserDto admin = new UserDto(1, "Laura", "García López", true);
+    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", true);
+    private final UserDto cliente = new UserDto(3, "Sergio", "Ramos Iglesias", true);
 
     @BeforeEach
     void setUp() throws NotFoundException {
         when(userService.listActiveUsers()).thenReturn(List.of(admin, empleado, cliente));
         when(userService.changeToUser(1)).thenReturn(admin);
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
         when(userService.changeToUser(2)).thenReturn(empleado);
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE));
         when(userService.changeToUser(3)).thenReturn(cliente);
+        when(userService.getRoles(3)).thenReturn(Set.of(Role.CLIENT));
         when(clubHours.opening()).thenReturn(LocalTime.of(8, 0));
         when(clubHours.closing()).thenReturn(LocalTime.of(10, 0));
     }
@@ -100,7 +103,7 @@ class CourseControllerTest {
 
     @Test
     void desdeUnaInstalacionElFormularioLlegaConEllaElegida() throws Exception {
-        FacilityDto piscina = new FacilityDto(4, "Piscina", new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL), 20, null);
+        FacilityDto piscina = new FacilityDto(4, "Piscina", new FacilityTypeDto("POOL", BookType.INDIVIDUAL), 20, null);
         when(facilityService.listFacilities()).thenReturn(List.of(piscina));
 
         mockMvc.perform(get("/courses/new").param("facilityId", "4"))
@@ -171,6 +174,17 @@ class CourseControllerTest {
                 .andExpect(model().attribute("course", new CourseForm("Natación",
                         LocalDate.of(2026, 11, 2), LocalDate.of(2026, 12, 18), LocalTime.of(17, 0), 60,
                         Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), 20, 2L, 5L)));
+    }
+
+    @Test
+    void lasFechasDelErrorSeMuestranEnElIdiomaDelUsuario() throws Exception {
+        when(courseService.createCourse(any())).thenThrow(new ValidationException("course.facilityCapacityExceeded",
+                LocalDate.of(2026, 11, 5), LocalTime.of(17, 0), 40));
+
+        mockMvc.perform(cursoValido().header("Accept-Language", "es"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("error",
+                        "Con los demás cursos de la instalación, el 5 nov 2026 a las 17:00 se superaría su aforo (40)"));
     }
 
     @Test

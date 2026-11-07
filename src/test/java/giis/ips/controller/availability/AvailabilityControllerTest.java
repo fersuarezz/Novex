@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -54,8 +55,8 @@ class AvailabilityControllerTest {
     @MockitoBean
     private AvailabilityService availabilityService;
 
-    private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
-    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
+    private final UserDto admin = new UserDto(1, "Laura", "García López", true);
+    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", true);
 
     private final EmployeeDto carlos =
             new EmployeeDto(2, "11111111H", "Carlos", "Martínez Ruiz", "carlos@example.com", null, 1L);
@@ -64,7 +65,9 @@ class AvailabilityControllerTest {
     void setUp() throws NotFoundException {
         when(userService.listActiveUsers()).thenReturn(List.of(admin, empleado));
         when(userService.changeToUser(1)).thenReturn(admin);
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
         when(userService.changeToUser(2)).thenReturn(empleado);
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE));
     }
 
     // --- Vista por instalaciones ---

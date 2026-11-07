@@ -1,12 +1,14 @@
 package giis.ips.service.user;
 
 import giis.ips.domain.model.user.NewUserDto;
+import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.user.UserDto;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Acceso a los datos comunes de cualquier usuario, sea administrador, empleado o cliente.
@@ -25,6 +27,11 @@ public interface UserDao {
     boolean existsByEmail(String email);
 
     boolean isAdmin(long userId);
+
+    /**
+     * Los roles del usuario: uno por cada tabla (admin, employee, client) en la que aparece. Vacío si no está en ninguna.
+     */
+    Set<Role> getRoles(long userId);
 
     /**
      * Crea solo la fila de usuario; quien la llama debe crear también la de su rol.

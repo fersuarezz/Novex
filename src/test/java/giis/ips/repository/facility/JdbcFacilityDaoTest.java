@@ -5,7 +5,7 @@ import giis.ips.domain.model.facility.NewFacilityDto;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.map.FacilityMapDto;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
 import giis.ips.service.facility.FacilityDao;
@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @Import({JdbcFacilityDao.class, MariaDbTestConfig.class})
 @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
 class JdbcFacilityDaoTest {
-    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL);
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.INDIVIDUAL);
 
     @Autowired
     private FacilityDao dao;
@@ -134,7 +134,7 @@ class JdbcFacilityDaoTest {
     @Test
     void getFacilitiesForMapDevuelveTipoUbicacionYContorno() {
         String contorno = "[[43.5314, -5.6427], [43.5312, -5.6425], [43.5311, -5.6429]]";
-        jdbc.update("INSERT INTO facility_type (name, type_usage) VALUES ('GYM', 'INDIVIDUAL')");
+        jdbc.update("INSERT INTO facility_type (name, book_type) VALUES ('GYM', 'INDIVIDUAL')");
         jdbc.update("""
                 INSERT INTO facility (id, name, type, capacity, latitude, longitude, outline)
                 VALUES (8, 'Gimnasio Norte', 'GYM', 30, 43.531263, -5.642769, ?)
@@ -145,7 +145,7 @@ class JdbcFacilityDaoTest {
                 .findFirst().orElseThrow();
 
         assertEquals("Gimnasio Norte", gimnasio.name());
-        assertEquals(new FacilityTypeDto("GYM", TypeUsage.INDIVIDUAL), gimnasio.type());
+        assertEquals(new FacilityTypeDto("GYM", BookType.INDIVIDUAL), gimnasio.type());
         assertEquals(43.531263, gimnasio.latitude());
         assertEquals(-5.642769, gimnasio.longitude());
         assertEquals(contorno, gimnasio.outline());
@@ -154,7 +154,7 @@ class JdbcFacilityDaoTest {
 
     @Test
     void elContornoDebeSerJsonValido() {
-        jdbc.update("INSERT INTO facility_type (name, type_usage) VALUES ('GYM', 'INDIVIDUAL')");
+        jdbc.update("INSERT INTO facility_type (name, book_type) VALUES ('GYM', 'INDIVIDUAL')");
 
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
                 INSERT INTO facility (id, name, type, capacity, outline) VALUES (9, 'Mal contorno', 'GYM', 30, '[[43.5, -5.6')
@@ -210,23 +210,23 @@ class JdbcFacilityDaoTest {
 
     @Test
     void insertTypeGuardaElTipoYApareceEnElListado() {
-        dao.insertType(new FacilityTypeDto("SAUNA", TypeUsage.INDIVIDUAL, true));
+        dao.insertType(new FacilityTypeDto("SAUNA", BookType.INDIVIDUAL, true));
 
-        assertTrue(dao.getAllTypes().contains(new FacilityTypeDto("SAUNA", TypeUsage.INDIVIDUAL, true)));
+        assertTrue(dao.getAllTypes().contains(new FacilityTypeDto("SAUNA", BookType.INDIVIDUAL, true)));
         assertTrue(dao.existsTypeByName("SAUNA"));
     }
 
     @Test
     void unTipoNuevoSePuedeUsarEnUnaInstalacion() {
-        dao.insertType(new FacilityTypeDto("SAUNA", TypeUsage.INDIVIDUAL, false));
+        dao.insertType(new FacilityTypeDto("SAUNA", BookType.INDIVIDUAL, false));
 
         FacilityDto creada = dao.getById(dao.insert(new NewFacilityDto("Sauna 1", "SAUNA", 6))).orElseThrow();
 
-        assertEquals(new FacilityTypeDto("SAUNA", TypeUsage.INDIVIDUAL, false), creada.type());
+        assertEquals(new FacilityTypeDto("SAUNA", BookType.INDIVIDUAL, false), creada.type());
     }
 
     @Test
     void insertTypeRechazaUnNombreRepetido() {
-        assertThrows(DuplicateKeyException.class, () -> dao.insertType(new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL)));
+        assertThrows(DuplicateKeyException.class, () -> dao.insertType(new FacilityTypeDto("POOL", BookType.INDIVIDUAL)));
     }
 }

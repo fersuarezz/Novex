@@ -28,6 +28,6 @@ class ErrorMessages {
 
     String of(String key, Locale locale, Object... args) {
         String fallback = messageSource.getMessage(PREFIX + "unexpected", null, key, locale);
-        return messageSource.getMessage(PREFIX + key, args, fallback, locale);
+        return messageSource.getMessage(PREFIX + key, DateFormats.localize(args, locale), fallback, locale);
     }
 }

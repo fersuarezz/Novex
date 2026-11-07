@@ -4,7 +4,7 @@ import giis.ips.config.WebConfig;
 import giis.ips.controller.RestExceptionHandler;
 import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.exception.ValidationException;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.NewFacilityDto;
 import giis.ips.security.ProfileSession;
@@ -48,11 +48,11 @@ class DevToolsRestControllerTest {
     void creaUnTipoDeInstalacion() throws Exception {
         mockMvc.perform(post("/api/dev-tools/facility-types").header("Accept-Language", "es")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"SAUNA\",\"typeUsage\":\"INDIVIDUAL\",\"allowsConcurrentCourses\":true}"))
+                        .content("{\"name\":\"SAUNA\",\"bookType\":\"INDIVIDUAL\",\"allowsConcurrentCourses\":true}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.mensaje").value("Tipo de instalación «SAUNA» creado"));
 
-        verify(facilityService).createFacilityType(new FacilityTypeDto("SAUNA", TypeUsage.INDIVIDUAL, true));
+        verify(facilityService).createFacilityType(new FacilityTypeDto("SAUNA", BookType.INDIVIDUAL, true));
     }
 
     @Test
@@ -62,7 +62,7 @@ class DevToolsRestControllerTest {
 
         mockMvc.perform(post("/api/dev-tools/facility-types").header("Accept-Language", "es")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"POOL\",\"typeUsage\":\"INDIVIDUAL\",\"allowsConcurrentCourses\":false}"))
+                        .content("{\"name\":\"POOL\",\"bookType\":\"INDIVIDUAL\",\"allowsConcurrentCourses\":false}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Ya existe un tipo de instalación llamado «POOL»"));
     }
@@ -93,7 +93,7 @@ class DevToolsRestControllerTest {
     void unCuerpoQueNoSePuedeLeerEsUnaPeticionIncorrecta() throws Exception {
         mockMvc.perform(post("/api/dev-tools/facility-types")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"SAUNA\",\"typeUsage\":\"INVENTADO\"}"))
+                        .content("{\"name\":\"SAUNA\",\"bookType\":\"INVENTADO\"}"))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(facilityService);

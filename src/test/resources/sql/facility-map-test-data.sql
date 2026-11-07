@@ -1,7 +1,7 @@
 -- Datos para los tests del plano de instalaciones.
 -- Día de referencia: 2026-11-10.
 
-INSERT INTO facility_type (name, type_usage) VALUES
+INSERT INTO facility_type (name, book_type) VALUES
     ('GYM',   'INDIVIDUAL'),
     ('PADEL', 'COLLECTIVE'),
     ('POOL',  'INDIVIDUAL');
@@ -42,15 +42,15 @@ INSERT INTO payment (id, amount, created_at) VALUES
     (2,  5.00, '2026-11-02 10:00:00'),
     (3,  5.00, '2026-11-03 10:00:00');
 
-INSERT INTO `pass` (id, used, bought_at, facility_type, client_id, payment_id) VALUES
-    (1, TRUE,  '2026-11-01 10:00:00', 'POOL',  20, 1),
-    (2, TRUE,  '2026-11-01 10:00:00', 'POOL',  20, 1),
-    (3, TRUE,  '2026-11-01 10:00:00', 'PADEL', 20, 1),
-    (4, TRUE,  '2026-11-02 10:00:00', 'GYM',   21, 2),
-    (5, FALSE, '2026-11-03 10:00:00', 'GYM',   22, 3),
-    (6, TRUE,  '2026-11-02 10:00:00', 'GYM',   21, 2),
-    (7, TRUE,  '2026-11-02 10:00:00', 'PADEL', 21, 2),
-    (8, TRUE,  '2026-11-02 10:00:00', 'GYM',   21, 2);
+INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, payment_id) VALUES
+    (1, 0,  '2026-11-01 10:00:00', 'POOL',  20, 1),
+    (2, 0,  '2026-11-01 10:00:00', 'POOL',  20, 1),
+    (3, 0,  '2026-11-01 10:00:00', 'PADEL', 20, 1),
+    (4, 0,  '2026-11-02 10:00:00', 'GYM',   21, 2),
+    (5, 1, '2026-11-03 10:00:00', 'GYM',   22, 3),
+    (6, 0,  '2026-11-02 10:00:00', 'GYM',   21, 2),
+    (7, 0,  '2026-11-02 10:00:00', 'PADEL', 21, 2),
+    (8, 0,  '2026-11-02 10:00:00', 'GYM',   21, 2);
 
 INSERT INTO booking (id, reserved_at, pass_id, facility_id) VALUES
     (1, '2026-11-10 09:00:00', 1, 1),

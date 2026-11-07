@@ -4,7 +4,7 @@ import giis.ips.config.ClubHours;
 import giis.ips.domain.model.booking.BookingSlotDto;
 import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseSchedule;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.map.BookedSlot;
 import giis.ips.domain.model.facility.map.FacilityMapDto;
@@ -37,9 +37,9 @@ import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class FacilityMapServiceImplTest {
-    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL);
-    private static final FacilityTypeDto GYM = new FacilityTypeDto("GYM", TypeUsage.INDIVIDUAL);
-    private static final FacilityTypeDto PADEL = new FacilityTypeDto("PADEL", TypeUsage.COLLECTIVE);
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.INDIVIDUAL);
+    private static final FacilityTypeDto GYM = new FacilityTypeDto("GYM", BookType.INDIVIDUAL);
+    private static final FacilityTypeDto PADEL = new FacilityTypeDto("PADEL", BookType.COLLECTIVE);
 
     private static final Set<DayOfWeek> LUNES_A_SABADO = EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.SATURDAY);
 

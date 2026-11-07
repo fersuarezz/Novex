@@ -108,8 +108,8 @@ public class FacilityServiceImpl implements FacilityService {
             throw new ValidationException("facilityType.nameRequired");
         if (type.name().length() > MAX_TYPE_NAME_LENGTH)
             throw new ValidationException("facilityType.nameTooLong", MAX_TYPE_NAME_LENGTH);
-        if (type.typeUsage() == null)
-            throw new ValidationException("facilityType.typeUsageRequired");
+        if (type.bookType() == null)
+            throw new ValidationException("facilityType.bookTypeRequired");
         if (facilityDao.existsTypeByName(type.name()))
             throw new ValidationException("facilityType.nameTaken", type.name());
 
@@ -212,7 +212,7 @@ public class FacilityServiceImpl implements FacilityService {
      */
     private boolean seesAllFacilities(long userId) {
         return userDao.isAdmin(userId)
-                || userDao.getById(userId).map(user -> user.role() == Role.CLIENT).orElse(false);
+                || userDao.getRoles(userId).contains(Role.CLIENT);
     }
 
     private String fullName(long userId) {

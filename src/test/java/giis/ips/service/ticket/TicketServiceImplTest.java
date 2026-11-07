@@ -7,7 +7,7 @@ import giis.ips.domain.model.absence.AbsenceRequestDto;
 import giis.ips.domain.model.absence.AbsenceStatus;
 import giis.ips.domain.model.absence.AbsenceType;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
@@ -23,7 +23,6 @@ import giis.ips.domain.model.ticket.event.NewInfoRequestedEventDto;
 import giis.ips.domain.model.ticket.event.NewReportedEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventType;
-import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
@@ -64,7 +63,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class TicketServiceImplTest {
-    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", TypeUsage.INDIVIDUAL);
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.INDIVIDUAL);
 
     @Mock private TicketDao ticketDao;
     @Mock private TicketEventDao ticketEventDao;
@@ -76,8 +75,8 @@ public class TicketServiceImplTest {
     @Mock private AbsenceRequestDao absenceDao;
     private TicketService service;
 
-    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
-    private final UserDto marta = new UserDto(3, "Marta", "Sánchez Díaz", Role.EMPLOYEE, true);
+    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", true);
+    private final UserDto marta = new UserDto(3, "Marta", "Sánchez Díaz", true);
     private final FacilityDto piscina = new FacilityDto(5L, "Piscina", POOL, 20, null);
 
     private static final LocalDateTime LUNES_10H = LocalDateTime.of(2026, 10, 12, 10, 0);
@@ -517,8 +516,8 @@ public class TicketServiceImplTest {
 
     @Test
     void detalleDevuelveAutoresYAsignadosSinRepetir() throws Exception {
-        UserDto marta = new UserDto(3, "Marta", "Sánchez Díaz", Role.EMPLOYEE, true);
-        UserDto laura = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
+        UserDto marta = new UserDto(3, "Marta", "Sánchez Díaz", true);
+        UserDto laura = new UserDto(1, "Laura", "García López", true);
         when(userDao.getById(2L)).thenReturn(Optional.of(empleado));
         when(userDao.getById(3L)).thenReturn(Optional.of(marta));
         when(userDao.getById(1L)).thenReturn(Optional.of(laura));

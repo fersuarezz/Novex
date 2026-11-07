@@ -2,12 +2,11 @@ package giis.ips.service.team;
 
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.TypeUsage;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.team.EmployeeScheduleDto;
 import giis.ips.domain.model.team.NewTeamDto;
 import giis.ips.domain.model.team.TeamDto;
-import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
@@ -45,7 +44,7 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class TeamServiceImplTest {
-    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", TypeUsage.INDIVIDUAL);
+    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", BookType.INDIVIDUAL);
 
     private static final LocalDate HOY = LocalDate.of(2026, 10, 4);
 
@@ -60,8 +59,8 @@ class TeamServiceImplTest {
 
     private TeamServiceImpl service;
 
-    private final UserDto ana = new UserDto(9, "Ana", "Ruiz", Role.EMPLOYEE, true);
-    private final UserDto diego = new UserDto(10, "Diego", "López", Role.EMPLOYEE, true);
+    private final UserDto ana = new UserDto(9, "Ana", "Ruiz", true);
+    private final UserDto diego = new UserDto(10, "Diego", "López", true);
     private final FacilityDto gimnasio = new FacilityDto(5, "Gimnasio", OTHER, 20, null);
 
     private static WorkdayDto jornada(long userId, int hora) {
@@ -186,8 +185,8 @@ class TeamServiceImplTest {
     private static final LocalDate INICIO_CONTRATO = LocalDate.of(2026, 1, 1);
     private static final LocalDate FIN_CONTRATO = LocalDate.of(2027, 12, 31);
 
-    private final UserDto carlos = new UserDto(11, "Carlos", "Gil", Role.EMPLOYEE, true);
-    private final UserDto raul = new UserDto(12, "Raul", "Mora", Role.EMPLOYEE, false);
+    private final UserDto carlos = new UserDto(11, "Carlos", "Gil", true);
+    private final UserDto raul = new UserDto(12, "Raul", "Mora", false);
 
     private static WorkdayDto contrato(long userId, int hora, LocalDate inicio, LocalDate fin) {
         return new WorkdayDto(userId, WorkdayType.FULL_TIME, inicio, fin, LocalTime.of(hora, 0),

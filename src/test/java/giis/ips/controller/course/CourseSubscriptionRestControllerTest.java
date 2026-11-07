@@ -22,6 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
@@ -50,8 +51,8 @@ class CourseSubscriptionRestControllerTest {
     @MockitoBean
     private CourseService courseService;
 
-    private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
-    private final UserDto cliente = new UserDto(CLIENT_ID, "Sergio", "Ramos Iglesias", Role.CLIENT, true);
+    private final UserDto admin = new UserDto(1, "Laura", "García López", true);
+    private final UserDto cliente = new UserDto(CLIENT_ID, "Sergio", "Ramos Iglesias", true);
 
     private MockHttpSession sesionCliente;
 
@@ -59,7 +60,9 @@ class CourseSubscriptionRestControllerTest {
     void setUp() throws Exception {
         when(userService.listActiveUsers()).thenReturn(List.of(admin, cliente));
         when(userService.changeToUser(1)).thenReturn(admin);
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
         when(userService.changeToUser(CLIENT_ID)).thenReturn(cliente);
+        when(userService.getRoles(CLIENT_ID)).thenReturn(Set.of(Role.CLIENT));
 
         sesionCliente = sesionDe(CLIENT_ID);
     }

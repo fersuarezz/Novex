@@ -18,22 +18,22 @@ import org.springframework.stereotype.Repository;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Repository
 public class JdbcUserDao implements UserDao {
 
-    private static final String SELECT_USERS = "SELECT u.id, u.name, u.surname, u.active,"
-            + " CASE WHEN a.id IS NOT NULL THEN 'ADMIN'"
-            + " WHEN e.id IS NOT NULL THEN 'EMPLOYEE'"
-            + " WHEN c.id IS NOT NULL THEN 'CLIENT' END AS role"
-            + " FROM `user` u"
-            + " LEFT JOIN employee e ON e.id = u.id"
-            + " LEFT JOIN admin a ON a.id = u.id"
-            + " LEFT JOIN client c ON c.id = u.id";
+    private static final String SELECT_USERS = "SELECT u.id, u.name, u.surname, u.active FROM `user` u";
+    private static final String SELECT_ROLES =
+            "SELECT 'ADMIN' FROM admin WHERE id = ?"
+                    + " UNION ALL SELECT 'EMPLOYEE' FROM employee WHERE id = ?"
+                    + " UNION ALL SELECT 'CLIENT' FROM client WHERE id = ?";
     private static final String EXISTS_USER =
             "SELECT EXISTS(SELECT 1 FROM `user` WHERE %s = ?)";
     private static final String IS_ACTIVE_ADMIN =
@@ -51,7 +51,6 @@ public class JdbcUserDao implements UserDao {
             rs.getLong("id"),
             rs.getString("name"),
             rs.getString("surname"),
-            rs.getString("role"),
             rs.getBoolean("active")
     );
 
@@ -138,6 +137,14 @@ public class JdbcUserDao implements UserDao {
         return Boolean.TRUE.equals(jdbc.queryForObject(IS_ACTIVE_ADMIN, Boolean.class, userId));
     }
 
+    @Override
+    public Set<Role> getRoles(long userId) {
+        return jdbc.queryForList(SELECT_ROLES, String.class, userId, userId, userId)
+                .stream()
+                .map(Role::valueOf)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(Role.class)));
+    }
+
     private RuntimeException translate(DuplicateKeyException e) {
         String message = e.getMessage();
         if (message != null && message.contains(NIF_CONSTRAINT))
@@ -150,7 +157,6 @@ public class JdbcUserDao implements UserDao {
                 entity.id(),
                 entity.name(),
                 entity.surname(),
-                Role.valueOf(entity.role()),
                 entity.active()
         );
     }
