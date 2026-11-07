@@ -164,15 +164,15 @@ class FacilityControllerTest {
     @Test
     void elCalendarioMuestraLaSemanaPedida() throws Exception {
         when(facilityService.getFacility(1, 2)).thenReturn(piscina);
-        FacilityTimeline semana = FacilityTimeline.of(LocalDate.of(2026, 11, 2), List.of(),
+        FacilityTimeline semana = FacilityTimeline.of(LocalDate.of(2020, 11, 2), List.of(),
                 LocalTime.of(8, 0), LocalTime.of(22, 0), day -> true);
-        when(timelineService.getWeek(1, LocalDate.of(2026, 11, 4), false)).thenReturn(semana);
+        when(timelineService.getWeek(1, LocalDate.of(2020, 11, 4), false)).thenReturn(semana);
 
-        mockMvc.perform(get("/facilities/1").param("week", "2026-11-04").session(sesionDe(2)))
+        mockMvc.perform(get("/facilities/1").param("week", "2020-11-04").session(sesionDe(2)))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("timeline", semana))
-                .andExpect(model().attribute("previousWeek", LocalDate.of(2026, 10, 26)))
-                .andExpect(model().attribute("nextWeek", LocalDate.of(2026, 11, 9)))
+                .andExpect(model().attribute("previousWeek", LocalDate.of(2020, 10, 26)))
+                .andExpect(model().attribute("nextWeek", LocalDate.of(2020, 11, 9)))
                 .andExpect(model().attribute("isCurrentWeek", false));
     }
 

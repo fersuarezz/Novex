@@ -357,7 +357,7 @@ public class BookingServiceImpl implements BookingService {
     private Optional<Long> validateMember(long clientId, String nif, FacilityDto facility, BookingSlot slot,
                                           List<MemberProblem> problems) {
         String type = facility.type().name();
-        Optional<Long> pass = bookingDao.findUnusedPass(clientId, type);
+        Optional<Long> pass = bookingDao.findOldestPassIdWithUses(clientId, type);
         if (pass.isEmpty())
             problems.add(new MemberProblem(nif, "noPass", List.of(facility.name())));
         // Las que empiezan hasta 2 horas antes del margen pueden terminar dentro de él

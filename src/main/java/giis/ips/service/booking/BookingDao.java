@@ -32,7 +32,7 @@ public interface BookingDao {
     /**
      * El bono más antiguo del cliente para ese tipo de instalación al que le queda algún uso.
      */
-    Optional<Long> findUnusedPass(long clientId, String facilityType);
+    Optional<Long> findOldestPassIdWithUses(long clientId, String facilityType);
 
     /**
      * Usos que le quedan al cliente por tipo de instalación, sumando todos sus bonos. Los tipos sin usos no

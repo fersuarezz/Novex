@@ -3,7 +3,6 @@
 <%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
-<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 
 <%--
     Reservas del socio: las instalaciones que se pueden reservar, cada una con su botón para reservarla, y sus
@@ -41,7 +40,7 @@
         <div class="toolbar">
             <div class="filter-chips" role="group" aria-label="<spring:message code='booking.facility.filter'/>">
                 <button type="button" class="filter-chip" data-facility-filter="ALL" aria-pressed="true">
-                    <spring:message code="booking.facility.filterAll"/> <span>${fn:length(form.facilities())}</span>
+                    <spring:message code="booking.facility.filterAll"/> <span>${form.facilities().size()}</span>
                 </button>
                 <c:forEach var="entry" items="${form.facilityTypeCounts()}">
                     <button type="button" class="filter-chip" data-facility-filter="${entry.key}" aria-pressed="false">
@@ -99,7 +98,7 @@
     <section id="my-bookings" class="booking-upcoming" aria-labelledby="booking-upcoming-title">
         <h2 id="booking-upcoming-title" class="section-title">
             <spring:message code="booking.upcoming.title"/>
-            <span class="chip">${fn:length(upcoming)}</span>
+            <span class="chip">${upcoming.size()}</span>
         </h2>
         <c:choose>
             <c:when test="${empty upcoming}">
@@ -127,7 +126,8 @@
                                 <span class="cell-secondary">
                                     <spring:message code="booking.usage.${b.usage()}"/>
                                     <c:if test="${not empty b.groupMembers()}">
-                                        · <spring:message code="booking.list.with" arguments="${fn:join(b.groupMembers().toArray(), ', ')}" argumentSeparator=";"/>
+                                        <c:set var="members"><c:forEach var="member" items="${b.groupMembers()}" varStatus="loop">${member}${loop.last ? '' : ', '}</c:forEach></c:set>
+                                        · <spring:message code="booking.list.with" arguments="${members}" argumentSeparator=";"/>
                                     </c:if>
                                     <c:if test="${not empty b.bookedBy()}">
                                         · <spring:message code="booking.list.bookedBy" arguments="${b.bookedBy()}" argumentSeparator=";"/>

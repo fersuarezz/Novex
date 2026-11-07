@@ -118,7 +118,7 @@ class BookingServiceImplTest {
         stubSocioActivo();
         stubSinCursos(GIMNASIO_ID);
         stubReservasDeLaInstalacion(GIMNASIO_ID);
-        when(bookingDao.findUnusedPass(SOCIO_ID, "GYM")).thenReturn(Optional.empty());
+        when(bookingDao.findOldestPassIdWithUses(SOCIO_ID, "GYM")).thenReturn(Optional.empty());
 
         assertEquals(List.of(new MemberProblem(null, "noPass", List.of("Gimnasio"))),
                 assertProblems(() -> service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of()))));
@@ -329,9 +329,9 @@ class BookingServiceImplTest {
         stubCompaneros(COMPANERO, otro);
         stubSinCursos(PADEL_ID);
         stubReservasDeLaInstalacion(PADEL_ID);
-        when(bookingDao.findUnusedPass(SOCIO_ID, "PADEL")).thenReturn(Optional.empty());
+        when(bookingDao.findOldestPassIdWithUses(SOCIO_ID, "PADEL")).thenReturn(Optional.empty());
         stubSinReservasCercanas(SOCIO_ID, "PADEL");
-        when(bookingDao.findUnusedPass(COMPANERO_ID, "PADEL")).thenReturn(Optional.empty());
+        when(bookingDao.findOldestPassIdWithUses(COMPANERO_ID, "PADEL")).thenReturn(Optional.empty());
         stubReservasDelSocio(COMPANERO_ID, "PADEL",
                 new ActiveBooking(3L, COMPANERO_ID, "Beatriz León", PADEL_ID, INICIO.plusHours(2), 2, null));
         stubBono(22L, "PADEL", 52L);
@@ -817,7 +817,7 @@ class BookingServiceImplTest {
     }
 
     private void stubBono(long clientId, String type, long passId) {
-        when(bookingDao.findUnusedPass(clientId, type)).thenReturn(Optional.of(passId));
+        when(bookingDao.findOldestPassIdWithUses(clientId, type)).thenReturn(Optional.of(passId));
     }
 
     /**

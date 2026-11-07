@@ -49,7 +49,7 @@ public class JdbcBookingDao implements BookingDao {
                     + " WHERE p.client_id = ? ORDER BY u.name, u.surname";
 
     // Bonos a los que les queda algún uso
-    private static final String SELECT_UNUSED_PASSES =
+    private static final String SELECT_PASSES_WITH_USES =
             "SELECT id, facility_type, remaining_uses FROM `pass` WHERE client_id = ? AND remaining_uses > 0";
 
     private static final String LOCK_FACILITY = "SELECT id FROM facility WHERE id = ? FOR UPDATE";
@@ -104,14 +104,14 @@ public class JdbcBookingDao implements BookingDao {
     }
 
     @Override
-    public Optional<Long> findUnusedPass(long clientId, String facilityType) {
-        return jdbc.query(SELECT_UNUSED_PASSES + " AND facility_type = ? ORDER BY bought_at, id LIMIT 1",
+    public Optional<Long> findOldestPassIdWithUses(long clientId, String facilityType) {
+        return jdbc.query(SELECT_PASSES_WITH_USES + " AND facility_type = ? ORDER BY bought_at, id LIMIT 1",
                 (rs, rowNum) -> rs.getLong("id"), clientId, facilityType).stream().findFirst();
     }
 
     @Override
     public Map<String, Integer> countUnusedPasses(long clientId) {
-        return jdbc.query(SELECT_UNUSED_PASSES,
+        return jdbc.query(SELECT_PASSES_WITH_USES,
                         (rs, rowNum) -> Map.entry(rs.getString("facility_type"), rs.getInt("remaining_uses")), clientId)
                 .stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, Integer::sum, TreeMap::new));

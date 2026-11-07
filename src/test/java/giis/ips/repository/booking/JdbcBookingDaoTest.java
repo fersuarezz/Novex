@@ -50,10 +50,10 @@ class JdbcBookingDaoTest {
     }
 
     @Test
-    void findUnusedPassDevuelveUnBonoConUsosDelTipo() {
-        assertEquals(Optional.of(5L), dao.findUnusedPass(22, "GYM"));
-        assertEquals(Optional.empty(), dao.findUnusedPass(22, "POOL"));
-        assertEquals(Optional.empty(), dao.findUnusedPass(20, "POOL"));
+    void findOldestPassIdWithUsesDevuelveUnBonoConUsosDelTipo() {
+        assertEquals(Optional.of(5L), dao.findOldestPassIdWithUses(22, "GYM"));
+        assertEquals(Optional.empty(), dao.findOldestPassIdWithUses(22, "POOL"));
+        assertEquals(Optional.empty(), dao.findOldestPassIdWithUses(20, "POOL"));
     }
 
     @Test
@@ -69,7 +69,7 @@ class JdbcBookingDaoTest {
         long id = dao.insert(5, 5, inicio, 1, 22);
 
         assertEquals(List.of(id), ids(dao.findActiveByFacilityBetween(5, inicio, inicio.plusHours(1))));
-        assertEquals(Optional.empty(), dao.findUnusedPass(22, "GYM"));
+        assertEquals(Optional.empty(), dao.findOldestPassIdWithUses(22, "GYM"));
         assertThrows(IllegalStateException.class, () -> dao.insert(5, 5, inicio.plusDays(2), 1, 22));
     }
 
@@ -83,7 +83,7 @@ class JdbcBookingDaoTest {
         dao.insert(5, 5, inicio.plusDays(2), 1, 22);
 
         assertEquals(Map.of("GYM", 1), dao.countUnusedPasses(22));
-        assertEquals(Optional.of(5L), dao.findUnusedPass(22, "GYM"));
+        assertEquals(Optional.of(5L), dao.findOldestPassIdWithUses(22, "GYM"));
     }
 
     @Test
@@ -105,7 +105,7 @@ class JdbcBookingDaoTest {
 
         assertTrue(dao.findActiveByFacilityBetween(1, LocalDateTime.of(2026, 11, 10, 0, 0),
                 LocalDateTime.of(2026, 11, 11, 0, 0)).isEmpty());
-        assertEquals(Optional.of(1L), dao.findUnusedPass(20, "POOL"));
+        assertEquals(Optional.of(1L), dao.findOldestPassIdWithUses(20, "POOL"));
 
         ClientBookingDto cancelada = dao.findByClient(20).stream().filter(b -> b.id() == 1).findFirst().orElseThrow();
         assertEquals(BookingStatus.CANCELLED, cancelada.status());
