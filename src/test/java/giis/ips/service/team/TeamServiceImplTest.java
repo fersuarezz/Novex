@@ -44,7 +44,7 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class TeamServiceImplTest {
-    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", BookType.NONE);
+    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", BookType.INDIVIDUAL);
 
     private static final LocalDate HOY = LocalDate.of(2026, 10, 4);
 

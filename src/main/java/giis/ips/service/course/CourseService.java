@@ -4,6 +4,7 @@ import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.model.course.ClientCourseDto;
 import giis.ips.domain.model.course.CourseDto;
 import giis.ips.domain.model.course.CourseSchedule;
+import giis.ips.domain.model.course.CreatedCourse;
 import giis.ips.domain.model.course.SeatAvailability;
 import giis.ips.domain.model.course.NewCourseDto;
 import giis.ips.domain.model.course.SubscriptionStatus;
@@ -15,10 +16,11 @@ public interface CourseService {
 
     /**
      * Crea un curso si sus datos son válidos y la instalación y el entrenador están libres durante todas sus sesiones.
+     * Las reservas de la instalación que coinciden con sus sesiones se cancelan: el curso tiene prioridad.
      *
-     * @return identificador del curso creado
+     * @return identificador del curso creado y reservas que se han cancelado
      */
-    long createCourse(NewCourseDto course) throws ApplicationException;
+    CreatedCourse createCourse(NewCourseDto course) throws ApplicationException;
 
     /**
      * Plazas máximas que podría tener un curso con ese horario en la instalación, teniendo en cuenta los cursos

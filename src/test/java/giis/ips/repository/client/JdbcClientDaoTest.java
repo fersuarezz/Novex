@@ -1,6 +1,7 @@
 package giis.ips.repository.client;
 
 import giis.ips.config.MariaDbTestConfig;
+import giis.ips.domain.model.booking.PartnerDto;
 import giis.ips.domain.model.client.ClientDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.client.ClientDao;
@@ -13,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -56,6 +58,16 @@ class JdbcClientDaoTest {
     @Test
     void existsActiveEsFalsoParaUnUsuarioInexistente() {
         assertFalse(dao.existsActive(999));
+    }
+
+    @Test
+    void findActiveByNifsSoloDevuelveSociosActivos() {
+        jdbc.update("UPDATE `user` SET active = FALSE WHERE id = 5");
+
+        // 12345678Z es el administrador, 44444444A está inactivo y 00000000T no existe
+        assertEquals(List.of(new PartnerDto(4, "33333333P", "Carla Soto Mora")),
+                dao.findActiveByNifs(List.of("12345678Z", "33333333P", "44444444A", "00000000T")));
+        assertEquals(List.of(), dao.findActiveByNifs(List.of()));
     }
 
     @Test

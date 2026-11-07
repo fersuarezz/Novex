@@ -24,20 +24,32 @@ class FacilityTimelineServiceImplTest {
 
     @Test
     void juntaLasFranjasDeTodasLasFuentesDeLaSemanaPedida() {
-        FacilityOccupancySource una = (facilityId, from, to) -> facilityId == 7 && from.equals(MONDAY)
+        FacilityOccupancySource una = (facilityId, from, to, forAdmin) -> facilityId == 7 && from.equals(MONDAY)
                 && to.equals(MONDAY.plusDays(6)) ? List.of(slot("Curso")) : List.of();
-        FacilityOccupancySource otra = (facilityId, from, to) -> List.of(slot("Otra cosa"));
+        FacilityOccupancySource otra = (facilityId, from, to, forAdmin) -> List.of(slot("Otra cosa"));
         FacilityTimelineService service = new FacilityTimelineServiceImpl(List.of(una, otra), HOURS);
 
-        FacilityTimeline timeline = service.getWeek(7, LocalDate.of(2026, 11, 4));
+        FacilityTimeline timeline = service.getWeek(7, LocalDate.of(2026, 11, 4), false);
 
         assertEquals(MONDAY, timeline.weekStart());
         assertEquals(2, timeline.days().get(0).slots().size());
     }
 
     @Test
+    void indicaALasFuentesSiQuienMiraEsAdministrador() {
+        FacilityOccupancySource fuente = (facilityId, from, to, forAdmin) ->
+                List.of(slot(forAdmin ? "Para el administrador" : "Para los demás"));
+        FacilityTimelineService service = new FacilityTimelineServiceImpl(List.of(fuente), HOURS);
+
+        assertEquals("Para el administrador",
+                service.getWeek(1, MONDAY, true).days().get(0).slots().get(0).slot().title());
+        assertEquals("Para los demás",
+                service.getWeek(1, MONDAY, false).days().get(0).slots().get(0).slot().title());
+    }
+
+    @Test
     void sinFuentesElCalendarioEstaVacioYUsaElHorarioDelClub() {
-        FacilityTimeline timeline = new FacilityTimelineServiceImpl(List.of(), HOURS).getWeek(1, MONDAY);
+        FacilityTimeline timeline = new FacilityTimelineServiceImpl(List.of(), HOURS).getWeek(1, MONDAY, false);
 
         assertTrue(timeline.isEmpty());
         assertEquals(8 * 60, timeline.startMin());

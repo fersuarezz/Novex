@@ -13,6 +13,8 @@ public interface FacilityOccupancySource {
 
     /**
      * Franjas ocupadas de la instalación entre las dos fechas, ambas incluidas.
+     *
+     * @param forAdmin si quien mira es administrador: solo él ve datos personales, como quién reserva
      */
-    List<TimelineSlot> slots(long facilityId, LocalDate from, LocalDate to);
+    List<TimelineSlot> slots(long facilityId, LocalDate from, LocalDate to, boolean forAdmin);
 }

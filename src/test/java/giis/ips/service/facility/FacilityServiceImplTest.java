@@ -54,8 +54,8 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class FacilityServiceImplTest {
-    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", BookType.NONE);
-    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.NONE);
+    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", BookType.INDIVIDUAL);
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.INDIVIDUAL);
 
     private static final LocalDateTime AHORA = LocalDateTime.of(2026, 10, 14, 9, 30);
 
@@ -467,7 +467,7 @@ class FacilityServiceImplTest {
 
     @Test
     void creaElTipoSiTodoEsValido() throws ApplicationException {
-        FacilityTypeDto sauna = new FacilityTypeDto("SAUNA", BookType.PASS, true);
+        FacilityTypeDto sauna = new FacilityTypeDto("SAUNA", BookType.INDIVIDUAL, true);
         when(facilityDao.existsTypeByName("SAUNA")).thenReturn(false);
 
         service.createFacilityType(sauna);
@@ -478,16 +478,16 @@ class FacilityServiceImplTest {
     @Test
     void elNombreDelTipoEsObligatorio() {
         assertEquals("facilityType.nameRequired", assertThrows(ValidationException.class,
-                () -> service.createFacilityType(new FacilityTypeDto(" ", BookType.NONE))).getKey());
+                () -> service.createFacilityType(new FacilityTypeDto(" ", BookType.INDIVIDUAL))).getKey());
         assertEquals("facilityType.nameRequired", assertThrows(ValidationException.class,
-                () -> service.createFacilityType(new FacilityTypeDto(null, BookType.NONE))).getKey());
+                () -> service.createFacilityType(new FacilityTypeDto(null, BookType.INDIVIDUAL))).getKey());
         verify(facilityDao, never()).insertType(any());
     }
 
     @Test
     void elNombreDelTipoNoPuedeSuperarElMaximo() {
         ValidationException e = assertThrows(ValidationException.class,
-                () -> service.createFacilityType(new FacilityTypeDto("X".repeat(51), BookType.NONE)));
+                () -> service.createFacilityType(new FacilityTypeDto("X".repeat(51), BookType.INDIVIDUAL)));
 
         assertEquals("facilityType.nameTooLong", e.getKey());
         assertEquals(50, e.getArgs()[0]);
@@ -505,10 +505,51 @@ class FacilityServiceImplTest {
         when(facilityDao.existsTypeByName("POOL")).thenReturn(true);
 
         ValidationException e = assertThrows(ValidationException.class,
-                () -> service.createFacilityType(new FacilityTypeDto("POOL", BookType.NONE)));
+                () -> service.createFacilityType(new FacilityTypeDto("POOL", BookType.INDIVIDUAL)));
 
         assertEquals("facilityType.nameTaken", e.getKey());
         assertEquals("POOL", e.getArgs()[0]);
         verify(facilityDao, never()).insertType(any());
+    }
+
+    // --- Aforo mínimo ---
+
+    @Test
+    void unaInstalacionColectivaGuardaSuAforoMinimo() throws ApplicationException {
+        FacilityTypeDto futbol = new FacilityTypeDto("FOOTBALL", BookType.COLLECTIVE);
+        when(facilityDao.getAllTypes()).thenReturn(List.of(futbol));
+        NewFacilityDto campo = new NewFacilityDto("Campo de fútbol 7", "FOOTBALL", 32, 14);
+        when(facilityDao.insert(campo)).thenReturn(9L);
+
+        assertEquals(9L, service.createFacility(campo));
+    }
+
+    @Test
+    void unaInstalacionIndividualNoTieneAforoMinimo() {
+        when(facilityDao.getAllTypes()).thenReturn(List.of(new FacilityTypeDto("GYM", BookType.INDIVIDUAL)));
+
+        assertEquals("facility.minCapacityOnlyCollective", assertThrows(ValidationException.class,
+                () -> service.createFacility(new NewFacilityDto("Gimnasio 2", "GYM", 30, 2))).getKey());
+        verify(facilityDao, never()).insert(any());
+    }
+
+    @Test
+    void elAforoMinimoEsAlMenosDos() {
+        when(facilityDao.getAllTypes()).thenReturn(List.of(new FacilityTypeDto("PADEL", BookType.COLLECTIVE)));
+
+        assertEquals("facility.minCapacityTooSmall", assertThrows(ValidationException.class,
+                () -> service.createFacility(new NewFacilityDto("Pista 5", "PADEL", 4, 1))).getKey());
+    }
+
+    @Test
+    void elAforoMinimoNoPuedeSuperarElAforo() {
+        when(facilityDao.getAllTypes()).thenReturn(List.of(new FacilityTypeDto("PADEL", BookType.COLLECTIVE)));
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createFacility(new NewFacilityDto("Pista 5", "PADEL", 4, 5)));
+
+        assertEquals("facility.minCapacityAboveCapacity", e.getKey());
+        assertEquals(4, e.getArgs()[0]);
+        verify(facilityDao, never()).insert(any());
     }
 }

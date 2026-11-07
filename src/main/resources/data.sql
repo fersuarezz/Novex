@@ -77,8 +77,11 @@ INSERT INTO family (id) VALUES
 -- ---------------------------------------------------------------------
 -- client
 -- ---------------------------------------------------------------------
+-- La administradora (1) y una empleada (9) también son socias: tienen a la vez sus roles y el de cliente
 INSERT INTO client (id, birth_date, iban, family_id) VALUES
+    (1, '1980-09-23', 'ES1121000418450200051336', NULL),
     (8, '1990-05-14', 'ES9121000418450200051332', NULL),
+    (9, '1994-02-11', 'ES3321000418450200051337', NULL),
     (19, '1985-03-02', 'ES7921000813610123456789', NULL),
     (20, '2010-04-12', 'ES6621000418401234567891', NULL),
     (21, '1955-02-20', 'ES1720852066623456789011', NULL),
@@ -90,23 +93,29 @@ INSERT INTO client (id, birth_date, iban, family_id) VALUES
 -- ---------------------------------------------------------------------
 -- facility_type
 -- ---------------------------------------------------------------------
+-- book_type: en las INDIVIDUAL reserva cada socio, hasta llenar el aforo; en las COLLECTIVE un grupo, en
+-- exclusiva, de entre el aforo mínimo y el aforo de la instalación; las NONE no se reservan (ni tienen bonos)
 INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES
-    ('COURT', 'PASS', FALSE),
-    ('GYM',   'PASS', FALSE),
-    ('OTHER', 'PASS', FALSE),
-    ('POOL',  'PASS', TRUE);
+    ('COURT',      'COLLECTIVE', FALSE),
+    ('FOOTBALL',   'COLLECTIVE', FALSE),
+    ('GYM',        'INDIVIDUAL', FALSE),
+    ('HALL',       'COLLECTIVE', FALSE),
+    ('OTHER',      'NONE',       FALSE),
+    ('POOL',       'INDIVIDUAL', TRUE);
 
 -- ---------------------------------------------------------------------
 -- facility
 -- ---------------------------------------------------------------------
-INSERT INTO facility (id, name, type, capacity, team_id) VALUES
-                                                   (1, 'Piscina Municipal Centro', 'POOL',  60,  1),
-                                                   (2, 'Piscina Cubierta Norte',   'POOL',  40,  1),
-                                                   (3, 'Piscina de Verano Sur',    'POOL',  80,  2),
-                                                   (4, 'Pabellón Polideportivo',   'OTHER', 100, 2),
-                                                   (5, 'Gimnasio Municipal',       'GYM',   30,  NULL),
-                                                   (6, 'Pistas de Pádel',          'COURT', 8,   NULL),
-                                                   (7, 'Recepción del Club',       'OTHER', 10,  4);
+-- capacity es el aforo (máximo); min_capacity el aforo mínimo de una reserva en grupo (NULL: 2)
+INSERT INTO facility (id, name, type, capacity, team_id, min_capacity) VALUES
+    (1, 'Piscina Municipal Centro', 'POOL',       60,  1,    NULL),
+    (2, 'Piscina Cubierta Norte',   'POOL',       40,  1,    NULL),
+    (3, 'Piscina de Verano Sur',    'POOL',       80,  2,    NULL),
+    (4, 'Pabellón Polideportivo',   'HALL',       100, 2,    NULL),
+    (5, 'Gimnasio Municipal',       'GYM',        30,  NULL, NULL),
+    (6, 'Pistas de Pádel',          'COURT',      4,   NULL, 2),
+    (7, 'Recepción del Club',       'OTHER',      10,  4,    NULL),
+    (8, 'Campo de Fútbol 7',        'FOOTBALL',   32,  NULL, 14);
 
 -- ---------------------------------------------------------------------
 -- workday
@@ -273,16 +282,40 @@ INSERT INTO event_subscription (id, status, created_at, cancelled_at, event_id, 
     (8, 'ACTIVE',    NOW() - INTERVAL 80 DAY, NULL,                    3, 19);
 
 -- ---------------------------------------------------------------------
--- payment y pass
+-- payment / pass / booking
+--   Cada bono tiene remaining_uses usos para su tipo de instalación; cada reserva gasta uno.
+--   * Hugo (19) tiene un bono de pista agotado (2) y otro con usos (4); Claudia (20) también tiene
+--     bono de pista: pueden reservar juntos las Pistas de Pádel (uso colectivo). Iván (21) no tiene
+--     bono de pista: si se le añade al grupo, nadie reserva.
+--   * Hugo tiene además bonos de piscina y gimnasio; Alba (22) de piscina (uso individual).
+--   * Hugo tiene una reserva del gimnasio dentro de dos días a las 10:00 (gastó un uso del bono 5):
+--     no puede volver a reservarlo hasta 24 horas después.
 -- ---------------------------------------------------------------------
 INSERT INTO payment (id, amount, created_at) VALUES
     (1, 22.40, NOW() - INTERVAL 30 DAY),
-    (2, 10.00, NOW() - INTERVAL 2 DAY);
+    (2, 10.00, NOW() - INTERVAL 2 DAY),
+    (3, 20.00, NOW() - INTERVAL 3 DAY),
+    (4, 10.00, NOW() - INTERVAL 2 DAY),
+    (5, 10.00, NOW() - INTERVAL 2 DAY),
+    (6, 10.00, NOW() - INTERVAL 1 DAY),
+    (7, 28.00, NOW() - INTERVAL 5 DAY),
+    (8, 10.00, NOW() - INTERVAL 4 DAY);
 
 INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, payment_id) VALUES
     (1, 3, NOW() - INTERVAL 30 DAY, 'POOL',  19, 1),
     (2, 0, NOW() - INTERVAL 30 DAY, 'COURT', 19, 1),
-    (3, 5, NOW() - INTERVAL 2 DAY,  'POOL',  19, 2);
+    (3, 5, NOW() - INTERVAL 2 DAY,  'POOL',  19, 2),
+    (4, 5, NOW() - INTERVAL 3 DAY,  'COURT', 19, 3),
+    (5, 4, NOW() - INTERVAL 3 DAY,  'GYM',   19, 3),
+    (6, 5, NOW() - INTERVAL 2 DAY,  'COURT', 20, 4),
+    (7, 5, NOW() - INTERVAL 2 DAY,  'GYM',   21, 5),
+    (8, 5, NOW() - INTERVAL 1 DAY,  'POOL',  22, 6),
+    (9, 5, NOW() - INTERVAL 5 DAY,  'GYM',   1,  7),
+    (10, 5, NOW() - INTERVAL 5 DAY, 'COURT', 1,  7),
+    (11, 5, NOW() - INTERVAL 4 DAY, 'POOL',  9,  8);
+
+INSERT INTO booking (id, reserved_at, pass_id, facility_id, booked_by) VALUES
+    (1, CURDATE() + INTERVAL 2 DAY + INTERVAL 10 HOUR, 5, 5, 19);
 
 -- ---------------------------------------------------------------------
 -- Casos de prueba de recibos
@@ -297,16 +330,16 @@ INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, pay
 --   Paula y Daniel son de la entidad 1465: el lote 1 es el que el banco cobró el mes pasado.
 -- ---------------------------------------------------------------------
 INSERT INTO `user` (id, nif, name, surname, email, active) VALUES
-    (23, '95959595F', 'Lucía', 'Vega Ortiz', 'lucia.vega@example.com', TRUE),
-    (24, '96969696V', 'Mateo', 'Rubio Santos', 'mateo.rubio@example.com', TRUE),
-    (25, '97979797G', 'Paula', 'Núñez Arias', 'paula.nunez@example.com', TRUE),
-    (26, '98989898Z', 'Daniel', 'Ríos Campos', 'daniel.rios@example.com', TRUE);
+    (26, '15151515N', 'Lucía', 'Vega Ortiz', 'lucia.vega@example.com', TRUE),
+    (27, '16161616E', 'Mateo', 'Rubio Santos', 'mateo.rubio@example.com', TRUE),
+    (28, '17171717D', 'Paula', 'Núñez Arias', 'paula.nunez@example.com', TRUE),
+    (29, '98989898Z', 'Daniel', 'Ríos Campos', 'daniel.rios@example.com', TRUE);
 
 INSERT INTO client (id, birth_date, iban, family_id) VALUES
-    (23, '1994-02-11', 'ES6000491500051234567892', NULL),
-    (24, '1988-09-27', 'ES5601822370410201504321', NULL),
-    (25, '1996-06-05', 'ES8014650100911000000011', NULL),
-    (26, '1983-12-19', 'ES1214650100921000000022', NULL);
+    (26, '1994-02-11', 'ES6000491500051234567892', NULL),
+    (27, '1988-09-27', 'ES5601822370410201504321', NULL),
+    (28, '1996-06-05', 'ES8014650100911000000011', NULL),
+    (29, '1983-12-19', 'ES1214650100921000000022', NULL);
 
 -- Yoga: X y V (16 + 4); Spinning: M y J (32 + 8); ambos a las 16:00 en el Pabellón con Marina
 INSERT INTO `event` (id, name, type, start_date, end_date, start_time, duration_min, active_days, capacity, facility_id, instructor_id) VALUES
@@ -314,11 +347,11 @@ INSERT INTO `event` (id, name, type, start_date, end_date, start_time, duration_
     (5, 'Spinning', 'COURSE', DATE_FORMAT(CURDATE() - INTERVAL 2 MONTH, '%Y-%m-01'), CURDATE() + INTERVAL 3 MONTH, '16:00:00', 60, 40, 20, 4, 18);
 
 INSERT INTO event_subscription (id, status, created_at, cancelled_at, event_id, client_id) VALUES
-    (9,  'ACTIVE', DATE_FORMAT(CURDATE(), '%Y-%m-01 09:00:00'),                       NULL, 4, 23),
-    (10, 'ACTIVE', DATE_FORMAT(CURDATE(), '%Y-%m-01 09:00:00'),                       NULL, 4, 24),
-    (11, 'ACTIVE', DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-02 09:00:00'),    NULL, 4, 25),
-    (12, 'ACTIVE', DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-15 09:00:00'),    NULL, 5, 25),
-    (13, 'ACTIVE', DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-02 09:00:00'),    NULL, 4, 26);
+    (9,  'ACTIVE', DATE_FORMAT(CURDATE(), '%Y-%m-01 09:00:00'),                       NULL, 4, 26),
+    (10, 'ACTIVE', DATE_FORMAT(CURDATE(), '%Y-%m-01 09:00:00'),                       NULL, 4, 27),
+    (11, 'ACTIVE', DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-02 09:00:00'),    NULL, 4, 28),
+    (12, 'ACTIVE', DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-15 09:00:00'),    NULL, 5, 28),
+    (13, 'ACTIVE', DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-02 09:00:00'),    NULL, 4, 29);
 
 INSERT INTO receipt_batch (id, created_at, bank_code) VALUES
     (1, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-11 09:00:00'), '1465');
@@ -327,19 +360,19 @@ INSERT INTO intake (id, date, bank, receipt_batch_id) VALUES
     (1, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-20'), '1465', 1);
 
 INSERT INTO receipt (id, created_at, client_id, receipt_batch_id, status) VALUES
-    (1, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-10 09:00:00'), 25, 1,    'COLLECTED'),
-    (2, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-10 09:00:00'), 26, 1,    'COLLECTED'),
-    (3, DATE_FORMAT(CURDATE(), '%Y-%m-01 09:00:00'),                    23, NULL, 'GENERATED'),
-    (4, DATE_FORMAT(CURDATE(), '%Y-%m-01 09:00:00'),                    24, NULL, 'GENERATED');
+    (1, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-10 09:00:00'), 28, 1,    'COLLECTED'),
+    (2, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-10 09:00:00'), 29, 1,    'COLLECTED'),
+    (3, DATE_FORMAT(CURDATE(), '%Y-%m-01 09:00:00'),                    26, NULL, 'GENERATED'),
+    (4, DATE_FORMAT(CURDATE(), '%Y-%m-01 09:00:00'),                    27, NULL, 'GENERATED');
 
 INSERT INTO invoice (id, issue_date, value_date, period, concept, amount, activeDays, client_id, event_id, receipt_id, rejected_intake_id) VALUES
     (1, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-10'), DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-01'), DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-01'),
-        CONCAT('Yoga - ', DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%M %Y', 'es_ES')), 30.00, 20, 25, 4, 1, NULL),
+        CONCAT('Yoga - ', DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%M %Y', 'es_ES')), 30.00, 20, 28, 4, 1, NULL),
     (2, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-10'), DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-01'), DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-01'),
-        CONCAT('Yoga - ', DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%M %Y', 'es_ES')), 30.00, 20, 26, 4, 2, NULL),
+        CONCAT('Yoga - ', DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%M %Y', 'es_ES')), 30.00, 20, 29, 4, 2, NULL),
     (3, DATE_FORMAT(CURDATE(), '%Y-%m-01'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), DATE_FORMAT(CURDATE(), '%Y-%m-01'),
-        CONCAT('Yoga - ', DATE_FORMAT(CURDATE(), '%M %Y', 'es_ES')), 30.00, 20, 23, 4, 3, NULL),
+        CONCAT('Yoga - ', DATE_FORMAT(CURDATE(), '%M %Y', 'es_ES')), 30.00, 20, 26, 4, 3, NULL),
     (4, DATE_FORMAT(CURDATE(), '%Y-%m-01'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), DATE_FORMAT(CURDATE(), '%Y-%m-01'),
-        CONCAT('Yoga - ', DATE_FORMAT(CURDATE(), '%M %Y', 'es_ES')), 30.00, 20, 24, 4, 4, NULL);
+        CONCAT('Yoga - ', DATE_FORMAT(CURDATE(), '%M %Y', 'es_ES')), 30.00, 20, 27, 4, 4, NULL);
 
 COMMIT;
