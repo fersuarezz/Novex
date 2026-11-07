@@ -17,8 +17,9 @@
 <c:url var="infoUrl" value="/facilities/${f.id()}"/>
 <article id="facility-${f.id()}" class="facility-card map-status--${item.status()}"
          data-status="${item.status()}"
+         data-type="${f.type().name()}"
          data-reserved="${item.hasReservation()}"
-         data-book-url="${bookUrl}"
+         <c:if test="${f.type().isBookable()}">data-book-url="${bookUrl}"</c:if>
          data-info-url="${infoUrl}"
          <c:if test="${f.isLocated()}">data-lat="${f.latitude()}" data-lng="${f.longitude()}"</c:if>
          <c:if test="${not empty f.outline()}">data-outline="<c:out value='${f.outline()}'/>"</c:if>>
@@ -27,6 +28,9 @@
         <div class="facility-card__tags">
             <span class="badge facility-card__status"><spring:message code="map.status.${item.status()}"/></span>
             <span class="chip"><spring:message code="facility.${f.type().name()}" text="${f.type().name()}"/></span>
+            <c:if test="${f.type().isBookable()}">
+                <span class="chip"><spring:message code="map.bookType.${f.type().bookType()}"/></span>
+            </c:if>
         </div>
 
         <section class="facility-card__group">
@@ -37,6 +41,8 @@
             </div>
         </section>
 
+        <%-- Sin reservas posibles, los cursillos y las reservas solo aparecen si hay algo que enseñar --%>
+        <c:if test="${f.type().isBookable() or not empty item.todayCourses()}">
         <section class="facility-card__group">
             <h4 class="facility-card__section"><spring:message code="map.courses.today"/></h4>
             <c:choose>
@@ -52,7 +58,9 @@
                 </c:otherwise>
             </c:choose>
         </section>
+        </c:if>
 
+        <c:if test="${f.type().isBookable()}">
         <section class="facility-card__group">
             <%-- TODO: esta lista reutiliza las clases de los cursillos (facility-card__course...): renombrarlas
                  a algo genérico para que no confundan --%>
@@ -70,7 +78,12 @@
                                     <span>${reserva.end()}</span>
                                 </div>
                                 <div class="facility-card__course-info">
-                                    <span class="facility-card__course-name"><spring:message code="${reserva.mine() ? 'map.status.MINE' : 'map.status.RESERVED'}"/></span>
+                                    <span class="facility-card__course-name">
+                                        <c:choose>
+                                            <c:when test="${not empty reserva.clientName()}"><c:out value="${reserva.clientName()}"/></c:when>
+                                            <c:otherwise><spring:message code="${reserva.mine() ? 'map.status.MINE' : 'map.status.RESERVED'}"/></c:otherwise>
+                                        </c:choose>
+                                    </span>
                                     <c:if test="${reserva.inProgress()}">
                                         <span class="facility-card__course-days">
                                             <i class="fa-solid fa-circle-play" aria-hidden="true"></i>
@@ -84,5 +97,6 @@
                 </c:otherwise>
             </c:choose>
         </section>
+        </c:if>
     </div>
 </article>

@@ -6,7 +6,8 @@
  *
  *   1. crearMapa: mapa base de OpenStreetMap centrado en el club.
  *   2. dibujarInstalacion, por cada ficha con coordenadas: su contorno (o un círculo si no lo tiene)
- *      del color de su estado, y un borde azul discontinuo si el usuario tiene una reserva más tarde.
+ *      del color de su estado, un borde azul discontinuo si el usuario tiene una reserva más tarde
+ *      y una etiqueta con su icono y su nombre.
  *   3. encuadrar: ajusta el zoom para que se vean todas.
  *
  * Al pulsar una instalación, abrirDialogo muestra su ficha en el diálogo #facility-modal.
@@ -19,6 +20,22 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Recinto del club (Grupo Covadonga, Gijón): vista inicial y la que queda si no hay instalaciones
     const CENTRO_CLUB = [43.5322, -5.6390];
+    // Icono de cada tipo de instalación; los tipos nuevos usan el genérico
+    const ICONOS = {
+        BASKETBALL: 'fa-basketball',
+        COURT: 'fa-table-tennis-paddle-ball',
+        FOOTBALL: 'fa-futbol',
+        GYM: 'fa-dumbbell',
+        HALL: 'fa-building',
+        NON_BOOKABLE: 'fa-bell-concierge',
+        POOL: 'fa-person-swimming',
+        TENNIS: 'fa-table-tennis-paddle-ball'
+    };
+    const ICONO_GENERICO = 'fa-location-dot';
+    // Los nombres más largos se parten en dos líneas
+    const LETRAS_POR_LINEA = 19;
+    // Separación mínima, en píxeles, entre una etiqueta con nombre y lo que tenga alrededor
+    const MARGEN_ETIQUETAS = 3;
     // Radio del círculo de las instalaciones que no tienen contorno
     const RADIO_ZONA_METROS = 45;
 
@@ -32,21 +49,22 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const mapa = crearMapa();
     const posiciones = [];
+    const etiquetas = [];
     document.querySelectorAll('.facility-card[data-lat]').forEach(function (tarjeta) {
         posiciones.push(...dibujarInstalacion(tarjeta));
     });
     encuadrar(posiciones);
+    mapa.on('zoomend', colocarEtiquetas);
+    colocarEtiquetas();
 
     // ---------- 1. Mapa base ----------
 
     function crearMapa() {
         // Leaflet necesita una vista antes de añadir capas; encuadrar() la ajusta después
-        const nuevo = L.map(contenedor, { scrollWheelZoom: false, zoomControl: false, maxZoom: 19 })
+        const nuevo = L.map(contenedor, { scrollWheelZoom: false, zoomControl: false, maxZoom: 19, zoomSnap: .25 })
             .setView(CENTRO_CLUB, 18);
         L.control.zoom({ position: 'bottomright' }).addTo(nuevo);
-        // Capas propias para que el orden no dependa de qué instalación se dibuje antes (las zonas van en la 400):
-        // los halos, debajo de todas las zonas, y el borde de "tu reserva más tarde", encima
-        nuevo.createPane('halos').style.zIndex = 350;
+        // Capa propia para que ninguna zona vecina tape el borde de "tu reserva más tarde"
         nuevo.createPane('reservasPropias').style.zIndex = 450;
         // Mapa base de OpenStreetMap (no necesita clave de API)
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -75,11 +93,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 : L.circle(centro, Object.assign({ radius: RADIO_ZONA_METROS }, opciones));
         }
 
-        // Halo blanco bajo el borde: separa la zona del mapa sea cual sea su color
-        forma({ pane: 'halos', color: '#ffffff', weight: 8, opacity: .95, fill: false, interactive: false }).addTo(mapa);
-
-        forma({ color: color, weight: 3, opacity: 1, fillColor: color, fillOpacity: .7 })
-            .bindTooltip(nombreDe(tarjeta), { direction: 'top' })
+        forma({ color: color, weight: 2, opacity: 1, lineJoin: 'round', fillColor: color, fillOpacity: .55 })
             .on('click', function (event) {
                 // Que el clic no llegue también al mapa (activaría el zoom con la rueda)
                 L.DomEvent.stopPropagation(event);
@@ -97,7 +111,85 @@ document.addEventListener('DOMContentLoaded', function () {
                 lineCap: 'butt', fill: false, interactive: false
             }).addTo(mapa);
         }
+
+        // Etiqueta para reconocerla sin abrirla: el icono dice qué es y su color, en qué estado está
+        const etiqueta = crearEtiqueta(tarjeta, color);
+        etiquetas.push(etiqueta);
+        L.marker(centro, {
+            icon: L.divIcon({ className: 'facility-map__label-anchor', iconSize: null, html: etiqueta }),
+            alt: nombreDe(tarjeta),
+            riseOnHover: true
+        })
+            .on('click', function (event) {
+                L.DomEvent.stopPropagation(event);
+                abrirDialogo(tarjeta);
+            })
+            .addTo(mapa);
+
         return contorno || [centro];
+    }
+
+    /** Crea la etiqueta con elementos del DOM: el nombre de una instalación nunca se interpreta como HTML. */
+    function crearEtiqueta(tarjeta, color) {
+        const etiqueta = document.createElement('span');
+        etiqueta.className = 'facility-map__tag';
+
+        const icono = document.createElement('span');
+        icono.className = 'facility-map__tag-icon';
+        icono.style.background = color;
+        const dibujo = document.createElement('i');
+        dibujo.className = 'fa-solid ' + (ICONOS[tarjeta.dataset.type] || ICONO_GENERICO);
+        dibujo.setAttribute('aria-hidden', 'true');
+        icono.append(dibujo);
+
+        const nombre = document.createElement('span');
+        nombre.className = 'facility-map__tag-name';
+        nombre.textContent = enDosLineas(nombreDe(tarjeta).trim());
+
+        etiqueta.append(icono, nombre);
+        return etiqueta;
+    }
+
+    /** Parte un nombre largo por el espacio que deja las dos líneas más parejas. */
+    function enDosLineas(nombre) {
+        if (nombre.length <= LETRAS_POR_LINEA || !nombre.includes(' ')) {
+            return nombre;
+        }
+        const mitad = nombre.length / 2;
+        let corte = -1;
+        for (let i = nombre.indexOf(' '); i !== -1; i = nombre.indexOf(' ', i + 1)) {
+            if (corte === -1 || Math.abs(i - mitad) < Math.abs(corte - mitad)) {
+                corte = i;
+            }
+        }
+        return nombre.slice(0, corte) + '\n' + nombre.slice(corte + 1);
+    }
+
+    /** Deja el nombre solo en las etiquetas donde cabe; en las demás queda el icono, y el nombre sale al pasar el ratón. */
+    function colocarEtiquetas() {
+        etiquetas.forEach(function (etiqueta) {
+            etiqueta.classList.add('facility-map__tag--compact');
+        });
+        const iconos = etiquetas.map(function (etiqueta) {
+            return etiqueta.getBoundingClientRect();
+        });
+        const conNombre = [];
+        etiquetas.forEach(function (etiqueta, indice) {
+            etiqueta.classList.remove('facility-map__tag--compact');
+            const caja = etiqueta.getBoundingClientRect();
+            const pisa = conNombre.some(function (otra) { return seSolapan(caja, otra); })
+                || iconos.some(function (otro, otroIndice) { return otroIndice !== indice && seSolapan(caja, otro); });
+            if (pisa) {
+                etiqueta.classList.add('facility-map__tag--compact');
+            } else {
+                conNombre.push(caja);
+            }
+        });
+    }
+
+    function seSolapan(a, b) {
+        return a.left < b.right + MARGEN_ETIQUETAS && b.left < a.right + MARGEN_ETIQUETAS
+            && a.top < b.bottom + MARGEN_ETIQUETAS && b.top < a.bottom + MARGEN_ETIQUETAS;
     }
 
     /** Contorno de la ficha como [[lat, lng], ...], o null si no tiene o está mal formado. */
@@ -131,7 +223,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const anchoPanel = panel && window.innerWidth > 720 ? panel.offsetWidth + 24 : 0;
         mapa.fitBounds(L.latLngBounds(puntos), {
             paddingTopLeft: [anchoPanel + 30, 30],
-            paddingBottomRight: [30, 70],
+            // A la derecha, hueco para las etiquetas, que salen hacia ese lado desde el centro de cada instalación
+            paddingBottomRight: [window.innerWidth > 720 ? 170 : 30, 70],
             maxZoom: 19
         });
     }
@@ -143,7 +236,9 @@ document.addEventListener('DOMContentLoaded', function () {
         titulo.textContent = nombreDe(tarjeta);
         detalle.replaceChildren(tarjeta.querySelector('.facility-card__body').cloneNode(true));
         detalle.className = 'map-status--' + tarjeta.dataset.status;
-        reservar.href = tarjeta.dataset.bookUrl;
+        // Las instalaciones que no se reservan no tienen destino: sin él, no hay botón
+        reservar.href = tarjeta.dataset.bookUrl || '#';
+        reservar.style.display = tarjeta.dataset.bookUrl ? '' : 'none';
         masInfo.href = tarjeta.dataset.infoUrl;
         dialogo.showModal();
     }

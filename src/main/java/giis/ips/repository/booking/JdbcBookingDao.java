@@ -34,7 +34,8 @@ public class JdbcBookingDao implements BookingDao {
 
     // Reservas activas de todos los socios en un día, para el mapa
     private static final String SELECT_BOOKINGS_ON =
-            "SELECT b.facility_id, p.client_id, b.reserved_at, b.duration_hours FROM booking b JOIN `pass` p ON p.id = b.pass_id"
+            "SELECT b.facility_id, p.client_id, b.reserved_at, b.duration_hours, CONCAT(u.name, ' ', u.surname) AS client_name"
+                    + " FROM booking b JOIN `pass` p ON p.id = b.pass_id JOIN `user` u ON u.id = p.client_id"
                     + " WHERE" + ACTIVE + " AND b.reserved_at >= ? AND b.reserved_at < ?" + ORDER_BY_START;
 
     // Reservas del socio con lo que necesita su panel: instalación, curso que la canceló y quién la hizo
@@ -87,7 +88,8 @@ public class JdbcBookingDao implements BookingDao {
             rs.getLong("facility_id"),
             rs.getLong("client_id"),
             rs.getObject("reserved_at", LocalDateTime.class),
-            rs.getInt("duration_hours")
+            rs.getInt("duration_hours"),
+            rs.getString("client_name")
     );
 
     private final JdbcTemplate jdbc;

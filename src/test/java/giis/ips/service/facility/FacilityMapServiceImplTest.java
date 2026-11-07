@@ -79,8 +79,8 @@ class FacilityMapServiceImplTest {
         lenient().when(courseDao.findOn(any())).thenReturn(List.of(aquagym, natacion, spinning));
         // Al cliente le quedan reservas hoy en la piscina y el pádel, pero ahora no están en marcha
         lenient().when(bookingDao.getBookingsOn(any())).thenReturn(List.of(
-                new BookingSlotDto(1, CLIENTE, LocalDateTime.of(2026, 11, 10, 12, 0), 1),
-                new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 18, 0), 1)));
+                new BookingSlotDto(1, CLIENTE, LocalDateTime.of(2026, 11, 10, 12, 0), 1, "Socio Prueba"),
+                new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Socio Prueba")));
     }
 
     private void conReservas(BookingSlotDto... reservas) {
@@ -95,27 +95,27 @@ class FacilityMapServiceImplTest {
 
     @Test
     void sinFiltrosDevuelveTodasConSuEstadoCursillosYReservas() {
-        List<FacilityMapItemDto> mapa = service.getMap(CLIENTE, null, null, false);
+        List<FacilityMapItemDto> mapa = service.getMap(CLIENTE, null, null, false, false);
 
         assertEquals(List.of(
                 new FacilityMapItemDto(gimnasio, FacilityStatus.OPEN, List.of(spinning), List.of(), false),
                 new FacilityMapItemDto(piscina, FacilityStatus.COURSE, List.of(aquagym, natacion),
-                        List.of(new BookedSlot(LocalTime.of(12, 0), LocalTime.of(13, 0), false, true)), true),
+                        List.of(new BookedSlot(LocalTime.of(12, 0), LocalTime.of(13, 0), false, true, null)), true),
                 new FacilityMapItemDto(padel, FacilityStatus.OPEN, List.of(),
-                        List.of(new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, true)), true)
+                        List.of(new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, true, null)), true)
         ), mapa);
     }
 
     @Test
     void pideLosCursillosDelDiaDeHoy() {
-        service.getMap(CLIENTE, null, null, false);
+        service.getMap(CLIENTE, null, null, false, false);
 
         verify(courseDao).findOn(LocalDate.of(2026, 11, 10));
     }
 
     @Test
     void instalacionSinCursillosTieneListaVacia() {
-        FacilityMapItemDto item = service.getMap(CLIENTE, "PADEL", null, false).get(0);
+        FacilityMapItemDto item = service.getMap(CLIENTE, "PADEL", null, false, false).get(0);
 
         assertTrue(item.todayCourses().isEmpty());
     }
@@ -125,7 +125,7 @@ class FacilityMapServiceImplTest {
     @Test
     void fueraDelHorarioDelClubTodasEstanCerradas() {
         List<FacilityMapItemDto> mapa = serviceAt(LocalDateTime.of(2026, 11, 10, 23, 0))
-                .getMap(CLIENTE, null, null, false);
+                .getMap(CLIENTE, null, null, false, false);
 
         assertTrue(mapa.stream().allMatch(i -> i.status() == FacilityStatus.CLOSED));
     }
@@ -133,7 +133,7 @@ class FacilityMapServiceImplTest {
     @Test
     void elDomingoTodasEstanCerradas() {
         List<FacilityMapItemDto> mapa = serviceAt(LocalDateTime.of(2026, 11, 15, 11, 0))
-                .getMap(CLIENTE, null, null, false);
+                .getMap(CLIENTE, null, null, false, false);
 
         assertTrue(mapa.stream().allMatch(i -> i.status() == FacilityStatus.CLOSED));
     }
@@ -142,7 +142,7 @@ class FacilityMapServiceImplTest {
     void conElClubCerradoNoCuentaElCursoEnMarcha() {
         // El domingo a las 17:30 el cursillo de natación estaría en marcha, pero el club no abre
         FacilityMapItemDto piscinaDomingo = serviceAt(LocalDateTime.of(2026, 11, 15, 17, 30))
-                .getMap(CLIENTE, "POOL", null, false).get(0);
+                .getMap(CLIENTE, "POOL", null, false, false).get(0);
 
         assertEquals(FacilityStatus.CLOSED, piscinaDomingo.status());
     }
@@ -157,26 +157,26 @@ class FacilityMapServiceImplTest {
 
     private FacilityStatus statusOfPiscinaAt(LocalTime hora) {
         return serviceAt(LocalDateTime.of(LocalDate.of(2026, 11, 10), hora))
-                .getMap(CLIENTE, "POOL", null, false).get(0).status();
+                .getMap(CLIENTE, "POOL", null, false, false).get(0).status();
     }
 
     @Test
     void pideLasReservasDeHoy() {
-        service.getMap(CLIENTE, null, null, false);
+        service.getMap(CLIENTE, null, null, false, false);
 
         verify(bookingDao).getBookingsOn(LocalDate.of(2026, 11, 10));
     }
 
     @Test
     void unaReservaDeOtroSocioEnCursoDejaLaInstalacionReservada() {
-        conReservas(new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1));
+        conReservas(new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Socio Prueba"));
 
-        assertEquals(FacilityStatus.RESERVED, service.getMap(CLIENTE, "PADEL", null, false).get(0).status());
+        assertEquals(FacilityStatus.RESERVED, service.getMap(CLIENTE, "PADEL", null, false, false).get(0).status());
     }
 
     @Test
     void laReservaDeOtroSoloCuentaMientrasDura() {
-        conReservas(new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1));
+        conReservas(new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Socio Prueba"));
 
         assertEquals(FacilityStatus.OPEN, statusOfPadelAt(LocalTime.of(9, 59)));
         assertEquals(FacilityStatus.RESERVED, statusOfPadelAt(LocalTime.of(10, 0)));
@@ -186,14 +186,14 @@ class FacilityMapServiceImplTest {
 
     private FacilityStatus statusOfPadelAt(LocalTime hora) {
         return serviceAt(LocalDateTime.of(LocalDate.of(2026, 11, 10), hora))
-                .getMap(CLIENTE, "PADEL", null, false).get(0).status();
+                .getMap(CLIENTE, "PADEL", null, false, false).get(0).status();
     }
 
     @Test
     void laReservaPropiaEnCursoDejaLaInstalacionComoMia() {
-        conReservas(new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 10, 0), 1));
+        conReservas(new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Socio Prueba"));
 
-        FacilityMapItemDto padelItem = service.getMap(CLIENTE, "PADEL", null, false).get(0);
+        FacilityMapItemDto padelItem = service.getMap(CLIENTE, "PADEL", null, false, false).get(0);
 
         assertEquals(FacilityStatus.MINE, padelItem.status());
         assertTrue(padelItem.hasReservation());
@@ -201,7 +201,7 @@ class FacilityMapServiceImplTest {
 
     @Test
     void laReservaPropiaSoloEsMiaMientrasDura() {
-        conReservas(new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 10, 0), 1));
+        conReservas(new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Socio Prueba"));
 
         assertEquals(FacilityStatus.OPEN, statusOfPadelAt(LocalTime.of(9, 59)));
         assertEquals(FacilityStatus.MINE, statusOfPadelAt(LocalTime.of(10, 0)));
@@ -211,7 +211,7 @@ class FacilityMapServiceImplTest {
 
     @Test
     void laReservaPropiaFuturaNoCambiaElEstadoPeroCuentaComoReserva() {
-        FacilityMapItemDto padelItem = service.getMap(CLIENTE, "PADEL", null, false).get(0);
+        FacilityMapItemDto padelItem = service.getMap(CLIENTE, "PADEL", null, false, false).get(0);
 
         assertEquals(FacilityStatus.OPEN, padelItem.status());
         assertTrue(padelItem.hasReservation());
@@ -220,9 +220,9 @@ class FacilityMapServiceImplTest {
     @Test
     void laReservaPropiaYaTerminadaNoCuenta() {
         // A las 10:15 la reserva de las 9:00 ya terminó
-        conReservas(new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 9, 0), 1));
+        conReservas(new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 9, 0), 1, "Socio Prueba"));
 
-        FacilityMapItemDto padelItem = service.getMap(CLIENTE, "PADEL", null, false).get(0);
+        FacilityMapItemDto padelItem = service.getMap(CLIENTE, "PADEL", null, false, false).get(0);
 
         assertEquals(FacilityStatus.OPEN, padelItem.status());
         assertFalse(padelItem.hasReservation());
@@ -230,126 +230,140 @@ class FacilityMapServiceImplTest {
 
     @Test
     void elCursoTienePrioridadSobreLaReservaPropia() {
-        conReservas(new BookingSlotDto(1, CLIENTE, LocalDateTime.of(2026, 11, 10, 10, 0), 1));
+        conReservas(new BookingSlotDto(1, CLIENTE, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Socio Prueba"));
 
-        assertEquals(FacilityStatus.COURSE, service.getMap(CLIENTE, "POOL", null, false).get(0).status());
+        assertEquals(FacilityStatus.COURSE, service.getMap(CLIENTE, "POOL", null, false, false).get(0).status());
     }
 
     @Test
     void muestraSoloLasReservasDeHoyQueNoHanTerminado() {
         // A las 10:15: la de las 9:00 ya terminó, la de las 10:00 está en marcha y la de las 18:00 está por llegar
         conReservas(
-                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 9, 0), 1),
-                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1),
-                new BookingSlotDto(6, 22, LocalDateTime.of(2026, 11, 10, 18, 0), 1));
+                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 9, 0), 1, "Socio Prueba"),
+                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Socio Prueba"),
+                new BookingSlotDto(6, 22, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Socio Prueba"));
 
         assertEquals(List.of(
-                new BookedSlot(LocalTime.of(10, 0), LocalTime.of(11, 0), true, false),
-                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, false)
-        ), service.getMap(CLIENTE, "PADEL", null, false).get(0).bookingsToday());
+                new BookedSlot(LocalTime.of(10, 0), LocalTime.of(11, 0), true, false, null),
+                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, false, null)
+        ), service.getMap(CLIENTE, "PADEL", null, false, false).get(0).bookingsToday());
     }
 
     @Test
     void unaReservaDeDosHorasCuentaHastaQueTermina() {
-        conReservas(new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 2));
+        conReservas(new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 2, "Socio Prueba"));
 
         assertEquals(FacilityStatus.RESERVED, statusOfPadelAt(LocalTime.of(11, 59)));
         assertEquals(FacilityStatus.OPEN, statusOfPadelAt(LocalTime.of(12, 0)));
-        assertEquals(List.of(new BookedSlot(LocalTime.of(10, 0), LocalTime.of(12, 0), true, false)),
-                service.getMap(CLIENTE, "PADEL", null, false).get(0).bookingsToday());
+        assertEquals(List.of(new BookedSlot(LocalTime.of(10, 0), LocalTime.of(12, 0), true, false, null)),
+                service.getMap(CLIENTE, "PADEL", null, false, false).get(0).bookingsToday());
     }
 
     @Test
     void filtroDeMisReservasDevuelveSoloDondeTengoReservasQueNoHanTerminado() {
         // A las 10:15: en la piscina ya terminó, en el pádel está por llegar
         conReservas(
-                new BookingSlotDto(1, CLIENTE, LocalDateTime.of(2026, 11, 10, 9, 0), 1),
-                new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 18, 0), 1));
+                new BookingSlotDto(1, CLIENTE, LocalDateTime.of(2026, 11, 10, 9, 0), 1, "Socio Prueba"),
+                new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Socio Prueba"));
 
-        assertEquals(List.of(padel), facilities(service.getMap(CLIENTE, null, null, true)));
+        assertEquals(List.of(padel), facilities(service.getMap(CLIENTE, null, null, true, false)));
     }
 
     @Test
     void filtroDeMisReservasSeCombinaConTipoYEstado() {
-        conReservas(new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 18, 0), 1));
+        conReservas(new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Socio Prueba"));
 
-        assertEquals(List.of(padel), facilities(service.getMap(CLIENTE, "PADEL", FacilityStatus.OPEN, true)));
-        assertTrue(service.getMap(CLIENTE, "POOL", null, true).isEmpty());
-        assertTrue(service.getMap(CLIENTE, "PADEL", FacilityStatus.RESERVED, true).isEmpty());
+        assertEquals(List.of(padel), facilities(service.getMap(CLIENTE, "PADEL", FacilityStatus.OPEN, true, false)));
+        assertTrue(service.getMap(CLIENTE, "POOL", null, true, false).isEmpty());
+        assertTrue(service.getMap(CLIENTE, "PADEL", FacilityStatus.RESERVED, true, false).isEmpty());
+    }
+
+    @Test
+    void elNombreDelSocioSoloSeIndicaSiSePideYNoEsLaReservaPropia() {
+        conReservas(
+                new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Yo Mismo"),
+                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 20, 0), 1, "Otra Socia"));
+
+        assertEquals(List.of(
+                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, true, null),
+                new BookedSlot(LocalTime.of(20, 0), LocalTime.of(21, 0), false, false, "Otra Socia")
+        ), service.getMap(CLIENTE, "PADEL", null, false, true).get(0).bookingsToday());
+        assertTrue(service.getMap(CLIENTE, "PADEL", null, false, false).get(0).bookingsToday().stream()
+                .allMatch(reserva -> reserva.clientName() == null));
     }
 
     @Test
     void lasReservasPropiasDeHoySalenMarcadasComoMias() {
         conReservas(
-                new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 18, 0), 1),
-                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 20, 0), 1));
+                new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Socio Prueba"),
+                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 20, 0), 1, "Socio Prueba"));
 
         assertEquals(List.of(
-                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, true),
-                new BookedSlot(LocalTime.of(20, 0), LocalTime.of(21, 0), false, false)
-        ), service.getMap(CLIENTE, "PADEL", null, false).get(0).bookingsToday());
+                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, true, null),
+                new BookedSlot(LocalTime.of(20, 0), LocalTime.of(21, 0), false, false, null)
+        ), service.getMap(CLIENTE, "PADEL", null, false, false).get(0).bookingsToday());
     }
 
     @Test
     void elCursoTienePrioridadSobreLaReservaDeOtro() {
         // A las 10:15 hay Aquagym en la piscina, aunque otro socio la tenga reservada
-        conReservas(new BookingSlotDto(1, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1));
+        conReservas(new BookingSlotDto(1, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Socio Prueba"));
 
-        assertEquals(FacilityStatus.COURSE, service.getMap(CLIENTE, "POOL", null, false).get(0).status());
+        assertEquals(FacilityStatus.COURSE, service.getMap(CLIENTE, "POOL", null, false, false).get(0).status());
     }
 
     @Test
     void lasReservasDeOtrosNoCuentanComoMias() {
-        conReservas(new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1));
+        conReservas(new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Socio Prueba"));
 
-        assertFalse(service.getMap(CLIENTE, "PADEL", null, false).get(0).hasReservation());
+        assertFalse(service.getMap(CLIENTE, "PADEL", null, false, false).get(0).hasReservation());
     }
 
     // ---------- Filtros ----------
 
     @Test
     void filtroPorEstadoReservada() {
-        conReservas(new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1));
+        conReservas(new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Socio Prueba"));
 
-        assertEquals(List.of(padel), facilities(service.getMap(CLIENTE, null, FacilityStatus.RESERVED, false)));
+        assertEquals(List.of(padel), facilities(service.getMap(CLIENTE, null, FacilityStatus.RESERVED, false, false)));
     }
 
     @Test
     void filtroPorEstadoMia() {
-        conReservas(new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 10, 0), 1));
+        conReservas(new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Socio Prueba"));
 
-        assertEquals(List.of(padel), facilities(service.getMap(CLIENTE, null, FacilityStatus.MINE, false)));
+        assertEquals(List.of(padel), facilities(service.getMap(CLIENTE, null, FacilityStatus.MINE, false, false)));
     }
 
     @Test
     void filtroPorTipoDevuelveSoloLasDeEseTipo() {
-        List<FacilityMapItemDto> mapa = service.getMap(CLIENTE, "POOL", null, false);
+        List<FacilityMapItemDto> mapa = service.getMap(CLIENTE, "POOL", null, false, false);
 
         assertEquals(List.of(piscina), facilities(mapa));
     }
 
     @Test
     void filtroPorTipoSinInstalacionesDeEseTipoDevuelveVacio() {
-        assertTrue(service.getMap(CLIENTE, "OTHER", null, false).isEmpty());
+        assertTrue(service.getMap(CLIENTE, "OTHER", null, false, false).isEmpty());
     }
 
     @Test
     void filtroPorEstadoDevuelveSoloLasDeEseEstado() {
-        assertEquals(List.of(piscina), facilities(service.getMap(CLIENTE, null, FacilityStatus.COURSE, false)));
-        assertEquals(List.of(gimnasio, padel), facilities(service.getMap(CLIENTE, null, FacilityStatus.OPEN, false)));
-        assertTrue(service.getMap(CLIENTE, null, FacilityStatus.CLOSED, false).isEmpty());
+        assertEquals(List.of(piscina), facilities(service.getMap(CLIENTE, null, FacilityStatus.COURSE, false, false)));
+        assertEquals(List.of(gimnasio, padel), facilities(service.getMap(CLIENTE, null, FacilityStatus.OPEN, false, false)));
+        assertTrue(service.getMap(CLIENTE, null, FacilityStatus.CLOSED, false, false).isEmpty());
     }
 
     @Test
     void losDosFiltrosSeCombinan() {
-        assertEquals(List.of(padel), facilities(service.getMap(CLIENTE, "PADEL", FacilityStatus.OPEN, false)));
-        assertEquals(List.of(piscina), facilities(service.getMap(CLIENTE, "POOL", FacilityStatus.COURSE, false)));
-        assertTrue(service.getMap(CLIENTE, "PADEL", FacilityStatus.COURSE, false).isEmpty());
+        assertEquals(List.of(padel), facilities(service.getMap(CLIENTE, "PADEL", FacilityStatus.OPEN, false, false)));
+        assertEquals(List.of(piscina), facilities(service.getMap(CLIENTE, "POOL", FacilityStatus.COURSE, false, false)));
+        assertTrue(service.getMap(CLIENTE, "PADEL", FacilityStatus.COURSE, false, false).isEmpty());
     }
 
     @Test
     void usuarioSinReservasNoTieneNingunaMarcada() {
-        List<FacilityMapItemDto> mapa = service.getMap(99, null, null, false);
+        List<FacilityMapItemDto> mapa = service.getMap(99, null, null, false, false);
 
         assertEquals(3, mapa.size());
         assertFalse(mapa.stream().anyMatch(FacilityMapItemDto::hasReservation));

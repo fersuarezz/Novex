@@ -52,7 +52,8 @@ public class FacilityMapController {
 
         Optional<UserDto> user = profileSession.getCurrentUser();
         List<FacilityMapItemDto> items = user
-                .map(u -> facilityMapService.getMap(u.id(), type, status, mine))
+                .map(u -> facilityMapService.getMap(u.id(), type, status, mine,
+                        profileSession.getCurrentRoles().contains(Role.ADMIN)))
                 .orElse(List.of());
 
         model.addAttribute("items", items);

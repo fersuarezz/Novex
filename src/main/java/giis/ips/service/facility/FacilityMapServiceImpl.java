@@ -39,7 +39,8 @@ public class FacilityMapServiceImpl implements FacilityMapService {
     private final Clock clock;
 
     @Override
-    public List<FacilityMapItemDto> getMap(long userId, String type, FacilityStatus status, boolean onlyMine) {
+    public List<FacilityMapItemDto> getMap(long userId, String type, FacilityStatus status, boolean onlyMine,
+                                           boolean showClientNames) {
         logger.info("Fetching facility map for user {} with type filter {}, status filter {} and only mine {}",
                 userId, type, status, onlyMine);
         LocalDateTime now = LocalDateTime.now(clock);
@@ -73,7 +74,8 @@ public class FacilityMapServiceImpl implements FacilityMapService {
                 .filter(b -> now.isBefore(b.end()))
                 .collect(Collectors.groupingBy(BookingSlotDto::facilityId,
                         Collectors.mapping(b -> new BookedSlot(b.reservedAt().toLocalTime(),
-                                endOf(b).toLocalTime(), isActiveAt(b, now), b.clientId() == userId),
+                                endOf(b).toLocalTime(), isActiveAt(b, now), b.clientId() == userId,
+                                showClientNames && b.clientId() != userId ? b.clientName() : null),
                                 Collectors.toList())));
 
         return facilityDao.getFacilitiesForMap().stream()

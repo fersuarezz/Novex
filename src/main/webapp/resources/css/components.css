@@ -2034,6 +2034,66 @@ main:has(> .facility-map) {
     cursor: pointer;
 }
 
+/* Etiqueta de cada instalación: el icono dice qué es y su color, en qué estado está.
+   El ancla no ocupa espacio: la etiqueta se coloca con el icono sobre el centro de la instalación */
+.facility-map__label-anchor {
+    width: 0;
+    height: 0;
+    background: none;
+    border: 0;
+}
+
+.facility-map__tag {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    width: max-content;
+    min-height: 1.625rem;
+    padding: .1875rem .5625rem .1875rem .1875rem;
+    box-sizing: border-box;
+    transform: translate(-.8125rem, -50%);
+    border-radius: .8125rem;
+    background: var(--color-white);
+    box-shadow: 0 1px 5px rgba(15, 23, 42, .35);
+    color: var(--color-text);
+    font-size: .6875rem;
+    font-weight: 600;
+    line-height: 1.15;
+    cursor: pointer;
+}
+
+/* map.js parte los nombres largos en dos líneas: el salto se respeta y la etiqueta se ajusta al texto */
+.facility-map__tag-name {
+    white-space: pre;
+}
+
+.facility-map__tag-icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 50%;
+    color: var(--color-white);
+    font-size: .625rem;
+}
+
+.facility-map__tag--compact:not(:hover) {
+    gap: 0;
+    padding: .1875rem;
+}
+
+.facility-map__tag--compact:not(:hover) .facility-map__tag-name {
+    display: none;
+}
+
+/* Sin el rectángulo de foco que el navegador dibuja alrededor de la zona al pulsarla */
+path.leaflet-interactive:focus {
+    outline: none;
+}
+
 .facility-map .leaflet-bottom.leaflet-right {
     margin: 0 var(--space-4) var(--space-4) 0;
 }

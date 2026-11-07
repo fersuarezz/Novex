@@ -96,13 +96,15 @@ INSERT INTO client (id, birth_date, iban, family_id) VALUES
 -- book_type: en las INDIVIDUAL reserva cada socio, hasta llenar el aforo; en las COLLECTIVE un grupo, en
 -- exclusiva, de entre el aforo mínimo y el aforo de la instalación; las NONE no se reservan (ni tienen bonos)
 INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES
+    ('BASKETBALL', 'COLLECTIVE', FALSE),
     ('COURT',      'COLLECTIVE', FALSE),
     ('FOOTBALL',   'COLLECTIVE', FALSE),
     ('GYM',        'INDIVIDUAL', FALSE),
     ('HALL',       'COLLECTIVE', FALSE),
     ('NON_BOOKABLE', 'NONE',     FALSE),
     ('OTHER',      'COLLECTIVE', FALSE),
-    ('POOL',       'INDIVIDUAL', TRUE);
+    ('POOL',       'INDIVIDUAL', TRUE),
+    ('TENNIS',     'COLLECTIVE', FALSE);
 
 -- ---------------------------------------------------------------------
 -- facility
@@ -141,19 +143,19 @@ INSERT INTO facility (id, name, type, capacity, team_id, min_capacity, latitude,
     (9, 'Pista de Pádel 3', 'COURT', 4, NULL, NULL, 43.532570, -5.639491,
      '[[43.532749,-5.639478],[43.532707,-5.639653],[43.532395,-5.639499],[43.532428,-5.639335]]'),
     -- pista de tenis (OpenStreetMap, way 293976030)
-    (10, 'Pista de Tenis 1', 'OTHER', 4, NULL, NULL, 43.531390, -5.638730,
+    (10, 'Pista de Tenis 1', 'TENNIS', 4, NULL, NULL, 43.531390, -5.638730,
      '[[43.531531,-5.638844],[43.53148,-5.638838],[43.531189,-5.638805],[43.531204,-5.638563],[43.531546,-5.638602]]'),
     -- pista de tenis (OpenStreetMap, way 293976035)
-    (11, 'Pista de Tenis 2', 'OTHER', 4, NULL, NULL, 43.531419, -5.638438,
+    (11, 'Pista de Tenis 2', 'TENNIS', 4, NULL, NULL, 43.531419, -5.638438,
      '[[43.531549,-5.638562],[43.531207,-5.638523],[43.531222,-5.638281],[43.531564,-5.638321],[43.531553,-5.638503]]'),
     -- pista polideportiva (OpenStreetMap, way 694454720)
     (12, 'Pista Polideportiva', 'OTHER', 30, NULL, NULL, 43.533246, -5.639150,
      '[[43.533168,-5.639416],[43.533042,-5.639219],[43.533325,-5.63888],[43.533449,-5.639084]]'),
     -- campo de fútbol (OpenStreetMap, way 732478357)
-    (13, 'Campo de Fútbol Sala', 'OTHER', 20, NULL, NULL, 43.531799, -5.639223,
+    (13, 'Campo de Fútbol Sala', 'FOOTBALL', 20, NULL, NULL, 43.531799, -5.639223,
      '[[43.531891,-5.639235],[43.531737,-5.639326],[43.531706,-5.639208],[43.531861,-5.639125]]'),
     -- pista de baloncesto (OpenStreetMap, way 567836653)
-    (14, 'Pista de Baloncesto', 'OTHER', 20, NULL, NULL, 43.530884, -5.639174,
+    (14, 'Pista de Baloncesto', 'BASKETBALL', 20, NULL, NULL, 43.530884, -5.639174,
      '[[43.530905,-5.639004],[43.530983,-5.639277],[43.530862,-5.639342],[43.530785,-5.639073]]'),
     -- pista de tenis/pádel (OpenStreetMap, way 567836652)
     (15, 'Pista de Pádel 2', 'COURT', 4, NULL, NULL, 43.532353, -5.638934,
@@ -428,7 +430,7 @@ INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, pay
     (13, 0,  CURDATE() - INTERVAL 10 DAY, 'COURT', 30, 9),
     (14, 1, CURDATE() - INTERVAL 10 DAY, 'GYM',   30, 9),
     (15, 0,  CURDATE() - INTERVAL 3 DAY,  'POOL',  8,  10),
-    (16, 0,  CURDATE() - INTERVAL 2 DAY,  'OTHER', 30, 11),
+    (16, 0,  CURDATE() - INTERVAL 2 DAY,  'TENNIS', 30, 11),
     (17, 0,  CURDATE() - INTERVAL 6 DAY,  'GYM',   31, 12),
     (18, 0,  CURDATE() - INTERVAL 6 DAY,  'COURT', 31, 12),
     (19, 0,  CURDATE() - INTERVAL 1 DAY,  'POOL',  32, 13),
@@ -472,13 +474,13 @@ INSERT INTO payment (id, amount, created_at) VALUES
     (20,   4.00, CURDATE() - INTERVAL 1 DAY);
 
 INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, payment_id) VALUES
-    (21, 0, CURDATE() - INTERVAL 1 DAY, 'OTHER', 32, 15),
-    (22, 0, CURDATE() - INTERVAL 1 DAY, 'OTHER', 32, 15),
-    (23, 0, CURDATE() - INTERVAL 1 DAY, 'OTHER', 32, 15),
-    (24, 0, CURDATE() - INTERVAL 1 DAY, 'OTHER', 32, 15),
-    (25, 0, CURDATE() - INTERVAL 1 DAY, 'OTHER', 32, 15),
-    (26, 0, CURDATE() - INTERVAL 1 DAY, 'OTHER', 32, 15),
-    (27, 0, CURDATE() - INTERVAL 1 DAY, 'OTHER', 32, 15),
+    (21, 0, CURDATE() - INTERVAL 1 DAY, 'FOOTBALL', 32, 15),
+    (22, 0, CURDATE() - INTERVAL 1 DAY, 'FOOTBALL', 32, 15),
+    (23, 0, CURDATE() - INTERVAL 1 DAY, 'FOOTBALL', 32, 15),
+    (24, 0, CURDATE() - INTERVAL 1 DAY, 'FOOTBALL', 32, 15),
+    (25, 0, CURDATE() - INTERVAL 1 DAY, 'FOOTBALL', 32, 15),
+    (26, 0, CURDATE() - INTERVAL 1 DAY, 'FOOTBALL', 32, 15),
+    (27, 0, CURDATE() - INTERVAL 1 DAY, 'FOOTBALL', 32, 15),
     (28, 0, CURDATE() - INTERVAL 1 DAY, 'COURT', 31, 16),
     (29, 0, CURDATE() - INTERVAL 1 DAY, 'COURT', 31, 16),
     (30, 0, CURDATE() - INTERVAL 1 DAY, 'COURT', 31, 16),
@@ -488,14 +490,14 @@ INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, pay
     (34, 0, CURDATE() - INTERVAL 1 DAY, 'COURT', 34, 17),
     (35, 0, CURDATE() - INTERVAL 1 DAY, 'COURT', 34, 17),
     (36, 0, CURDATE() - INTERVAL 1 DAY, 'COURT', 34, 17),
-    (37, 0, CURDATE() - INTERVAL 1 DAY, 'OTHER', 34, 18),
-    (38, 0, CURDATE() - INTERVAL 1 DAY, 'OTHER', 34, 18),
-    (39, 0, CURDATE() - INTERVAL 1 DAY, 'OTHER', 34, 18),
-    (40, 0, CURDATE() - INTERVAL 1 DAY, 'OTHER', 34, 18),
+    (37, 0, CURDATE() - INTERVAL 1 DAY, 'TENNIS', 34, 18),
+    (38, 0, CURDATE() - INTERVAL 1 DAY, 'TENNIS', 34, 18),
+    (39, 0, CURDATE() - INTERVAL 1 DAY, 'TENNIS', 34, 18),
+    (40, 0, CURDATE() - INTERVAL 1 DAY, 'TENNIS', 34, 18),
     (41, 0, CURDATE() - INTERVAL 1 DAY, 'POOL', 35, 19),
     (42, 0, CURDATE() - INTERVAL 1 DAY, 'POOL', 35, 19),
     (43, 0, CURDATE() - INTERVAL 1 DAY, 'POOL', 35, 19),
-    (44, 0, CURDATE() - INTERVAL 1 DAY, 'OTHER', 30, 20);
+    (44, 0, CURDATE() - INTERVAL 1 DAY, 'TENNIS', 30, 20);
 
 INSERT INTO booking (id, reserved_at, pass_id, facility_id) VALUES
     ( 9, CURDATE() + INTERVAL 8 HOUR, 21, 13),

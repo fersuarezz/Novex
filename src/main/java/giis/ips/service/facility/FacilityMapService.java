@@ -15,6 +15,8 @@ public interface FacilityMapService {
      * @param type   nombre del tipo de instalación, o {@code null} para todos
      * @param status estado actual de la instalación, o {@code null} para todos
      * @param onlyMine si solo se quieren las instalaciones en las que al usuario le queda alguna reserva hoy
+     * @param showClientNames si cada reserva de otro socio debe indicar quién la ha hecho
      */
-    List<FacilityMapItemDto> getMap(long userId, String type, FacilityStatus status, boolean onlyMine);
+    List<FacilityMapItemDto> getMap(long userId, String type, FacilityStatus status, boolean onlyMine,
+                                    boolean showClientNames);
 }

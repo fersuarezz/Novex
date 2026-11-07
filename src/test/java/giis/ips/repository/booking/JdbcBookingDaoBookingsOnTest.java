@@ -34,9 +34,9 @@ class JdbcBookingDaoBookingsOnTest {
     @Test
     void devuelveLasReservasDelDiaDeTodosLosClientesOrdenadas() {
         assertEquals(List.of(
-                new BookingSlotDto(1, 20, LocalDateTime.of(2026, 11, 10, 9, 0), 1),
-                new BookingSlotDto(5, 21, LocalDateTime.of(2026, 11, 10, 12, 0), 1),
-                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 23, 59, 59), 1)
+                new BookingSlotDto(1, 20, LocalDateTime.of(2026, 11, 10, 9, 0), 1, "Alberto Suarez Blanco"),
+                new BookingSlotDto(5, 21, LocalDateTime.of(2026, 11, 10, 12, 0), 1, "Beatriz Leon Mora"),
+                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 23, 59, 59), 1, "Beatriz Leon Mora")
         ), dao.getBookingsOn(DIA));
     }
 
