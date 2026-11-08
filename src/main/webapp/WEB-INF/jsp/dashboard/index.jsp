@@ -43,32 +43,49 @@
                     </c:forEach>
                 </select>
             </label>
-            <label class="filter-field"><spring:message code="dashboard.filter.facility"/>
-                <select name="facilityId" data-facility>
+            <div class="filter-field">
+                <%-- «Quitar filtros» va en la línea de la etiqueta, que ya ocupa su sitio: al aparecer no mueve los filtros --%>
+                <div class="filter-field__header">
+                    <label for="dashboard-facility"><spring:message code="dashboard.filter.facility"/></label>
+                    <c:if test="${not filter.isEmpty()}">
+                        <a class="filter-field__action" href="<c:url value='/dashboard'><c:param name='period' value='${dashboard.period()}'/></c:url>">
+                            <spring:message code="dashboard.filter.clear"/>
+                        </a>
+                    </c:if>
+                </div>
+                <select id="dashboard-facility" name="facilityId" data-facility>
                     <option value=""><spring:message code="dashboard.filter.allFacilities"/></option>
                     <c:forEach var="facility" items="${facilities}">
                         <option value="${facility.id()}" data-type="${facility.type().name()}"
                                 ${filter.facilityId() == facility.id() ? 'selected' : ''}><c:out value="${facility.name()}"/></option>
                     </c:forEach>
                 </select>
-            </label>
+            </div>
             <noscript>
                 <button type="submit" class="btn btn-primary"><spring:message code="dashboard.filter.apply"/></button>
             </noscript>
-            <c:if test="${not filter.isEmpty()}">
-                <a class="btn" href="<c:url value='/dashboard'><c:param name='period' value='${dashboard.period()}'/></c:url>">
-                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                    <spring:message code="dashboard.filter.clear"/>
-                </a>
-            </c:if>
         </form>
     </div>
 
-    <div class="dashboard-grid">
-        <c:forEach var="kpi" items="${dashboard.kpis()}">
-            <d:kpi-card kpi="${kpi}"/>
-        </c:forEach>
-    </div>
+    <section class="dashboard-section" aria-labelledby="dashboard-kpis">
+        <h2 class="dashboard-section__title" id="dashboard-kpis"><spring:message code="dashboard.section.kpis"/></h2>
+        <div class="dashboard-grid dashboard-grid--kpis">
+            <c:forEach var="kpi" items="${dashboard.kpis()}">
+                <d:kpi-tile kpi="${kpi}"/>
+            </c:forEach>
+        </div>
+    </section>
+
+    <c:if test="${not empty dashboard.kpisWithChart()}">
+        <section class="dashboard-section" aria-labelledby="dashboard-charts">
+            <h2 class="dashboard-section__title" id="dashboard-charts"><spring:message code="dashboard.section.charts"/></h2>
+            <div class="dashboard-grid dashboard-grid--charts">
+                <c:forEach var="kpi" items="${dashboard.kpisWithChart()}">
+                    <d:chart-card kpi="${kpi}"/>
+                </c:forEach>
+            </div>
+        </section>
+    </c:if>
 
     <script src="<c:url value='/resources/scripts/dashboard/filters.js'/>"></script>
 </t:layout>

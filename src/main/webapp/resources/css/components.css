@@ -2308,8 +2308,9 @@ html:has(dialog[open]) {
 
 /* ===================================================================
  * Dashboard
- * Tarjetas genéricas de KPI: cifras destacadas, barras horizontales
- * (como «Tiempo de uso») y anillo con leyenda (como el almacenamiento).
+ * Dos rejillas: arriba las cifras de cada KPI y debajo sus gráficas,
+ * barras horizontales (como «Tiempo de uso») y anillo con leyenda
+ * (como el almacenamiento).
  * =================================================================== */
 :root {
     /* Variantes de alto contraste de Apple: >= 3:1 sobre blanco, como pide WCAG para gráficos */
@@ -2332,11 +2333,61 @@ html:has(dialog[open]) {
     min-width: 12rem;
 }
 
+.filter-field__header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+/* El padding amplía la zona táctil y el margen negativo lo compensa: la línea mide igual con o sin el enlace */
+.filter-field__action {
+    margin-block: calc(-1 * var(--space-2));
+    padding-block: var(--space-2);
+    color: var(--color-primary);
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.filter-field__action:hover {
+    color: var(--color-primary-hover);
+    text-decoration: none;
+}
+
+.filter-field__action:focus-visible {
+    outline: none;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--focus-ring);
+}
+
+.dashboard-section {
+    margin-top: var(--space-8);
+}
+
+.dashboard-section__title {
+    margin: 0 0 var(--space-3);
+    font-size: var(--font-size-h2);
+    font-weight: 700;
+}
+
+/* Sin media queries: las columnas dependen del ancho real, que varía con el menú lateral */
 .dashboard-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
-    align-items: start;
     gap: var(--space-4);
+}
+
+.dashboard-grid--kpis {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+
+.dashboard-grid--charts {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+}
+
+/* Con un número impar de gráficas, la última ocupa toda la fila para no dejar un hueco */
+.dashboard-grid--charts > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
 }
 
 .kpi-card {
@@ -2352,6 +2403,25 @@ html:has(dialog[open]) {
     gap: var(--space-2);
     /* Misma altura con o sin «Ver todo», para que los títulos queden alineados en la rejilla */
     min-height: var(--size-control-sm);
+}
+
+/* Comparte las filas de la rejilla: aunque un título ocupe dos líneas, las cifras quedan a la misma altura */
+.kpi-card--tile {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: var(--space-3);
+}
+
+.kpi-card--tile .kpi-card__header {
+    align-items: baseline;
+}
+
+/* El área táctil no debe bajar el título: crece con padding y el margen negativo lo compensa */
+.kpi-card--tile .kpi-card__more {
+    min-height: 0;
+    margin-block: calc(-1 * var(--space-2));
+    padding-block: var(--space-2);
 }
 
 .kpi-card__more {
@@ -2375,10 +2445,13 @@ html:has(dialog[open]) {
     text-decoration: none;
 }
 
+/* Ocupa toda la tarjeta para alinear las cifras secundarias abajo en cada fila de la rejilla */
 .kpi-metrics {
     display: flex;
+    flex: 1;
     flex-wrap: wrap;
-    gap: var(--space-3) var(--space-6);
+    align-content: space-between;
+    gap: var(--space-4) var(--space-6);
     margin: 0;
 }
 
@@ -2401,10 +2474,8 @@ html:has(dialog[open]) {
 .kpi-metric__value {
     margin: 0;
     font-family: var(--font-display);
-    font-size: var(--font-size-h2);
+    font-size: var(--font-size-h3);
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -.01em;
     line-height: 1.15;
 }
 
@@ -2416,8 +2487,10 @@ html:has(dialog[open]) {
 
 .kpi-card__empty {
     display: flex;
+    flex: 1;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     gap: var(--space-2);
     margin: 0;
     padding: var(--space-6) var(--space-4);
@@ -2433,14 +2506,23 @@ html:has(dialog[open]) {
 }
 
 /* --- Barras --- */
+/* Una columna en una tarjeta normal; varias cuando la gráfica ocupa toda la fila */
 .kpi-bars,
 .kpi-legend {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    display: grid;
+    align-content: start;
+    gap: 2px var(--space-4);
     margin: 0;
     padding: 0;
     list-style: none;
+}
+
+.kpi-bars {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+
+.kpi-legend {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
 }
 
 .kpi-bars__row {
@@ -2491,9 +2573,10 @@ html:has(dialog[open]) {
     background: var(--tone);
 }
 
-/* --- Anillo --- */
+/* --- Anillo: centrado en altura cuando la tarjeta de al lado es más alta --- */
 .kpi-donut {
     display: grid;
+    flex: 1;
     grid-template-columns: 6.5rem minmax(0, 1fr);
     align-items: center;
     gap: var(--space-4);

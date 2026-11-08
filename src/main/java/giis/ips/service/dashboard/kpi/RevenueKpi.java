@@ -36,7 +36,7 @@ public class RevenueKpi implements KpiProvider {
         BigDecimal passes = passStatsDao.salesIn(range, filter).revenue();
         BigDecimal courses = courseStatsDao.invoicedRevenue(range, filter);
         return new KpiDto(key(),
-                List.of(KpiMetricDto.euros("dashboard.metric.revenue", passes.add(courses))),
+                List.of(KpiMetricDto.euros("dashboard.metric.totalRevenue", passes.add(courses))),
                 new ChartDto(ChartType.DOUGHNUT, KpiUnit.EUR, List.of(
                         ChartPointDto.translated("dashboard.revenue.passes", passes, null),
                         ChartPointDto.translated("dashboard.revenue.courses", courses, Paths.COURSES))),

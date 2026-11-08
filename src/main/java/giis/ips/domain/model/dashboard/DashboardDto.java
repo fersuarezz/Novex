@@ -12,4 +12,9 @@ public record DashboardDto(
         DashboardFilter filter,
         List<KpiDto> kpis
 ) {
+
+    /** Los KPIs que aparecen en la rejilla de gráficas: los que solo tienen cifras, o han fallado, no están. */
+    public List<KpiDto> kpisWithChart() {
+        return kpis.stream().filter(kpi -> kpi.chart() != null).toList();
+    }
 }
