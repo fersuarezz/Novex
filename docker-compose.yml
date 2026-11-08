@@ -2,6 +2,7 @@ services:
   db:
     image: mariadb:11.4
     environment:
+      TZ: Europe/Madrid
       MARIADB_ROOT_PASSWORD: root
       MARIADB_DATABASE: ips
       MARIADB_USER: ips
@@ -25,6 +26,7 @@ services:
       db:
         condition: service_healthy
     environment:
+      TZ: Europe/Madrid
       SPRING_DATASOURCE_URL: jdbc:mariadb://db:3306/ips
       SPRING_DATASOURCE_USERNAME: ips
       SPRING_DATASOURCE_PASSWORD: ips

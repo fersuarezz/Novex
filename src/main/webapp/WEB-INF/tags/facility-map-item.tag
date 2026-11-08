@@ -19,7 +19,7 @@
          data-status="${item.status()}"
          data-type="${f.type().name()}"
          data-reserved="${item.hasReservation()}"
-         <c:if test="${f.type().isBookable()}">data-book-url="${bookUrl}"</c:if>
+         <c:if test="${f.type().isBookable() and currentRoles.contains('CLIENT')}">data-book-url="${bookUrl}"</c:if>
          data-info-url="${infoUrl}"
          <c:if test="${f.isLocated()}">data-lat="${f.latitude()}" data-lng="${f.longitude()}"</c:if>
          <c:if test="${not empty f.outline()}">data-outline="<c:out value='${f.outline()}'/>"</c:if>>

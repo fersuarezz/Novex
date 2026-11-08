@@ -1,5 +1,5 @@
 -- =====================================================================
---  Esquema de la base de datos ips (modelo docs/db-07.drawio)
+--  Esquema de la base de datos ips (modelo docs/db-08.drawio)
 --
 --  * La jerarquia User <- {Employee, Admin, Client} {overlapping, complete}
 --    se implementa con una tabla por clase: `user` guarda los atributos
