@@ -5,5 +5,5 @@ package giis.ips.domain.model.facility.timeline;
  * aquí, el mensaje {@code facility.timeline.kind.<VALOR>} y su color (regla {@code .slot-kind--<VALOR>}) en {@code components.css}.
  */
 public enum SlotKind {
-    COURSE
+    COURSE, BOOKING
 }

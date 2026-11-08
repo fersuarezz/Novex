@@ -8,7 +8,10 @@ import java.util.List;
 
 public interface UsageStatsDao {
 
-    /** Reservas hechas dentro del rango por instalación, incluidas las que no tienen ninguna. Ordenado por nombre. */
+    /**
+     * Usos (reservas no canceladas, una por socio) que empiezan dentro del rango, por instalación reservable,
+     * incluidas las que no tienen ninguno. Las de tipo {@code NONE} no aparecen. Ordenado por nombre.
+     */
     List<FacilityUsageDto> bookingsByFacility(DateRange range, DashboardFilter filter);
 
     /** Socios del club: clientes con la cuenta activa. */

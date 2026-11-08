@@ -5,23 +5,18 @@ import java.time.LocalDate;
 public enum DashboardPeriod {
     WEEK, MONTH, YEAR;
 
-    public DateRange rangeContaining(LocalDate date) {
-        switch (this) {
-            case WEEK:
-                LocalDate startOfWeek = date.minusDays(date.getDayOfWeek().getValue() - 1L);
-                LocalDate endOfWeek = startOfWeek.plusDays(6);
-                return new DateRange(startOfWeek, endOfWeek);
-            case MONTH:
-                LocalDate startOfMonth = date.withDayOfMonth(1);
-                LocalDate endOfMonth = date.withDayOfMonth(date.lengthOfMonth());
-                return new DateRange(startOfMonth, endOfMonth);
-            case YEAR:
-                LocalDate startOfYear = date.withDayOfYear(1);
-                LocalDate endOfYear = date.withDayOfYear(date.lengthOfYear());
-                return new DateRange(startOfYear, endOfYear);
-            default:
-                throw new IllegalArgumentException("Unsupported period: " + this);
-        }
+    /**
+     * Lo que va de periodo hasta {@code today} incluido: por petición del PO, un miércoles «esta semana» es de
+     * lunes a miércoles, no la semana entera ni los últimos 7 días. Así no cuentan las reservas ya hechas para
+     * los próximos días ni los cursos que aún no han empezado.
+     */
+    public DateRange rangeUpTo(LocalDate today) {
+        LocalDate start = switch (this) {
+            case WEEK -> today.minusDays(today.getDayOfWeek().getValue() - 1L);
+            case MONTH -> today.withDayOfMonth(1);
+            case YEAR -> today.withDayOfYear(1);
+        };
+        return new DateRange(start, today);
     }
 
     public LocalDate shift(LocalDate date, int steps) {

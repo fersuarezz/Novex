@@ -38,7 +38,7 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     public DashboardDto getDashboard(DashboardPeriod period, DashboardFilter filter) throws NotFoundException {
         DashboardFilter validFilter = validate(filter);
-        DateRange range = period.rangeContaining(LocalDate.now(clock));
+        DateRange range = period.rangeUpTo(LocalDate.now(clock));
         logger.debug("Dashboard de {} ({}) con filtro {}", period, range, validFilter);
 
         List<KpiDto> kpis = kpiProviders.stream()

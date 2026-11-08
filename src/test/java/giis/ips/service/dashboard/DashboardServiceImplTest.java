@@ -32,7 +32,8 @@ class DashboardServiceImplTest {
     private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
     /** Jueves 15 de octubre de 2026 */
     private static final Clock JUEVES = Clock.fixed(LocalDate.of(2026, 10, 15).atTime(12, 0).atZone(MADRID).toInstant(), MADRID);
-    private static final DateRange OCTUBRE = new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
+    /** Lo que va de octubre hasta el jueves 15 incluido. */
+    private static final DateRange OCTUBRE_HASTA_HOY = new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 15));
 
     private final FacilityDao facilityDao = mock(FacilityDao.class);
 
@@ -66,25 +67,25 @@ class DashboardServiceImplTest {
     // --- Periodo en curso ---
 
     @Test
-    void elMesEsElMesEnCurso() throws NotFoundException {
+    void elMesVaDelDiaUnoHastaHoy() throws NotFoundException {
         DashboardDto dashboard = serviceWith().getDashboard(DashboardPeriod.MONTH, DashboardFilter.NONE);
 
         assertEquals(DashboardPeriod.MONTH, dashboard.period());
-        assertEquals(OCTUBRE, dashboard.range());
+        assertEquals(OCTUBRE_HASTA_HOY, dashboard.range());
     }
 
     @Test
-    void laSemanaEsLaSemanaEnCursoDeLunesADomingo() throws NotFoundException {
+    void laSemanaVaDelLunesHastaHoy() throws NotFoundException {
         DashboardDto dashboard = serviceWith().getDashboard(DashboardPeriod.WEEK, DashboardFilter.NONE);
 
-        assertEquals(new DateRange(LocalDate.of(2026, 10, 12), LocalDate.of(2026, 10, 18)), dashboard.range());
+        assertEquals(new DateRange(LocalDate.of(2026, 10, 12), LocalDate.of(2026, 10, 15)), dashboard.range());
     }
 
     @Test
-    void elAnioEsElAnioEnCurso() throws NotFoundException {
+    void elAnioVaDelUnoDeEneroHastaHoy() throws NotFoundException {
         DashboardDto dashboard = serviceWith().getDashboard(DashboardPeriod.YEAR, DashboardFilter.NONE);
 
-        assertEquals(new DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)), dashboard.range());
+        assertEquals(new DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 10, 15)), dashboard.range());
     }
 
     // --- Proveedores ---
@@ -101,8 +102,8 @@ class DashboardServiceImplTest {
 
         serviceWith(estado, resolucion).getDashboard(DashboardPeriod.MONTH, DashboardFilter.NONE);
 
-        assertEquals(List.of(OCTUBRE), estado.receivedRanges);
-        assertEquals(List.of(OCTUBRE), resolucion.receivedRanges);
+        assertEquals(List.of(OCTUBRE_HASTA_HOY), estado.receivedRanges);
+        assertEquals(List.of(OCTUBRE_HASTA_HOY), resolucion.receivedRanges);
         assertEquals(List.of(DashboardFilter.NONE), estado.receivedFilters);
     }
 
@@ -134,7 +135,7 @@ class DashboardServiceImplTest {
 
         assertEquals(KpiDto.unavailable(KpiKey.REVENUE), kpis.get(0));
         assertFalse(kpis.get(1).unavailable());
-        assertEquals(List.of(OCTUBRE), sano.receivedRanges);
+        assertEquals(List.of(OCTUBRE_HASTA_HOY), sano.receivedRanges);
     }
 
     @Test

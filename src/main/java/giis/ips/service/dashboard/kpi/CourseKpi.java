@@ -34,11 +34,14 @@ public class CourseKpi implements KpiProvider {
     public KpiDto compute(DateRange range, DashboardFilter filter) {
         List<CourseEnrolmentDto> courses = courseStatsDao.enrolmentsByCourse(range, filter);
         long waitlist = courses.stream().mapToLong(CourseEnrolmentDto::waitlist).sum();
+        long occupied = courses.stream().mapToLong(CourseEnrolmentDto::active).sum();
+        long places = courses.stream().mapToLong(CourseEnrolmentDto::capacity).sum();
         List<ChartPointDto> points = courses.stream()
                 .map(course -> ChartPointDto.literal(course.name(), BigDecimal.valueOf(course.active()), Paths.COURSES))
                 .toList();
         return new KpiDto(key(),
-                List.of(KpiMetricDto.euros("dashboard.metric.revenue", courseStatsDao.invoicedRevenue(range, filter)),
+                List.of(KpiMetricDto.euros("dashboard.metric.revenue", courseStatsDao.collectedRevenue(range, filter)),
+                        KpiMetricDto.percent("dashboard.metric.occupancy", occupied, places),
                         KpiMetricDto.count("dashboard.metric.newEnrolments", courseStatsDao.newEnrolments(range, filter)),
                         KpiMetricDto.count("dashboard.metric.waitlist", waitlist)),
                 new ChartDto(ChartType.BAR, KpiUnit.COUNT, points),

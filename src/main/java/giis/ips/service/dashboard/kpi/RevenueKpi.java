@@ -34,7 +34,7 @@ public class RevenueKpi implements KpiProvider {
     @Override
     public KpiDto compute(DateRange range, DashboardFilter filter) {
         BigDecimal passes = passStatsDao.salesIn(range, filter).revenue();
-        BigDecimal courses = courseStatsDao.invoicedRevenue(range, filter);
+        BigDecimal courses = courseStatsDao.collectedRevenue(range, filter);
         return new KpiDto(key(),
                 List.of(KpiMetricDto.euros("dashboard.metric.totalRevenue", passes.add(courses))),
                 new ChartDto(ChartType.DOUGHNUT, KpiUnit.EUR, List.of(

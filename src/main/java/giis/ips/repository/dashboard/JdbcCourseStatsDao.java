@@ -4,6 +4,7 @@ import giis.ips.domain.model.course.SubscriptionStatus;
 import giis.ips.domain.model.dashboard.CourseEnrolmentDto;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
+import giis.ips.domain.model.invoice.ReceiptStatus;
 import giis.ips.service.dashboard.CourseStatsDao;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,12 +25,13 @@ public class JdbcCourseStatsDao implements CourseStatsDao {
 
     @Override
     @SuppressWarnings("SqlSourceToSinkFlow") // where.sql() solo contiene fragmentos fijos con "?"; los valores van como argumentos
-    public BigDecimal invoicedRevenue(DateRange range, DashboardFilter filter) {
+    public BigDecimal collectedRevenue(DateRange range, DashboardFilter filter) {
         SqlFilter where = SqlFilter.onFacility(filter, "f.id", "f.type");
         BigDecimal revenue = jdbc.queryForObject("SELECT COALESCE(SUM(i.amount), 0) FROM invoice i"
+                        + " JOIN receipt r ON r.id = i.receipt_id"
                         + " JOIN `event` e ON e.id = i.event_id JOIN facility f ON f.id = e.facility_id"
-                        + " WHERE " + COURSE + " AND i.rejected_intake_id IS NULL AND i.value_date BETWEEN ? AND ?"
-                        + where.sql(),
+                        + " WHERE " + COURSE + " AND r.status = '" + ReceiptStatus.COLLECTED.name() + "'"
+                        + " AND i.value_date BETWEEN ? AND ?" + where.sql(),
                 BigDecimal.class, where.argsAfter(range.from(), range.to()));
         return Objects.requireNonNull(revenue).setScale(2, RoundingMode.HALF_UP);
     }

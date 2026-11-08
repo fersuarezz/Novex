@@ -30,6 +30,7 @@ public class IncidentResolutionTimeKpi implements KpiProvider {
         TicketResolutionStatsDto stats = ticketStatsDao.resolutionStatsClosedIn(range, filter);
         return new KpiDto(key(),
                 List.of(KpiMetricDto.duration("dashboard.metric.averageResolution", stats.averageResolution()),
+                        KpiMetricDto.count("dashboard.metric.opened", ticketStatsDao.countOpenedIn(range, filter)),
                         KpiMetricDto.count("dashboard.metric.closed", stats.closedCount())),
                 null,
                 Paths.TICKETS);

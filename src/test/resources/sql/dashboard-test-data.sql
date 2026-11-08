@@ -22,16 +22,17 @@ INSERT INTO client (id, birth_date, iban, family_id) VALUES
     (6, '1992-11-23', 'ES6621000418401234567891', NULL),
     (7, '2000-07-09', 'ES1720852066623456789011', NULL);
 
--- TENNIS no tiene instalaciones ni ventas
+-- TENNIS no tiene ventas y no se reserva: su pista no aparece en el uso de las instalaciones
 INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES
-    ('OTHER',  'NONE', FALSE),
-    ('POOL',   'NONE', TRUE),
-    ('TENNIS', 'NONE', FALSE);
+    ('OTHER',  'COLLECTIVE', FALSE),
+    ('POOL',   'INDIVIDUAL', TRUE),
+    ('TENNIS', 'NONE',       FALSE);
 
 INSERT INTO facility (id, name, type, capacity, team_id) VALUES
-    (1, 'Piscina Cubierta', 'POOL',  40, NULL),
-    (2, 'Pistas de Padel',  'OTHER', 8,  NULL),
-    (3, 'Gimnasio',         'OTHER', 30, NULL);
+    (1, 'Piscina Cubierta', 'POOL',   40, NULL),
+    (2, 'Pistas de Padel',  'OTHER',  8,  NULL),
+    (3, 'Gimnasio',         'OTHER',  30, NULL),
+    (4, 'Pista de Tenis',   'TENNIS', 4,  NULL);
 
 -- ---------------------------------------------------------------------
 -- Incidencias
@@ -75,13 +76,14 @@ INSERT INTO `pass` (id, remaining_uses, price, bought_at, facility_type, client_
     (4, 4,  10.00, '2026-11-01 00:00:00', 'POOL',  6, 3),
     (5, 5,  10.00, '2026-09-30 23:59:59', 'POOL',  6, 4);
 
--- Reservas en octubre: 2 en la piscina con el mismo bono (una el día 31) y 1 en el pádel;
--- la del 1 de noviembre queda fuera
-INSERT INTO booking (id, reserved_at, pass_id, facility_id) VALUES
-    (1, '2026-10-05 10:00:00', 1, 1),
-    (2, '2026-10-31 20:00:00', 1, 1),
-    (3, '2026-10-15 10:00:00', 2, 2),
-    (4, '2026-11-01 10:00:00', 4, 1);
+-- Reservas que empiezan en octubre: 2 en la piscina con el mismo bono (una el día 31) y 1 en el pádel;
+-- la del 1 de noviembre queda fuera y la 5 está cancelada
+INSERT INTO booking (id, reserved_at, pass_id, facility_id, status, cancelled_at) VALUES
+    (1, '2026-10-05 10:00:00', 1, 1, 'ACTIVE',    NULL),
+    (2, '2026-10-31 20:00:00', 1, 1, 'ACTIVE',    NULL),
+    (3, '2026-10-15 10:00:00', 2, 2, 'ACTIVE',    NULL),
+    (4, '2026-11-01 10:00:00', 4, 1, 'ACTIVE',    NULL),
+    (5, '2026-10-20 10:00:00', 2, 2, 'CANCELLED', '2026-10-18 09:00:00');
 
 -- ---------------------------------------------------------------------
 -- Cursos
@@ -103,18 +105,32 @@ INSERT INTO event_subscription (id, status, created_at, cancelled_at, event_id, 
     (6, 'ACTIVE',    '2026-06-01 10:00:00', NULL,                  3, 6),
     (7, 'ACTIVE',    '2026-10-05 10:00:00', NULL,                  4, 4);
 
-INSERT INTO receipt_batch (id, created_at) VALUES
-    (1, '2026-10-01 08:00:00');
+-- ---------------------------------------------------------------------
+-- Recibos: solo cuentan las cuotas de recibos cobrados (COLLECTED) con fecha de valor en octubre:
+--   1, 2 (día 31) y 6 -> 85,50 €.
+--   No cuentan: la 3 (recibo devuelto), la 4 (noviembre), la 5 (competición), la 7 (recibo emitido,
+--   pendiente del banco) y la 8 (recibo generado, sin exportar).
+-- ---------------------------------------------------------------------
+INSERT INTO receipt_batch (id, created_at, bank_code) VALUES
+    (1, '2026-10-01 08:00:00', '2100');
 
 INSERT INTO intake (id, date, bank, receipt_batch_id) VALUES
     (1, '2026-10-20', 'Banco de prueba', 1);
 
--- Recibos con fecha de valor en octubre: 1, 2 (día 31) y 6 -> 85,50 €. La 3 la devolvió el banco,
--- la 4 es de noviembre y la 5 es de la competición
-INSERT INTO invoice (id, issue_date, value_date, concept, amount, activeDays, client_id, event_id, receipt_batch_id, rejected_intake_id) VALUES
-    (1, '2026-09-25', '2026-10-01', 'Natacion octubre', 30.00, 84, 4, 1, 1,    NULL),
-    (2, '2026-10-25', '2026-10-31', 'Natacion octubre', 30.00, 84, 5, 1, 1,    NULL),
-    (3, '2026-10-10', '2026-10-15', 'Padel octubre',    25.50, 40, 4, 2, 1,    1),
-    (4, '2026-10-28', '2026-11-01', 'Natacion noviembre', 30.00, 84, 6, 1, NULL, NULL),
-    (5, '2026-10-05', '2026-10-10', 'Torneo',           15.00, 2,  4, 4, NULL, NULL),
-    (6, '2026-10-12', '2026-10-16', 'Padel octubre',    25.50, 40, 5, 2, 1,    NULL);
+INSERT INTO receipt (id, created_at, client_id, receipt_batch_id, status, return_reason) VALUES
+    (1, '2026-09-25 09:00:00', 4, 1,    'COLLECTED', NULL),
+    (2, '2026-10-12 09:00:00', 5, 1,    'COLLECTED', NULL),
+    (3, '2026-10-10 09:00:00', 4, 1,    'RETURNED',  'Saldo insuficiente'),
+    (4, '2026-10-28 09:00:00', 6, 1,    'COLLECTED', NULL),
+    (5, '2026-10-18 09:00:00', 6, 1,    'ISSUED',    NULL),
+    (6, '2026-10-20 09:00:00', 5, NULL, 'GENERATED', NULL);
+
+INSERT INTO invoice (id, issue_date, value_date, period, concept, amount, activeDays, client_id, event_id, receipt_id, rejected_intake_id) VALUES
+    (1, '2026-09-25', '2026-10-01', '2026-10-01', 'Natacion octubre',    30.00, 84, 4, 1, 1, NULL),
+    (2, '2026-10-25', '2026-10-31', '2026-10-01', 'Natacion octubre',    30.00, 84, 5, 1, 2, NULL),
+    (3, '2026-10-10', '2026-10-15', '2026-10-01', 'Padel octubre',       25.50, 40, 4, 2, 3, 1),
+    (4, '2026-10-28', '2026-11-01', '2026-11-01', 'Natacion noviembre',  30.00, 84, 6, 1, 4, NULL),
+    (5, '2026-10-05', '2026-10-10', '2026-10-01', 'Torneo',              15.00, 2,  4, 4, 1, NULL),
+    (6, '2026-10-12', '2026-10-16', '2026-10-01', 'Padel octubre',       25.50, 40, 5, 2, 2, NULL),
+    (7, '2026-10-18', '2026-10-20', '2026-10-01', 'Natacion octubre',    30.00, 84, 6, 1, 5, NULL),
+    (8, '2026-10-20', '2026-10-22', '2026-09-01', 'Natacion septiembre', 30.00, 84, 5, 1, 6, NULL);

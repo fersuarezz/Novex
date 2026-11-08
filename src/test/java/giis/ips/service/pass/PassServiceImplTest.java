@@ -96,11 +96,12 @@ class PassServiceImplTest {
     }
 
     @Test
-    void unTipoDeInstalacionQueNoEsDeBonoSeRechaza() {
+    void unTipoDeInstalacionQueNoExisteSeRechaza() {
         stubCliente(adulto(), false);
 
-        assertError("pass.invalidFacilityType", () -> service.consultPrice(CLIENTE_ID, List.of(new NewPassDto("OTHER", 5))));
         assertError("pass.invalidFacilityType", () -> service.consultPrice(CLIENTE_ID, List.of(new NewPassDto("GOLF", 5))));
+        // De los tipos que no se reservan no se venden bonos
+        assertError("pass.invalidFacilityType", () -> service.consultPrice(CLIENTE_ID, List.of(new NewPassDto("OTHER", 5))));
     }
 
     @Test
@@ -317,13 +318,21 @@ class PassServiceImplTest {
         assertEquals(TIPOS.types(), service.getPassTypes());
     }
 
+    @Test
+    void soloSeVendenBonosDeLosTiposQueSeReservan() {
+        when(facilityDao.getAllTypes()).thenReturn(List.of(new FacilityTypeDto("POOL", BookType.INDIVIDUAL),
+                new FacilityTypeDto("OTHER", BookType.NONE)));
+
+        assertEquals(List.of(new FacilityTypeDto("POOL", BookType.INDIVIDUAL)), service.getPassFacilityTypes());
+    }
+
     // --- Utilidades ---
 
     private void stubCliente(ClientDto cliente, boolean conFamilia) {
         when(clientDao.existsActive(CLIENTE_ID)).thenReturn(true);
         when(clientDao.getById(CLIENTE_ID)).thenReturn(Optional.of(cliente));
-        when(facilityDao.getAllTypes()).thenReturn(List.of(
-                new FacilityTypeDto("POOL", BookType.PASS), new FacilityTypeDto("OTHER", BookType.NONE)));
+        when(facilityDao.getAllTypes()).thenReturn(List.of(new FacilityTypeDto("POOL", BookType.INDIVIDUAL),
+                new FacilityTypeDto("COURT", BookType.COLLECTIVE), new FacilityTypeDto("OTHER", BookType.NONE)));
         lenient().when(clientDao.hasFamily(CLIENTE_ID)).thenReturn(conFamilia);
     }
 

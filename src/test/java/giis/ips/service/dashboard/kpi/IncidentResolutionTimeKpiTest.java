@@ -25,15 +25,17 @@ class IncidentResolutionTimeKpiTest {
     private final IncidentResolutionTimeKpi kpi = new IncidentResolutionTimeKpi(dao);
 
     @Test
-    void elTiempoMedioEsUnaDuracionEnMinutosEnteros() {
+    void muestraElTiempoMedioEnMinutosEnterosYLasAbiertasYCerradasEnElPeriodo() {
         when(dao.resolutionStatsClosedIn(OCTUBRE, DashboardFilter.NONE))
                 .thenReturn(new TicketResolutionStatsDto(3, Duration.ofMinutes(95).plusSeconds(30)));
+        when(dao.countOpenedIn(OCTUBRE, DashboardFilter.NONE)).thenReturn(5L);
 
         KpiDto resultado = kpi.compute(OCTUBRE, DashboardFilter.NONE);
 
         assertEquals(BigDecimal.valueOf(96), resultado.metrics().get(0).value());
         assertEquals(KpiUnit.DURATION, resultado.metrics().get(0).unit());
-        assertEquals(BigDecimal.valueOf(3), resultado.metrics().get(1).value());
+        assertEquals(BigDecimal.valueOf(5), resultado.metrics().get(1).value());
+        assertEquals(BigDecimal.valueOf(3), resultado.metrics().get(2).value());
     }
 
     @Test
@@ -43,7 +45,7 @@ class IncidentResolutionTimeKpiTest {
         KpiDto resultado = kpi.compute(OCTUBRE, DashboardFilter.NONE);
 
         assertNull(resultado.metrics().get(0).value());
-        assertEquals(BigDecimal.ZERO, resultado.metrics().get(1).value());
+        assertEquals(BigDecimal.ZERO, resultado.metrics().get(2).value());
         assertNull(resultado.chart());
     }
 }

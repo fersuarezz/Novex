@@ -5,7 +5,6 @@ import giis.ips.config.PassTypes;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.client.ClientDto;
-import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.pass.NewPassDto;
 import giis.ips.domain.model.pass.PassDto;
@@ -26,6 +25,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -64,10 +64,12 @@ public class PassServiceImpl implements PassService{
         ClientDto client = clientDao.getById(clientId)
                 .orElseThrow(() -> new IllegalStateException("Cliente " + clientId + " recién encontrado no existe"));
 
-        Map<String, BookType> bookTypeByFacilityType = facilityDao.getAllTypes().stream()
-                .collect(Collectors.toMap(FacilityTypeDto::name, FacilityTypeDto::bookType));
+        // Solo se venden bonos de los tipos de instalación que se reservan
+        Set<String> facilityTypes = getPassFacilityTypes().stream()
+                .map(FacilityTypeDto::name)
+                .collect(Collectors.toSet());
         for (NewPassDto pass : passes) {
-            if (bookTypeByFacilityType.get(pass.facilityType()) != BookType.PASS) {
+            if (!facilityTypes.contains(pass.facilityType())) {
                 throw new ValidationException("pass.invalidFacilityType", pass.facilityType());
             }
         }
@@ -136,6 +138,13 @@ public class PassServiceImpl implements PassService{
 
         return passes.stream()
                 .filter(p -> facilityType.equals(p.facilityType()))
+                .toList();
+    }
+
+    @Override
+    public List<FacilityTypeDto> getPassFacilityTypes() {
+        return facilityDao.getAllTypes().stream()
+                .filter(FacilityTypeDto::isBookable)
                 .toList();
     }
 

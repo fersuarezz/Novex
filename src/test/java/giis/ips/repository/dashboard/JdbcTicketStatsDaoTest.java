@@ -50,6 +50,18 @@ class JdbcTicketStatsDaoTest {
     }
 
     @Test
+    void lasAbiertasEnElRangoCuentanPorSuDiaDeAperturaEstenComoEsten() {
+        // 1, 2, 3, 5 (el día 31) y 6; la 4 se abrió el 30 de septiembre
+        assertEquals(5, dao.countOpenedIn(OCTUBRE, DashboardFilter.NONE));
+    }
+
+    @Test
+    void lasAbiertasEnElRangoRespetanElFiltro() {
+        assertEquals(3, dao.countOpenedIn(OCTUBRE, new DashboardFilter(1L, "POOL")));
+        assertEquals(2, dao.countOpenedIn(OCTUBRE, new DashboardFilter(null, "OTHER")));
+    }
+
+    @Test
     void elTiempoMedioIncluyeLasCerradasElUltimoDiaYCuentaDesdeElPrimerEvento() {
         // 506 h (cerrada el 31 a las 10:00), 2 h y 6 h (sin eventos: desde las 00:00 de opened_on)
         TicketResolutionStatsDto stats = dao.resolutionStatsClosedIn(OCTUBRE, DashboardFilter.NONE);

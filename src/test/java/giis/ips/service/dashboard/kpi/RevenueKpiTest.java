@@ -30,7 +30,7 @@ class RevenueKpiTest {
     @Test
     void laRecaudacionEsLaSumaDeBonosYCursosConElMismoFiltro() {
         when(passStatsDao.salesIn(OCTUBRE, PISCINAS)).thenReturn(new PassSalesDto(1, 2, new BigDecimal("60.00")));
-        when(courseStatsDao.invoicedRevenue(OCTUBRE, PISCINAS)).thenReturn(new BigDecimal("60.00"));
+        when(courseStatsDao.collectedRevenue(OCTUBRE, PISCINAS)).thenReturn(new BigDecimal("60.00"));
 
         KpiDto resultado = kpi.compute(OCTUBRE, PISCINAS);
 

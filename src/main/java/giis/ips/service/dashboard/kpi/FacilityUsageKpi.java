@@ -43,8 +43,8 @@ public class FacilityUsageKpi implements KpiProvider {
                         BigDecimal.valueOf(facility.bookings()), Paths.facility(facility.facilityId())))
                 .toList();
         return new KpiDto(key(),
-                List.of(KpiMetricDto.count("dashboard.metric.bookings", bookings),
-                        KpiMetricDto.count("dashboard.metric.bookingsPerMember", perMember)),
+                List.of(KpiMetricDto.count("dashboard.metric.uses", bookings),
+                        KpiMetricDto.count("dashboard.metric.usesPerMember", perMember)),
                 new ChartDto(ChartType.BAR, KpiUnit.COUNT, points),
                 Paths.FACILITIES);
     }

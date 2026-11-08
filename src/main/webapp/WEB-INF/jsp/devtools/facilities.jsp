@@ -9,7 +9,7 @@
 
     Modelo esperado:
       types      List<FacilityTypeDto>  tipos de instalación existentes
-      bookTypes  BookType[]             formas de reserva posibles de un tipo
+      bookTypes BookType[]            tipos de reserva posibles (individual o colectiva)
 
     Peticiones (devtools.js, a la API):
       POST /api/dev-tools/facility-types   crear un tipo de instalación
@@ -36,7 +36,7 @@
                         <spring:message code="devtools.facilityType.bookType"/>
                         <select name="bookType" required>
                             <c:forEach var="bookType" items="${bookTypes}">
-                                <option value="${bookType}">${bookType}</option>
+                                <option value="${bookType}"><spring:message code="bookType.${bookType}"/></option>
                             </c:forEach>
                         </select>
                     </label>
@@ -64,10 +64,10 @@
                     </label>
                     <label class="form-field">
                         <spring:message code="devtools.facility.type"/>
-                        <select name="type" required>
+                        <select name="type" required data-book-type-select>
                             <option value="" disabled selected><spring:message code="devtools.facility.chooseType"/></option>
                             <c:forEach var="tipo" items="${types}">
-                                <option value="${tipo.name()}">
+                                <option value="${tipo.name()}" data-book-type="${tipo.bookType()}">
                                     <spring:message code="facility.${tipo.name()}" text="${tipo.name()}"/>
                                     &middot;
                                     <spring:message code="${tipo.allowsConcurrentCourses() ? 'facility.detail.concurrent' : 'facility.detail.exclusive'}"/>
@@ -79,6 +79,12 @@
                         <spring:message code="devtools.facility.capacity"/>
                         <input type="number" name="capacity" min="1" step="1" required>
                     </label>
+                    <%-- El aforo mínimo es de la instalación y solo se pide si su tipo es de uso colectivo --%>
+                    <label class="form-field" data-collective-only hidden>
+                        <spring:message code="devtools.facility.minCapacity"/>
+                        <input type="number" name="minCapacity" min="2" step="1">
+                    </label>
+                    <p class="form-field--full muted" data-collective-only hidden><spring:message code="devtools.facility.minCapacityHint"/></p>
                 </div>
                 <div class="actions actions--right">
                     <button type="submit" class="btn btn-primary"><spring:message code="devtools.create"/></button>

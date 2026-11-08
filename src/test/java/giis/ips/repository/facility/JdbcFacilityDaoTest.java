@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @Import({JdbcFacilityDao.class, MariaDbTestConfig.class})
 @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
 class JdbcFacilityDaoTest {
-    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.NONE);
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.INDIVIDUAL);
 
     @Autowired
     private FacilityDao dao;
@@ -158,23 +158,36 @@ class JdbcFacilityDaoTest {
 
     @Test
     void insertTypeGuardaElTipoYApareceEnElListado() {
-        dao.insertType(new FacilityTypeDto("SAUNA", BookType.PASS, true));
+        dao.insertType(new FacilityTypeDto("SAUNA", BookType.COLLECTIVE, true));
 
-        assertTrue(dao.getAllTypes().contains(new FacilityTypeDto("SAUNA", BookType.PASS, true)));
+        assertTrue(dao.getAllTypes().contains(new FacilityTypeDto("SAUNA", BookType.COLLECTIVE, true)));
         assertTrue(dao.existsTypeByName("SAUNA"));
     }
 
     @Test
     void unTipoNuevoSePuedeUsarEnUnaInstalacion() {
-        dao.insertType(new FacilityTypeDto("SAUNA", BookType.NONE, false));
+        dao.insertType(new FacilityTypeDto("SAUNA", BookType.INDIVIDUAL, false));
 
         FacilityDto creada = dao.getById(dao.insert(new NewFacilityDto("Sauna 1", "SAUNA", 6))).orElseThrow();
 
-        assertEquals(new FacilityTypeDto("SAUNA", BookType.NONE, false), creada.type());
+        assertEquals(new FacilityTypeDto("SAUNA", BookType.INDIVIDUAL, false), creada.type());
     }
 
     @Test
     void insertTypeRechazaUnNombreRepetido() {
-        assertThrows(DuplicateKeyException.class, () -> dao.insertType(new FacilityTypeDto("POOL", BookType.NONE)));
+        assertThrows(DuplicateKeyException.class, () -> dao.insertType(new FacilityTypeDto("POOL", BookType.INDIVIDUAL)));
+    }
+
+    @Test
+    void elAforoMinimoSeGuardaConLaInstalacion() {
+        dao.insertType(new FacilityTypeDto("FOOTBALL", BookType.COLLECTIVE));
+
+        FacilityDto campo = dao.getById(dao.insert(new NewFacilityDto("Campo 1", "FOOTBALL", 32, 14))).orElseThrow();
+        FacilityDto pista = dao.getById(dao.insert(new NewFacilityDto("Campo 2", "FOOTBALL", 32))).orElseThrow();
+
+        assertEquals(14, campo.minCapacity());
+        assertEquals(32, campo.capacity());
+        assertEquals(null, pista.minCapacity());
+        assertEquals(FacilityDto.DEFAULT_MIN_CAPACITY, pista.effectiveMinCapacity());
     }
 }

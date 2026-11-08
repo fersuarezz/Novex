@@ -30,14 +30,14 @@ class JdbcCourseStatsDaoTest {
     private CourseStatsDao dao;
 
     @Test
-    void laRecaudacionSumaLosRecibosDeCursosNoDevueltosConFechaDeValorEnElRango() {
-        assertEquals(new BigDecimal("85.50"), dao.invoicedRevenue(OCTUBRE, DashboardFilter.NONE));
+    void laRecaudacionSoloSumaLasCuotasDeCursosDeRecibosCobradosConFechaDeValorEnElRango() {
+        assertEquals(new BigDecimal("85.50"), dao.collectedRevenue(OCTUBRE, DashboardFilter.NONE));
     }
 
     @Test
     void laRecaudacionRespetaElFiltro() {
-        assertEquals(new BigDecimal("25.50"), dao.invoicedRevenue(OCTUBRE, new DashboardFilter(2L, "OTHER")));
-        assertEquals(new BigDecimal("60.00"), dao.invoicedRevenue(OCTUBRE, new DashboardFilter(null, "POOL")));
+        assertEquals(new BigDecimal("25.50"), dao.collectedRevenue(OCTUBRE, new DashboardFilter(2L, "OTHER")));
+        assertEquals(new BigDecimal("60.00"), dao.collectedRevenue(OCTUBRE, new DashboardFilter(null, "POOL")));
     }
 
     @Test

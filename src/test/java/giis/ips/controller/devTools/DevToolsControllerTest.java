@@ -66,7 +66,7 @@ class DevToolsControllerTest {
 
     @Test
     void laPaginaDeInstalacionesRecibeLosTiposYLasFormasDeReserva() throws Exception {
-        List<FacilityTypeDto> tipos = List.of(new FacilityTypeDto("POOL", BookType.NONE, true));
+        List<FacilityTypeDto> tipos = List.of(new FacilityTypeDto("POOL", BookType.INDIVIDUAL, true));
         when(facilityService.getFacilityTypes()).thenReturn(tipos);
 
         mockMvc.perform(get("/dev-tools/facilities"))

@@ -6,72 +6,73 @@ import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+/** El rango va desde el inicio del periodo en curso hasta hoy incluido. */
 class DashboardPeriodTest {
 
-    // --- Semana (lunes a domingo) ---
+    // --- Semana (desde el lunes) ---
 
     @Test
-    void laSemanaDeUnMiercolesVaDelLunesAlDomingo() {
-        assertEquals(new DateRange(LocalDate.of(2026, 10, 19), LocalDate.of(2026, 10, 25)),
-                DashboardPeriod.WEEK.rangeContaining(LocalDate.of(2026, 10, 21)));
+    void unMiercolesLaSemanaVaDelLunesAlMiercoles() {
+        assertEquals(new DateRange(LocalDate.of(2026, 10, 19), LocalDate.of(2026, 10, 21)),
+                DashboardPeriod.WEEK.rangeUpTo(LocalDate.of(2026, 10, 21)));
     }
 
     @Test
-    void elLunesEmpiezaSuPropiaSemana() {
-        assertEquals(new DateRange(LocalDate.of(2026, 10, 19), LocalDate.of(2026, 10, 25)),
-                DashboardPeriod.WEEK.rangeContaining(LocalDate.of(2026, 10, 19)));
+    void elLunesLaSemanaEsSoloEseDia() {
+        assertEquals(new DateRange(LocalDate.of(2026, 10, 19), LocalDate.of(2026, 10, 19)),
+                DashboardPeriod.WEEK.rangeUpTo(LocalDate.of(2026, 10, 19)));
     }
 
     @Test
-    void elDomingoPerteneceALaSemanaQueTermina() {
+    void elDomingoLaSemanaEstaCompleta() {
         assertEquals(new DateRange(LocalDate.of(2026, 10, 19), LocalDate.of(2026, 10, 25)),
-                DashboardPeriod.WEEK.rangeContaining(LocalDate.of(2026, 10, 25)));
+                DashboardPeriod.WEEK.rangeUpTo(LocalDate.of(2026, 10, 25)));
     }
 
     @Test
-    void laSemanaPuedeCruzarElFinDeMes() {
+    void laSemanaPuedeEmpezarElMesAnterior() {
         assertEquals(new DateRange(LocalDate.of(2026, 10, 26), LocalDate.of(2026, 11, 1)),
-                DashboardPeriod.WEEK.rangeContaining(LocalDate.of(2026, 10, 28)));
+                DashboardPeriod.WEEK.rangeUpTo(LocalDate.of(2026, 11, 1)));
     }
 
     @Test
-    void laSemanaPuedeCruzarElFinDeAnio() {
-        assertEquals(new DateRange(LocalDate.of(2026, 12, 28), LocalDate.of(2027, 1, 3)),
-                DashboardPeriod.WEEK.rangeContaining(LocalDate.of(2027, 1, 1)));
+    void laSemanaPuedeEmpezarElAnioAnterior() {
+        assertEquals(new DateRange(LocalDate.of(2026, 12, 28), LocalDate.of(2027, 1, 1)),
+                DashboardPeriod.WEEK.rangeUpTo(LocalDate.of(2027, 1, 1)));
     }
 
     // --- Mes ---
 
     @Test
-    void elMesVaDelPrimeroAlUltimoDia() {
-        assertEquals(new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)),
-                DashboardPeriod.MONTH.rangeContaining(LocalDate.of(2026, 10, 15)));
+    void elMesVaDelDiaUnoHastaHoy() {
+        assertEquals(new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 15)),
+                DashboardPeriod.MONTH.rangeUpTo(LocalDate.of(2026, 10, 15)));
     }
 
     @Test
-    void febreroTieneVeintiochoDiasEnAnioNormal() {
-        assertEquals(new DateRange(LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28)),
-                DashboardPeriod.MONTH.rangeContaining(LocalDate.of(2026, 2, 10)));
+    void elDiaUnoElMesEsSoloEseDia() {
+        assertEquals(new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 1)),
+                DashboardPeriod.MONTH.rangeUpTo(LocalDate.of(2026, 10, 1)));
     }
 
     @Test
-    void febreroTieneVeintinueveDiasEnAnioBisiesto() {
+    void elUltimoDiaDeFebreroBisiestoElMesEstaCompleto() {
         assertEquals(new DateRange(LocalDate.of(2028, 2, 1), LocalDate.of(2028, 2, 29)),
-                DashboardPeriod.MONTH.rangeContaining(LocalDate.of(2028, 2, 10)));
+                DashboardPeriod.MONTH.rangeUpTo(LocalDate.of(2028, 2, 29)));
     }
 
     // --- Año ---
 
     @Test
-    void elAnioVaDelUnoDeEneroAlTreintaYUnoDeDiciembre() {
-        assertEquals(new DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)),
-                DashboardPeriod.YEAR.rangeContaining(LocalDate.of(2026, 6, 15)));
+    void elAnioVaDelUnoDeEneroHastaHoy() {
+        assertEquals(new DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 15)),
+                DashboardPeriod.YEAR.rangeUpTo(LocalDate.of(2026, 6, 15)));
     }
 
     @Test
-    void elAnioBisiestoTerminaElTreintaYUnoDeDiciembre() {
+    void elTreintaYUnoDeDiciembreDeUnBisiestoElAnioEstaCompleto() {
         assertEquals(new DateRange(LocalDate.of(2028, 1, 1), LocalDate.of(2028, 12, 31)),
-                DashboardPeriod.YEAR.rangeContaining(LocalDate.of(2028, 12, 31)));
+                DashboardPeriod.YEAR.rangeUpTo(LocalDate.of(2028, 12, 31)));
     }
 
     // --- shift ---

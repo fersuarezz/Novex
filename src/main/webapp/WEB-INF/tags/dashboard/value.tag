@@ -8,6 +8,7 @@
 <c:choose>
     <c:when test="${empty value}"><span aria-label="<spring:message code='dashboard.noValue'/>">—</span></c:when>
     <c:when test="${unit == 'EUR'}"><fmt:formatNumber value="${value}" minFractionDigits="2" maxFractionDigits="2"/>&nbsp;<spring:message code="dashboard.unit.EUR"/></c:when>
+    <c:when test="${unit == 'PERCENT'}"><spring:message code="dashboard.unit.percent" arguments="${value}"/></c:when>
     <c:when test="${unit == 'DURATION'}">
         <c:set var="hours" value="${value.divideToIntegralValue(60).longValue()}"/>
         <c:set var="minutes" value="${value.remainder(60).longValue()}"/>

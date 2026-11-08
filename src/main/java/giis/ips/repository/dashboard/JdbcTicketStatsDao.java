@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import java.time.Duration;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Objects;
 
 @Repository
 @RequiredArgsConstructor
@@ -30,6 +31,16 @@ public class JdbcTicketStatsDao implements TicketStatsDao {
                     countByStatus.put(TicketStatus.valueOf(rs.getString("status")), rs.getLong("total"));
                 }, where.argsAfter());
         return countByStatus;
+    }
+
+    @Override
+    @SuppressWarnings("SqlSourceToSinkFlow") // where.sql() solo contiene fragmentos fijos con "?"; los valores van como argumentos
+    public long countOpenedIn(DateRange range, DashboardFilter filter) {
+        SqlFilter where = SqlFilter.onFacility(filter, "f.id", "f.type");
+        Long count = jdbc.queryForObject("SELECT COUNT(*) FROM ticket t JOIN facility f ON f.id = t.facility_id"
+                        + " WHERE t.opened_on BETWEEN ? AND ?" + where.sql(),
+                Long.class, where.argsAfter(range.from(), range.to()));
+        return Objects.requireNonNull(count);
     }
 
     /**

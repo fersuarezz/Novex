@@ -12,6 +12,9 @@ public interface TicketStatsDao {
     /** Todas las incidencias, se abrieran cuando se abrieran, agrupadas por su estado actual. Solo aparecen los estados con alguna. */
     Map<TicketStatus, Long> countByStatus(DashboardFilter filter);
 
+    /** Incidencias abiertas dentro del rango (por {@code opened_on}), estén ahora como estén. */
+    long countOpenedIn(DateRange range, DashboardFilter filter);
+
     /** Incidencias cerradas dentro del rango y su tiempo medio de resolución desde que se crearon. */
     TicketResolutionStatsDto resolutionStatsClosedIn(DateRange range, DashboardFilter filter);
 }
