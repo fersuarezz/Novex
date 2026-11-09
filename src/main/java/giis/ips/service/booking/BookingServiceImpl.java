@@ -192,7 +192,7 @@ public class BookingServiceImpl implements BookingService {
         if (facility == null)
             return new BookingFormData(facilities, passes, typeCounts, days, null, day, duration, List.of(), List.of());
 
-        // Reservas del socio del mismo tipo que pueden caer en el margen de 24 horas de alguna franja del día
+        // Reservas del socio del mismo tipo que pueden caer en algún periodo de 24 horas con alguna franja del día
         List<ActiveBooking> sameType = bookingDao.findActiveOfClientByTypeStrictlyBetween(clientId,
                 facility.type().name(), day.atStartOfDay().minus(BookingSlot.DAY).minus(BookingSlot.MAX_DURATION),
                 day.plusDays(1).atStartOfDay().plus(BookingSlot.DAY).plus(BookingSlot.MAX_DURATION));
@@ -350,7 +350,7 @@ public class BookingServiceImpl implements BookingService {
     /**
      * Comprueba que el miembro pueda reservar y devuelve el bono que gastará. Lo que no cumpla se añade a
      * {@code problems}: no tener usos de un bono del tipo de la instalación o pasar de
-     * {@link BookingSlot#MAX_HOURS_PER_DAY} horas de ese tipo de instalación en las 24 horas antes o después.
+     * {@link BookingSlot#MAX_HOURS_PER_DAY} horas de ese tipo de instalación en algún periodo de 24 horas.
      *
      * @param nif DNI del miembro del grupo, o null si es el socio que reserva
      */
@@ -360,7 +360,7 @@ public class BookingServiceImpl implements BookingService {
         Optional<Long> pass = bookingDao.findOldestPassIdWithUses(clientId, type);
         if (pass.isEmpty())
             problems.add(new MemberProblem(nif, "noPass", List.of(facility.name())));
-        // Las que empiezan hasta 2 horas antes del margen pueden terminar dentro de él
+        // Las que pueden caer en algún periodo de 24 horas con la nueva; las que empiezan hasta 2 horas antes aún pueden seguir
         List<ActiveBooking> sameType = bookingDao.findActiveOfClientByTypeStrictlyBetween(clientId, type,
                 slot.start().minus(BookingSlot.DAY).minus(BookingSlot.MAX_DURATION), slot.end().plus(BookingSlot.DAY));
         findHoursLimitConflict(sameType, slot).ifPresent(other -> problems.add(new MemberProblem(nif, "hoursLimit", List.of(
@@ -371,20 +371,34 @@ public class BookingServiceImpl implements BookingService {
 
     /**
      * Comprueba que, con la nueva franja, el socio no pase de {@link BookingSlot#MAX_HOURS_PER_DAY} horas del mismo
-     * tipo de instalación en su margen: desde 24 horas antes de que empiece hasta 24 horas después de que acabe.
-     * Cuenta toda reserva que se solape con ese margen, así que de las anteriores importa cuándo terminan.
+     * tipo de instalación en ningún periodo de 24 horas seguidas. Como las reservas empiezan a una hora en punto,
+     * basta con mirar los periodos que empiezan en cada hora en punto y pisan la nueva franja; de cada reserva solo
+     * cuentan las horas que caen dentro del periodo.
      *
      * @param sameType reservas activas del socio del mismo tipo de instalación alrededor de la franja
-     * @return una de las reservas del margen, para el aviso, si se pasa; vacío si no
+     * @return una de las reservas del periodo en el que se pasa, para el aviso; vacío si no se pasa en ninguno
      */
     private static Optional<ActiveBooking> findHoursLimitConflict(List<ActiveBooking> sameType, BookingSlot slot) {
-        LocalDateTime from = slot.start().minus(BookingSlot.DAY);
-        LocalDateTime to = slot.end().plus(BookingSlot.DAY);
-        List<ActiveBooking> near = sameType.stream()
-                .filter(b -> b.slot().end().isAfter(from) && b.start().isBefore(to))
-                .toList();
-        int hours = slot.hours() + near.stream().mapToInt(ActiveBooking::hours).sum();
-        return hours > BookingSlot.MAX_HOURS_PER_DAY ? near.stream().findFirst() : Optional.empty();
+        LocalDateTime firstFrom = slot.start().minus(BookingSlot.DAY).plus(BookingSlot.HOUR);
+        for (LocalDateTime start = firstFrom; start.isBefore(slot.end()); start = start.plus(BookingSlot.HOUR)) {
+            LocalDateTime from = start;
+            LocalDateTime to = from.plus(BookingSlot.DAY);
+            List<ActiveBooking> inPeriod = sameType.stream()
+                    .filter(b -> hoursBetween(b.slot(), from, to) > 0)
+                    .toList();
+            int hours = hoursBetween(slot, from, to)
+                    + inPeriod.stream().mapToInt(b -> hoursBetween(b.slot(), from, to)).sum();
+            if (hours > BookingSlot.MAX_HOURS_PER_DAY)
+                return inPeriod.stream().findFirst();
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Horas de la franja que caen en {@code [from, to)}.
+     */
+    private static int hoursBetween(BookingSlot slot, LocalDateTime from, LocalDateTime to) {
+        return (int) slot.hourStarts().stream().filter(h -> !h.isBefore(from) && h.isBefore(to)).count();
     }
 
     private Optional<Course> clashingCourse(long facilityId, BookingSlot slot) {

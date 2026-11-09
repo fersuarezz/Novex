@@ -43,7 +43,7 @@
 
         <nav class="sidebar__nav" aria-label="<spring:message code='nav.sidebar.label'/>">
             <ul class="sidebar__list">
-                <t:sidebar-link href="/home" icon="fa-house" labelKey="nav.home"/>
+                <t:sidebar-link href="/map" icon="fa-map-location-dot" labelKey="nav.home"/>
             </ul>
 
             <c:set var="isAdmin" value="${currentRoles.contains('ADMIN')}"/>

@@ -2,8 +2,10 @@ package giis.ips.service.booking;
 
 import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.BookingSlot;
+import giis.ips.domain.model.booking.BookingSlotDto;
 import giis.ips.domain.model.booking.ClientBookingDto;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -56,4 +58,9 @@ public interface BookingDao {
      * Reservas del cliente, activas y canceladas, de la más reciente a la más antigua.
      */
     List<ClientBookingDto> findByClient(long clientId);
+
+    /**
+     * Reservas activas de cualquier cliente en ese día, ordenadas por hora.
+     */
+    List<BookingSlotDto> getBookingsOn(LocalDate day);
 }

@@ -1,6 +1,7 @@
 package giis.ips.repository.booking;
 
 import giis.ips.domain.model.booking.ActiveBooking;
+import giis.ips.domain.model.booking.BookingSlotDto;
 import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.booking.ClientBookingDto;
 import giis.ips.domain.model.facility.BookType;
@@ -10,6 +11,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -29,6 +31,12 @@ public class JdbcBookingDao implements BookingDao {
                     + " JOIN facility f ON f.id = b.facility_id";
     private static final String ACTIVE = " b.status = '" + BookingStatus.ACTIVE + "'";
     private static final String ORDER_BY_START = " ORDER BY b.reserved_at, b.id";
+
+    // Reservas activas de todos los socios en un día, para el mapa
+    private static final String SELECT_BOOKINGS_ON =
+            "SELECT b.facility_id, p.client_id, b.reserved_at, b.duration_hours, CONCAT(u.name, ' ', u.surname) AS client_name"
+                    + " FROM booking b JOIN `pass` p ON p.id = b.pass_id JOIN `user` u ON u.id = p.client_id"
+                    + " WHERE" + ACTIVE + " AND b.reserved_at >= ? AND b.reserved_at < ?" + ORDER_BY_START;
 
     // Reservas del socio con lo que necesita su panel: instalación, curso que la canceló y quién la hizo
     private static final String SELECT_CLIENT_BOOKINGS =
@@ -74,6 +82,14 @@ public class JdbcBookingDao implements BookingDao {
             rs.getObject("reserved_at", LocalDateTime.class),
             rs.getInt("duration_hours"),
             rs.getString("facility_name")
+    );
+
+    private static final RowMapper<BookingSlotDto> BOOKING_SLOT_MAPPER = (rs, rowNum) -> new BookingSlotDto(
+            rs.getLong("facility_id"),
+            rs.getLong("client_id"),
+            rs.getObject("reserved_at", LocalDateTime.class),
+            rs.getInt("duration_hours"),
+            rs.getString("client_name")
     );
 
     private final JdbcTemplate jdbc;
@@ -158,5 +174,10 @@ public class JdbcBookingDao implements BookingDao {
                     members.getOrDefault(id, List.of()),
                     rs.getInt("duration_hours"));
         }, clientId);
+    }
+
+    @Override
+    public List<BookingSlotDto> getBookingsOn(LocalDate day) {
+        return jdbc.query(SELECT_BOOKINGS_ON, BOOKING_SLOT_MAPPER, day.atStartOfDay(), day.plusDays(1).atStartOfDay());
     }
 }
