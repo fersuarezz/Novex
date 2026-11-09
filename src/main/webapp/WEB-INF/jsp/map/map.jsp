@@ -11,11 +11,6 @@
     Los dos filtros (tipo y estado) se combinan.
 --%>
 <t:layout titleKey="map.title" wide="true">
-    <%-- Versión de los scripts del mapa: cámbiala al modificarlos para que el navegador no use la caché --%>
-    <%-- TODO: solo el mapa versiona sus scripts (?v=); los CSS de layout.tag no llevan versión y el navegador
-         sigue usando los antiguos hasta recargar con Ctrl+Shift+R. Decidir con el equipo si se versiona todo
-         en layout.tag o se quita de aquí --%>
-    <c:set var="assetVersion" value="9"/>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
           referrerpolicy="no-referrer">
 
@@ -133,6 +128,6 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"
             referrerpolicy="no-referrer"></script>
     <script src="<c:url value='/resources/scripts/modal.js'/>"></script>
-    <script src="<c:url value='/resources/scripts/map/map-filters.js'><c:param name='v' value='${assetVersion}'/></c:url>"></script>
-    <script src="<c:url value='/resources/scripts/map/map.js'><c:param name='v' value='${assetVersion}'/></c:url>"></script>
+    <script src="<c:url value='/resources/scripts/map/map-filters.js'/>"></script>
+    <script src="<c:url value='/resources/scripts/map/map.js'/>"></script>
 </t:layout>

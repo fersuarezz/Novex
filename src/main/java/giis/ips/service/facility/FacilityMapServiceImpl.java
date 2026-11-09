@@ -29,8 +29,6 @@ public class FacilityMapServiceImpl implements FacilityMapService {
 
     private final static Logger logger = LoggerFactory.getLogger(FacilityMapServiceImpl.class);
 
-    // TODO: en un futuro se tendrá la duración de las reservas de las instalaciones.
-    //  Mientras tanto se supone 60 minutos para el estado (MINE/RESERVED), el borde de "tu reserva más tarde"
     private final FacilityDao facilityDao;
     private final CourseDao courseDao;
     private final BookingDao bookingDao;
