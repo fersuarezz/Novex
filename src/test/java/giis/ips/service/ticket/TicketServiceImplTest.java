@@ -70,7 +70,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class TicketServiceImplTest {
-    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.NONE);
+    private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.INDIVIDUAL);
 
     @Mock private TicketDao ticketDao;
     @Mock private TicketEventDao ticketEventDao;

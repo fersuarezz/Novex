@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<!--
+  Orden de domiciliacion SEPA de un recibo. La rellena SepaMandateRenderer sustituyendo cada clave entre dobles
+  llaves por su valor ya escapado. Es XHTML para openhtmltopdf, que no admite grid, flex, writing-mode ni scripts: las
+  secciones son tablas, el texto lateral se gira con transform y el texto legal no se justifica porque
+  algunos visores pintan desbordadas las lineas justificadas con las fuentes estandar de PDF.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<title>Orden de domiciliación SEPA</title>
+<style>
+  @page { size: A4; margin: 10mm 14mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 9.5pt;
+    color: #111;
+    margin: 0;
+  }
+  h1 { font-size: 13pt; margin: 0; }
+  .subtitle { font-size: 10pt; font-style: italic; color: #444; margin-bottom: 2.5mm; }
+  .en { font-style: italic; color: #555; font-size: 8pt; }
+
+  .batch { width: 100%; border-collapse: collapse; margin-bottom: 3mm; font-size: 9pt; }
+  .batch td { border: 1px solid #000; padding: 1mm 2mm; }
+  .batch .value { font-weight: bold; font-size: 10pt; }
+
+  .field { margin-bottom: 1.2mm; }
+  .field .label { font-weight: bold; }
+  .field .label .en { font-weight: normal; }
+  .line {
+    border-bottom: 1px solid #000;
+    font-size: 9.5pt;
+    padding: 0.3mm 0 0.2mm;
+    min-height: 4.6mm;
+  }
+
+  .section { width: 100%; border-collapse: collapse; border: 1.5px solid #000; margin-bottom: 3mm; }
+  .side {
+    width: 9mm;
+    background: #222;
+    color: #fff;
+    vertical-align: middle;
+    padding: 0;
+  }
+  .side-text {
+    width: 9mm;
+    white-space: nowrap;
+    font-size: 8pt;
+    font-weight: bold;
+    text-align: center;
+    transform: rotate(-90deg);
+  }
+  .side-text .en { color: #ccc; font-weight: normal; }
+  .content { padding: 2mm 5mm 0.3mm; vertical-align: top; }
+
+  .legal { font-size: 7pt; margin: 0 0 2.5mm; line-height: 1.25; }
+  .legal p { margin: 0 0 1.5mm; }
+
+  .boxes { border-collapse: collapse; margin-top: 1mm; }
+  .boxes td {
+    width: 6.2mm;
+    height: 6.5mm;
+    border: 1px solid #000;
+    text-align: center;
+    font: bold 10pt "Courier New", Courier, monospace;
+    padding: 0;
+  }
+  .boxes td.gap { width: 1.5mm; border-top: none; border-bottom: none; }
+  .hint { font-size: 7.5pt; color: #444; margin-top: 1mm; }
+
+  .payment { margin-top: 1.5mm; }
+  .payment span.option { margin-right: 10mm; }
+  .check {
+    display: inline-block;
+    width: 3.8mm;
+    height: 3.8mm;
+    border: 1px solid #000;
+    text-align: center;
+    font-size: 8pt;
+    line-height: 3.6mm;
+    font-weight: bold;
+    margin-right: 1.5mm;
+    vertical-align: middle;
+  }
+
+  .sign { height: 14mm; border: 1px solid #000; margin-top: 1mm; }
+
+  .detail { width: 100%; border-collapse: collapse; font-size: 8pt; margin-bottom: 2mm; page-break-inside: avoid; }
+  .detail th, .detail td { border: 1px solid #000; padding: 0.7mm 2mm; text-align: left; }
+  .detail th { background: #eee; }
+  .detail .amount { text-align: right; white-space: nowrap; }
+  .detail tfoot td { font-weight: bold; }
+
+  .footer {
+    font-size: 8pt; font-weight: bold; text-align: center;
+    border-top: 1px solid #000; padding-top: 1.5mm; margin-top: 1mm;
+  }
+  .footer .en { font-weight: normal; }
+</style>
+</head>
+<body>
+
+<h1>Orden de domiciliación de adeudo directo SEPA</h1>
+<div class="subtitle">SEPA Direct Debit Mandate</div>
+
+<table class="batch">
+  <tr>
+    <td>Número de lote <span class="en">/ Batch number</span><br/><span class="value">{{batchId}}</span></td>
+    <td>Número de recibo <span class="en">/ Receipt number</span><br/><span class="value">{{receiptId}}</span></td>
+    <td>Fecha de cargo <span class="en">/ Collection date</span><br/><span class="value">{{valueDate}}</span></td>
+    <td>Importe <span class="en">/ Amount</span><br/><span class="value">{{total}}</span></td>
+  </tr>
+</table>
+
+<!-- ACREEDOR -->
+<table class="section">
+  <tr>
+    <td class="side"><div class="side-text">A cumplimentar por el acreedor <span class="en">/ To be completed by the creditor</span></div></td>
+    <td class="content">
+      <div class="field">
+        <div class="label">Referencia de la orden de domiciliación <span class="en">/ Mandate reference</span></div>
+        <div class="line">{{mandateReference}}</div>
+      </div>
+      <div class="field">
+        <div class="label">Identificador del acreedor <span class="en">/ Creditor Identifier</span></div>
+        <div class="line">{{creditorIdentifier}}</div>
+      </div>
+      <div class="field">
+        <div class="label">Nombre del acreedor <span class="en">/ Creditor's name</span></div>
+        <div class="line">{{creditorName}}</div>
+      </div>
+      <div class="field">
+        <div class="label">Dirección <span class="en">/ Address</span></div>
+        <div class="line">{{creditorAddress}}</div>
+      </div>
+      <div class="field">
+        <div class="label">Código postal - Población - Provincia <span class="en">/ Postal Code - City - Town</span></div>
+        <div class="line">{{creditorCity}}</div>
+      </div>
+      <div class="field">
+        <div class="label">País <span class="en">/ Country</span></div>
+        <div class="line">{{creditorCountry}}</div>
+      </div>
+    </td>
+  </tr>
+</table>
+
+<div class="legal">
+  <p>Mediante la firma de esta orden de domiciliación, el deudor autoriza (A) al acreedor a enviar instrucciones a la entidad del deudor para adeudar su cuenta y (B) a la entidad para efectuar los adeudos en su cuenta siguiendo las instrucciones del acreedor. Como parte de sus derechos, el deudor está legitimado al reembolso por su entidad en los términos y condiciones del contrato suscrito con la misma. La solicitud de reembolso deberá efectuarse dentro de las ocho semanas que siguen a la fecha de adeudo en cuenta. Puede obtener información adicional sobre sus derechos en su entidad financiera.</p>
+  <p class="en">By signing this mandate form, you authorise (A) the Creditor to send instructions to your bank to debit your account and (B) your bank to debit your account in accordance with the instructions from the Creditor. As part of your rights, you are entitled to a refund from your bank under the terms and conditions of your agreement with your bank. A refund must be claimed within eight weeks starting from the date on which your account was debited. Your rights are explained in a statement that you can obtain from your bank.</p>
+</div>
+
+<!-- DEUDOR -->
+<table class="section">
+  <tr>
+    <td class="side"><div class="side-text">A cumplimentar por el deudor <span class="en">/ To be completed by the debtor</span></div></td>
+    <td class="content">
+      <div class="field">
+        <div class="label">Nombre del deudor/es <span class="en">/ Debtor's name</span> <span style="font-weight:normal">(titular/es de la cuenta de cargo)</span></div>
+        <div class="line">{{debtorName}}</div>
+      </div>
+      <div class="field">
+        <div class="label">Dirección del deudor <span class="en">/ Address of the debtor</span></div>
+        <div class="line"></div>
+      </div>
+      <div class="field">
+        <div class="label">Código postal - Población - Provincia <span class="en">/ Postal Code - City - Town</span></div>
+        <div class="line"></div>
+      </div>
+      <div class="field">
+        <div class="label">País del deudor <span class="en">/ Country of the debtor</span></div>
+        <div class="line">{{debtorCountry}}</div>
+      </div>
+
+      <div class="field">
+        <div class="label">Swift BIC <span class="en">/ Swift BIC</span> <span style="font-weight:normal">(puede contener 8 u 11 posiciones / up to 8 or 11 characters)</span></div>
+        <table class="boxes"><tr>{{bicBoxes}}</tr></table>
+      </div>
+
+      <div class="field">
+        <div class="label">Número de cuenta - IBAN <span class="en">/ Account number - IBAN</span></div>
+        <table class="boxes"><tr>{{ibanBoxes}}</tr></table>
+        <div class="hint">En España el IBAN consta de 24 posiciones comenzando siempre por ES <span class="en">/ Spanish IBAN of 24 positions always starting ES</span></div>
+      </div>
+
+      <div class="field">
+        <div class="label">Tipo de pago <span class="en">/ Type of payment</span></div>
+        <div class="payment">
+          <span class="option"><span class="check"></span>Pago recurrente <span class="en">/ Recurrent payment</span></span>
+          <span class="option"><span class="check">X</span>Pago único <span class="en">/ One-off payment</span></span>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="label">Fecha – Localidad <span class="en">/ Date - location in which you are signing</span></div>
+        <div class="line">{{signingPlace}}</div>
+      </div>
+
+      <div class="field">
+        <div class="label">Firma del deudor <span class="en">/ Signature of the debtor</span></div>
+        <div class="sign"></div>
+      </div>
+    </td>
+  </tr>
+</table>
+
+<table class="detail">
+  <thead>
+    <tr>
+      <th>Desglose del recibo <span class="en">/ Receipt breakdown</span></th>
+      <th class="amount">Importe <span class="en">/ Amount</span></th>
+    </tr>
+  </thead>
+  <tbody>
+{{lines}}
+  </tbody>
+  <tfoot>
+    <tr><td>Total</td><td class="amount">{{total}}</td></tr>
+  </tfoot>
+</table>
+
+<div class="footer">
+  TODOS LOS CAMPOS HAN DE SER CUMPLIMENTADOS OBLIGATORIAMENTE.<br/>
+  UNA VEZ FIRMADA ESTA ORDEN DE DOMICILIACIÓN DEBE SER ENVIADA AL ACREEDOR PARA SU CUSTODIA.<br/>
+  <span class="en">ALL GAPS ARE MANDATORY. ONCE THIS MANDATE HAS BEEN SIGNED MUST BE SENT TO CREDITOR FOR STORAGE.</span>
+</div>
+
+</body>
+</html>

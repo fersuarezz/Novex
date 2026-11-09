@@ -17,6 +17,7 @@ import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -89,6 +90,12 @@ public class JdbcCourseDao implements CourseDao {
     @Override
     public Optional<Course> findById(long id) {
         return query(SELECT_COURSES + " AND ev.id = ?", id).stream().findFirst();
+    }
+
+    @Override
+    public List<Course> findOn(LocalDate day) {
+        return query(SELECT_COURSES + OVERLAPPING_DATES + " AND (ev.active_days & ?) <> 0 ORDER BY ev.start_time, ev.id",
+                day, day, ActiveDays.toMask(EnumSet.of(day.getDayOfWeek())));
     }
 
     @Override

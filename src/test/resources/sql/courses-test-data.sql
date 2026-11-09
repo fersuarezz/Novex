@@ -22,8 +22,8 @@ INSERT INTO client (id, birth_date, iban, family_id) VALUES
     (7, '2000-07-09', 'ES1720852066623456789011', NULL);
 
 INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES
-    ('OTHER', 'NONE', FALSE),
-    ('POOL',  'NONE', TRUE);
+    ('OTHER', 'INDIVIDUAL', FALSE),
+    ('POOL',  'INDIVIDUAL', TRUE);
 
 INSERT INTO facility (id, name, type, capacity, team_id) VALUES
     (1, 'Piscina Cubierta', 'POOL',  40, NULL),
@@ -33,7 +33,7 @@ INSERT INTO facility (id, name, type, capacity, team_id) VALUES
 INSERT INTO `event` (id, name, type, start_date, end_date, start_time, duration_min, active_days, capacity, facility_id, instructor_id) VALUES
     (1, 'Natacion iniciacion', 'COURSE',      '2026-11-02', '2026-12-18', '17:00:00', 60,  84, 2, 1, 2),
     (2, 'Padel adultos',       'COURSE',      '2026-11-03', '2027-01-29', '19:00:00', 90,  40, 4, 2, 3),
-    (3, 'Torneo de padel',     'COMPETITION', '2026-11-07', '2026-11-07', '10:00:00', 120,  2, 8, 2, NULL);
+    (3, 'Padel sin entrenador', 'COURSE',      '2026-11-07', '2026-11-07', '10:00:00', 120,  2, 8, 2, NULL);
 
 -- En el curso 1 (2 plazas) esperan Elisa y Fabio con la misma marca de tiempo; decide el orden de insercion
 INSERT INTO event_subscription (id, status, created_at, cancelled_at, event_id, client_id) VALUES

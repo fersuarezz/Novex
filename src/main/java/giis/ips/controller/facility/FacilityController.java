@@ -76,7 +76,8 @@ public class FacilityController {
         model.addAttribute("courses", courseService.listCoursesByFacility(id));
 
         LocalDate today = LocalDate.now(clock);
-        FacilityTimeline timeline = timelineService.getWeek(id, week != null ? week : today);
+        boolean isAdmin = profileSession.getCurrentRoles().contains(Role.ADMIN);
+        FacilityTimeline timeline = timelineService.getWeek(id, week != null ? week : today, isAdmin);
         model.addAttribute("timeline", timeline);
         model.addAttribute("previousWeek", timeline.weekStart().minusWeeks(1));
         model.addAttribute("nextWeek", timeline.weekStart().plusWeeks(1));

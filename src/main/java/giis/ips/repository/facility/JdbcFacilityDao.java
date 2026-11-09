@@ -2,6 +2,7 @@ package giis.ips.repository.facility;
 
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.facility.map.FacilityMapDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.NewFacilityDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
@@ -22,12 +23,13 @@ import java.util.Optional;
 @Repository
 public class JdbcFacilityDao implements FacilityDao {
 
-    private static final String SELECT_FACILITIES = "SELECT f.id, f.name, f.type, ft.book_type, ft.allows_concurrent_courses, f.capacity, f.team_id"
+    private static final String SELECT_FACILITIES = "SELECT f.id, f.name, f.type, ft.book_type, ft.allows_concurrent_courses, f.capacity,"
+            + " f.team_id, f.min_capacity"
             + " FROM facility f JOIN facility_type ft ON ft.name = f.type";
 
     private static final String SELECT_TYPES = "SELECT name, book_type, allows_concurrent_courses FROM facility_type ORDER BY name";
 
-    private static final String SQL_INSERT_FACILITY = "INSERT INTO facility (name, type, capacity) VALUES (?, ?, ?)";
+    private static final String SQL_INSERT_FACILITY = "INSERT INTO facility (name, type, capacity, min_capacity) VALUES (?, ?, ?, ?)";
 
     private static final String SQL_INSERT_TYPE =
             "INSERT INTO facility_type (name, book_type, allows_concurrent_courses) VALUES (?, ?, ?)";
@@ -52,6 +54,22 @@ public class JdbcFacilityDao implements FacilityDao {
         ORDER BY measured_at DESC, id DESC
         """;
 
+    private static final String SQL_FIND_FOR_MAP = """
+        SELECT f.id, f.name, f.type, ft.book_type, ft.allows_concurrent_courses, f.latitude, f.longitude, f.outline
+        FROM facility f JOIN facility_type ft ON ft.name = f.type
+        ORDER BY f.name
+        """;
+
+    private static final RowMapper<FacilityMapDto> MAP_MAPPER = (rs, rowNum) -> new FacilityMapDto(
+            rs.getLong("id"),
+            rs.getString("name"),
+            new FacilityTypeDto(rs.getString("type"), BookType.valueOf(rs.getString("book_type")),
+                    rs.getBoolean("allows_concurrent_courses")),
+            rs.getObject("latitude", Double.class),
+            rs.getObject("longitude", Double.class),
+            rs.getString("outline")
+    );
+
     private static final RowMapper<PoolMeasurementDto> MEASUREMENT_MAPPER = (rs, rowNum) -> new PoolMeasurementDto(
             rs.getLong("id"),
             rs.getBigDecimal("ph"),
@@ -71,7 +89,8 @@ public class JdbcFacilityDao implements FacilityDao {
             rs.getString("book_type"),
             rs.getBoolean("allows_concurrent_courses"),
             rs.getInt("capacity"),
-            rs.getObject("team_id", Long.class)
+            rs.getObject("team_id", Long.class),
+            rs.getObject("min_capacity", Integer.class)
     );
 
     private static final RowMapper<FacilityTypeDto> TYPE_MAPPER = (rs, rowNum) -> new FacilityTypeDto(
@@ -127,6 +146,7 @@ public class JdbcFacilityDao implements FacilityDao {
             ps.setString(1, facility.name());
             ps.setString(2, facility.type());
             ps.setInt(3, facility.capacity());
+            ps.setObject(4, facility.minCapacity());
             return ps;
         }, keyHolder);
         return Objects.requireNonNull(keyHolder.getKey()).longValue();
@@ -188,13 +208,19 @@ public class JdbcFacilityDao implements FacilityDao {
         return jdbc.query(SQL_FIND_MEASUREMENTS, MEASUREMENT_MAPPER, facilityId);
     }
 
+    @Override
+    public List<FacilityMapDto> getFacilitiesForMap() {
+        return jdbc.query(SQL_FIND_FOR_MAP, MAP_MAPPER);
+    }
+
     private FacilityDto toDto(FacilityEntity entity) {
         return new FacilityDto(
                 entity.id(),
                 entity.name(),
                 new FacilityTypeDto(entity.type(), BookType.valueOf(entity.bookType()), entity.allowsConcurrentCourses()),
                 entity.capacity(),
-                entity.teamId()
+                entity.teamId(),
+                entity.minCapacity()
         );
     }
 }

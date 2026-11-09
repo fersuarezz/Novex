@@ -43,7 +43,7 @@
 
         <nav class="sidebar__nav" aria-label="<spring:message code='nav.sidebar.label'/>">
             <ul class="sidebar__list">
-                <t:sidebar-link href="/home" icon="fa-house" labelKey="nav.home"/>
+                <t:sidebar-link href="/map" icon="fa-map-location-dot" labelKey="nav.home"/>
             </ul>
 
             <c:set var="isAdmin" value="${currentRoles.contains('ADMIN')}"/>
@@ -57,12 +57,19 @@
                     </c:if>
                     <c:if test="${isClient}">
                         <t:sidebar-link href="/my-courses" icon="fa-graduation-cap" labelKey="nav.myCourses"/>
+                        <t:sidebar-link href="/my-bookings" icon="fa-calendar-plus" labelKey="nav.myBookings"/>
                         <t:sidebar-link href="/passes" icon="fa-ticket-simple" labelKey="nav.passes"/>
                         <%-- Si además es personal, ya tiene instalaciones en mantenimiento --%>
                         <c:if test="${not (isAdmin or isEmployee)}">
                             <t:sidebar-link href="/facilities" icon="fa-building" labelKey="nav.facilities"/>
                         </c:if>
                     </c:if>
+                </t:sidebar-group>
+            </c:if>
+
+            <c:if test="${isAdmin}">
+                <t:sidebar-group id="billing" icon="fa-file-invoice-dollar" labelKey="nav.sidebar.billing">
+                    <t:sidebar-link href="/receipts" icon="fa-receipt" labelKey="nav.receipts"/>
                 </t:sidebar-group>
             </c:if>
 

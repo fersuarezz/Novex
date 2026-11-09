@@ -48,11 +48,11 @@ class DevToolsRestControllerTest {
     void creaUnTipoDeInstalacion() throws Exception {
         mockMvc.perform(post("/api/dev-tools/facility-types").header("Accept-Language", "es")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"SAUNA\",\"bookType\":\"PASS\",\"allowsConcurrentCourses\":true}"))
+                        .content("{\"name\":\"SAUNA\",\"bookType\":\"INDIVIDUAL\",\"allowsConcurrentCourses\":true}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.mensaje").value("Tipo de instalación «SAUNA» creado"));
 
-        verify(facilityService).createFacilityType(new FacilityTypeDto("SAUNA", BookType.PASS, true));
+        verify(facilityService).createFacilityType(new FacilityTypeDto("SAUNA", BookType.INDIVIDUAL, true));
     }
 
     @Test
@@ -62,7 +62,7 @@ class DevToolsRestControllerTest {
 
         mockMvc.perform(post("/api/dev-tools/facility-types").header("Accept-Language", "es")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"POOL\",\"bookType\":\"NONE\",\"allowsConcurrentCourses\":false}"))
+                        .content("{\"name\":\"POOL\",\"bookType\":\"INDIVIDUAL\",\"allowsConcurrentCourses\":false}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Ya existe un tipo de instalación llamado «POOL»"));
     }

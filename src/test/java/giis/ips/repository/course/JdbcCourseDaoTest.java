@@ -40,15 +40,14 @@ class JdbcCourseDaoTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void findAllDevuelveSoloCursosOrdenadosPorFechaDeInicio() {
-        assertEquals(List.of(1L, 2L), ids(dao.findAll()));
+    void findAllDevuelveLosCursosOrdenadosPorFechaDeInicio() {
+        assertEquals(List.of(1L, 2L, 3L), ids(dao.findAll()));
     }
 
     @Test
     void findByFacilityDevuelveSoloLosCursosDeLaInstalacion() {
         assertEquals(List.of(1L), ids(dao.findByFacility(1)));
-        // El torneo de la instalación 2 es una competición, no un curso
-        assertEquals(List.of(2L), ids(dao.findByFacility(2)));
+        assertEquals(List.of(2L, 3L), ids(dao.findByFacility(2)));
     }
 
     @Test
@@ -72,11 +71,6 @@ class JdbcCourseDaoTest {
     }
 
     @Test
-    void findByIdNoDevuelveEventosQueNoSonCursos() {
-        assertTrue(dao.findById(3).isEmpty());
-    }
-
-    @Test
     void findByIdDeUnCursoInexistenteDevuelveVacio() {
         assertTrue(dao.findById(99).isEmpty());
     }
@@ -85,11 +79,6 @@ class JdbcCourseDaoTest {
     void findByIdsDevuelveSoloLosCursosPedidosOrdenadosPorFechaDeInicio() {
         assertEquals(List.of(1L, 2L), ids(dao.findByIds(List.of(2L, 1L))));
         assertEquals(List.of(2L), ids(dao.findByIds(List.of(2L, 99L))));
-    }
-
-    @Test
-    void findByIdsNoDevuelveEventosQueNoSonCursos() {
-        assertEquals(List.of(1L), ids(dao.findByIds(List.of(1L, 3L))));
     }
 
     @Test
@@ -108,7 +97,7 @@ class JdbcCourseDaoTest {
     }
 
     @Test
-    void findByFacilityBetweenIncluyeEventosDeCualquierTipo() {
+    void findByFacilityBetweenDevuelveLosCursosDeLaInstalacion() {
         assertEquals(List.of(2L, 3L), ids(dao.findByFacilityBetween(2, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30))));
     }
 
@@ -126,11 +115,11 @@ class JdbcCourseDaoTest {
     }
 
     @Test
-    void findByFacilityBetweenDevuelveElEventoSinEntrenador() {
-        Course torneo = dao.findByFacilityBetween(2, LocalDate.of(2026, 11, 7), LocalDate.of(2026, 11, 7)).stream()
+    void findByFacilityBetweenDevuelveElCursoSinEntrenador() {
+        Course sinEntrenador = dao.findByFacilityBetween(2, LocalDate.of(2026, 11, 7), LocalDate.of(2026, 11, 7)).stream()
                 .filter(c -> c.id() == 3).findFirst().orElseThrow();
 
-        assertNull(torneo.instructorId());
+        assertNull(sinEntrenador.instructorId());
     }
 
     @Test

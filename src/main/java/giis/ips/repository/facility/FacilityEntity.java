@@ -7,6 +7,7 @@ record FacilityEntity(
         String bookType,
         boolean allowsConcurrentCourses,
         int capacity,
-        Long teamId
+        Long teamId,
+        Integer minCapacity
 ) {
 }

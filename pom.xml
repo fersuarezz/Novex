@@ -102,6 +102,13 @@
 			<scope>provided</scope>
 		</dependency>
 
+		<!-- Generacion de los PDF de las ordenes SEPA a partir de HTML -->
+		<dependency>
+			<groupId>io.github.openhtmltopdf</groupId>
+			<artifactId>openhtmltopdf-pdfbox</artifactId>
+			<version>1.1.24</version>
+		</dependency>
+
 		<!-- Pruebas: incluye JUnit 6 (con tests parametrizados), AssertJ y Mockito -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

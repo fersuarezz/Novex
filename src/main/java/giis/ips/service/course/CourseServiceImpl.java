@@ -10,6 +10,7 @@ import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseDto;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.course.CourseSubscriptionDto;
+import giis.ips.domain.model.course.CreatedCourse;
 import giis.ips.domain.model.course.EnrollmentCount;
 import giis.ips.domain.model.course.NewCourseDto;
 import giis.ips.domain.model.course.SeatAvailability;
@@ -19,6 +20,7 @@ import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.absence.AbsenceRequestDao;
+import giis.ips.service.booking.BookingService;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.employee.EmployeeDao;
@@ -56,11 +58,12 @@ public class CourseServiceImpl implements CourseService {
     private final ClientDao clientDao;
     private final WorkdayDao workdayDao;
     private final AbsenceRequestDao absenceRequestDao;
+    private final BookingService bookingService;
     private final CourseValidator validator;
     private final Clock clock;
 
     @Override
-    public long createCourse(NewCourseDto course) throws ApplicationException {
+    public CreatedCourse createCourse(NewCourseDto course) throws ApplicationException {
         logger.info("Creating course '{}' in facility {} with instructor {}",
                 course.name(), course.facilityId(), course.instructorId());
 
@@ -77,7 +80,9 @@ public class CourseServiceImpl implements CourseService {
         validateFacilityShare(facility, course,
                 courseDao.findByFacilityBetween(course.facilityId(), schedule.startDate(), schedule.endDate()));
 
-        return courseDao.insert(course);
+        long courseId = courseDao.insert(course);
+        // El curso tiene prioridad sobre las reservas que coinciden con sus sesiones
+        return new CreatedCourse(courseId, bookingService.cancelForCourse(courseId, course.facilityId(), schedule));
     }
 
     @Override
