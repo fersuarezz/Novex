@@ -47,7 +47,7 @@
             <c:set var="isClient" value="${currentRoles.contains('CLIENT')}"/>
 
             <ul class="sidebar__list">
-                <t:sidebar-link href="/home" icon="fa-house" labelKey="nav.home"/>
+                <t:sidebar-link href="/map" icon="fa-map-location-dot" labelKey="nav.home"/>
                 <c:if test="${isAdmin}">
                     <t:sidebar-link href="/dashboard" icon="fa-chart-pie" labelKey="nav.dashboard"/>
                 </c:if>

@@ -1,10 +1,10 @@
 package giis.ips.repository.facility;
 
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.dao.DataIntegrityViolationException;
 import giis.ips.domain.model.facility.NewFacilityDto;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.facility.map.FacilityMapDto;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.pool.PoolMeasurementDto;
@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
@@ -120,6 +121,57 @@ class JdbcFacilityDaoTest {
     @Test
     void existsDevuelveFalseSiLaInstalacionNoExiste() {
         assertFalse(dao.exists(999));
+    }
+
+    @Test
+    void getFacilitiesForMapDevuelveTodasOrdenadasPorNombre() {
+        List<FacilityMapDto> instalaciones = dao.getFacilitiesForMap();
+
+        assertEquals(List.of("Gimnasio Municipal", "Piscina Municipal Centro", "Pistas de Padel"),
+                instalaciones.stream().map(FacilityMapDto::name).toList());
+    }
+
+    @Test
+    void getFacilitiesForMapDevuelveTipoUbicacionYContorno() {
+        String contorno = "[[43.5314, -5.6427], [43.5312, -5.6425], [43.5311, -5.6429]]";
+        jdbc.update("INSERT INTO facility_type (name, book_type) VALUES ('GYM', 'INDIVIDUAL')");
+        jdbc.update("""
+                INSERT INTO facility (id, name, type, capacity, latitude, longitude, outline)
+                VALUES (8, 'Gimnasio Norte', 'GYM', 30, 43.531263, -5.642769, ?)
+                """, contorno);
+
+        FacilityMapDto gimnasio = dao.getFacilitiesForMap().stream()
+                .filter(f -> f.id() == 8)
+                .findFirst().orElseThrow();
+
+        assertEquals("Gimnasio Norte", gimnasio.name());
+        assertEquals(new FacilityTypeDto("GYM", BookType.INDIVIDUAL), gimnasio.type());
+        assertEquals(43.531263, gimnasio.latitude());
+        assertEquals(-5.642769, gimnasio.longitude());
+        assertEquals(contorno, gimnasio.outline());
+        assertTrue(gimnasio.isLocated());
+    }
+
+    @Test
+    void elContornoDebeSerJsonValido() {
+        jdbc.update("INSERT INTO facility_type (name, book_type) VALUES ('GYM', 'INDIVIDUAL')");
+
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+                INSERT INTO facility (id, name, type, capacity, outline) VALUES (9, 'Mal contorno', 'GYM', 30, '[[43.5, -5.6')
+                """));
+    }
+
+    @Test
+    void getFacilitiesForMapSinUbicacionDevuelveCoordenadasNulas() {
+        FacilityMapDto piscina = dao.getFacilitiesForMap().stream()
+                .filter(f -> f.id() == 1)
+                .findFirst().orElseThrow();
+
+        assertEquals(POOL, piscina.type());
+        assertNull(piscina.latitude());
+        assertNull(piscina.longitude());
+        assertNull(piscina.outline());
+        assertFalse(piscina.isLocated());
     }
 
     @Test

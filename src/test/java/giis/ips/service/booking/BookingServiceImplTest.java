@@ -156,16 +156,33 @@ class BookingServiceImplTest {
     }
 
     @Test
-    void lasHorasSeCuentanVeinticuatroHorasAntesYDespues() {
+    void unaHoraAntesYOtraDespuesQueNoCabenEnLasMismas24HorasNoSeSuman() throws ApplicationException {
         stubInstalacion(GIMNASIO);
         stubSocioActivo();
         stubSinCursos(GIMNASIO_ID);
         stubReservasDeLaInstalacion(GIMNASIO_ID);
         stubBono(SOCIO_ID, "GYM", 50L);
-        // Una hora 23 horas antes y otra 23 horas después: con la nueva serían 3 en ese margen
+        // Una hora 23 horas antes y otra 23 horas después: están a 46 horas, así que en ningún periodo de 24 horas
+        // hay más de 2 (la nueva con una de las dos)
         stubReservasDelSocio(SOCIO_ID, "GYM",
                 new ActiveBooking(3L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.minusHours(23)),
                 new ActiveBooking(4L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.plusHours(23)));
+        when(bookingDao.insert(50L, GIMNASIO_ID, INICIO, 1, SOCIO_ID)).thenReturn(9L);
+
+        assertEquals(9L, service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
+    }
+
+    @Test
+    void tresHorasEnLasMismas24HorasNoSePuedenAunqueHayaReservasAAmbosLados() {
+        stubInstalacion(GIMNASIO);
+        stubSocioActivo();
+        stubSinCursos(GIMNASIO_ID);
+        stubReservasDeLaInstalacion(GIMNASIO_ID);
+        stubBono(SOCIO_ID, "GYM", 50L);
+        // Una 12 horas antes y otra 11 horas después: caben las tres en 24 horas
+        stubReservasDelSocio(SOCIO_ID, "GYM",
+                new ActiveBooking(3L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.minusHours(12)),
+                new ActiveBooking(4L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.plusHours(11)));
 
         assertEquals("hoursLimit", assertProblems(() -> service.book(SOCIO_ID,
                 new NewBookingDto(GIMNASIO_ID, INICIO, List.of()))).get(0).reason());
@@ -173,19 +190,37 @@ class BookingServiceImplTest {
     }
 
     @Test
-    void deLasAnterioresCuentaCuandoTerminan() {
+    void deLasAnterioresSoloCuentanLasHorasQueCaenEnLas24Horas() {
         stubInstalacion(GIMNASIO);
         stubSocioActivo();
         stubSinCursos(GIMNASIO_ID);
         stubReservasDeLaInstalacion(GIMNASIO_ID);
         stubBono(SOCIO_ID, "GYM", 50L);
-        // Empezó 25 horas antes, pero dura 2: termina 23 horas antes de la nueva, dentro del margen
-        stubReservasDelSocio(SOCIO_ID, "GYM", new ActiveBooking(3L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID,
-                INICIO.minusHours(25), 2, null));
+        // Empezó 24 horas antes y dura 2: su segunda hora (23 horas antes) cae en las mismas 24 horas que la nueva,
+        // y con otra 10 horas antes serían 3
+        stubReservasDelSocio(SOCIO_ID, "GYM",
+                new ActiveBooking(3L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.minusHours(24), 2, null),
+                new ActiveBooking(4L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.minusHours(10)));
 
         assertEquals("hoursLimit", assertProblems(() -> service.book(SOCIO_ID,
                 new NewBookingDto(GIMNASIO_ID, INICIO, List.of()))).get(0).reason());
         verifyNoInsert();
+    }
+
+    @Test
+    void unaReservaQueTerminaMasDe23HorasAntesNoCuenta() throws ApplicationException {
+        stubInstalacion(GIMNASIO);
+        stubSocioActivo();
+        stubSinCursos(GIMNASIO_ID);
+        stubReservasDeLaInstalacion(GIMNASIO_ID);
+        stubBono(SOCIO_ID, "GYM", 50L);
+        // Empezó 25 horas antes y dura 2: termina 23 horas antes, así que no cabe en 24 horas con la nueva
+        stubReservasDelSocio(SOCIO_ID, "GYM",
+                new ActiveBooking(3L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.minusHours(25), 2, null),
+                new ActiveBooking(4L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.minusHours(10)));
+        when(bookingDao.insert(50L, GIMNASIO_ID, INICIO, 1, SOCIO_ID)).thenReturn(9L);
+
+        assertEquals(9L, service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
     }
 
     @Test
@@ -719,7 +754,7 @@ class BookingServiceImplTest {
         when(bookingDao.countUnusedPasses(SOCIO_ID)).thenReturn(Map.of("GYM", 3));
         when(courseDao.findByFacilityBetween(GIMNASIO_ID, MANANA, MANANA)).thenReturn(List.of());
         when(bookingDao.findActiveByFacilityBetween(eq(GIMNASIO_ID), any(), any())).thenReturn(List.of());
-        // Ya tiene 2 horas de gimnasio mañana de 10:00 a 12:00: le bloquean cualquier hora a menos de 24 h de ellas
+        // Ya tiene 2 horas de gimnasio mañana de 10:00 a 12:00: cualquier otra hora de ese día cae en las mismas 24 horas
         when(bookingDao.findActiveOfClientByTypeStrictlyBetween(eq(SOCIO_ID), eq("GYM"), any(), any())).thenReturn(List.of(
                 new ActiveBooking(4L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, MANANA.atTime(10, 0), 2, "Gimnasio")));
         ClientBookingDto suya = reservaDelSocio(4L, MANANA.atTime(10, 0), BookingStatus.ACTIVE);

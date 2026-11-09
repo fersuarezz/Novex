@@ -110,3 +110,15 @@
     --color-warning-bg: var(--color-amber-50);
     --color-warning-border: var(--color-amber-200);
 }
+
+/* Estados de instalación en el mapa (FacilityStatus): zonas, leyenda, filtros y fichas.
+   map.js también los lee para pintar las zonas. */
+:root {
+    /* TODO: este verde se confunde con los parques del mapa base de OpenStreetMap; probar uno más oscuro
+       (p. ej. var(--color-green-800)) y comprobar que el texto blanco del chip seleccionado se sigue leyendo */
+    --map-status-OPEN: #15803d;
+    --map-status-CLOSED: #ff3b30;
+    --map-status-COURSE: #ff9f0a;
+    --map-status-RESERVED: #af52de;
+    --map-status-MINE: var(--color-blue-600);
+}

@@ -23,10 +23,10 @@ public record BookingSlot(LocalDateTime start, int hours) {
     /** Lo más que puede durar una reserva; sirve para buscar las que empezaron antes y aún siguen. */
     public static final Duration MAX_DURATION = HOUR.multipliedBy(MAX_HOURS);
 
-    /** Antes y después de una reserva, periodo en el que se cuentan las horas del socio del mismo tipo de instalación. */
+    /** Periodo en el que se cuentan las horas del socio del mismo tipo de instalación. */
     public static final Duration DAY = Duration.ofHours(24);
 
-    /** Horas que puede sumar un socio de un mismo tipo de instalación en las {@link #DAY} antes y después de una reserva. */
+    /** Horas que puede sumar un socio de un mismo tipo de instalación en cualquier periodo de {@link #DAY} seguidas. */
     public static final int MAX_HOURS_PER_DAY = 2;
 
     /** Con cuánta antelación se puede reservar como mucho, desde este momento hasta el inicio de la reserva. */

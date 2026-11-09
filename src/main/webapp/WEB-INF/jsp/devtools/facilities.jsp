@@ -9,7 +9,7 @@
 
     Modelo esperado:
       types      List<FacilityTypeDto>  tipos de instalación existentes
-      bookTypes BookType[]            tipos de reserva posibles (individual o colectiva)
+      bookTypes  BookType[]             tipos de reserva posibles (individual, colectiva o ninguna)
 
     Peticiones (devtools.js, a la API):
       POST /api/dev-tools/facility-types   crear un tipo de instalación
