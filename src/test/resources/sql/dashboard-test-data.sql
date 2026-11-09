@@ -87,28 +87,26 @@ INSERT INTO booking (id, reserved_at, pass_id, facility_id, status, cancelled_at
 
 -- ---------------------------------------------------------------------
 -- Cursos
---   1 (piscina) y 2 (pádel) se imparten en octubre; 3 terminó en septiembre; 4 es una competición
+--   1 (piscina) y 2 (pádel) se imparten en octubre; 3 terminó en septiembre
 -- ---------------------------------------------------------------------
 INSERT INTO `event` (id, name, type, start_date, end_date, start_time, duration_min, active_days, capacity, facility_id, instructor_id) VALUES
-    (1, 'Natacion', 'COURSE',      '2026-09-15', '2026-12-15', '17:00:00', 60, 84, 10, 1, NULL),
-    (2, 'Padel',    'COURSE',      '2026-10-20', '2026-11-30', '19:00:00', 90, 40, 4,  2, NULL),
-    (3, 'Pilates',  'COURSE',      '2026-06-01', '2026-09-30', '15:00:00', 60, 2,  5,  3, NULL),
-    (4, 'Torneo',   'COMPETITION', '2026-10-10', '2026-10-10', '10:00:00', 120, 2, 8,  2, NULL);
+    (1, 'Natacion', 'COURSE', '2026-09-15', '2026-12-15', '17:00:00', 60, 84, 10, 1, NULL),
+    (2, 'Padel',    'COURSE', '2026-10-20', '2026-11-30', '19:00:00', 90, 40, 4,  2, NULL),
+    (3, 'Pilates',  'COURSE', '2026-06-01', '2026-09-30', '15:00:00', 60, 2,  5,  3, NULL);
 
--- Nuevas en octubre: 2, 3 y 4. La 5 se canceló, la 7 es de la competición y la 1 y la 6 son anteriores
+-- Nuevas en octubre: 2, 3 y 4. La 5 se canceló y la 1 y la 6 son anteriores
 INSERT INTO event_subscription (id, status, created_at, cancelled_at, event_id, client_id) VALUES
     (1, 'ACTIVE',    '2026-09-20 10:00:00', NULL,                  1, 4),
     (2, 'ACTIVE',    '2026-10-02 10:00:00', NULL,                  1, 5),
     (3, 'WAITLIST',  '2026-10-03 10:00:00', NULL,                  1, 6),
     (4, 'ACTIVE',    '2026-10-25 10:00:00', NULL,                  2, 4),
     (5, 'CANCELLED', '2026-10-26 10:00:00', '2026-10-27 10:00:00', 2, 5),
-    (6, 'ACTIVE',    '2026-06-01 10:00:00', NULL,                  3, 6),
-    (7, 'ACTIVE',    '2026-10-05 10:00:00', NULL,                  4, 4);
+    (6, 'ACTIVE',    '2026-06-01 10:00:00', NULL,                  3, 6);
 
 -- ---------------------------------------------------------------------
 -- Recibos: solo cuentan las cuotas de recibos cobrados (COLLECTED) con fecha de valor en octubre:
 --   1, 2 (día 31) y 6 -> 85,50 €.
---   No cuentan: la 3 (recibo devuelto), la 4 (noviembre), la 5 (competición), la 7 (recibo emitido,
+--   No cuentan: la 3 (recibo devuelto), la 4 (noviembre), la 7 (recibo emitido,
 --   pendiente del banco) y la 8 (recibo generado, sin exportar).
 -- ---------------------------------------------------------------------
 INSERT INTO receipt_batch (id, created_at, bank_code) VALUES
@@ -130,7 +128,6 @@ INSERT INTO invoice (id, issue_date, value_date, period, concept, amount, active
     (2, '2026-10-25', '2026-10-31', '2026-10-01', 'Natacion octubre',    30.00, 84, 5, 1, 2, NULL),
     (3, '2026-10-10', '2026-10-15', '2026-10-01', 'Padel octubre',       25.50, 40, 4, 2, 3, 1),
     (4, '2026-10-28', '2026-11-01', '2026-11-01', 'Natacion noviembre',  30.00, 84, 6, 1, 4, NULL),
-    (5, '2026-10-05', '2026-10-10', '2026-10-01', 'Torneo',              15.00, 2,  4, 4, 1, NULL),
     (6, '2026-10-12', '2026-10-16', '2026-10-01', 'Padel octubre',       25.50, 40, 5, 2, 2, NULL),
     (7, '2026-10-18', '2026-10-20', '2026-10-01', 'Natacion octubre',    30.00, 84, 6, 1, 5, NULL),
     (8, '2026-10-20', '2026-10-22', '2026-09-01', 'Natacion septiembre', 30.00, 84, 5, 1, 6, NULL);
