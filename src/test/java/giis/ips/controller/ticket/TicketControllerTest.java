@@ -26,6 +26,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -264,8 +265,12 @@ class TicketControllerTest {
 
     // --- Gestión del administrador ---
 
-    private void sesionDeEmpleado() {
+    private MockHttpSession sesionDeEmpleado() throws Exception {
         when(userService.getRoles(1)).thenReturn(Set.of(Role.EMPLOYEE));
+        MockHttpSession sesion = new MockHttpSession();
+        mockMvc.perform(post("/profile/change").param("userId", "1").session(sesion))
+                .andExpect(status().is3xxRedirection());
+        return sesion;
     }
 
     @Test
@@ -283,10 +288,10 @@ class TicketControllerTest {
 
     @Test
     void unEmpleadoNoTieneRolDeAdminEnLaVista() throws Exception {
-        sesionDeEmpleado();
+        MockHttpSession sesion = sesionDeEmpleado();
         detalle(TicketStatus.ASSIGNED, 1L);
 
-        mockMvc.perform(get("/tickets/3"))
+        mockMvc.perform(get("/tickets/3").session(sesion))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("employees", List.of()))
                 .andExpect(model().attribute("currentRoles", Set.of("EMPLOYEE")));
@@ -319,9 +324,9 @@ class TicketControllerTest {
 
     @Test
     void unEmpleadoNoPuedeReasignar() throws Exception {
-        sesionDeEmpleado();
+        MockHttpSession sesion = sesionDeEmpleado();
 
-        mockMvc.perform(post("/tickets/3/admin/reassign").param("assigneeId", "7"))
+        mockMvc.perform(post("/tickets/3/admin/reassign").param("assigneeId", "7").session(sesion))
                 .andExpect(status().isForbidden());
 
         verify(ticketService, never()).adminReassign(anyLong(), anyLong(), any());
@@ -355,9 +360,9 @@ class TicketControllerTest {
 
     @Test
     void unEmpleadoNoPuedeCambiarElEstado() throws Exception {
-        sesionDeEmpleado();
+        MockHttpSession sesion = sesionDeEmpleado();
 
-        mockMvc.perform(post("/tickets/3/admin/status").param("status", "CLOSED"))
+        mockMvc.perform(post("/tickets/3/admin/status").param("status", "CLOSED").session(sesion))
                 .andExpect(status().isForbidden());
 
         verify(ticketService, never()).adminChangeStatus(anyLong(), anyLong(), any());
