@@ -4,11 +4,16 @@ import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.invoice.BankCode;
+import giis.ips.domain.model.invoice.BankResponse;
+import giis.ips.domain.model.invoice.BankResponseResult;
+import giis.ips.domain.model.invoice.IntakeFile;
 import giis.ips.domain.model.invoice.Receipt;
+import giis.ips.domain.model.invoice.ReceiptBatch;
 import giis.ips.domain.model.invoice.ReceiptBatchDto;
 import giis.ips.domain.model.invoice.ReceiptBatchExport;
 import giis.ips.domain.model.invoice.ReceiptDto;
 import giis.ips.domain.model.invoice.ReceiptStatus;
+import giis.ips.domain.model.invoice.ReturnedReceipt;
 import giis.ips.domain.model.invoice.SepaDocument;
 import giis.ips.domain.model.invoice.SepaMandate;
 import giis.ips.domain.model.user.UserDto;
@@ -20,7 +25,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -35,18 +43,24 @@ public class ReceiptBatchServiceImpl implements ReceiptBatchService {
 
     private final static Logger logger = LoggerFactory.getLogger(ReceiptBatchServiceImpl.class);
 
+    static final int MAX_FILE_NAME_LENGTH = 255;
+
     private final ReceiptDao receiptDao;
+    private final InvoiceDao invoiceDao;
     private final InvoiceService invoiceService;
     private final ClientDao clientDao;
     private final UserDao userDao;
     private final SepaMandateRenderer renderer;
+    private final BankResponseReader responseReader;
+    private final Clock clock;
 
     @Override
     @Transactional(readOnly = true)
     public List<ReceiptBatchDto> listBatches() {
         return receiptDao.findBatches().stream()
                 .map(batch -> new ReceiptBatchDto(batch,
-                        invoiceService.listByIds(receiptDao.findIdsByBatch(batch.id()))))
+                        invoiceService.listByIds(receiptDao.findIdsByBatch(batch.id())),
+                        receiptDao.findIntakeByBatch(batch.id()).orElse(null)))
                 .toList();
     }
 
@@ -96,5 +110,52 @@ public class ReceiptBatchServiceImpl implements ReceiptBatchService {
                                 ibans.get(receipt.clientId())))))
                 .toList();
         return new ReceiptBatchExport(batchId, documents);
+    }
+
+    @Override
+    public BankResponseResult registerResponse(String fileName, byte[] content) throws ApplicationException {
+        BankResponse response = responseReader.read(fileName, content);
+        if (fileName.length() > MAX_FILE_NAME_LENGTH)
+            throw new ValidationException("receipt.response.fileNameTooLong", MAX_FILE_NAME_LENGTH);
+        long batchId = response.batchId();
+        logger.info("Registering the bank response {} to batch {}", fileName, batchId);
+
+        ReceiptBatch batch = receiptDao.findBatch(batchId)
+                .orElseThrow(() -> new NotFoundException("receipt.batch.notFound", batchId));
+        if (receiptDao.findIntakeByBatch(batchId).isPresent())
+            throw new ValidationException("receipt.response.alreadyRegistered", batchId);
+        Set<Long> batchReceipts = new HashSet<>(receiptDao.findIdsByBatch(batchId));
+        Set<Long> returnedIds = response.returned().stream()
+                .map(ReturnedReceipt::receiptId)
+                .collect(Collectors.toCollection(TreeSet::new));
+        List<String> unknown = returnedIds.stream()
+                .filter(id -> !batchReceipts.contains(id))
+                .map(String::valueOf)
+                .toList();
+        if (!unknown.isEmpty())
+            throw new ValidationException("receipt.response.notInBatch", String.join(", ", unknown), batchId);
+
+        long intakeId = receiptDao.insertIntake(batchId, batch.bankCode(), LocalDate.now(clock),
+                new IntakeFile(fileName, content));
+        // Si alguno ya no está emitido es que otra respuesta se ha adelantado, y se deshace todo
+        for (ReturnedReceipt returned : response.returned()) {
+            if (!receiptDao.returnReceipt(returned.receiptId(), batchId, returned.reason()))
+                throw new ValidationException("receipt.response.alreadyRegistered", batchId);
+        }
+        invoiceDao.markRejected(returnedIds, intakeId);
+        int collected = receiptDao.collectIssued(batchId);
+        return new BankResponseResult(batchId, collected, returnedIds.size());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public IntakeFile getResponseFile(long batchId) throws NotFoundException {
+        return receiptDao.findIntakeFile(batchId)
+                .orElseThrow(() -> new NotFoundException("receipt.response.notFound", batchId));
+    }
+
+    @Override
+    public Set<String> responseFormats() {
+        return responseReader.supportedExtensions();
     }
 }

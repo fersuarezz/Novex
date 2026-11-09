@@ -67,6 +67,7 @@ public class ReceiptController {
                 .collect(Collectors.groupingBy(receipt -> bankCodes.get(receipt.clientId()), TreeMap::new,
                         Collectors.toList())));
         model.addAttribute("batches", batchService.listBatches());
+        model.addAttribute("responseFormats", batchService.responseFormats());
         return VIEW_LIST;
     }
 }

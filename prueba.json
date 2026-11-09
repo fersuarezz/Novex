@@ -1,0 +1,9 @@
+{
+    "batchId": 2,
+    "rejected": [
+        {
+            "receiptId": 3,
+            "reason": "Sin fondos"
+        }
+    ]
+}

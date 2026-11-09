@@ -18,7 +18,11 @@
 --    COLLECTED o RETURNED. Solo los ISSUED, COLLECTED y RETURNED tienen lote;
 --    MariaDB no permite un CHECK sobre `receipt_batch_id` por su clave foranea,
 --    asi que lo garantiza la aplicacion, igual que que todos los recibos de un
---    lote sean de clientes de la entidad `receipt_batch.bank_code`.
+--    lote sean de clientes de la entidad `receipt_batch.bank_code`. El banco
+--    responde una sola vez a cada lote (`intake`, con el fichero recibido):
+--    los recibos que aparecen en la respuesta pasan a RETURNED con su motivo
+--    y sus facturas apuntan al `intake` (`rejected_intake_id`); el resto, a
+--    COLLECTED.
 --  * Cursos (`event` de tipo COURSE): las plazas ocupadas (inscripciones
 --    ACTIVE) no pueden superar `event.capacity`, y esta no puede superar
 --    `facility.capacity`; lo garantiza la aplicacion. Varios cursos solo
@@ -412,11 +416,14 @@ CREATE TABLE receipt (
 ) ENGINE = InnoDB;
 
 CREATE TABLE intake (
-    id                BIGINT        NOT NULL AUTO_INCREMENT,
-    date              DATE          NOT NULL,
+    id                BIGINT        NOT NULL AUTO_INCREMENT COMMENT 'Respuesta del banco a un lote',
+    date              DATE          NOT NULL COMMENT 'Cuando se cargo la respuesta: fecha de cobro o de devolucion',
     bank              VARCHAR(100)  NOT NULL,
     receipt_batch_id  BIGINT        NOT NULL,
+    file_name         VARCHAR(255)  NOT NULL COMMENT 'Nombre del fichero de respuesta del banco',
+    file_content      MEDIUMBLOB    NOT NULL COMMENT 'Fichero de respuesta del banco, tal como se cargo',
     PRIMARY KEY (id),
+    CONSTRAINT uq_intake_receipt_batch UNIQUE (receipt_batch_id),
     CONSTRAINT fk_intake_receipt_batch
         FOREIGN KEY (receipt_batch_id) REFERENCES receipt_batch (id)
             ON DELETE RESTRICT ON UPDATE CASCADE

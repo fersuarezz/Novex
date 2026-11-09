@@ -356,8 +356,10 @@ INSERT INTO event_subscription (id, status, created_at, cancelled_at, event_id, 
 INSERT INTO receipt_batch (id, created_at, bank_code) VALUES
     (1, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-11 09:00:00'), '1465');
 
-INSERT INTO intake (id, date, bank, receipt_batch_id) VALUES
-    (1, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-20'), '1465', 1);
+-- El banco cobro todos los recibos del lote 1: su respuesta no rechaza ninguno
+INSERT INTO intake (id, date, bank, receipt_batch_id, file_name, file_content) VALUES
+    (1, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-20'), '1465', 1, 'respuesta-lote-1.json',
+        '{"batchId": 1, "rejected": []}');
 
 INSERT INTO receipt (id, created_at, client_id, receipt_batch_id, status) VALUES
     (1, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-10 09:00:00'), 28, 1,    'COLLECTED'),

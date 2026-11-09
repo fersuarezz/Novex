@@ -5,6 +5,8 @@ import giis.ips.controller.RestExceptionHandler;
 import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.invoice.BankResponseResult;
+import giis.ips.domain.model.invoice.IntakeFile;
 import giis.ips.domain.model.invoice.InvoiceDto;
 import giis.ips.domain.model.invoice.ReceiptBatchExport;
 import giis.ips.domain.model.invoice.ReceiptDto;
@@ -24,6 +26,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -38,12 +41,17 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -160,6 +168,74 @@ class ReceiptRestControllerTest {
 
         verify(invoiceService, never()).generateReceipt(anyLong());
         verify(batchService, never()).createBatch(anyList());
+    }
+
+    @Test
+    void cargarRespuestaDevuelveElResumen() throws Exception {
+        byte[] contenido = "{\"batchId\": 3}".getBytes();
+        when(batchService.registerResponse("respuesta.json", contenido)).thenReturn(new BankResponseResult(3L, 4, 1));
+
+        mockMvc.perform(multipart("/api/receipts/batches/response")
+                        .file(new MockMultipartFile("file", "C:\\banco\\respuesta.json", "application/json", contenido))
+                        .header("Accept-Language", "es"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mensaje")
+                        .value("Respuesta al lote nº 3 registrada: 4 recibos cobrados y 1 devuelto"));
+    }
+
+    @Test
+    void cargarRespuestaIncorrectaDevuelveElError() throws Exception {
+        when(batchService.registerResponse(eq("respuesta.csv"), any()))
+                .thenThrow(new ValidationException("receipt.response.notInBatch", "98, 99", 1234L));
+
+        mockMvc.perform(multipart("/api/receipts/batches/response")
+                        .file(new MockMultipartFile("file", "respuesta.csv", "text/csv", "x".getBytes()))
+                        .header("Accept-Language", "es"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Los recibos 98, 99 no son del lote nº 1234"));
+    }
+
+    @Test
+    void cargarRespuestaSinFicheroDevuelveElError() throws Exception {
+        mockMvc.perform(multipart("/api/receipts/batches/response"))
+                .andExpect(status().isBadRequest());
+
+        verify(batchService, never()).registerResponse(any(), any());
+    }
+
+    @Test
+    void descargarRespuestaDevuelveElFicheroGuardado() throws Exception {
+        when(batchService.getResponseFile(3L)).thenReturn(new IntakeFile("respuesta lote 3.xml", "<xml/>".getBytes()));
+
+        mockMvc.perform(get("/api/receipts/batches/3/response"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/xml"))
+                .andExpect(header().string("Content-Disposition", containsString("respuesta%20lote%203.xml")))
+                .andExpect(content().bytes("<xml/>".getBytes()));
+    }
+
+    @Test
+    void descargarRespuestaDeUnLoteSinRespuestaDevuelveNoEncontrado() throws Exception {
+        when(batchService.getResponseFile(3L)).thenThrow(new NotFoundException("receipt.response.notFound", 3L));
+
+        mockMvc.perform(get("/api/receipts/batches/3/response").header("Accept-Language", "es"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("El banco todavía no ha respondido al lote nº 3"));
+    }
+
+    @Test
+    void elClienteNoPuedeCargarNiDescargarRespuestas() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(post("/profile/change").param("userId", "3").session(session));
+
+        mockMvc.perform(multipart("/api/receipts/batches/response").session(session)
+                        .file(new MockMultipartFile("file", "respuesta.json", "application/json", "{}".getBytes())))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/receipts/batches/3/response").session(session))
+                .andExpect(status().isForbidden());
+
+        verify(batchService, never()).registerResponse(any(), any());
+        verify(batchService, never()).getResponseFile(anyLong());
     }
 
     private static InvoiceDto linea(String importe) {
