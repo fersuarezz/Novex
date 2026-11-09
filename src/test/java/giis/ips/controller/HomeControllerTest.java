@@ -5,8 +5,7 @@ import giis.ips.config.WebConfig;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RoleInterceptor;
 import giis.ips.service.user.UserService;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -27,10 +26,16 @@ class HomeControllerTest {
     @MockitoBean
     private UserService userService;
 
-    @ParameterizedTest
-    @ValueSource(strings = {"/", "/home"})
-    void alEntrarEnLaAplicacionSaleElMapa(String ruta) throws Exception {
-        mockMvc.perform(get(ruta))
+    @Test
+    void laAplicacionArrancaEnLasDevtools() throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dev-tools/database"));
+    }
+
+    @Test
+    void alEntrarEnLaAplicacionSaleElMapa() throws Exception {
+        mockMvc.perform(get("/home"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/map"));
     }
