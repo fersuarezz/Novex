@@ -12,6 +12,7 @@ import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
+import giis.ips.domain.model.ticket.TicketFilter;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.ticket.event.NewAssignedEventDto;
@@ -533,7 +534,7 @@ public class TicketServiceImplTest {
         when(userDao.isAdmin(1L)).thenReturn(true);
         when(ticketDao.fetchAllTickets()).thenReturn(tickets(9, 8, 7, 6, 5));
 
-        Page<TicketDto> segunda = service.getTicketsPageVisibleTo(1L, PageRequest.of(1, 2));
+        Page<TicketDto> segunda = service.getTicketsPageVisibleTo(1L, TicketFilter.none(), PageRequest.of(1, 2));
 
         assertEquals(List.of(7L, 6L), ids(segunda));
         assertEquals(5L, segunda.getTotalElements());
@@ -548,8 +549,8 @@ public class TicketServiceImplTest {
         when(userDao.isAdmin(9L)).thenReturn(false);
         when(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(9L)).thenReturn(tickets(7, 5, 2, 1));
 
-        Page<TicketDto> primera = service.getTicketsPageVisibleTo(9L, PageRequest.of(0, 3));
-        Page<TicketDto> segunda = service.getTicketsPageVisibleTo(9L, PageRequest.of(1, 3));
+        Page<TicketDto> primera = service.getTicketsPageVisibleTo(9L, TicketFilter.none(), PageRequest.of(0, 3));
+        Page<TicketDto> segunda = service.getTicketsPageVisibleTo(9L, TicketFilter.none(), PageRequest.of(1, 3));
 
         assertEquals(List.of(7L, 5L, 2L), ids(primera));
         assertEquals(List.of(1L), ids(segunda));
@@ -563,10 +564,104 @@ public class TicketServiceImplTest {
         when(userDao.isAdmin(9L)).thenReturn(false);
         when(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(9L)).thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED)));
 
-        Page<TicketDto> page = service.getTicketsPageVisibleTo(9L, PageRequest.of(5, 10));
+        Page<TicketDto> page = service.getTicketsPageVisibleTo(9L, TicketFilter.none(), PageRequest.of(5, 10));
 
         assertTrue(page.getContent().isEmpty());
         assertEquals(1L, page.getTotalElements());
+    }
+
+    // ---------- Listar filtrado ----------
+
+    private static TicketDto ticket(long id, TicketType type, LocalDate openedOn, Long assigneeId) {
+        return new TicketDto(id, type, TicketStatus.ASSIGNED, openedOn, null, 5L, assigneeId);
+    }
+
+    private static final LocalDate DIA_1 = LocalDate.of(2026, 10, 1);
+    private static final LocalDate DIA_2 = LocalDate.of(2026, 10, 2);
+    private static final LocalDate DIA_3 = LocalDate.of(2026, 10, 3);
+
+    private void adminVe(TicketDto... tickets) {
+        when(userDao.isAdmin(1L)).thenReturn(true);
+        when(ticketDao.fetchAllTickets()).thenReturn(List.of(tickets));
+    }
+
+    private List<Long> filtrar(TicketFilter filter) {
+        return ids(service.getTicketsPageVisibleTo(1L, filter, PageRequest.of(0, 10)));
+    }
+
+    @Test
+    void filtroPorRangoDeFechasIncluyeAmbosExtremos() {
+        adminVe(ticket(1, TicketType.INCIDENT, DIA_1, 2L), ticket(2, TicketType.INCIDENT, DIA_2, 2L),
+                ticket(3, TicketType.INCIDENT, DIA_3, 2L));
+
+        assertEquals(List.of(2L, 3L), filtrar(new TicketFilter(DIA_2, DIA_3, null, null, null)));
+        assertEquals(List.of(1L, 2L), filtrar(new TicketFilter(null, DIA_2, null, null, null)));
+    }
+
+    @Test
+    void filtroPorTipo() {
+        adminVe(ticket(1, TicketType.INCIDENT, DIA_1, 2L), ticket(2, TicketType.MAINTENANCE, DIA_1, 2L));
+
+        assertEquals(List.of(2L), filtrar(new TicketFilter(null, null, TicketType.MAINTENANCE, null, null)));
+    }
+
+    @Test
+    void filtroPorAsignadoExcluyeLosSinAsignar() {
+        adminVe(ticket(1, TicketType.INCIDENT, DIA_1, 2L), ticket(2, TicketType.INCIDENT, DIA_1, 3L),
+                ticket(3, TicketType.INCIDENT, DIA_1, null));
+
+        assertEquals(List.of(2L), filtrar(new TicketFilter(null, null, null, 3L, null)));
+    }
+
+    @Test
+    void filtroPorReportanteUsaLosTicketsQueHaCreadoOReportado() {
+        adminVe(ticket(1, TicketType.INCIDENT, DIA_1, 2L), ticket(2, TicketType.INCIDENT, DIA_1, 2L),
+                ticket(3, TicketType.INCIDENT, DIA_1, 2L));
+        when(ticketEventDao.fetchTicketIdsReportedBy(4L)).thenReturn(Set.of(1L, 3L));
+
+        assertEquals(List.of(1L, 3L), filtrar(new TicketFilter(null, null, null, null, 4L)));
+    }
+
+    @Test
+    void sinFiltroPorReportanteNoConsultaLosEventos() {
+        adminVe(ticket(1, TicketType.INCIDENT, DIA_1, 2L));
+
+        assertEquals(List.of(1L), filtrar(TicketFilter.none()));
+        verify(ticketEventDao, never()).fetchTicketIdsReportedBy(anyLong());
+    }
+
+    @Test
+    void variosFiltrosSeCombinan() {
+        adminVe(ticket(1, TicketType.INCIDENT, DIA_1, 3L), ticket(2, TicketType.MAINTENANCE, DIA_2, 3L),
+                ticket(3, TicketType.MAINTENANCE, DIA_2, 2L), ticket(4, TicketType.MAINTENANCE, DIA_3, 3L));
+
+        assertEquals(List.of(2L), filtrar(new TicketFilter(DIA_2, DIA_2, TicketType.MAINTENANCE, 3L, null)));
+    }
+
+    @Test
+    void elTotalDePaginasCuentaSoloLosFiltrados() {
+        adminVe(ticket(1, TicketType.INCIDENT, DIA_1, 2L), ticket(2, TicketType.MAINTENANCE, DIA_1, 2L),
+                ticket(3, TicketType.MAINTENANCE, DIA_1, 2L), ticket(4, TicketType.INCIDENT, DIA_1, 2L));
+
+        Page<TicketDto> page = service.getTicketsPageVisibleTo(1L,
+                new TicketFilter(null, null, TicketType.MAINTENANCE, null, null), PageRequest.of(0, 1));
+
+        assertEquals(List.of(2L), ids(page));
+        assertEquals(2L, page.getTotalElements());
+        assertEquals(2, page.getTotalPages());
+    }
+
+    @Test
+    void elFiltroNoAmpliaLaVisibilidadDeUnEmpleado() {
+        when(userDao.isAdmin(9L)).thenReturn(false);
+        when(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(9L))
+                .thenReturn(List.of(ticket(1, TicketType.INCIDENT, DIA_1, 3L)));
+
+        Page<TicketDto> page = service.getTicketsPageVisibleTo(9L,
+                new TicketFilter(null, null, null, 3L, null), PageRequest.of(0, 10));
+
+        assertEquals(List.of(1L), ids(page));
+        verify(ticketDao, never()).fetchAllTickets();
     }
 
     // ---------- Gestión del administrador: reasignar ----------

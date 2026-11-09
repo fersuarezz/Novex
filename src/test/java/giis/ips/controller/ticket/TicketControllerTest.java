@@ -7,12 +7,14 @@ import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
+import giis.ips.domain.model.ticket.TicketFilter;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RoleInterceptor;
+import giis.ips.service.employee.EmployeeService;
 import giis.ips.service.facility.FacilityService;
 import giis.ips.service.ticket.TicketService;
 import giis.ips.service.user.UserService;
@@ -63,6 +65,9 @@ class TicketControllerTest {
     @MockitoBean
     private FacilityService facilityService;
 
+    @MockitoBean
+    private EmployeeService employeeService;
+
     // Sin perfil elegido, la sesión usa al primer administrador
     private final UserDto admin = new UserDto(1, "Laura", "García López", true);
 
@@ -87,8 +92,45 @@ class TicketControllerTest {
 
     private void listado(Pageable pedida) {
         TicketDto ticket = new TicketDto(3L, TicketType.INCIDENT, TicketStatus.ASSIGNED, LocalDate.of(2026, 10, 12), null, 5L, 1L);
-        when(ticketService.getTicketsPageVisibleTo(eq(1L), eq(pedida)))
+        when(ticketService.getTicketsPageVisibleTo(eq(1L), any(TicketFilter.class), eq(pedida)))
                 .thenReturn(new PageImpl<>(List.of(ticket), pedida, 1));
+    }
+
+    @Test
+    void sinParametrosDeFiltroNoFiltraPorNada() throws Exception {
+        listado(PageRequest.of(0, 10));
+
+        mockMvc.perform(get("/tickets"))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeExists("filter", "ticketTypes", "employees"));
+
+        verify(ticketService).getTicketsPageVisibleTo(1L, TicketFilter.none(), PageRequest.of(0, 10));
+    }
+
+    @Test
+    void losParametrosDeLaUrlSeConviertenEnElFiltro() throws Exception {
+        listado(PageRequest.of(0, 10));
+
+        mockMvc.perform(get("/tickets")
+                        .param("from", "2026-10-01").param("to", "2026-10-31")
+                        .param("type", "MAINTENANCE").param("assigneeId", "3").param("reporterId", "2"))
+                .andExpect(status().isOk());
+
+        verify(ticketService).getTicketsPageVisibleTo(1L,
+                new TicketFilter(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31), TicketType.MAINTENANCE, 3L, 2L),
+                PageRequest.of(0, 10));
+    }
+
+    @Test
+    void losCamposVaciosDelFormularioNoFiltran() throws Exception {
+        listado(PageRequest.of(0, 10));
+
+        mockMvc.perform(get("/tickets")
+                        .param("from", "").param("to", "").param("type", "")
+                        .param("assigneeId", "").param("reporterId", ""))
+                .andExpect(status().isOk());
+
+        verify(ticketService).getTicketsPageVisibleTo(1L, TicketFilter.none(), PageRequest.of(0, 10));
     }
 
     @Test
@@ -108,7 +150,7 @@ class TicketControllerTest {
         mockMvc.perform(get("/tickets").param("page", "2").param("size", "25"))
                 .andExpect(status().isOk());
 
-        verify(ticketService).getTicketsPageVisibleTo(1L, PageRequest.of(1, 25));
+        verify(ticketService).getTicketsPageVisibleTo(1L, TicketFilter.none(), PageRequest.of(1, 25));
     }
 
     @Test
@@ -118,7 +160,7 @@ class TicketControllerTest {
         mockMvc.perform(get("/tickets").param("size", "10000"))
                 .andExpect(status().isOk());
 
-        verify(ticketService).getTicketsPageVisibleTo(1L, PageRequest.of(0, 50));
+        verify(ticketService).getTicketsPageVisibleTo(1L, TicketFilter.none(), PageRequest.of(0, 50));
     }
 
     // --- Detalle ---

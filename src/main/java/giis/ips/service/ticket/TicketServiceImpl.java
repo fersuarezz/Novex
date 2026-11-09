@@ -8,6 +8,7 @@ import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
+import giis.ips.domain.model.ticket.TicketFilter;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.event.*;
 import giis.ips.domain.model.user.UserDto;
@@ -146,14 +147,25 @@ public class TicketServiceImpl implements TicketService{
 
     @Override
     @Transactional(readOnly = true)
-    public Page<TicketDto> getTicketsPageVisibleTo(long employeeId, Pageable pageable) {
-        logger.info("Fetching page {} (size {}) of tickets visible to employee with ID: {}",
-                pageable.getPageNumber(), pageable.getPageSize(), employeeId);
+    public Page<TicketDto> getTicketsPageVisibleTo(long employeeId, TicketFilter filter, Pageable pageable) {
+        logger.info("Fetching page {} (size {}) of tickets visible to employee with ID: {} filtered by {}",
+                pageable.getPageNumber(), pageable.getPageSize(), employeeId, filter);
 
-        List<TicketDto> all = getTicketsVisibleTo(employeeId);
+        List<TicketDto> all = filter(getTicketsVisibleTo(employeeId), filter);
         int from = (int) Math.min(pageable.getOffset(), all.size());
         int to = Math.min(from + pageable.getPageSize(), all.size());
         return new PageImpl<>(all.subList(from, to), pageable, all.size());
+    }
+
+    private List<TicketDto> filter(List<TicketDto> tickets, TicketFilter f) {
+        Set<Long> reported = f.reporterId() == null ? null : ticketEventDao.fetchTicketIdsReportedBy(f.reporterId());
+        return tickets.stream()
+                .filter(t -> f.from() == null || !t.openedOn().isBefore(f.from()))
+                .filter(t -> f.to() == null || !t.openedOn().isAfter(f.to()))
+                .filter(t -> f.type() == null || t.type() == f.type())
+                .filter(t -> f.assigneeId() == null || f.assigneeId().equals(t.assigneeId()))
+                .filter(t -> reported == null || reported.contains(t.id()))
+                .toList();
     }
 
     @Override

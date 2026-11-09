@@ -4,6 +4,7 @@ import giis.ips.domain.model.ticket.event.*;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public interface TicketEventDao {
     long newCreated(NewCreatedEventDto event);
@@ -18,4 +19,5 @@ public interface TicketEventDao {
     List<TicketEventDto> getLinkedTo(long ticketId);
     Optional<TicketEventDto> getCreationEvent(long ticketId);
     boolean isReporter(long ticketId, long employeeId);
+    Set<Long> fetchTicketIdsReportedBy(long employeeId);
 }

@@ -8,12 +8,14 @@ import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
+import giis.ips.domain.model.ticket.TicketFilter;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.controller.ticket.dto.NewCommentDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RequiresRole;
+import giis.ips.service.employee.EmployeeService;
 import giis.ips.service.facility.FacilityService;
 import giis.ips.service.ticket.TicketService;
 import jakarta.validation.Valid;
@@ -37,11 +39,14 @@ public class TicketController {
 
     private final TicketService ticketService;
     private final FacilityService facilityService;
+    private final EmployeeService employeeService;
     private final ProfileSession profileSession;
 
-    public TicketController(TicketService ticketService, FacilityService facilityService, ProfileSession profileSession){
+    public TicketController(TicketService ticketService, FacilityService facilityService,
+                            EmployeeService employeeService, ProfileSession profileSession){
         this.ticketService = ticketService;
         this.facilityService = facilityService;
+        this.employeeService = employeeService;
         this.profileSession = profileSession;
     }
 
@@ -72,11 +77,13 @@ public class TicketController {
     }
 
     @GetMapping
-    public String getTickets(Pageable pageable, Model model) throws ForbiddenException {
+    public String getTickets(@ModelAttribute("filter") TicketFilter filter, Pageable pageable, Model model) throws ForbiddenException {
         long employeeId = getEmployeeId();
 
-        Page<TicketDto> ticketPage = ticketService.getTicketsPageVisibleTo(employeeId, pageable);
+        Page<TicketDto> ticketPage = ticketService.getTicketsPageVisibleTo(employeeId, filter, pageable);
         model.addAttribute("tickets", ticketPage.getContent());
+        model.addAttribute("ticketTypes", TicketType.values());
+        model.addAttribute("employees", employeeService.getAllActiveEmployees());
         model.addAttribute("ticketPage", ticketPage);
         model.addAttribute("pageSizes", PAGE_SIZES);
         model.addAttribute("facilityNames", facilityService.listFacilities().stream()

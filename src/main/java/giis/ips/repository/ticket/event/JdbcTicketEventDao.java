@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 @Repository
 @RequiredArgsConstructor
@@ -114,6 +115,13 @@ public class JdbcTicketEventDao implements TicketEventDao {
                 "SELECT EXISTS(SELECT 1 FROM ticket_event WHERE ticket_id = ? AND actor_id = ? AND type IN ('CREATED', 'REPORTED'))",
                 Boolean.class, ticketId, employeeId);
         return Boolean.TRUE.equals(exists);
+    }
+
+    @Override
+    public Set<Long> fetchTicketIdsReportedBy(long employeeId) {
+        return Set.copyOf(jdbc.queryForList(
+                "SELECT DISTINCT ticket_id FROM ticket_event WHERE actor_id = ? AND type IN ('CREATED', 'REPORTED')",
+                Long.class, employeeId));
     }
 
     private long insert(TicketEventType type, TicketStatus from, TicketStatus to, String comment,

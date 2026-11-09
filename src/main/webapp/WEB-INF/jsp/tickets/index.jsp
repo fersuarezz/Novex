@@ -10,6 +10,70 @@
         <a class="btn btn-primary" href="<c:url value='/tickets/new'/>"><spring:message code="ticket.new"/></a>
     </div>
 
+    <c:set var="activeFilters" value="${(empty filter.from() ? 0 : 1) + (empty filter.to() ? 0 : 1)
+            + (empty filter.type() ? 0 : 1) + (empty filter.assigneeId() ? 0 : 1) + (empty filter.reporterId() ? 0 : 1)}"/>
+
+    <div class="toolbar">
+        <details class="filter-menu" data-filter-menu>
+            <summary class="btn">
+                <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+                <spring:message code="ticket.filter.apply"/>
+                <c:if test="${activeFilters > 0}"><span class="filter-menu__count">${activeFilters}</span></c:if>
+            </summary>
+
+            <form method="get" action="<c:url value='/tickets'/>" class="filter-menu__panel form-grid"
+                  aria-label="<spring:message code='ticket.filter'/>">
+                <input type="hidden" name="size" value="${ticketPage.size}"/>
+                <label class="form-field">
+                    <spring:message code="ticket.filter.from"/>
+                    <input type="date" name="from" value="${filter.from()}"/>
+                </label>
+                <label class="form-field">
+                    <spring:message code="ticket.filter.to"/>
+                    <input type="date" name="to" value="${filter.to()}"/>
+                </label>
+                <label class="form-field form-field--full">
+                    <spring:message code="ticket.type"/>
+                    <select name="type">
+                        <option value=""><spring:message code="ticket.filter.all"/></option>
+                        <c:forEach var="tipo" items="${ticketTypes}">
+                            <option value="${tipo}" ${filter.type() == tipo ? 'selected' : ''}>
+                                <spring:message code="ticket.type.${tipo}"/>
+                            </option>
+                        </c:forEach>
+                    </select>
+                </label>
+                <label class="form-field form-field--full">
+                    <spring:message code="ticket.filter.assignee"/>
+                    <select name="assigneeId">
+                        <option value=""><spring:message code="ticket.filter.all"/></option>
+                        <c:forEach var="e" items="${employees}">
+                            <option value="${e.id()}" ${filter.assigneeId() == e.id() ? 'selected' : ''}>
+                                <c:out value="${e.name()} ${e.surname()}"/>
+                            </option>
+                        </c:forEach>
+                    </select>
+                </label>
+                <label class="form-field form-field--full">
+                    <spring:message code="ticket.filter.reporter"/>
+                    <select name="reporterId">
+                        <option value=""><spring:message code="ticket.filter.all"/></option>
+                        <c:forEach var="e" items="${employees}">
+                            <option value="${e.id()}" ${filter.reporterId() == e.id() ? 'selected' : ''}>
+                                <c:out value="${e.name()} ${e.surname()}"/>
+                            </option>
+                        </c:forEach>
+                    </select>
+                </label>
+                <div class="actions actions--between form-field--full">
+                    <a class="btn" href="<c:url value='/tickets'><c:param name='size' value='${ticketPage.size}'/></c:url>">
+                        <spring:message code="ticket.filter.clear"/></a>
+                    <button type="submit" class="btn btn-primary"><spring:message code="ticket.filter.show"/></button>
+                </div>
+            </form>
+        </details>
+    </div>
+
     <div class="table-card">
         <c:choose>
             <c:when test="${empty tickets}">
@@ -58,16 +122,31 @@
         <c:url var="prevUrl" value="/tickets">
             <c:param name="page" value="${ticketPage.number}"/>
             <c:param name="size" value="${ticketPage.size}"/>
+            <c:param name="from" value="${filter.from()}"/>
+            <c:param name="to" value="${filter.to()}"/>
+            <c:param name="type" value="${filter.type()}"/>
+            <c:param name="assigneeId" value="${filter.assigneeId()}"/>
+            <c:param name="reporterId" value="${filter.reporterId()}"/>
         </c:url>
         <c:url var="nextUrl" value="/tickets">
             <c:param name="page" value="${ticketPage.number + 2}"/>
             <c:param name="size" value="${ticketPage.size}"/>
+            <c:param name="from" value="${filter.from()}"/>
+            <c:param name="to" value="${filter.to()}"/>
+            <c:param name="type" value="${filter.type()}"/>
+            <c:param name="assigneeId" value="${filter.assigneeId()}"/>
+            <c:param name="reporterId" value="${filter.reporterId()}"/>
         </c:url>
 
         <nav class="pagination" aria-label="<spring:message code='ticket.list.pagination'/>">
             <form method="get" action="<c:url value='/tickets'/>" class="pagination__size">
                 <label for="size"><spring:message code="ticket.list.pageSize"/></label>
                 <%-- No se envía page: al cambiar el tamaño se vuelve a la primera página --%>
+                <input type="hidden" name="from" value="${filter.from()}"/>
+                <input type="hidden" name="to" value="${filter.to()}"/>
+                <input type="hidden" name="type" value="${filter.type()}"/>
+                <input type="hidden" name="assigneeId" value="${filter.assigneeId()}"/>
+                <input type="hidden" name="reporterId" value="${filter.reporterId()}"/>
                 <select id="size" name="size" onchange="this.form.submit()">
                     <c:forEach var="s" items="${pageSizes}">
                         <option value="${s}" ${s == ticketPage.size ? 'selected' : ''}>${s}</option>
@@ -100,4 +179,5 @@
             </div>
         </nav>
     </c:if>
+    <script src="<c:url value='/resources/scripts/tickets/filter-menu.js'/>"></script>
 </t:layout>

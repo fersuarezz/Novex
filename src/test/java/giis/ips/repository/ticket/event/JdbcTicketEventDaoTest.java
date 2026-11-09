@@ -133,6 +133,21 @@ public class JdbcTicketEventDaoTest {
     }
 
     @Test
+    void fetchTicketIdsReportedByIncluyeLosCreadosYNoOtrosEventos() {
+        assertEquals(Set.of(1L, 3L), eventDao.fetchTicketIdsReportedBy(2));
+    }
+
+    @Test
+    void fetchTicketIdsReportedByIncluyeLosReportadosDespues() {
+        assertEquals(Set.of(1L), eventDao.fetchTicketIdsReportedBy(3));
+    }
+
+    @Test
+    void fetchTicketIdsReportedByDeQuienNoHaReportadoNadaEsVacio() {
+        assertTrue(eventDao.fetchTicketIdsReportedBy(5).isEmpty());
+    }
+
+    @Test
     void newCreatedDevuelveIdNuevo() {
         long id = eventDao.newCreated(new NewCreatedEventDto(4, 5, "Nuevo", null));
 
