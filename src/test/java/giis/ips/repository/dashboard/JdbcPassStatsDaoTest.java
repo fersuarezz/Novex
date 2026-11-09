@@ -13,9 +13,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.jdbc.Sql;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -50,6 +52,20 @@ class JdbcPassStatsDaoTest {
     }
 
     @Test
+    void laRecaudacionPorDiaVaPorElDiaDelPago() {
+        assertEquals(Map.of(
+                        LocalDate.of(2026, 10, 3), new BigDecimal("33.60"),
+                        LocalDate.of(2026, 10, 31), new BigDecimal("18.00")),
+                inCents(dao.revenueByDay(OCTUBRE, DashboardFilter.NONE)));
+    }
+
+    @Test
+    void laRecaudacionPorDiaRepartePorTipoIgualQueElTotal() {
+        assertEquals(Map.of(LocalDate.of(2026, 10, 3), new BigDecimal("8.00")),
+                inCents(dao.revenueByDay(OCTUBRE, new DashboardFilter(null, "POOL"))));
+    }
+
+    @Test
     void cuentaLosBonosPorTipoIncluidosLosTiposSinVentas() {
         Map<String, Long> porTipo = dao.passesByFacilityType(OCTUBRE, DashboardFilter.NONE);
 
@@ -60,5 +76,11 @@ class JdbcPassStatsDaoTest {
     @Test
     void conFiltroDeTipoSoloApareceEseTipo() {
         assertEquals(Map.of("POOL", 1L), dao.passesByFacilityType(OCTUBRE, new DashboardFilter(1L, "POOL")));
+    }
+
+    /** El DAO no redondea cada día para que la suma cuadre con el total; aquí se compara al céntimo. */
+    private static Map<LocalDate, BigDecimal> inCents(Map<LocalDate, BigDecimal> byDay) {
+        return byDay.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey,
+                day -> day.getValue().setScale(2, RoundingMode.HALF_UP)));
     }
 }

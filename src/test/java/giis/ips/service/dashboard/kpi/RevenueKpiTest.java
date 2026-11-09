@@ -1,11 +1,12 @@
 package giis.ips.service.dashboard.kpi;
 
 import giis.ips.domain.model.dashboard.ChartPointDto;
+import giis.ips.domain.model.dashboard.ChartType;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.KpiDto;
 import giis.ips.domain.model.dashboard.KpiUnit;
-import giis.ips.domain.model.dashboard.PassSalesDto;
+import giis.ips.domain.model.dashboard.TimeBucket;
 import giis.ips.service.dashboard.CourseStatsDao;
 import giis.ips.service.dashboard.PassStatsDao;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
@@ -28,17 +30,25 @@ class RevenueKpiTest {
     private final RevenueKpi kpi = new RevenueKpi(passStatsDao, courseStatsDao);
 
     @Test
-    void laRecaudacionEsLaSumaDeBonosYCursosConElMismoFiltro() {
-        when(passStatsDao.salesIn(OCTUBRE, PISCINAS)).thenReturn(new PassSalesDto(1, 2, new BigDecimal("60.00")));
-        when(courseStatsDao.collectedRevenue(OCTUBRE, PISCINAS)).thenReturn(new BigDecimal("60.00"));
+    void laRecaudacionEsLaSumaDeBonosYCursosConElMismoFiltroYSuEvolucionPorDia() {
+        when(passStatsDao.revenueByDay(OCTUBRE, PISCINAS)).thenReturn(Map.of(
+                LocalDate.of(2026, 10, 3), new BigDecimal("8.0000"),
+                LocalDate.of(2026, 10, 31), new BigDecimal("52.0000")));
+        when(courseStatsDao.collectedRevenueByDay(OCTUBRE, PISCINAS)).thenReturn(Map.of(
+                LocalDate.of(2026, 10, 1), new BigDecimal("60.00")));
 
         KpiDto resultado = kpi.compute(OCTUBRE, PISCINAS);
 
         assertEquals(new BigDecimal("120.00"), resultado.metrics().get(0).value());
+        assertEquals(ChartType.COLUMNS, resultado.chart().type());
         assertEquals(KpiUnit.EUR, resultado.chart().unit());
+        assertEquals(TimeBucket.DAY, resultado.chart().bucket());
         assertEquals(List.of(
-                ChartPointDto.translated("dashboard.revenue.passes", new BigDecimal("60.00"), null),
+                ChartPointDto.translated("dashboard.revenue.passes", new BigDecimal("60.0000"), null),
                 ChartPointDto.translated("dashboard.revenue.courses", new BigDecimal("60.00"), "/courses")),
                 resultado.chart().points());
+        assertEquals(31, resultado.chart().columns().size());
+        assertEquals(List.of(BigDecimal.ZERO, new BigDecimal("60.00")), resultado.chart().columns().get(0).values());
+        assertEquals(List.of(new BigDecimal("8.0000"), BigDecimal.ZERO), resultado.chart().columns().get(2).values());
     }
 }

@@ -2,6 +2,7 @@ package giis.ips.repository.dashboard;
 
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
+import giis.ips.domain.model.dashboard.OpenedTicketsDto;
 import giis.ips.domain.model.dashboard.TicketResolutionStatsDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.service.dashboard.TicketStatsDao;
@@ -10,9 +11,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 @Repository
 @RequiredArgsConstructor
@@ -35,12 +37,20 @@ public class JdbcTicketStatsDao implements TicketStatsDao {
 
     @Override
     @SuppressWarnings("SqlSourceToSinkFlow") // where.sql() solo contiene fragmentos fijos con "?"; los valores van como argumentos
-    public long countOpenedIn(DateRange range, DashboardFilter filter) {
+    public List<OpenedTicketsDto> openedByDay(DateRange range, DashboardFilter filter) {
         SqlFilter where = SqlFilter.onFacility(filter, "f.id", "f.type");
-        Long count = jdbc.queryForObject("SELECT COUNT(*) FROM ticket t JOIN facility f ON f.id = t.facility_id"
-                        + " WHERE t.opened_on BETWEEN ? AND ?" + where.sql(),
-                Long.class, where.argsAfter(range.from(), range.to()));
-        return Objects.requireNonNull(count);
+        String closed = "t.status = '" + TicketStatus.CLOSED.name() + "'";
+        return jdbc.query("SELECT t.opened_on AS day,"
+                        + " SUM(CASE WHEN " + closed + " THEN 0 ELSE 1 END) AS unresolved,"
+                        + " SUM(CASE WHEN " + closed + " THEN 1 ELSE 0 END) AS closed"
+                        + " FROM ticket t JOIN facility f ON f.id = t.facility_id"
+                        + " WHERE t.opened_on BETWEEN ? AND ?" + where.sql()
+                        + " GROUP BY t.opened_on ORDER BY t.opened_on",
+                (rs, rowNum) -> new OpenedTicketsDto(
+                        rs.getObject("day", LocalDate.class),
+                        rs.getLong("unresolved"),
+                        rs.getLong("closed")),
+                where.argsAfter(range.from(), range.to()));
     }
 
     /**

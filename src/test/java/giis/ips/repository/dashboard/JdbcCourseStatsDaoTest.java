@@ -15,6 +15,7 @@ import org.springframework.test.context.jdbc.Sql;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -38,6 +39,15 @@ class JdbcCourseStatsDaoTest {
     void laRecaudacionRespetaElFiltro() {
         assertEquals(new BigDecimal("25.50"), dao.collectedRevenue(OCTUBRE, new DashboardFilter(2L, "OTHER")));
         assertEquals(new BigDecimal("60.00"), dao.collectedRevenue(OCTUBRE, new DashboardFilter(null, "POOL")));
+    }
+
+    @Test
+    void laRecaudacionPorDiaVaPorFechaDeValor() {
+        assertEquals(Map.of(
+                        LocalDate.of(2026, 10, 1), new BigDecimal("30.00"),
+                        LocalDate.of(2026, 10, 16), new BigDecimal("25.50"),
+                        LocalDate.of(2026, 10, 31), new BigDecimal("30.00")),
+                dao.collectedRevenueByDay(OCTUBRE, DashboardFilter.NONE));
     }
 
     @Test

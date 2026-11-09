@@ -3197,6 +3197,155 @@ html:has(dialog[open]) {
     font-variant-numeric: tabular-nums;
 }
 
+/* Tramo de las gráficas en el tiempo («Por día»), discreto junto al título */
+.kpi-card__hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    white-space: nowrap;
+}
+
+/* --- Columnas apiladas en el tiempo --- */
+.kpi-columns {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-3);
+    container-type: inline-size;
+}
+
+/* Crece hasta la altura de la tarjeta vecina. El hueco de arriba es para la cifra de la línea guía */
+.kpi-columns__plot {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding-top: 1.25rem;
+}
+
+.kpi-columns__max {
+    position: absolute;
+    top: 0;
+    left: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+    font-variant-numeric: tabular-nums;
+}
+
+.kpi-columns__bars {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Toda la columna, no solo la barra, responde al ratón: es más fácil de apuntar */
+.kpi-columns__column {
+    position: relative;
+    display: grid;
+    grid-template-rows: minmax(9rem, 1fr) auto;
+}
+
+/* Línea guía discontinua a la altura de la columna más alta y línea base continua */
+.kpi-columns__area {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    border-top: 1px dashed var(--color-gray-200);
+    border-bottom: 1px solid var(--color-gray-300);
+}
+
+/* La primera serie queda abajo; el hueco de 2px separa los tramos con el color de la tarjeta */
+.kpi-columns__stack {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 2px;
+    width: min(60%, 2.5rem);
+    min-width: 3px;
+    border-radius: 4px 4px 0 0;
+    overflow: hidden;
+    transition: opacity var(--duration-fast) var(--ease-default);
+}
+
+.kpi-columns__segment {
+    flex-basis: 0;
+    min-height: 2px;
+    background: var(--tone);
+}
+
+/* Centrada aunque desborde su columna: con muchos días solo se rotulan algunos */
+.kpi-columns__label {
+    display: flex;
+    justify-content: center;
+    padding-top: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+@container (max-width: 28rem) {
+    .kpi-columns__label--minor {
+        visibility: hidden;
+    }
+}
+
+.kpi-columns__bars:hover .kpi-columns__column:not(:hover) .kpi-columns__stack {
+    opacity: .4;
+}
+
+.kpi-columns__tip {
+    position: absolute;
+    z-index: 2;
+    bottom: calc(100% + var(--space-1));
+    left: 50%;
+    display: grid;
+    gap: var(--space-1);
+    min-width: 10rem;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-2);
+    color: var(--color-text);
+    font-size: var(--font-size-small);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(-50%);
+    transition: opacity var(--duration-fast) var(--ease-default), visibility var(--duration-fast);
+}
+
+/* En los extremos la ventana se alinea con la columna para no salirse de la tarjeta */
+.kpi-columns__column--start .kpi-columns__tip {
+    left: 0;
+    transform: none;
+}
+
+.kpi-columns__column--end .kpi-columns__tip {
+    right: 0;
+    left: auto;
+    transform: none;
+}
+
+.kpi-columns__column:hover .kpi-columns__tip {
+    opacity: 1;
+    visibility: visible;
+}
+
+.kpi-columns__tip-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.kpi-columns__tip-value {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
 /* --- Filas enlazadas: indicador de navegación (›) y respuesta al tocar --- */
 .kpi-bars__chevron,
 .kpi-legend__chevron {
@@ -3255,7 +3404,9 @@ html:has(dialog[open]) {
 
 @media (prefers-reduced-motion: reduce) {
     .kpi-bars__row--link,
-    .kpi-legend__row--link {
+    .kpi-legend__row--link,
+    .kpi-columns__stack,
+    .kpi-columns__tip {
         transition: none;
     }
 

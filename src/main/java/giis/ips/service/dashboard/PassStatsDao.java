@@ -4,6 +4,8 @@ import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.PassSalesDto;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Map;
 
 /**
@@ -17,6 +19,12 @@ public interface PassStatsDao {
      * se reparte en proporción al precio base de cada bono.
      */
     PassSalesDto salesIn(DateRange range, DashboardFilter filter);
+
+    /**
+     * Lo recaudado por bonos cada día del rango con ventas, repartido igual que en {@link #salesIn}. Sin redondear:
+     * así la suma de los días coincide con el total.
+     */
+    Map<LocalDate, BigDecimal> revenueByDay(DateRange range, DashboardFilter filter);
 
     /** Bonos vendidos dentro del rango por tipo de instalación, incluidos los tipos sin ventas. Ordenado por tipo. */
     Map<String, Long> passesByFacilityType(DateRange range, DashboardFilter filter);

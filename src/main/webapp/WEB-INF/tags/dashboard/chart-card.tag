@@ -8,6 +8,9 @@
 <section class="card kpi-card" aria-labelledby="chart-${kpi.key()}">
     <header class="kpi-card__header">
         <h3 class="card-title" id="chart-${kpi.key()}">${title}</h3>
+        <c:if test="${not empty kpi.chart().bucket()}">
+            <span class="kpi-card__hint"><spring:message code="dashboard.chart.bucket.${kpi.chart().bucket()}"/></span>
+        </c:if>
     </header>
 
     <c:choose>
@@ -19,6 +22,9 @@
         </c:when>
         <c:when test="${kpi.chart().type() == 'DOUGHNUT'}">
             <d:donut chart="${kpi.chart()}" label="${title}"/>
+        </c:when>
+        <c:when test="${kpi.chart().type() == 'COLUMNS'}">
+            <d:columns chart="${kpi.chart()}" label="${title}"/>
         </c:when>
         <c:otherwise>
             <d:bars chart="${kpi.chart()}"/>

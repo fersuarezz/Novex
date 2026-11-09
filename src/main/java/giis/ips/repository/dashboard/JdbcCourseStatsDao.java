@@ -11,9 +11,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 
 @Repository
 @RequiredArgsConstructor
@@ -25,15 +27,19 @@ public class JdbcCourseStatsDao implements CourseStatsDao {
 
     @Override
     @SuppressWarnings("SqlSourceToSinkFlow") // where.sql() solo contiene fragmentos fijos con "?"; los valores van como argumentos
-    public BigDecimal collectedRevenue(DateRange range, DashboardFilter filter) {
+    public Map<LocalDate, BigDecimal> collectedRevenueByDay(DateRange range, DashboardFilter filter) {
         SqlFilter where = SqlFilter.onFacility(filter, "f.id", "f.type");
-        BigDecimal revenue = jdbc.queryForObject("SELECT COALESCE(SUM(i.amount), 0) FROM invoice i"
+        Map<LocalDate, BigDecimal> byDay = new TreeMap<>();
+        jdbc.query("SELECT i.value_date AS day, SUM(i.amount) AS revenue FROM invoice i"
                         + " JOIN receipt r ON r.id = i.receipt_id"
                         + " JOIN `event` e ON e.id = i.event_id JOIN facility f ON f.id = e.facility_id"
                         + " WHERE " + COURSE + " AND r.status = '" + ReceiptStatus.COLLECTED.name() + "'"
-                        + " AND i.value_date BETWEEN ? AND ?" + where.sql(),
-                BigDecimal.class, where.argsAfter(range.from(), range.to()));
-        return Objects.requireNonNull(revenue).setScale(2, RoundingMode.HALF_UP);
+                        + " AND i.value_date BETWEEN ? AND ?" + where.sql()
+                        + " GROUP BY i.value_date",
+                rs -> {
+                    byDay.put(rs.getObject("day", LocalDate.class), rs.getBigDecimal("revenue"));
+                }, where.argsAfter(range.from(), range.to()));
+        return byDay;
     }
 
     @Override

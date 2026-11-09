@@ -1,19 +1,33 @@
 package giis.ips.service.dashboard.kpi;
 
+import giis.ips.domain.model.dashboard.ChartDto;
+import giis.ips.domain.model.dashboard.ChartTone;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.KpiDto;
 import giis.ips.domain.model.dashboard.KpiKey;
 import giis.ips.domain.model.dashboard.KpiMetricDto;
+import giis.ips.domain.model.dashboard.KpiUnit;
+import giis.ips.domain.model.dashboard.OpenedTicketsDto;
 import giis.ips.domain.model.dashboard.TicketResolutionStatsDto;
+import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.service.dashboard.KpiProvider;
 import giis.ips.service.dashboard.TicketStatsDao;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.function.ToLongFunction;
+import java.util.stream.Collectors;
 
-/** Tiempo medio que tardaron en resolverse las incidencias cerradas durante el periodo. */
+/**
+ * Incidencias del periodo: el tiempo medio que tardaron en resolverse las cerradas en él y cuántas se abrieron.
+ * La gráfica muestra cuándo se abrieron, en ambos estados como pidió el PO: las que siguen sin resolver y las que
+ * ya están resueltas.
+ */
 @Component
 @RequiredArgsConstructor
 public class IncidentResolutionTimeKpi implements KpiProvider {
@@ -28,11 +42,22 @@ public class IncidentResolutionTimeKpi implements KpiProvider {
     @Override
     public KpiDto compute(DateRange range, DashboardFilter filter) {
         TicketResolutionStatsDto stats = ticketStatsDao.resolutionStatsClosedIn(range, filter);
+        List<OpenedTicketsDto> opened = ticketStatsDao.openedByDay(range, filter);
+        ChartDto chart = TimeSeriesChart.stacked(KpiUnit.COUNT, range, List.of(
+                new TimeSeriesChart.Series("dashboard.incidents.unresolved", Paths.TICKETS, ChartTone.WARNING,
+                        byDay(opened, OpenedTicketsDto::unresolved)),
+                new TimeSeriesChart.Series("dashboard.incidents.resolved",
+                        Paths.ticketsWithStatus(TicketStatus.CLOSED.name()), ChartTone.NEUTRAL,
+                        byDay(opened, OpenedTicketsDto::closed))));
         return new KpiDto(key(),
                 List.of(KpiMetricDto.duration("dashboard.metric.averageResolution", stats.averageResolution()),
-                        KpiMetricDto.count("dashboard.metric.opened", ticketStatsDao.countOpenedIn(range, filter)),
+                        KpiMetricDto.count("dashboard.metric.opened", chart.total().longValueExact()),
                         KpiMetricDto.count("dashboard.metric.closed", stats.closedCount())),
-                null,
+                chart,
                 Paths.TICKETS);
+    }
+
+    private static Map<LocalDate, BigDecimal> byDay(List<OpenedTicketsDto> opened, ToLongFunction<OpenedTicketsDto> count) {
+        return opened.stream().collect(Collectors.toMap(OpenedTicketsDto::day, day -> BigDecimal.valueOf(count.applyAsLong(day))));
     }
 }

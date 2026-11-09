@@ -3,6 +3,7 @@ package giis.ips.repository.dashboard;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
+import giis.ips.domain.model.dashboard.OpenedTicketsDto;
 import giis.ips.domain.model.dashboard.TicketResolutionStatsDto;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.service.dashboard.TicketStatsDao;
@@ -15,6 +16,7 @@ import org.springframework.test.context.jdbc.Sql;
 
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,15 +52,28 @@ class JdbcTicketStatsDaoTest {
     }
 
     @Test
-    void lasAbiertasEnElRangoCuentanPorSuDiaDeAperturaEstenComoEsten() {
-        // 1, 2, 3, 5 (el día 31) y 6; la 4 se abrió el 30 de septiembre
-        assertEquals(5, dao.countOpenedIn(OCTUBRE, DashboardFilter.NONE));
+    void lasAbiertasEnElRangoSeAgrupanPorDiaDeAperturaSegunComoEstanAhora() {
+        // La 4 se abrió el 30 de septiembre y queda fuera; la 5 se abrió el día 31 y se cerró ya en noviembre
+        assertEquals(List.of(
+                        new OpenedTicketsDto(LocalDate.of(2026, 10, 2), 0, 1),
+                        new OpenedTicketsDto(LocalDate.of(2026, 10, 5), 1, 0),
+                        new OpenedTicketsDto(LocalDate.of(2026, 10, 10), 0, 1),
+                        new OpenedTicketsDto(LocalDate.of(2026, 10, 20), 0, 1),
+                        new OpenedTicketsDto(LocalDate.of(2026, 10, 31), 0, 1)),
+                dao.openedByDay(OCTUBRE, DashboardFilter.NONE));
     }
 
     @Test
     void lasAbiertasEnElRangoRespetanElFiltro() {
-        assertEquals(3, dao.countOpenedIn(OCTUBRE, new DashboardFilter(1L, "POOL")));
-        assertEquals(2, dao.countOpenedIn(OCTUBRE, new DashboardFilter(null, "OTHER")));
+        assertEquals(List.of(
+                        new OpenedTicketsDto(LocalDate.of(2026, 10, 5), 1, 0),
+                        new OpenedTicketsDto(LocalDate.of(2026, 10, 20), 0, 1),
+                        new OpenedTicketsDto(LocalDate.of(2026, 10, 31), 0, 1)),
+                dao.openedByDay(OCTUBRE, new DashboardFilter(1L, "POOL")));
+        assertEquals(List.of(
+                        new OpenedTicketsDto(LocalDate.of(2026, 10, 2), 0, 1),
+                        new OpenedTicketsDto(LocalDate.of(2026, 10, 10), 0, 1)),
+                dao.openedByDay(OCTUBRE, new DashboardFilter(null, "OTHER")));
     }
 
     @Test

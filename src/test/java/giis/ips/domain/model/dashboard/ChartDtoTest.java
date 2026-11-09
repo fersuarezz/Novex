@@ -3,7 +3,9 @@ package giis.ips.domain.model.dashboard;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -75,5 +77,23 @@ class ChartDtoTest {
         ChartPointDto punto = ChartPointDto.literal("Piscina", BigDecimal.TEN, "/facilities/1").withTone(ChartTone.DANGER);
 
         assertEquals(new ChartPointDto(null, "Piscina", BigDecimal.TEN, "/facilities/1", ChartTone.DANGER), punto);
+    }
+
+    @Test
+    void sinColumnasEsUnGraficoDePuntos() {
+        assertEquals(List.of(), chart(1, 2).columns());
+        assertNull(chart(1, 2).bucket());
+    }
+
+    @Test
+    void lasColumnasSeEscalanRespectoALaDeMayorTotal() {
+        DateRange dia = new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 1));
+        ChartColumnDto baja = new ChartColumnDto(dia, List.of(BigDecimal.ONE, BigDecimal.ZERO));
+        ChartColumnDto alta = new ChartColumnDto(dia, List.of(BigDecimal.ONE, BigDecimal.valueOf(3)));
+        ChartDto chart = ChartDto.columns(KpiUnit.COUNT, List.of(point(2), point(3)), TimeBucket.DAY, List.of(baja, alta));
+
+        assertEquals(BigDecimal.valueOf(4), chart.maxColumnTotal());
+        assertEquals(25.0, chart.percentOfMaxColumn(baja), 1e-9);
+        assertEquals(100.0, chart.percentOfMaxColumn(alta), 1e-9);
     }
 }
