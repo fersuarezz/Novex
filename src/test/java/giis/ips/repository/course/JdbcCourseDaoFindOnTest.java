@@ -59,12 +59,6 @@ class JdbcCourseDaoFindOnTest {
     }
 
     @Test
-    void findOnNoDevuelveCompeticiones() {
-        // El 5 es un torneo de pádel ese mismo día
-        assertFalse(ids(dao.findOn(DIA)).contains(5L));
-    }
-
-    @Test
     void findOnSoloDevuelveLosCursillosQueSeImpartenEseDiaDeLaSemana() {
         // El Pilates es de lunes, miércoles y viernes: no sale el martes 10, sí el miércoles 11
         assertFalse(ids(dao.findOn(DIA)).contains(6L));

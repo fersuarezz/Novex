@@ -1900,8 +1900,6 @@ main:has(> .facility-map) {
 }
 
 /* Estados: chips de radio que se rellenan con el color del estado al seleccionarlos */
-/* TODO: decidir cómo deben quedar alineados los dos chips de "Reservada" (lado a lado acortando los textos,
-   o cada uno en su fila con el punto y el texto alineados a la izquierda). Ahora van uno debajo de otro, centrados */
 /* Rejilla de dos columnas iguales. Los dos estados de reserva tienen el texto largo:
    ocupan cada uno una fila entera, uno debajo del otro */
 .facility-map__chips {

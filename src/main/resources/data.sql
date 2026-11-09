@@ -382,7 +382,6 @@ INSERT INTO client (id, birth_date, iban, family_id) VALUES
 --   Los cursillos de hoy cubren de 08:00 a 22:00, así que a cualquier hora del club
 --   hay alguno en marcha (estado "Curso" en el mapa).
 --   * 8 empieza la semana que viene y 9 ya terminó: no salen hoy.
---   * 10 es una competición (no entra en este sprint): no sale.
 --   * 7 y 22 solo se imparten hoy ("Solo hoy" en el diálogo). Se imparten el día de la semana
 --     de hoy; el domingo no se permite en active_days, así que ese día pasan al sábado y no salen.
 --   * Sin monitor: los entrenadores (17 y 18) dan los cursos de dev, y un empleado con
@@ -394,7 +393,6 @@ INSERT INTO `event` (id, name, type, start_date, end_date, start_time, duration_
     ( 7, 'Aquagym', 'COURSE', CURDATE(), CURDATE(), '10:00:00',  60, GREATEST(2, 1 << (6 - WEEKDAY(CURDATE()))), 20,  2, NULL),
     ( 8, 'Iniciación al pádel', 'COURSE', CURDATE() + INTERVAL 7 DAY, CURDATE() + INTERVAL 14 DAY, '17:00:00',  90, 40,  4,  6, NULL),
     ( 9, 'Spinning', 'COURSE', CURDATE() - INTERVAL 30 DAY, CURDATE() - INTERVAL 1 DAY, '19:00:00',  60, 126, 20,  5, NULL),
-    ( 10, 'Torneo de pádel', 'COMPETITION', CURDATE(), CURDATE(), '16:00:00', 300, GREATEST(2, 1 << (6 - WEEKDAY(CURDATE()))),  4,  6, NULL),
     ( 11, 'Natación para adultos', 'COURSE', CURDATE() - INTERVAL 14 DAY, CURDATE() + INTERVAL 30 DAY, '08:00:00',  60, 124, 20,  1, NULL),
     (12, 'Pilates', 'COURSE', CURDATE() - INTERVAL 10 DAY, CURDATE() + INTERVAL 20 DAY, '09:00:00',  60, 84, 15,  5, NULL),
     (13, 'Escuela de pádel', 'COURSE', CURDATE() - INTERVAL 3 DAY, CURDATE() + INTERVAL 25 DAY, '11:00:00',  90, 126,  4,  6, NULL),

@@ -288,8 +288,8 @@ CREATE TABLE workday (
 CREATE TABLE `event` (
     id             BIGINT            NOT NULL AUTO_INCREMENT,
     name           VARCHAR(150)      NOT NULL,
-    -- TODO: el diagrama no define los valores de type
-    type           ENUM('CLASS', 'COURSE', 'COMPETITION') NOT NULL,
+    -- De momento solo hay cursos
+    type           ENUM('COURSE') NOT NULL,
     start_date     DATE              NOT NULL,
     end_date       DATE              NOT NULL,
     start_time     TIME              NOT NULL,
