@@ -6,10 +6,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class HomeController {
 
-	/** La aplicación arranca en el mapa de instalaciones. */
+	/** La aplicación arranca en las devtools. */
 	@GetMapping("/")
 	public String root() {
-		return "redirect:/map";
+		return "redirect:/dev-tools/database";
 	}
 
 	/** Al entrar en la aplicación se muestra el mapa de instalaciones, sea cual sea el perfil. */
