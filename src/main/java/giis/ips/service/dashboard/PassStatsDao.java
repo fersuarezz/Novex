@@ -14,15 +14,13 @@ import java.util.Map;
  */
 public interface PassStatsDao {
 
-    /**
-     * Compras pagadas dentro del rango. Con filtro de tipo, el importe de una compra con bonos de varios tipos
-     * se reparte en proporción al precio base de cada bono.
-     */
+    /** Compras pagadas dentro del rango que incluyen algún bono del filtro, y cuántos de esos bonos se vendieron. */
     PassSalesDto salesIn(DateRange range, DashboardFilter filter);
 
     /**
-     * Lo recaudado por bonos cada día del rango con ventas, repartido igual que en {@link #salesIn}. Sin redondear:
-     * así la suma de los días coincide con el total.
+     * Lo recaudado por bonos cada día del rango con ventas. Con filtro de tipo, el importe de una compra con bonos de
+     * varios tipos se reparte en proporción al precio base de cada bono. Sin redondear: así la suma de los días
+     * coincide con el total.
      */
     Map<LocalDate, BigDecimal> revenueByDay(DateRange range, DashboardFilter filter);
 

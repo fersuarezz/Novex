@@ -34,21 +34,20 @@ class JdbcPassStatsDaoTest {
 
     @Test
     void sumaLasComprasDelRangoIncluidaLaDelUltimoDiaALasOnceYMedia() {
-        assertEquals(new PassSalesDto(2, 3, new BigDecimal("51.60")), dao.salesIn(OCTUBRE, DashboardFilter.NONE));
+        assertEquals(new PassSalesDto(2, 3), dao.salesIn(OCTUBRE, DashboardFilter.NONE));
     }
 
     @Test
-    void conFiltroDeTipoUnaCompraMixtaSeRepartePorElPrecioDeCadaBono() {
-        // El pago 1 (33,60 €) tiene un bono de piscina de 10 € y otro de 32 €: a la piscina le tocan 10/42, 8 €
-        assertEquals(new PassSalesDto(1, 1, new BigDecimal("8.00")), dao.salesIn(OCTUBRE, new DashboardFilter(null, "POOL")));
-        assertEquals(new PassSalesDto(2, 2, new BigDecimal("43.60")), dao.salesIn(OCTUBRE, new DashboardFilter(null, "OTHER")));
+    void conFiltroDeTipoSoloCuentanLasComprasYBonosDeEseTipo() {
+        assertEquals(new PassSalesDto(1, 1), dao.salesIn(OCTUBRE, new DashboardFilter(null, "POOL")));
+        assertEquals(new PassSalesDto(2, 2), dao.salesIn(OCTUBRE, new DashboardFilter(null, "OTHER")));
     }
 
     @Test
     void sinVentasDevuelveCeros() {
         DateRange agosto = new DateRange(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31));
 
-        assertEquals(new PassSalesDto(0, 0, new BigDecimal("0.00")), dao.salesIn(agosto, DashboardFilter.NONE));
+        assertEquals(new PassSalesDto(0, 0), dao.salesIn(agosto, DashboardFilter.NONE));
     }
 
     @Test
@@ -60,9 +59,14 @@ class JdbcPassStatsDaoTest {
     }
 
     @Test
-    void laRecaudacionPorDiaRepartePorTipoIgualQueElTotal() {
+    void conFiltroDeTipoUnaCompraMixtaSeRepartePorElPrecioDeCadaBono() {
+        // El pago 1 (33,60 €) tiene un bono de piscina de 10 € y otro de 32 €: a la piscina le tocan 10/42, 8 €
         assertEquals(Map.of(LocalDate.of(2026, 10, 3), new BigDecimal("8.00")),
                 inCents(dao.revenueByDay(OCTUBRE, new DashboardFilter(null, "POOL"))));
+        assertEquals(Map.of(
+                        LocalDate.of(2026, 10, 3), new BigDecimal("25.60"),
+                        LocalDate.of(2026, 10, 31), new BigDecimal("18.00")),
+                inCents(dao.revenueByDay(OCTUBRE, new DashboardFilter(null, "OTHER"))));
     }
 
     @Test

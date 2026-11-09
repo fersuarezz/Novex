@@ -96,4 +96,14 @@ class ChartDtoTest {
         assertEquals(25.0, chart.percentOfMaxColumn(baja), 1e-9);
         assertEquals(100.0, chart.percentOfMaxColumn(alta), 1e-9);
     }
+
+    @Test
+    void lasBarrasDePorcentajeSeDibujanSobreCienYLasDemasSobreLaMayor() {
+        ChartDto porcentajes = new ChartDto(ChartType.BAR, KpiUnit.PERCENT, List.of(point(40), point(120)));
+        ChartDto cuentas = chart(2, 8);
+
+        assertEquals(40.0, porcentajes.barPercent(porcentajes.points().get(0)), 1e-9);
+        assertEquals(100.0, porcentajes.barPercent(porcentajes.points().get(1)), 1e-9);
+        assertEquals(25.0, cuentas.barPercent(cuentas.points().get(0)), 1e-9);
+    }
 }

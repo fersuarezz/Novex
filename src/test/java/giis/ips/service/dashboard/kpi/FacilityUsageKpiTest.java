@@ -39,13 +39,17 @@ class FacilityUsageKpiTest {
     }
 
     @Test
-    void cadaBarraLlevaALaFichaDeSuInstalacion() {
-        when(dao.bookingsByFacility(OCTUBRE, DashboardFilter.NONE)).thenReturn(List.of(new FacilityUsageDto(1, "Piscina", 2)));
+    void cadaBarraLlevaALaFichaDeSuInstalacionDeMayorAMenorUso() {
+        when(dao.bookingsByFacility(OCTUBRE, DashboardFilter.NONE)).thenReturn(List.of(
+                new FacilityUsageDto(3, "Gimnasio", 0),
+                new FacilityUsageDto(1, "Piscina", 2)));
         when(dao.countActiveMembers()).thenReturn(4L);
 
         List<ChartPointDto> puntos = kpi.compute(OCTUBRE, DashboardFilter.NONE).chart().points();
 
-        assertEquals(List.of(ChartPointDto.literal("Piscina", BigDecimal.valueOf(2), "/facilities/1")), puntos);
+        assertEquals(List.of(
+                ChartPointDto.literal("Piscina", BigDecimal.valueOf(2), "/facilities/1"),
+                ChartPointDto.literal("Gimnasio", BigDecimal.ZERO, "/facilities/3")), puntos);
     }
 
     @Test

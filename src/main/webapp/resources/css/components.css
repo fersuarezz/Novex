@@ -2886,9 +2886,9 @@ html:has(dialog[open]) {
 
 /* ===================================================================
  * Dashboard
- * Dos rejillas: arriba las cifras de cada KPI y debajo sus gráficas,
- * barras horizontales (como «Tiempo de uso») y anillo con leyenda
- * (como el almacenamiento).
+ * Arriba las cifras de cada KPI (como el resumen de Salud) y debajo sus
+ * gráficas: barras como «Tiempo de uso», barra segmentada como el
+ * almacenamiento de iOS y columnas en el tiempo a todo el ancho.
  * =================================================================== */
 :root {
     /* Variantes de alto contraste de Apple: >= 3:1 sobre blanco, como pide WCAG para gráficos */
@@ -2898,15 +2898,24 @@ html:has(dialog[open]) {
     --chart-DANGER: #d70015;
     --chart-NEUTRAL: #8e8e93;
 
-    /* Serie para sectores sin significado propio */
+    /* Serie para datos sin significado propio */
     --chart-series-0: #0071e3;
     --chart-series-1: #3634a3;
     --chart-series-2: #0071a4;
     --chart-series-3: #8944ab;
     --chart-series-4: #c93400;
     --chart-series-5: #6c6c70;
+
+    /* Iconos de los KPI: colores del sistema, como los de Ajustes */
+    --kpi-icon-REVENUE: #34c759;
+    --kpi-icon-PASS_SALES: #007aff;
+    --kpi-icon-COURSES: #5856d6;
+    --kpi-icon-FACILITY_USAGE: #ff9500;
+    --kpi-icon-INCIDENT_STATUS: #ff3b30;
+    --kpi-icon-INCIDENT_RESOLUTION_TIME: #30b0c7;
 }
 
+/* --- Filtros --- */
 .filter select {
     min-width: 12rem;
 }
@@ -2939,6 +2948,7 @@ html:has(dialog[open]) {
     box-shadow: var(--focus-ring);
 }
 
+/* --- Secciones y rejillas --- */
 .dashboard-section {
     margin-top: var(--space-8);
 }
@@ -2947,6 +2957,7 @@ html:has(dialog[open]) {
     margin: 0 0 var(--space-3);
     font-size: var(--font-size-h2);
     font-weight: 700;
+    letter-spacing: -.01em;
 }
 
 /* Sin media queries: las columnas dependen del ancho real, que varía con el menú lateral */
@@ -2961,13 +2972,14 @@ html:has(dialog[open]) {
 
 .dashboard-grid--charts {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    grid-auto-flow: dense;
 }
 
-/* Con un número impar de gráficas, la última ocupa toda la fila para no dejar un hueco */
-.dashboard-grid--charts > :last-child:nth-child(odd) {
+.dashboard-grid--charts > .kpi-card--wide {
     grid-column: 1 / -1;
 }
 
+/* --- Tarjetas --- */
 .kpi-card {
     display: flex;
     flex-direction: column;
@@ -2983,16 +2995,42 @@ html:has(dialog[open]) {
     min-height: var(--size-control-sm);
 }
 
+.kpi-card__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--font-size-h3);
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+/* Cuadrado redondeado con el glifo en blanco, como los iconos de Ajustes */
+.kpi-icon {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 7px;
+    background: var(--kpi-icon-tint, var(--color-gray-600));
+    color: var(--color-white);
+    font-size: .8rem;
+}
+
+.kpi-icon--REVENUE { --kpi-icon-tint: var(--kpi-icon-REVENUE); }
+.kpi-icon--PASS_SALES { --kpi-icon-tint: var(--kpi-icon-PASS_SALES); }
+.kpi-icon--COURSES { --kpi-icon-tint: var(--kpi-icon-COURSES); }
+.kpi-icon--FACILITY_USAGE { --kpi-icon-tint: var(--kpi-icon-FACILITY_USAGE); }
+.kpi-icon--INCIDENT_STATUS { --kpi-icon-tint: var(--kpi-icon-INCIDENT_STATUS); }
+.kpi-icon--INCIDENT_RESOLUTION_TIME { --kpi-icon-tint: var(--kpi-icon-INCIDENT_RESOLUTION_TIME); }
+
 /* Comparte las filas de la rejilla: aunque un título ocupe dos líneas, las cifras quedan a la misma altura */
 .kpi-card--tile {
     display: grid;
     grid-row: span 2;
     grid-template-rows: subgrid;
-    row-gap: var(--space-3);
-}
-
-.kpi-card--tile .kpi-card__header {
-    align-items: baseline;
+    row-gap: var(--space-4);
 }
 
 /* El área táctil no debe bajar el título: crece con padding y el margen negativo lo compensa */
@@ -3023,44 +3061,74 @@ html:has(dialog[open]) {
     text-decoration: none;
 }
 
-/* Ocupa toda la tarjeta para alinear las cifras secundarias abajo en cada fila de la rejilla */
-.kpi-metrics {
-    display: flex;
-    flex: 1;
-    flex-wrap: wrap;
-    align-content: space-between;
-    gap: var(--space-4) var(--space-6);
-    margin: 0;
+/* Tramo de las gráficas en el tiempo («Por día»), discreto junto al título */
+.kpi-card__hint {
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface-alt);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+    font-weight: 500;
+    white-space: nowrap;
 }
 
-/* La cifra principal ocupa su propia línea; las secundarias se alinean debajo */
-.kpi-metric--primary {
-    flex-basis: 100%;
+/* --- Cifras: la principal grande y las secundarias en columnas bajo una línea fina --- */
+.kpi-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+    align-content: space-between;
+    gap: var(--space-4);
+    margin: 0;
 }
 
 .kpi-metric {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-width: 0;
+}
+
+.kpi-metric--primary {
+    grid-column: 1 / -1;
+}
+
+.kpi-metric--primary:not(:last-child) {
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--color-separator);
 }
 
 .kpi-metric__label {
     color: var(--color-text-muted);
-    font-size: var(--font-size-label);
+    font-size: var(--font-size-small);
 }
 
 .kpi-metric__value {
     margin: 0;
     font-family: var(--font-display);
-    font-size: var(--font-size-h3);
+    font-size: 1.25rem;
     font-weight: 600;
-    line-height: 1.15;
+    line-height: 1.2;
 }
 
 .kpi-metric--primary .kpi-metric__value {
-    font-size: var(--font-size-h1);
+    font-size: 2.25rem;
     font-weight: 700;
     letter-spacing: -.02em;
+    line-height: 1.1;
+}
+
+/* Cifras de ancho fijo y unidad más pequeña y gris, como «8.432 pasos» en Salud */
+.kpi-value {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.kpi-unit {
+    margin-left: .15em;
+    color: var(--color-text-muted);
+    font-size: .7em;
+    font-weight: 600;
+    letter-spacing: 0;
 }
 
 .kpi-card__empty {
@@ -3081,6 +3149,7 @@ html:has(dialog[open]) {
 
 .kpi-card__empty i {
     font-size: 1.5rem;
+    opacity: .6;
 }
 
 /* --- Barras --- */
@@ -3100,7 +3169,7 @@ html:has(dialog[open]) {
 }
 
 .kpi-legend {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
 }
 
 .kpi-bars__row {
@@ -3128,7 +3197,12 @@ html:has(dialog[open]) {
 .kpi-bars__value {
     grid-area: value;
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
+}
+
+.kpi-bars__row--zero .kpi-bars__label,
+.kpi-bars__row--zero .kpi-bars__value {
+    color: var(--color-text-muted);
+    font-weight: 400;
 }
 
 .kpi-bars__chevron {
@@ -3140,7 +3214,7 @@ html:has(dialog[open]) {
     display: block;
     height: 6px;
     border-radius: var(--radius-pill);
-    background: var(--color-gray-200);
+    background: var(--color-gray-100);
     overflow: hidden;
 }
 
@@ -3151,24 +3225,31 @@ html:has(dialog[open]) {
     background: var(--tone);
 }
 
-/* --- Anillo: centrado en altura cuando la tarjeta de al lado es más alta --- */
-.kpi-donut {
-    display: grid;
+/* --- Barra segmentada, como el almacenamiento de iOS --- */
+.kpi-segmented {
+    display: flex;
     flex: 1;
-    grid-template-columns: 6.5rem minmax(0, 1fr);
-    align-items: center;
+    flex-direction: column;
     gap: var(--space-4);
 }
 
-.kpi-donut__ring {
-    width: 100%;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    /* Recorta el centro para convertir el círculo en anillo */
-    -webkit-mask: radial-gradient(farthest-side, transparent 62%, #000 63%);
-    mask: radial-gradient(farthest-side, transparent 62%, #000 63%);
+/* El hueco de 2px separa los tramos con el color de la tarjeta */
+.kpi-segmented__bar {
+    display: flex;
+    gap: 2px;
+    height: 1.5rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-gray-100);
+    overflow: hidden;
 }
 
+.kpi-segmented__segment {
+    flex-basis: 0;
+    min-width: 4px;
+    background: var(--tone);
+}
+
+/* --- Leyenda --- */
 .kpi-legend__row {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -3184,7 +3265,7 @@ html:has(dialog[open]) {
 .kpi-legend__swatch {
     width: .625rem;
     height: .625rem;
-    border-radius: 50%;
+    border-radius: 3px;
     background: var(--tone);
 }
 
@@ -3194,14 +3275,6 @@ html:has(dialog[open]) {
 
 .kpi-legend__value {
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
-/* Tramo de las gráficas en el tiempo («Por día»), discreto junto al título */
-.kpi-card__hint {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-    white-space: nowrap;
 }
 
 /* --- Columnas apiladas en el tiempo --- */
@@ -3213,7 +3286,7 @@ html:has(dialog[open]) {
     container-type: inline-size;
 }
 
-/* Crece hasta la altura de la tarjeta vecina. El hueco de arriba es para la cifra de la línea guía */
+/* El hueco de arriba es para la cifra de la línea guía */
 .kpi-columns__plot {
     position: relative;
     display: flex;
@@ -3228,7 +3301,6 @@ html:has(dialog[open]) {
     left: 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-label);
-    font-variant-numeric: tabular-nums;
 }
 
 .kpi-columns__bars {
@@ -3244,7 +3316,7 @@ html:has(dialog[open]) {
 .kpi-columns__column {
     position: relative;
     display: grid;
-    grid-template-rows: minmax(9rem, 1fr) auto;
+    grid-template-rows: minmax(10rem, 1fr) auto;
 }
 
 /* Línea guía discontinua a la altura de la columna más alta y línea base continua */
@@ -3343,7 +3415,6 @@ html:has(dialog[open]) {
 
 .kpi-columns__tip-value {
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
 }
 
 /* --- Filas enlazadas: indicador de navegación (›) y respuesta al tocar --- */
@@ -3383,22 +3454,13 @@ html:has(dialog[open]) {
 }
 
 @media (max-width: 40rem) {
-    .kpi-donut {
-        grid-template-columns: 1fr;
-        justify-items: center;
-    }
-
-    .kpi-donut__ring {
-        max-width: 9rem;
-    }
-
-    .kpi-legend {
-        width: 100%;
-    }
-
     .filter select {
         min-width: 0;
         width: 100%;
+    }
+
+    .kpi-metric--primary .kpi-metric__value {
+        font-size: 2rem;
     }
 }
 

@@ -49,6 +49,14 @@ public record ChartDto(
         return percent(point.value(), max);
     }
 
+    /**
+     * Largo (0-100) de la barra del punto: un porcentaje se dibuja sobre 100, como una barra de progreso; el resto,
+     * respecto al mayor.
+     */
+    public double barPercent(ChartPointDto point) {
+        return unit == KpiUnit.PERCENT ? Math.min(100, point.value().doubleValue()) : percentOfMax(point);
+    }
+
     /** Mayor total de una columna: marca la altura de la gráfica. */
     public BigDecimal maxColumnTotal() {
         return columns.stream().map(ChartColumnDto::total).reduce(BigDecimal.ZERO, BigDecimal::max);

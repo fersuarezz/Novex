@@ -5,6 +5,7 @@ import giis.ips.domain.model.dashboard.ChartType;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.KpiDto;
+import giis.ips.domain.model.dashboard.KpiMetricDto;
 import giis.ips.domain.model.dashboard.KpiUnit;
 import giis.ips.domain.model.dashboard.TimeBucket;
 import giis.ips.service.dashboard.CourseStatsDao;
@@ -39,7 +40,11 @@ class RevenueKpiTest {
 
         KpiDto resultado = kpi.compute(OCTUBRE, PISCINAS);
 
-        assertEquals(new BigDecimal("120.00"), resultado.metrics().get(0).value());
+        assertEquals(List.of(
+                        KpiMetricDto.euros("dashboard.metric.totalRevenue", new BigDecimal("120.00")),
+                        KpiMetricDto.euros("dashboard.revenue.passes", new BigDecimal("60.00")),
+                        KpiMetricDto.euros("dashboard.revenue.courses", new BigDecimal("60.00"))),
+                resultado.metrics());
         assertEquals(ChartType.COLUMNS, resultado.chart().type());
         assertEquals(KpiUnit.EUR, resultado.chart().unit());
         assertEquals(TimeBucket.DAY, resultado.chart().bucket());

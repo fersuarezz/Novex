@@ -13,12 +13,13 @@ import giis.ips.service.dashboard.PassStatsDao;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 
 /**
- * Recaudación total del club en el periodo y su evolución, repartida entre bonos y cursos. La leyenda de la gráfica
- * lleva el total de cada origen.
+ * Recaudación del club en el periodo: el total, lo que aportan bonos y cursos, y su evolución. Es la única tarjeta con
+ * importes, para no repetirlos en las de bonos y cursos.
  */
 @Component
 @RequiredArgsConstructor
@@ -40,8 +41,14 @@ public class RevenueKpi implements KpiProvider {
                 new TimeSeriesChart.Series("dashboard.revenue.courses", Paths.COURSES, null,
                         courseStatsDao.collectedRevenueByDay(range, filter))));
         return new KpiDto(key(),
-                List.of(KpiMetricDto.euros("dashboard.metric.totalRevenue", chart.total().setScale(2, RoundingMode.HALF_UP))),
+                List.of(KpiMetricDto.euros("dashboard.metric.totalRevenue", euros(chart.total())),
+                        KpiMetricDto.euros("dashboard.revenue.passes", euros(chart.points().get(0).value())),
+                        KpiMetricDto.euros("dashboard.revenue.courses", euros(chart.points().get(1).value()))),
                 chart,
                 null);
+    }
+
+    private static BigDecimal euros(BigDecimal amount) {
+        return amount.setScale(2, RoundingMode.HALF_UP);
     }
 }

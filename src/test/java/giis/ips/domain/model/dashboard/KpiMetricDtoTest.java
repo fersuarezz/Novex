@@ -37,5 +37,6 @@ class KpiMetricDtoTest {
     @Test
     void sinTotalNoHayPorcentaje() {
         assertNull(KpiMetricDto.percent("x", 0, 0).value());
+        assertNull(KpiMetricDto.percentOf(3, 0));
     }
 }

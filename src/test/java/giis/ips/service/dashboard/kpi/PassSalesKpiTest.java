@@ -4,7 +4,7 @@ import giis.ips.domain.model.dashboard.ChartPointDto;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.KpiDto;
-import giis.ips.domain.model.dashboard.KpiUnit;
+import giis.ips.domain.model.dashboard.KpiMetricDto;
 import giis.ips.domain.model.dashboard.PassSalesDto;
 import giis.ips.service.dashboard.PassStatsDao;
 import org.junit.jupiter.api.Test;
@@ -27,30 +27,32 @@ class PassSalesKpiTest {
     private final PassSalesKpi kpi = new PassSalesKpi(dao);
 
     @Test
-    void muestraRecaudacionBonosYCompras() {
-        when(dao.salesIn(OCTUBRE, DashboardFilter.NONE)).thenReturn(new PassSalesDto(2, 7, new BigDecimal("130.00")));
+    void muestraLosBonosVendidosYLasComprasSinImportes() {
+        when(dao.salesIn(OCTUBRE, DashboardFilter.NONE)).thenReturn(new PassSalesDto(2, 7));
         when(dao.passesByFacilityType(OCTUBRE, DashboardFilter.NONE)).thenReturn(Map.of());
 
         KpiDto resultado = kpi.compute(OCTUBRE, DashboardFilter.NONE);
 
-        assertEquals(new BigDecimal("130.00"), resultado.metrics().get(0).value());
-        assertEquals(KpiUnit.EUR, resultado.metrics().get(0).unit());
-        assertEquals(BigDecimal.valueOf(7), resultado.metrics().get(1).value());
-        assertEquals(BigDecimal.valueOf(2), resultado.metrics().get(2).value());
+        assertEquals(List.of(
+                        KpiMetricDto.count("dashboard.metric.passesSold", 7),
+                        KpiMetricDto.count("dashboard.metric.purchases", 2)),
+                resultado.metrics());
     }
 
     @Test
-    void elGraficoTieneUnaBarraPorTipoTraducibleQueLlevaASusInstalaciones() {
+    void elGraficoTieneUnaBarraPorTipoDeMayorAMenorQueLlevaASusInstalaciones() {
         Map<String, Long> porTipo = new LinkedHashMap<>();
-        porTipo.put("OTHER", 5L);
-        porTipo.put("POOL", 2L);
+        porTipo.put("GYM", 0L);
+        porTipo.put("OTHER", 2L);
+        porTipo.put("POOL", 5L);
         when(dao.salesIn(OCTUBRE, DashboardFilter.NONE)).thenReturn(PassSalesDto.EMPTY);
         when(dao.passesByFacilityType(OCTUBRE, DashboardFilter.NONE)).thenReturn(porTipo);
 
         List<ChartPointDto> puntos = kpi.compute(OCTUBRE, DashboardFilter.NONE).chart().points();
 
         assertEquals(List.of(
-                ChartPointDto.translated("facility.OTHER", "OTHER", BigDecimal.valueOf(5), "/facilities?type=OTHER"),
-                ChartPointDto.translated("facility.POOL", "POOL", BigDecimal.valueOf(2), "/facilities?type=POOL")), puntos);
+                ChartPointDto.translated("facility.POOL", "POOL", BigDecimal.valueOf(5), "/facilities?type=POOL"),
+                ChartPointDto.translated("facility.OTHER", "OTHER", BigDecimal.valueOf(2), "/facilities?type=OTHER"),
+                ChartPointDto.translated("facility.GYM", "GYM", BigDecimal.ZERO, "/facilities?type=GYM")), puntos);
     }
 }

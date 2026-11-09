@@ -19,7 +19,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 
-/** Uso de las instalaciones: reservas del periodo y su media por socio del club. */
+/** Uso de las instalaciones: usos del periodo, su media por socio del club y el reparto por instalación. */
 @Component
 @RequiredArgsConstructor
 public class FacilityUsageKpi implements KpiProvider {
@@ -38,10 +38,10 @@ public class FacilityUsageKpi implements KpiProvider {
         long members = usageStatsDao.countActiveMembers();
         BigDecimal perMember = members == 0 ? null
                 : BigDecimal.valueOf(bookings).divide(BigDecimal.valueOf(members), 1, RoundingMode.HALF_UP);
-        List<ChartPointDto> points = usage.stream()
+        List<ChartPointDto> points = Ranking.byValue(usage.stream()
                 .map(facility -> ChartPointDto.literal(facility.facilityName(),
                         BigDecimal.valueOf(facility.bookings()), Paths.facility(facility.facilityId())))
-                .toList();
+                .toList());
         return new KpiDto(key(),
                 List.of(KpiMetricDto.count("dashboard.metric.uses", bookings),
                         KpiMetricDto.count("dashboard.metric.usesPerMember", perMember)),

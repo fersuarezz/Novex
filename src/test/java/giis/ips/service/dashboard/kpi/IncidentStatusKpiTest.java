@@ -35,7 +35,7 @@ class IncidentStatusKpiTest {
         KpiDto resultado = kpi.compute(OCTUBRE, PISCINA);
 
         assertEquals(KpiKey.INCIDENT_STATUS, resultado.key());
-        assertEquals(ChartType.DOUGHNUT, resultado.chart().type());
+        assertEquals(ChartType.SEGMENTED, resultado.chart().type());
         assertEquals(List.of("ticket.status.OPEN", "ticket.status.PENDING_RESPONSE", "ticket.status.ASSIGNED"),
                 resultado.chart().points().stream().map(ChartPointDto::labelKey).toList());
         assertEquals(List.of(BigDecimal.valueOf(2), BigDecimal.ZERO, BigDecimal.ZERO),

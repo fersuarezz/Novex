@@ -27,8 +27,7 @@ class CourseKpiTest {
     private final CourseKpi kpi = new CourseKpi(dao);
 
     @Test
-    void sumaLaListaDeEsperaDeTodosLosCursosYMuestraLasInscripcionesActivas() {
-        when(dao.collectedRevenue(OCTUBRE, DashboardFilter.NONE)).thenReturn(new BigDecimal("85.50"));
+    void laOcupacionSonLasPlazasOcupadasDeTodosLosCursosSobreSuAforoTotalYVaDestacada() {
         when(dao.newEnrolments(OCTUBRE, DashboardFilter.NONE)).thenReturn(3L);
         when(dao.enrolmentsByCourse(OCTUBRE, DashboardFilter.NONE)).thenReturn(List.of(
                 new CourseEnrolmentDto(1, "Natacion", 10, 2, 1),
@@ -36,31 +35,35 @@ class CourseKpiTest {
 
         KpiDto resultado = kpi.compute(OCTUBRE, DashboardFilter.NONE);
 
-        assertEquals(new BigDecimal("85.50"), resultado.metrics().get(0).value());
-        assertEquals(BigDecimal.valueOf(3), resultado.metrics().get(2).value());
-        assertEquals(BigDecimal.valueOf(3), resultado.metrics().get(3).value());
+        // 3 de 14 plazas; la lista de espera suma la de todos los cursos
         assertEquals(List.of(
-                ChartPointDto.literal("Natacion", BigDecimal.valueOf(2), "/courses"),
-                ChartPointDto.literal("Padel", BigDecimal.ONE, "/courses")), resultado.chart().points());
+                        new KpiMetricDto("dashboard.metric.occupancy", BigDecimal.valueOf(21), KpiUnit.PERCENT),
+                        KpiMetricDto.count("dashboard.metric.newEnrolments", 3),
+                        KpiMetricDto.count("dashboard.metric.waitlist", 3)),
+                resultado.metrics());
         assertEquals("/courses", resultado.detailPath());
     }
 
     @Test
-    void laOcupacionSonLasPlazasOcupadasDeTodosLosCursosSobreSuAforoTotal() {
+    void laGraficaDaLaOcupacionDeCadaCursoDeMayorAMenor() {
         when(dao.enrolmentsByCourse(OCTUBRE, DashboardFilter.NONE)).thenReturn(List.of(
                 new CourseEnrolmentDto(1, "Natacion", 10, 2, 1),
-                new CourseEnrolmentDto(2, "Padel", 4, 1, 2)));
+                new CourseEnrolmentDto(2, "Padel", 4, 1, 2),
+                new CourseEnrolmentDto(3, "Sin aforo", 0, 0, 0)));
 
-        KpiMetricDto ocupacion = kpi.compute(OCTUBRE, DashboardFilter.NONE).metrics().get(1);
+        KpiDto resultado = kpi.compute(OCTUBRE, DashboardFilter.NONE);
 
-        // 3 de 14 plazas
-        assertEquals(new KpiMetricDto("dashboard.metric.occupancy", BigDecimal.valueOf(21), KpiUnit.PERCENT), ocupacion);
+        assertEquals(KpiUnit.PERCENT, resultado.chart().unit());
+        assertEquals(List.of(
+                ChartPointDto.literal("Padel", BigDecimal.valueOf(25), "/courses"),
+                ChartPointDto.literal("Natacion", BigDecimal.valueOf(20), "/courses"),
+                ChartPointDto.literal("Sin aforo", BigDecimal.ZERO, "/courses")), resultado.chart().points());
     }
 
     @Test
     void sinCursosEnElPeriodoNoHayOcupacion() {
         when(dao.enrolmentsByCourse(OCTUBRE, DashboardFilter.NONE)).thenReturn(List.of());
 
-        assertNull(kpi.compute(OCTUBRE, DashboardFilter.NONE).metrics().get(1).value());
+        assertNull(kpi.compute(OCTUBRE, DashboardFilter.NONE).metrics().get(0).value());
     }
 }

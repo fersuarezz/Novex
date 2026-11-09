@@ -14,7 +14,7 @@ class DashboardDtoTest {
 
     @Test
     void kpisWithChartDejaFueraLosQueSoloTienenCifrasYLosQueHanFallado() {
-        KpiDto conGrafica = new KpiDto(KpiKey.REVENUE, List.of(), new ChartDto(ChartType.DOUGHNUT, KpiUnit.EUR, List.of()), null);
+        KpiDto conGrafica = new KpiDto(KpiKey.REVENUE, List.of(), new ChartDto(ChartType.SEGMENTED, KpiUnit.EUR, List.of()), null);
         KpiDto soloCifras = new KpiDto(KpiKey.INCIDENT_RESOLUTION_TIME, List.of(), null, null);
         KpiDto fallido = KpiDto.unavailable(KpiKey.COURSES);
 

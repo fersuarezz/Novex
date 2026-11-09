@@ -9,7 +9,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -26,13 +25,11 @@ public class JdbcPassStatsDao implements PassStatsDao {
     @SuppressWarnings("SqlSourceToSinkFlow") // la subconsulta solo lleva fragmentos fijos; los valores van como argumentos
     public PassSalesDto salesIn(DateRange range, DashboardFilter filter) {
         PaymentShares shares = PaymentShares.of(range, filter);
-        String sql = "SELECT COUNT(*) AS purchases, COALESCE(SUM(x.matching), 0) AS passes,"
-                + " COALESCE(SUM(" + PaymentShares.REVENUE + "), 0) AS revenue"
+        String sql = "SELECT COUNT(*) AS purchases, COALESCE(SUM(x.matching), 0) AS passes"
                 + " FROM " + shares.sql() + " x WHERE x.matching > 0";
         return jdbc.queryForObject(sql, (rs, rowNum) -> new PassSalesDto(
                 rs.getLong("purchases"),
-                rs.getLong("passes"),
-                rs.getBigDecimal("revenue").setScale(2, RoundingMode.HALF_UP)), shares.args());
+                rs.getLong("passes")), shares.args());
     }
 
     @Override

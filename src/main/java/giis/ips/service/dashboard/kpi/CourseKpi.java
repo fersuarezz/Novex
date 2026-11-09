@@ -17,8 +17,13 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 
-/** Cursos: lo recaudado por sus recibos, las inscripciones nuevas y la ocupación de los que se imparten. */
+/**
+ * Cursos que se imparten en el periodo: su ocupación, las inscripciones nuevas y la lista de espera. La gráfica da la
+ * ocupación de cada curso sobre su aforo, que dice más que el número de inscritos. Lo recaudado sale en
+ * {@link RevenueKpi}.
+ */
 @Component
 @RequiredArgsConstructor
 public class CourseKpi implements KpiProvider {
@@ -36,15 +41,16 @@ public class CourseKpi implements KpiProvider {
         long waitlist = courses.stream().mapToLong(CourseEnrolmentDto::waitlist).sum();
         long occupied = courses.stream().mapToLong(CourseEnrolmentDto::active).sum();
         long places = courses.stream().mapToLong(CourseEnrolmentDto::capacity).sum();
-        List<ChartPointDto> points = courses.stream()
-                .map(course -> ChartPointDto.literal(course.name(), BigDecimal.valueOf(course.active()), Paths.COURSES))
-                .toList();
+        List<ChartPointDto> points = Ranking.byValue(courses.stream()
+                .map(course -> ChartPointDto.literal(course.name(),
+                        Objects.requireNonNullElse(KpiMetricDto.percentOf(course.active(), course.capacity()), BigDecimal.ZERO),
+                        Paths.COURSES))
+                .toList());
         return new KpiDto(key(),
-                List.of(KpiMetricDto.euros("dashboard.metric.revenue", courseStatsDao.collectedRevenue(range, filter)),
-                        KpiMetricDto.percent("dashboard.metric.occupancy", occupied, places),
+                List.of(KpiMetricDto.percent("dashboard.metric.occupancy", occupied, places),
                         KpiMetricDto.count("dashboard.metric.newEnrolments", courseStatsDao.newEnrolments(range, filter)),
                         KpiMetricDto.count("dashboard.metric.waitlist", waitlist)),
-                new ChartDto(ChartType.BAR, KpiUnit.COUNT, points),
+                new ChartDto(ChartType.BAR, KpiUnit.PERCENT, points),
                 Paths.COURSES);
     }
 }

@@ -55,7 +55,7 @@ public class IncidentStatusKpi implements KpiProvider {
         long unresolved = TONES.keySet().stream().mapToLong(status -> countByStatus.getOrDefault(status, 0L)).sum();
         return new KpiDto(key(),
                 List.of(KpiMetricDto.count("dashboard.metric.unresolved", unresolved)),
-                new ChartDto(ChartType.DOUGHNUT, KpiUnit.COUNT, points),
+                new ChartDto(ChartType.SEGMENTED, KpiUnit.COUNT, points),
                 Paths.TICKETS);
     }
 }

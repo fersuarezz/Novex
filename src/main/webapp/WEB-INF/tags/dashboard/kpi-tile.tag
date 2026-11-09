@@ -7,7 +7,7 @@
 <spring:message code="dashboard.kpi.${kpi.key()}.title" var="title"/>
 <section class="card kpi-card kpi-card--tile" aria-labelledby="kpi-${kpi.key()}">
     <header class="kpi-card__header">
-        <h3 class="card-title" id="kpi-${kpi.key()}">${title}</h3>
+        <h3 class="kpi-card__title" id="kpi-${kpi.key()}"><d:kpi-icon kpi="${kpi.key()}"/>${title}</h3>
         <c:if test="${not empty kpi.detailPath()}">
             <a class="kpi-card__more" href="<c:url value='${kpi.detailPath()}'/>">
                 <spring:message code="dashboard.detail"/><span class="visually-hidden">: ${title}</span>

@@ -35,9 +35,14 @@ public record KpiMetricDto(
 
     /** Porcentaje entero de {@code part} sobre {@code total}; sin total (0) no se puede calcular. */
     public static KpiMetricDto percent(String labelKey, long part, long total) {
-        BigDecimal percent = total == 0 ? null
+        return new KpiMetricDto(labelKey, percentOf(part, total), KpiUnit.PERCENT);
+    }
+
+    /** Porcentaje entero de {@code part} sobre {@code total}, o nulo si no hay total. */
+    @Nullable
+    public static BigDecimal percentOf(long part, long total) {
+        return total == 0 ? null
                 : BigDecimal.valueOf(part * 100).divide(BigDecimal.valueOf(total), 0, RoundingMode.HALF_UP);
-        return new KpiMetricDto(labelKey, percent, KpiUnit.PERCENT);
     }
 
     /** Se guarda en minutos enteros, redondeando los segundos. */

@@ -31,23 +31,21 @@ class JdbcCourseStatsDaoTest {
     private CourseStatsDao dao;
 
     @Test
-    void laRecaudacionSoloSumaLasCuotasDeCursosDeRecibosCobradosConFechaDeValorEnElRango() {
-        assertEquals(new BigDecimal("85.50"), dao.collectedRevenue(OCTUBRE, DashboardFilter.NONE));
-    }
-
-    @Test
-    void laRecaudacionRespetaElFiltro() {
-        assertEquals(new BigDecimal("25.50"), dao.collectedRevenue(OCTUBRE, new DashboardFilter(2L, "OTHER")));
-        assertEquals(new BigDecimal("60.00"), dao.collectedRevenue(OCTUBRE, new DashboardFilter(null, "POOL")));
-    }
-
-    @Test
-    void laRecaudacionPorDiaVaPorFechaDeValor() {
+    void laRecaudacionSoloSumaLasCuotasDeCursosDeRecibosCobradosPorFechaDeValorEnElRango() {
+        // 85,50 € en total; no cuentan recibos devueltos, emitidos o generados, ni competiciones, ni noviembre
         assertEquals(Map.of(
                         LocalDate.of(2026, 10, 1), new BigDecimal("30.00"),
                         LocalDate.of(2026, 10, 16), new BigDecimal("25.50"),
                         LocalDate.of(2026, 10, 31), new BigDecimal("30.00")),
                 dao.collectedRevenueByDay(OCTUBRE, DashboardFilter.NONE));
+    }
+
+    @Test
+    void laRecaudacionRespetaElFiltro() {
+        assertEquals(Map.of(LocalDate.of(2026, 10, 16), new BigDecimal("25.50")),
+                dao.collectedRevenueByDay(OCTUBRE, new DashboardFilter(2L, "OTHER")));
+        assertEquals(Map.of(LocalDate.of(2026, 10, 1), new BigDecimal("30.00"), LocalDate.of(2026, 10, 31), new BigDecimal("30.00")),
+                dao.collectedRevenueByDay(OCTUBRE, new DashboardFilter(null, "POOL")));
     }
 
     @Test
