@@ -55,7 +55,8 @@ public class JdbcFacilityDao implements FacilityDao {
         """;
 
     private static final String SQL_FIND_FOR_MAP = """
-        SELECT f.id, f.name, f.type, ft.book_type, ft.allows_concurrent_courses, f.latitude, f.longitude, f.outline
+        SELECT f.id, f.name, f.type, ft.book_type, ft.allows_concurrent_courses, f.latitude, f.longitude, f.outline,
+               f.capacity
         FROM facility f JOIN facility_type ft ON ft.name = f.type
         ORDER BY f.name
         """;
@@ -67,7 +68,8 @@ public class JdbcFacilityDao implements FacilityDao {
                     rs.getBoolean("allows_concurrent_courses")),
             rs.getObject("latitude", Double.class),
             rs.getObject("longitude", Double.class),
-            rs.getString("outline")
+            rs.getString("outline"),
+            rs.getInt("capacity")
     );
 
     private static final RowMapper<PoolMeasurementDto> MEASUREMENT_MAPPER = (rs, rowNum) -> new PoolMeasurementDto(

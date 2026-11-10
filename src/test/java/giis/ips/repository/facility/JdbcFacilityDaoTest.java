@@ -149,6 +149,7 @@ class JdbcFacilityDaoTest {
         assertEquals(43.531263, gimnasio.latitude());
         assertEquals(-5.642769, gimnasio.longitude());
         assertEquals(contorno, gimnasio.outline());
+        assertEquals(30, gimnasio.capacity());
         assertTrue(gimnasio.isLocated());
     }
 
