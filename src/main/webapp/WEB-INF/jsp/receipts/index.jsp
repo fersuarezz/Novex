@@ -19,8 +19,9 @@
       bankCodes           Map<Long, String>                entidad bancaria de cada cliente
       pendingByBank       Map<String, List<ReceiptDto>>    recibos generados sin lote, por entidad, para exportar
       batches             List<ReceiptBatchDto>            lotes exportados, del más reciente al más antiguo
+      responseFormats     Set<String>                      extensiones de los ficheros de respuesta del banco
 
-    Generar recibos y exportar lotes se piden a la API desde receipts/receipts.js.
+    Generar recibos, exportar lotes y cargar la respuesta del banco se piden a la API desde receipts/receipts.js.
 --%>
 <t:layout titleKey="receipt.list.title" wide="true">
     <spring:message code="receipt.details" var="txtDetails"/>
@@ -31,6 +32,10 @@
             <button type="button" class="btn" data-modal-open="generate-modal">
                 <i class="fa-solid fa-file-invoice" aria-hidden="true"></i>
                 <spring:message code="receipt.generate"/>
+            </button>
+            <button type="button" class="btn" data-modal-open="response-modal">
+                <i class="fa-solid fa-file-import" aria-hidden="true"></i>
+                <spring:message code="receipt.response.new"/>
             </button>
             <button type="button" class="btn btn-primary" data-modal-open="batch-modal">
                 <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
@@ -190,7 +195,7 @@
         </c:choose>
     </div>
 
-    <h2 class="section-title section-title--list"><spring:message code="receipt.batches.title"/></h2>
+    <h2 class="section-title"><spring:message code="receipt.batches.title"/></h2>
     <div class="table-card">
         <c:choose>
             <c:when test="${empty batches}">
@@ -205,17 +210,36 @@
                             <th class="col-number"><spring:message code="receipt.batch.receipts"/></th>
                             <th class="col-number"><spring:message code="receipt.total"/></th>
                             <th><spring:message code="receipt.batch.exportedAt"/></th>
+                            <th><spring:message code="receipt.batch.response"/></th>
                         </tr>
                     </thead>
                     <tbody>
+                        <spring:message code="receipt.batch.response.download" var="txtDownloadResponse" htmlEscape="true"/>
                         <c:forEach var="batchDto" items="${batches}">
                             <c:set var="batch" value="${batchDto.batch()}"/>
+                            <c:set var="intake" value="${batchDto.intake()}"/>
                             <tr>
                                 <td class="nowrap"><span class="cell-primary">#${batch.id()}</span></td>
                                 <td class="nowrap"><c:out value="${batch.bankCode()}"/></td>
                                 <td class="col-number">${batchDto.receipts().size()}</td>
                                 <td class="col-number nowrap"><t:money value="${batchDto.total()}"/></td>
                                 <td class="nowrap"><t:date-label value="${batch.createdAt()}"/></td>
+                                <td>
+                                    <c:choose>
+                                        <c:when test="${empty intake}">
+                                            <span class="badge badge-ISSUED"><spring:message code="receipt.batch.response.pending"/></span>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <span class="cell-primary nowrap"><t:date-label value="${intake.date()}"/></span>
+                                            <a class="cell-secondary" download
+                                               href="<c:url value='/api/receipts/batches/${batch.id()}/response'/>"
+                                               title="${txtDownloadResponse}">
+                                                <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>
+                                                <c:out value="${intake.fileName()}"/>
+                                            </a>
+                                        </c:otherwise>
+                                    </c:choose>
+                                </td>
                             </tr>
                         </c:forEach>
                     </tbody>
@@ -228,6 +252,7 @@
     <div id="receipt-texts" hidden
          data-generate-url="<c:url value='/api/receipts'/>"
          data-batch-url="<c:url value='/api/receipts/batches'/>"
+         data-response-url="<c:url value='/api/receipts/batches/response'/>"
          data-selected-one-msg="<spring:message code='receipt.batch.new.selected.one' htmlEscape='true'/>"
          data-selected-many-msg="<spring:message code='receipt.batch.new.selected.many' htmlEscape='true'/>"
          data-exported-one-msg="<spring:message code='receipt.batchExported.one' htmlEscape='true'/>"
@@ -340,6 +365,55 @@
                     </table>
                 </c:otherwise>
             </c:choose>
+        </jsp:body>
+    </t:modal>
+
+    <t:modal id="response-modal" titleKey="receipt.response.new.title" styleClass="modal--wide">
+        <jsp:attribute name="actions">
+            <button type="button" class="btn" data-modal-close><spring:message code="common.cancel"/></button>
+            <button type="button" class="btn btn-primary" data-load-response disabled
+                    title="<spring:message code='receipt.response.selectFile' htmlEscape='true'/>">
+                <spring:message code="receipt.response.button"/>
+            </button>
+        </jsp:attribute>
+        <jsp:body>
+            <c:set var="formatList" value=""/>
+            <c:set var="acceptList" value=""/>
+            <c:forEach var="format" items="${responseFormats}" varStatus="loop">
+                <c:set var="formatList" value="${formatList}${loop.first ? '' : ', '}${format}"/>
+                <c:set var="acceptList" value="${acceptList}${loop.first ? '' : ','}.${format}"/>
+            </c:forEach>
+            <p class="muted"><spring:message code="receipt.response.new.help"/></p>
+            <p class="field-error" role="alert" data-response-error hidden></p>
+            <%-- El campo nativo queda oculto: la zona entera lo abre al pulsarla y admite soltar el fichero --%>
+            <label class="file-drop" data-response-drop>
+                <input type="file" name="file" class="visually-hidden" accept="${acceptList}" data-response-file
+                       required>
+                <i class="fa-solid fa-file-arrow-up file-drop__icon" aria-hidden="true"></i>
+                <span class="file-drop__title" data-response-file-name
+                      data-empty="<spring:message code='receipt.response.drop' htmlEscape='true'/>"><spring:message
+                        code="receipt.response.drop"/></span>
+                <%-- La lista lleva comas: con el separador por defecto (la coma) solo llegaría el primer formato --%>
+                <span class="file-drop__hint"><spring:message code="receipt.response.formats"
+                        arguments="${formatList}" argumentSeparator="|"/></span>
+            </label>
+            <details>
+                <summary><spring:message code="receipt.response.examples"/></summary>
+<pre>JSON
+{"batchId": 3, "rejected": [{"receiptId": 7, "reason": "Sin fondos"}]}
+
+XML
+&lt;bankResponse&gt;
+    &lt;batchId&gt;3&lt;/batchId&gt;
+    &lt;rejected&gt;
+        &lt;receipt&gt;&lt;receiptId&gt;7&lt;/receiptId&gt;&lt;reason&gt;Sin fondos&lt;/reason&gt;&lt;/receipt&gt;
+    &lt;/rejected&gt;
+&lt;/bankResponse&gt;
+
+CSV
+batchId;receiptId;reason
+3;7;Sin fondos</pre>
+            </details>
         </jsp:body>
     </t:modal>
 

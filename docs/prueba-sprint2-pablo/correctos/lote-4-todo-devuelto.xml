@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bankResponse>
+    <batchId>4</batchId>
+    <rejected>
+        <receipt>
+            <receiptId>12</receiptId>
+            <reason>Titular fallecido</reason>
+        </receipt>
+    </rejected>
+</bankResponse>

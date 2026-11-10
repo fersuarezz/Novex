@@ -33,6 +33,8 @@ public class JdbcInvoiceDao implements InvoiceDao {
     private static final String INSERT_INVOICE =
             "INSERT INTO invoice (issue_date, value_date, period, concept, amount, activeDays, client_id, event_id,"
                     + " receipt_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    private static final String MARK_REJECTED =
+            "UPDATE invoice SET rejected_intake_id = :intakeId WHERE receipt_id IN (:receiptIds)";
 
     private static final RowMapper<InvoiceDto> MAPPER = (rs, rowNum) -> new InvoiceDto(
             rs.getLong("id"),
@@ -88,5 +90,13 @@ public class JdbcInvoiceDao implements InvoiceDao {
         }
         return namedJdbc.query(SELECT_INVOICES + " WHERE receipt_id IN (:receiptIds)" + ORDER_BY_ISSUE_DATE,
                 Map.of("receiptIds", receiptIds), MAPPER);
+    }
+
+    @Override
+    public int markRejected(Collection<Long> receiptIds, long intakeId) {
+        if (receiptIds.isEmpty()) {
+            return 0;
+        }
+        return namedJdbc.update(MARK_REJECTED, Map.of("intakeId", intakeId, "receiptIds", receiptIds));
     }
 }

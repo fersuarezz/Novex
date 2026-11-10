@@ -10,6 +10,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
 import java.math.BigDecimal;
@@ -36,6 +37,9 @@ class JdbcInvoiceDaoTest {
 
     @Autowired
     private InvoiceDao dao;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void findByClientDevuelveSusFacturasPorFechaDeEmision() {
@@ -101,6 +105,22 @@ class JdbcInvoiceDaoTest {
     @Test
     void findByReceiptsSinIdentificadoresDevuelveVacio() {
         assertTrue(dao.findByReceipts(List.of()).isEmpty());
+    }
+
+    @Test
+    void markRejectedApuntaLasFacturasDeLosRecibosALaRespuestaDelBanco() {
+        jdbc.update("INSERT INTO intake (id, date, bank, receipt_batch_id, file_name, file_content)"
+                + " VALUES (5, '2026-09-20', '2100', 1, 'respuesta.json', '{}')");
+
+        assertEquals(1, dao.markRejected(List.of(1L), 5L));
+
+        assertEquals(5L, dao.findByReceipts(List.of(1L)).get(0).rejectedIntakeId());
+        assertNull(dao.findByReceipts(List.of(2L)).get(0).rejectedIntakeId());
+    }
+
+    @Test
+    void markRejectedSinRecibosNoHaceNada() {
+        assertEquals(0, dao.markRejected(List.of(), 5L));
     }
 
     private static List<Long> ids(List<InvoiceDto> invoices) {

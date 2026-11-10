@@ -112,8 +112,8 @@ INSERT INTO event_subscription (id, status, created_at, cancelled_at, event_id, 
 INSERT INTO receipt_batch (id, created_at, bank_code) VALUES
     (1, '2026-10-01 08:00:00', '2100');
 
-INSERT INTO intake (id, date, bank, receipt_batch_id) VALUES
-    (1, '2026-10-20', 'Banco de prueba', 1);
+INSERT INTO intake (id, date, bank, receipt_batch_id, file_name, file_content) VALUES
+    (1, '2026-10-20', 'Banco de prueba', 1, 'respuesta-lote-1.csv', 'batchId;receiptId;reason\n1;3;Saldo insuficiente\n');
 
 INSERT INTO receipt (id, created_at, client_id, receipt_batch_id, status, return_reason) VALUES
     (1, '2026-09-25 09:00:00', 4, 1,    'COLLECTED', NULL),

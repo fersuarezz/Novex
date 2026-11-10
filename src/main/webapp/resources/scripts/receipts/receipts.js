@@ -1,4 +1,5 @@
-// Generar recibos y exportar lotes se piden a la API; al terminar se recarga la página para ver los datos reales
+// Generar recibos, exportar lotes y cargar la respuesta del banco se piden a la API; al terminar se recarga la página
+// para ver los datos reales
 document.addEventListener('DOMContentLoaded', function () {
     const pagina = document.getElementById('receipt-texts');
     if (!pagina) {
@@ -62,6 +63,74 @@ document.addEventListener('DOMContentLoaded', function () {
     generar.addEventListener('close', function () {
         if (generados > 0) {
             window.location.reload();
+        }
+    });
+
+    // Cargar la respuesta del banco a un lote: se sube el fichero y se recarga para ver los recibos cobrados y devueltos
+    const dialogoRespuesta = document.getElementById('response-modal');
+    const ficheroRespuesta = dialogoRespuesta.querySelector('[data-response-file]');
+    const botonRespuesta = dialogoRespuesta.querySelector('[data-load-response]');
+    const errorRespuesta = dialogoRespuesta.querySelector('[data-response-error]');
+    const zonaRespuesta = dialogoRespuesta.querySelector('[data-response-drop]');
+    const nombreRespuesta = dialogoRespuesta.querySelector('[data-response-file-name]');
+
+    function ficheroElegido() {
+        const hay = ficheroRespuesta.files.length > 0;
+        errorRespuesta.hidden = true;
+        botonRespuesta.disabled = !hay;
+        nombreRespuesta.textContent = hay ? ficheroRespuesta.files[0].name : nombreRespuesta.dataset.empty;
+        zonaRespuesta.classList.toggle('has-file', hay);
+    }
+
+    ficheroRespuesta.addEventListener('change', ficheroElegido);
+
+    // Soltar un fichero en la zona equivale a elegirlo; solo se toma el primero
+    zonaRespuesta.addEventListener('dragover', function (event) {
+        event.preventDefault();
+        zonaRespuesta.classList.add('is-dragging');
+    });
+    zonaRespuesta.addEventListener('dragleave', function () {
+        zonaRespuesta.classList.remove('is-dragging');
+    });
+    zonaRespuesta.addEventListener('drop', function (event) {
+        event.preventDefault();
+        zonaRespuesta.classList.remove('is-dragging');
+        if (event.dataTransfer.files.length === 0) {
+            return;
+        }
+        const seleccion = new DataTransfer();
+        seleccion.items.add(event.dataTransfer.files[0]);
+        ficheroRespuesta.files = seleccion.files;
+        ficheroElegido();
+    });
+
+    botonRespuesta.addEventListener('click', async function () {
+        if (ficheroRespuesta.files.length === 0) {
+            return;
+        }
+        const datos = new FormData();
+        datos.append('file', ficheroRespuesta.files[0]);
+        errorRespuesta.hidden = true;
+        botonRespuesta.disabled = true;
+        try {
+            const response = await fetch(textos.responseUrl, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json' },
+                body: datos
+            });
+            if (!response.ok) {
+                errorRespuesta.textContent = await detalleError(response);
+                errorRespuesta.hidden = false;
+                botonRespuesta.disabled = false;
+                return;
+            }
+            const body = await response.json();
+            mostrarToastTrasRecarga('ok', body.mensaje);
+            window.location.reload();
+        } catch (e) {
+            errorRespuesta.textContent = textos.errorMsg;
+            errorRespuesta.hidden = false;
+            botonRespuesta.disabled = false;
         }
     });
 

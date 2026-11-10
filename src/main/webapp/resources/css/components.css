@@ -2466,6 +2466,55 @@ path.leaflet-interactive:focus {
     color: var(--color-danger);
 }
 
+/* Zona para elegir o soltar un fichero; el input nativo va dentro, oculto */
+.file-drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    margin-bottom: var(--space-4);
+    padding: var(--space-6) var(--space-4);
+    border: 2px dashed var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-alt);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color var(--duration-fast) var(--ease-default),
+                background-color var(--duration-fast) var(--ease-default);
+}
+
+.file-drop:hover,
+.file-drop.is-dragging {
+    border-color: var(--color-primary);
+    background: var(--color-primary-tint);
+}
+
+.file-drop:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: var(--focus-ring);
+}
+
+.file-drop.has-file {
+    border-style: solid;
+    border-color: var(--color-primary);
+}
+
+.file-drop__icon {
+    margin-bottom: var(--space-1);
+    font-size: 1.75rem;
+    color: var(--color-primary);
+}
+
+.file-drop__title {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.file-drop__hint {
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+}
+
 /* Cabecera de un grupo de filas dentro de una tabla, p. ej. los recibos de una entidad */
 .data-table tr.group-row td {
     background: var(--color-surface-alt);
