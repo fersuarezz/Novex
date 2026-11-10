@@ -1,34 +1,32 @@
 <%@ tag pageEncoding="UTF-8" trimDirectiveWhitespaces="true" %>
 <%@ attribute name="chart" required="true" type="giis.ips.domain.model.dashboard.ChartDto" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="d" tagdir="/WEB-INF/tags/dashboard" %>
 <%-- Barras horizontales al estilo de «Tiempo de uso»: cada fila es un enlace a su vista de detalle.
-     Los porcentajes se dibujan sobre 100, como una barra de progreso; las filas a cero quedan atenuadas --%>
+     Los porcentajes se dibujan sobre 100, como una barra de progreso.
+     Como en «Tiempo de uso», se ven las primeras y el resto se despliega: una lista larga estiraba la tarjeta
+     y dejaba en blanco la de al lado. Si solo sobra una, se enseña sin desplegable --%>
+<c:set var="visible" value="5"/>
+<c:set var="points" value="${chart.points()}"/>
+<c:set var="folded" value="${fn:length(points) > visible + 1}"/>
 <ul class="kpi-bars">
-    <c:forEach var="point" items="${chart.points()}">
-        <c:set var="tone" value="${empty point.tone() ? 'PRIMARY' : point.tone()}"/>
-        <li>
-            <c:choose>
-                <c:when test="${not empty point.href()}"><c:set var="tagName" value="a"/></c:when>
-                <c:otherwise><c:set var="tagName" value="div"/></c:otherwise>
-            </c:choose>
-            <${tagName} class="kpi-bars__row${tagName == 'a' ? ' kpi-bars__row--link' : ''}${point.value().signum() == 0 ? ' kpi-bars__row--zero' : ''}"
-                <c:if test="${tagName == 'a'}">href="<c:url value='${point.href()}'/>"</c:if>>
-                <span class="kpi-bars__label"><d:label point="${point}"/></span>
-                <%-- Un curso lleno con gente esperando no es lo mismo que uno solo lleno: se dice cuántos esperan --%>
-                <c:if test="${point.waitlist() > 0}">
-                    <span class="chip chip--warning kpi-bars__waitlist">
-                        <i class="fa-solid fa-user-clock" aria-hidden="true"></i>
-                        <spring:message code="dashboard.chart.waitlist" arguments="${point.waitlist()}"/>
-                    </span>
-                </c:if>
-                <span class="kpi-bars__value"><d:value value="${point.value()}" unit="${chart.unit()}"/></span>
-                <c:if test="${tagName == 'a'}"><i class="fa-solid fa-chevron-right kpi-bars__chevron" aria-hidden="true"></i></c:if>
-                <span class="kpi-bars__track" aria-hidden="true">
-                    <span class="kpi-bars__fill" style="width: ${chart.barPercent(point)}%; --tone: var(--chart-${tone})"></span>
-                </span>
-            </${tagName}>
-        </li>
+    <c:forEach var="point" items="${points}" end="${folded ? visible - 1 : fn:length(points)}">
+        <d:bar-row chart="${chart}" point="${point}"/>
     </c:forEach>
 </ul>
+<c:if test="${folded}">
+    <details class="kpi-bars__more">
+        <summary class="kpi-bars__more-toggle">
+            <span class="kpi-bars__more-show"><spring:message code="dashboard.chart.showMore" arguments="${fn:length(points) - visible}"/></span>
+            <span class="kpi-bars__more-hide"><spring:message code="dashboard.chart.showLess"/></span>
+            <i class="fa-solid fa-chevron-down kpi-bars__more-chevron" aria-hidden="true"></i>
+        </summary>
+        <ul class="kpi-bars">
+            <c:forEach var="point" items="${points}" begin="${visible}">
+                <d:bar-row chart="${chart}" point="${point}"/>
+            </c:forEach>
+        </ul>
+    </details>
+</c:if>

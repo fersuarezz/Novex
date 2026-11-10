@@ -3847,6 +3847,52 @@ path.leaflet-interactive:focus {
     background: var(--tone);
 }
 
+/* «Mostrar N más»: fila de texto en azul, como en «Tiempo de uso»; el chevron gira al abrirse */
+.kpi-bars__more-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--size-control);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--color-primary);
+    font-weight: 500;
+    list-style: none;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-default);
+}
+
+.kpi-bars__more-toggle::-webkit-details-marker {
+    display: none;
+}
+
+.kpi-bars__more-toggle:hover {
+    background: rgba(118, 118, 128, .08);
+}
+
+.kpi-bars__more-toggle:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.kpi-bars__more-chevron {
+    font-size: .7rem;
+    transition: transform var(--duration-fast) var(--ease-default);
+}
+
+.kpi-bars__more[open] .kpi-bars__more-chevron {
+    transform: rotate(180deg);
+}
+
+.kpi-bars__more[open] .kpi-bars__more-show,
+.kpi-bars__more:not([open]) .kpi-bars__more-hide {
+    display: none;
+}
+
+.kpi-bars__more > .kpi-bars {
+    margin-top: 2px;
+}
+
 /* --- Barra segmentada, como el almacenamiento de iOS --- */
 .kpi-segmented {
     display: flex;
@@ -4090,7 +4136,9 @@ path.leaflet-interactive:focus {
     .kpi-bars__row--link,
     .kpi-legend__row--link,
     .kpi-columns__stack,
-    .kpi-columns__tip {
+    .kpi-columns__tip,
+    .kpi-bars__more-toggle,
+    .kpi-bars__more-chevron {
         transition: none;
     }
 
