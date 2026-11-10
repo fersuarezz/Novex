@@ -3,6 +3,8 @@ package giis.ips.controller.devTools;
 import giis.ips.config.WebConfig;
 import giis.ips.controller.RestExceptionHandler;
 import giis.ips.controller.profile.ProfileController;
+import giis.ips.domain.exception.DevToolsException;
+import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
@@ -43,6 +45,43 @@ class DevToolsRestControllerTest {
 
     @MockitoBean
     private FacilityService facilityService;
+
+    @Test
+    void sinElegirDatosCargaSoloLosGenerales() throws Exception {
+        mockMvc.perform(post("/api/dev-tools/load").header("Accept-Language", "es").param("dataSet", ""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mensaje").value("Datos iniciales cargados"));
+
+        verify(devToolsService).loadInitialData(null);
+    }
+
+    @Test
+    void cargaLosDatosDelDesarrolladorElegido() throws Exception {
+        mockMvc.perform(post("/api/dev-tools/load").header("Accept-Language", "es").param("dataSet", "diego"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mensaje").value("Datos iniciales cargados con data-diego.sql"));
+
+        verify(devToolsService).loadInitialData("diego");
+    }
+
+    @Test
+    void unosDatosQueNoExistenDanNoEncontrado() throws Exception {
+        doThrow(new NotFoundException("devtools.dataSet.notFound", "nadie")).when(devToolsService).loadInitialData("nadie");
+
+        mockMvc.perform(post("/api/dev-tools/load").header("Accept-Language", "es").param("dataSet", "nadie"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("No existe el fichero de datos data-nadie.sql"));
+    }
+
+    @Test
+    void siUnScriptFallaDiceCual() throws Exception {
+        doThrow(new DevToolsException("devtools.scriptError", "data/data-diego.sql"))
+                .when(devToolsService).loadInitialData("diego");
+
+        mockMvc.perform(post("/api/dev-tools/load").header("Accept-Language", "es").param("dataSet", "diego"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.detail").value("Error al ejecutar el script data/data-diego.sql"));
+    }
 
     @Test
     void creaUnTipoDeInstalacion() throws Exception {

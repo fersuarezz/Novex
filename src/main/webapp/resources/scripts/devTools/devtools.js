@@ -27,7 +27,10 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.api-form').forEach(function (form) {
         form.addEventListener('submit', async function (event) {
             event.preventDefault();
-            const body = await enviar(form, form.querySelector('button'));
+            // Los campos que tenga (p. ej. qué datos cargar) viajan como un formulario normal
+            const body = await enviar(form, form.querySelector('button'), {
+                body: new URLSearchParams(new FormData(form))
+            });
             if (body) {
                 mostrarToast('ok', body.mensaje);
             }
