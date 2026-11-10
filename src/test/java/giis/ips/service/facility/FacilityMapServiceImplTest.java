@@ -48,6 +48,7 @@ class FacilityMapServiceImplTest {
     /** Martes 10 de noviembre a las 10:15: el Aquagym (10:00-10:45) está en marcha en la piscina. */
     private static final LocalDateTime AHORA = LocalDateTime.of(2026, 11, 10, 10, 15);
     private static final long CLIENTE = 20;
+    private static final int CAPACIDAD = 4;
 
     @Mock
     private FacilityDao facilityDao;
@@ -60,9 +61,9 @@ class FacilityMapServiceImplTest {
 
     private FacilityMapServiceImpl service;
 
-    private final FacilityMapDto piscina = new FacilityMapDto(1, "Piscina Centro", POOL, 43.531576, -5.638463, null);
-    private final FacilityMapDto gimnasio = new FacilityMapDto(5, "Gimnasio", GYM, 43.531263, -5.642769, null);
-    private final FacilityMapDto padel = new FacilityMapDto(6, "Pistas de Padel", PADEL, 43.533104, -5.638934, null);
+    private final FacilityMapDto piscina = new FacilityMapDto(1, "Piscina Centro", POOL, 43.531576, -5.638463, null, CAPACIDAD);
+    private final FacilityMapDto gimnasio = new FacilityMapDto(5, "Gimnasio", GYM, 43.531263, -5.642769, null, CAPACIDAD);
+    private final FacilityMapDto padel = new FacilityMapDto(6, "Pistas de Padel", PADEL, 43.533104, -5.638934, null, CAPACIDAD);
 
     private final Course aquagym = new Course(2, "Aquagym", new CourseSchedule(
             LocalDate.of(2026, 11, 10), LocalDate.of(2026, 11, 10), LocalTime.of(10, 0), 45, LUNES_A_SABADO), 10, 1, null);
@@ -100,9 +101,9 @@ class FacilityMapServiceImplTest {
         assertEquals(List.of(
                 new FacilityMapItemDto(gimnasio, FacilityStatus.OPEN, List.of(spinning), List.of(), false),
                 new FacilityMapItemDto(piscina, FacilityStatus.COURSE, List.of(aquagym, natacion),
-                        List.of(new BookedSlot(LocalTime.of(12, 0), LocalTime.of(13, 0), false, true, null)), true),
+                        List.of(new BookedSlot(LocalTime.of(12, 0), LocalTime.of(13, 0), false, true, false, 1, List.of())), true),
                 new FacilityMapItemDto(padel, FacilityStatus.OPEN, List.of(),
-                        List.of(new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, true, null)), true)
+                        List.of(new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, true, true, 1, List.of())), true)
         ), mapa);
     }
 
@@ -244,8 +245,8 @@ class FacilityMapServiceImplTest {
                 new BookingSlotDto(6, 22, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Socio Prueba"));
 
         assertEquals(List.of(
-                new BookedSlot(LocalTime.of(10, 0), LocalTime.of(11, 0), true, false, null),
-                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, false, null)
+                new BookedSlot(LocalTime.of(10, 0), LocalTime.of(11, 0), true, false, true, 1, List.of()),
+                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, false, true, 1, List.of())
         ), service.getMap(CLIENTE, "PADEL", null, false, false).get(0).bookingsToday());
     }
 
@@ -255,7 +256,7 @@ class FacilityMapServiceImplTest {
 
         assertEquals(FacilityStatus.RESERVED, statusOfPadelAt(LocalTime.of(11, 59)));
         assertEquals(FacilityStatus.OPEN, statusOfPadelAt(LocalTime.of(12, 0)));
-        assertEquals(List.of(new BookedSlot(LocalTime.of(10, 0), LocalTime.of(12, 0), true, false, null)),
+        assertEquals(List.of(new BookedSlot(LocalTime.of(10, 0), LocalTime.of(12, 0), true, false, true, 1, List.of())),
                 service.getMap(CLIENTE, "PADEL", null, false, false).get(0).bookingsToday());
     }
 
@@ -285,11 +286,11 @@ class FacilityMapServiceImplTest {
                 new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 20, 0), 1, "Otra Socia"));
 
         assertEquals(List.of(
-                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, true, null),
-                new BookedSlot(LocalTime.of(20, 0), LocalTime.of(21, 0), false, false, "Otra Socia")
+                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, true, true, 1, List.of()),
+                new BookedSlot(LocalTime.of(20, 0), LocalTime.of(21, 0), false, false, true, 1, List.of("Otra Socia"))
         ), service.getMap(CLIENTE, "PADEL", null, false, true).get(0).bookingsToday());
         assertTrue(service.getMap(CLIENTE, "PADEL", null, false, false).get(0).bookingsToday().stream()
-                .allMatch(reserva -> reserva.clientName() == null));
+                .allMatch(reserva -> reserva.clientNames().isEmpty()));
     }
 
     @Test
@@ -299,9 +300,74 @@ class FacilityMapServiceImplTest {
                 new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 20, 0), 1, "Socio Prueba"));
 
         assertEquals(List.of(
-                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, true, null),
-                new BookedSlot(LocalTime.of(20, 0), LocalTime.of(21, 0), false, false, null)
+                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, true, true, 1, List.of()),
+                new BookedSlot(LocalTime.of(20, 0), LocalTime.of(21, 0), false, false, true, 1, List.of())
         ), service.getMap(CLIENTE, "PADEL", null, false, false).get(0).bookingsToday());
+    }
+
+    // ---------- Una fila por franja ----------
+
+    @Test
+    void unaReservaEnGrupoSaleUnaSolaVez() {
+        // Cada miembro del grupo tiene su reserva, con su bono
+        conReservas(
+                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Ana Uno"),
+                new BookingSlotDto(6, 22, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Bea Dos"),
+                new BookingSlotDto(6, 23, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Carla Tres"));
+
+        assertEquals(List.of(new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, false, true, 3,
+                        List.of("Ana Uno", "Bea Dos", "Carla Tres"))),
+                service.getMap(CLIENTE, "PADEL", null, false, true).get(0).bookingsToday());
+    }
+
+    @Test
+    void lasReservasIndividualesDeLaMismaHoraSalenJuntasConCuantasHay() {
+        conReservas(
+                new BookingSlotDto(5, 21, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Ana Uno"),
+                new BookingSlotDto(5, 22, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Bea Dos"),
+                new BookingSlotDto(5, 23, LocalDateTime.of(2026, 11, 10, 18, 0), 2, "Carla Tres"),
+                new BookingSlotDto(5, 24, LocalDateTime.of(2026, 11, 10, 20, 0), 1, "Dora Cuatro"));
+
+        assertEquals(List.of(
+                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, false, false, 2, List.of()),
+                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(20, 0), false, false, false, 1, List.of()),
+                new BookedSlot(LocalTime.of(20, 0), LocalTime.of(21, 0), false, false, false, 1, List.of())
+        ), service.getMap(CLIENTE, "GYM", null, false, false).get(0).bookingsToday());
+    }
+
+    @Test
+    void laFranjaEnLaQueEstoyEsMiaYNoMeNombra() {
+        conReservas(
+                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Ana Uno"),
+                new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Yo Mismo"));
+
+        FacilityMapItemDto padelItem = service.getMap(CLIENTE, "PADEL", null, false, true).get(0);
+
+        assertEquals(FacilityStatus.MINE, padelItem.status());
+        assertTrue(padelItem.hasReservation());
+        assertEquals(List.of(new BookedSlot(LocalTime.of(10, 0), LocalTime.of(11, 0), true, true, true, 2,
+                List.of("Ana Uno"))), padelItem.bookingsToday());
+    }
+
+    @Test
+    void unGrupoDeOtrosDejaLaInstalacionReservada() {
+        conReservas(
+                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Ana Uno"),
+                new BookingSlotDto(6, 22, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Bea Dos"));
+
+        FacilityMapItemDto padelItem = service.getMap(CLIENTE, "PADEL", null, false, false).get(0);
+
+        assertEquals(FacilityStatus.RESERVED, padelItem.status());
+        assertFalse(padelItem.hasReservation());
+    }
+
+    @Test
+    void soloSeVenLosDosPrimerosNombresYCuantosMasHay() {
+        BookedSlot franja = new BookedSlot(LocalTime.of(10, 0), LocalTime.of(11, 0), false, false, false, 4,
+                List.of("Ana Uno", "Bea Dos", "Carla Tres", "Dora Cuatro"));
+
+        assertEquals(List.of("Ana Uno", "Bea Dos"), franja.shownNames());
+        assertEquals(2, franja.hiddenNames());
     }
 
     @Test

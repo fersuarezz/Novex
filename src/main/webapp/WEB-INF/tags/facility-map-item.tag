@@ -1,7 +1,7 @@
 <%@ tag pageEncoding="UTF-8" trimDirectiveWhitespaces="true" %>
 <%@ attribute name="item" required="true" type="giis.ips.domain.model.facility.map.FacilityMapItemDto" %>
 <%-- Ficha de una instalación: estado actual, tipo, horario de hoy, cursillos de hoy
-     (con su horario y los días en que se imparten) y reservas de hoy que no han terminado (las del usuario se marcan como suyas).
+     (con su horario y los días en que se imparten) y reservas de hoy que no han terminado, una por franja (las del usuario se marcan como suyas).
      No se muestra en la página: resources/scripts/map/map.js lee los atributos data-* para dibujar
      la zona en el mapa y copia el contenido de la ficha al diálogo que se abre al pulsarla.
      Usa el atributo "clubHours" del modelo para el horario. Cada cursillo lo pinta facility-map-course.tag. --%>
@@ -78,10 +78,27 @@
                                     <span>${reserva.end()}</span>
                                 </div>
                                 <div class="facility-card__course-info">
+                                    <%-- Quién: el usuario si está en ella; si no, los socios (solo administradores) --%>
                                     <span class="facility-card__course-name">
                                         <c:choose>
-                                            <c:when test="${not empty reserva.clientName()}"><c:out value="${reserva.clientName()}"/></c:when>
-                                            <c:otherwise><spring:message code="${reserva.mine() ? 'map.status.MINE' : 'map.status.RESERVED'}"/></c:otherwise>
+                                            <c:when test="${reserva.mine()}"><spring:message code="map.status.MINE"/></c:when>
+                                            <c:when test="${not empty reserva.clientNames()}">
+                                                <c:set var="nombres"><c:forEach var="nombre" items="${reserva.shownNames()}" varStatus="n">${n.first ? '' : ', '}<c:out value="${nombre}"/></c:forEach></c:set>
+                                                <c:choose>
+                                                    <c:when test="${reserva.hiddenNames() > 0}">
+                                                        <spring:message code="booking.timeline.more" arguments="${nombres}|${reserva.hiddenNames()}" argumentSeparator="|"/>
+                                                    </c:when>
+                                                    <c:otherwise>${nombres}</c:otherwise>
+                                                </c:choose>
+                                            </c:when>
+                                            <c:otherwise><spring:message code="map.status.RESERVED"/></c:otherwise>
+                                        </c:choose>
+                                    </span>
+                                    <%-- Cuántos: el tamaño del grupo o las plazas ocupadas de las que hay --%>
+                                    <span class="facility-card__course-days">
+                                        <c:choose>
+                                            <c:when test="${reserva.group()}"><spring:message code="booking.timeline.group" arguments="${reserva.people()}"/></c:when>
+                                            <c:otherwise><spring:message code="map.bookings.places" arguments="${reserva.people()},${f.capacity()}"/></c:otherwise>
                                         </c:choose>
                                     </span>
                                     <c:if test="${reserva.inProgress()}">

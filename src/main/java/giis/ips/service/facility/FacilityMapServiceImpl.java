@@ -3,7 +3,9 @@ package giis.ips.service.facility;
 import giis.ips.config.ClubHours;
 import giis.ips.domain.model.booking.BookingSlotDto;
 import giis.ips.domain.model.course.Course;
+import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.map.BookedSlot;
+import giis.ips.domain.model.facility.map.FacilityMapDto;
 import giis.ips.domain.model.facility.map.FacilityMapItemDto;
 import giis.ips.domain.model.facility.map.FacilityStatus;
 import giis.ips.service.booking.BookingDao;
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -45,38 +48,42 @@ public class FacilityMapServiceImpl implements FacilityMapService {
 
         Map<Long, List<Course>> coursesByFacility = courseDao.findOn(now.toLocalDate()).stream()
                 .collect(Collectors.groupingBy(Course::facilityId));
+        List<FacilityMapDto> facilities = facilityDao.getFacilitiesForMap();
+        Set<Long> collective = facilities.stream()
+                .filter(f -> f.type().bookType() == BookType.COLLECTIVE)
+                .map(FacilityMapDto::id)
+                .collect(Collectors.toSet());
 
-
-        List<BookingSlotDto> bookings = bookingDao.getBookingsOn(now.toLocalDate());
+        // Las reservas que empiezan a la misma hora con la misma duración van juntas: en las de uso colectivo son las
+        // de los miembros del grupo (cada uno tiene la suya) y en las de uso individual, las de todos los socios
+        List<List<BookingSlotDto>> reservations = bySlot(bookingDao.getBookingsOn(now.toLocalDate()));
 
         // Instalaciones en las que al usuario le queda alguna reserva hoy (la que está en marcha o las siguientes)
-        Set<Long> myReservations = bookings.stream()
-                .filter(b -> b.clientId() == userId && now.isBefore(endOf(b)))
-                .map(BookingSlotDto::facilityId)
+        Set<Long> myReservations = reservations.stream()
+                .filter(r -> includes(r, userId) && now.isBefore(endOf(r.get(0))))
+                .map(r -> r.get(0).facilityId())
                 .collect(Collectors.toSet());
 
         // Instalaciones que el usuario tiene reservadas en este instante
-        Set<Long> reservedByMeNow = bookings.stream()
-                .filter(b -> b.clientId() == userId && isActiveAt(b, now))
-                .map(BookingSlotDto::facilityId)
+        Set<Long> reservedByMeNow = reservations.stream()
+                .filter(r -> includes(r, userId) && isActiveAt(r.get(0), now))
+                .map(r -> r.get(0).facilityId())
                 .collect(Collectors.toSet());
 
-        // Instalaciones reservadas por otro socio en este instante
-        Set<Long> reservedByOthersNow = bookings.stream()
-                .filter(b -> b.clientId() != userId && isActiveAt(b, now))
-                .map(BookingSlotDto::facilityId)
+        // Instalaciones reservadas por otros socios en este instante
+        Set<Long> reservedByOthersNow = reservations.stream()
+                .filter(r -> !includes(r, userId) && isActiveAt(r.get(0), now))
+                .map(r -> r.get(0).facilityId())
                 .collect(Collectors.toSet());
 
-        // Las reservas de hoy que no han terminado, por instalación y por hora, marcando las del usuario
-        Map<Long, List<BookedSlot>> bookingsToday = bookings.stream()
-                .filter(b -> now.isBefore(b.end()))
-                .collect(Collectors.groupingBy(BookingSlotDto::facilityId,
-                        Collectors.mapping(b -> new BookedSlot(b.reservedAt().toLocalTime(),
-                                endOf(b).toLocalTime(), isActiveAt(b, now), b.clientId() == userId,
-                                showClientNames && b.clientId() != userId ? b.clientName() : null),
-                                Collectors.toList())));
+        // Las reservas de hoy que no han terminado, por instalación y por hora, marcando aquellas en las que está el usuario
+        Map<Long, List<BookedSlot>> bookingsToday = reservations.stream()
+                .filter(r -> now.isBefore(endOf(r.get(0))))
+                .collect(Collectors.groupingBy(r -> r.get(0).facilityId(),
+                        Collectors.mapping(r -> toBookedSlot(r, collective.contains(r.get(0).facilityId()),
+                                userId, now, showClientNames), Collectors.toList())));
 
-        return facilityDao.getFacilitiesForMap().stream()
+        return facilities.stream()
                 .filter(f -> type == null || f.type().name().equals(type))
                 .map(f -> {
                     List<Course> courses = coursesByFacility.getOrDefault(f.id(), List.of());
@@ -105,6 +112,32 @@ public class FacilityMapServiceImpl implements FacilityMapService {
         if (reservedByMe)
             return FacilityStatus.MINE;
         return reservedByOthers ? FacilityStatus.RESERVED : FacilityStatus.OPEN;
+    }
+
+    /**
+     * Junta las reservas de la misma instalación que empiezan a la misma hora y duran lo mismo, en el orden en que
+     * llegan.
+     */
+    private static List<List<BookingSlotDto>> bySlot(List<BookingSlotDto> bookings) {
+        return List.copyOf(bookings.stream()
+                .collect(Collectors.groupingBy(b -> List.of(b.facilityId(), b.reservedAt(), b.hours()),
+                        LinkedHashMap::new, Collectors.toList()))
+                .values());
+    }
+
+    private static boolean includes(List<BookingSlotDto> reservation, long userId) {
+        return reservation.stream().anyMatch(b -> b.clientId() == userId);
+    }
+
+    private static BookedSlot toBookedSlot(List<BookingSlotDto> reservation, boolean group, long userId,
+                                           LocalDateTime now, boolean showClientNames) {
+        BookingSlotDto first = reservation.get(0);
+        List<String> names = !showClientNames ? List.of() : reservation.stream()
+                .filter(b -> b.clientId() != userId)
+                .map(BookingSlotDto::clientName)
+                .toList();
+        return new BookedSlot(first.reservedAt().toLocalTime(), endOf(first).toLocalTime(),
+                isActiveAt(first, now), includes(reservation, userId), group, reservation.size(), names);
     }
 
     private static boolean isActiveAt(BookingSlotDto booking, LocalDateTime now) {
