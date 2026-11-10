@@ -4,6 +4,7 @@ import giis.ips.domain.model.dashboard.ChartDto;
 import giis.ips.domain.model.dashboard.ChartPointDto;
 import giis.ips.domain.model.dashboard.ChartType;
 import giis.ips.domain.model.dashboard.CourseEnrolmentDto;
+import giis.ips.domain.model.dashboard.DashboardActivity;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.KpiDto;
@@ -33,6 +34,11 @@ public class CourseKpi implements KpiProvider {
     @Override
     public KpiKey key() {
         return KpiKey.COURSES;
+    }
+
+    @Override
+    public DashboardActivity activity() {
+        return DashboardActivity.COURSES;
     }
 
     @Override

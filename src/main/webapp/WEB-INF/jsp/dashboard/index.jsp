@@ -26,6 +26,7 @@
                             <c:param name='period' value='${p}'/>
                             <c:if test='${not empty filter.facilityId()}'><c:param name='facilityId' value='${filter.facilityId()}'/></c:if>
                             <c:if test='${empty filter.facilityId() and not empty filter.facilityType()}'><c:param name='facilityType' value='${filter.facilityType()}'/></c:if>
+                            <c:if test='${not empty filter.activity()}'><c:param name='activity' value='${filter.activity()}'/></c:if>
                          </c:url>">
                     <spring:message code="dashboard.period.${p}"/></a>
             </c:forEach>
@@ -33,6 +34,16 @@
 
         <form method="get" action="<c:url value='/dashboard'/>" class="filter" data-dashboard-filter>
             <input type="hidden" name="period" value="${dashboard.period()}">
+            <label class="filter-field"><spring:message code="dashboard.filter.activity"/>
+                <select name="activity" data-activity>
+                    <option value=""><spring:message code="dashboard.filter.allActivities"/></option>
+                    <c:forEach var="activity" items="${activities}">
+                        <option value="${activity}" ${filter.activity() == activity ? 'selected' : ''}>
+                            <spring:message code="dashboard.activity.${activity}"/>
+                        </option>
+                    </c:forEach>
+                </select>
+            </label>
             <label class="filter-field"><spring:message code="dashboard.filter.facilityType"/>
                 <select name="facilityType" data-facility-type>
                     <option value=""><spring:message code="dashboard.filter.allTypes"/></option>

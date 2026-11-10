@@ -39,8 +39,8 @@ class JdbcPassStatsDaoTest {
 
     @Test
     void conFiltroDeTipoSoloCuentanLasComprasYBonosDeEseTipo() {
-        assertEquals(new PassSalesDto(1, 1), dao.salesIn(OCTUBRE, new DashboardFilter(null, "POOL")));
-        assertEquals(new PassSalesDto(2, 2), dao.salesIn(OCTUBRE, new DashboardFilter(null, "OTHER")));
+        assertEquals(new PassSalesDto(1, 1), dao.salesIn(OCTUBRE, new DashboardFilter(null, "POOL", null)));
+        assertEquals(new PassSalesDto(2, 2), dao.salesIn(OCTUBRE, new DashboardFilter(null, "OTHER", null)));
     }
 
     @Test
@@ -62,11 +62,11 @@ class JdbcPassStatsDaoTest {
     void conFiltroDeTipoUnaCompraMixtaSeRepartePorElPrecioDeCadaBono() {
         // El pago 1 (33,60 €) tiene un bono de piscina de 10 € y otro de 32 €: a la piscina le tocan 10/42, 8 €
         assertEquals(Map.of(LocalDate.of(2026, 10, 3), new BigDecimal("8.00")),
-                inCents(dao.revenueByDay(OCTUBRE, new DashboardFilter(null, "POOL"))));
+                inCents(dao.revenueByDay(OCTUBRE, new DashboardFilter(null, "POOL", null))));
         assertEquals(Map.of(
                         LocalDate.of(2026, 10, 3), new BigDecimal("25.60"),
                         LocalDate.of(2026, 10, 31), new BigDecimal("18.00")),
-                inCents(dao.revenueByDay(OCTUBRE, new DashboardFilter(null, "OTHER"))));
+                inCents(dao.revenueByDay(OCTUBRE, new DashboardFilter(null, "OTHER", null))));
     }
 
     @Test
@@ -79,7 +79,7 @@ class JdbcPassStatsDaoTest {
 
     @Test
     void conFiltroDeTipoSoloApareceEseTipo() {
-        assertEquals(Map.of("POOL", 1L), dao.passesByFacilityType(OCTUBRE, new DashboardFilter(1L, "POOL")));
+        assertEquals(Map.of("POOL", 1L), dao.passesByFacilityType(OCTUBRE, new DashboardFilter(1L, "POOL", null)));
     }
 
     /** El DAO no redondea cada día para que la suma cuadre con el total; aquí se compara al céntimo. */

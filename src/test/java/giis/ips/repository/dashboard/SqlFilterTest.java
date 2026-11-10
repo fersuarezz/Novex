@@ -21,7 +21,7 @@ class SqlFilterTest {
 
     @Test
     void cadaFiltroAnadeSuCondicionConParametro() {
-        SqlFilter filter = SqlFilter.onFacility(new DashboardFilter(3L, "POOL"), "f.id", "f.type");
+        SqlFilter filter = SqlFilter.onFacility(new DashboardFilter(3L, "POOL", null), "f.id", "f.type");
 
         assertEquals(" AND f.id = ? AND f.type = ?", filter.sql());
         assertEquals(List.of(3L, "POOL"), filter.args());
@@ -29,7 +29,7 @@ class SqlFilterTest {
 
     @Test
     void sobreUnTipoIgnoraLaInstalacion() {
-        SqlFilter filter = SqlFilter.onFacilityType(new DashboardFilter(3L, "POOL"), "ps.facility_type");
+        SqlFilter filter = SqlFilter.onFacilityType(new DashboardFilter(3L, "POOL", null), "ps.facility_type");
 
         assertEquals(" AND ps.facility_type = ?", filter.sql());
         assertEquals(List.of("POOL"), filter.args());
@@ -40,7 +40,7 @@ class SqlFilterTest {
         LocalDate desde = LocalDate.of(2026, 10, 1);
         LocalDate hasta = LocalDate.of(2026, 10, 31);
 
-        Object[] args = SqlFilter.onFacility(new DashboardFilter(null, "POOL"), "f.id", "f.type").argsAfter(desde, hasta);
+        Object[] args = SqlFilter.onFacility(new DashboardFilter(null, "POOL", null), "f.id", "f.type").argsAfter(desde, hasta);
 
         assertArrayEquals(new Object[]{desde, hasta, "POOL"}, args);
     }

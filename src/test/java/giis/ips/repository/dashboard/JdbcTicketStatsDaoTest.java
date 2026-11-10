@@ -42,13 +42,13 @@ class JdbcTicketStatsDaoTest {
     @Test
     void elFiltroPorInstalacionSoloCuentaLasSuyas() {
         assertEquals(Map.of(TicketStatus.OPEN, 1L, TicketStatus.ASSIGNED, 1L, TicketStatus.CLOSED, 2L),
-                dao.countByStatus(new DashboardFilter(1L, "POOL")));
+                dao.countByStatus(new DashboardFilter(1L, "POOL", null)));
     }
 
     @Test
     void elFiltroPorTipoCuentaLasDeTodasSusInstalaciones() {
         assertEquals(Map.of(TicketStatus.CLOSED, 2L),
-                dao.countByStatus(new DashboardFilter(null, "OTHER")));
+                dao.countByStatus(new DashboardFilter(null, "OTHER", null)));
     }
 
     @Test
@@ -69,11 +69,11 @@ class JdbcTicketStatsDaoTest {
                         new OpenedTicketsDto(LocalDate.of(2026, 10, 5), 1, 0),
                         new OpenedTicketsDto(LocalDate.of(2026, 10, 20), 0, 1),
                         new OpenedTicketsDto(LocalDate.of(2026, 10, 31), 0, 1)),
-                dao.openedByDay(OCTUBRE, new DashboardFilter(1L, "POOL")));
+                dao.openedByDay(OCTUBRE, new DashboardFilter(1L, "POOL", null)));
         assertEquals(List.of(
                         new OpenedTicketsDto(LocalDate.of(2026, 10, 2), 0, 1),
                         new OpenedTicketsDto(LocalDate.of(2026, 10, 10), 0, 1)),
-                dao.openedByDay(OCTUBRE, new DashboardFilter(null, "OTHER")));
+                dao.openedByDay(OCTUBRE, new DashboardFilter(null, "OTHER", null)));
     }
 
     @Test
@@ -87,7 +87,7 @@ class JdbcTicketStatsDaoTest {
 
     @Test
     void elTiempoMedioRespetaElFiltro() {
-        TicketResolutionStatsDto stats = dao.resolutionStatsClosedIn(OCTUBRE, new DashboardFilter(1L, "POOL"));
+        TicketResolutionStatsDto stats = dao.resolutionStatsClosedIn(OCTUBRE, new DashboardFilter(1L, "POOL", null));
 
         assertEquals(new TicketResolutionStatsDto(1, Duration.ofHours(2)), stats);
     }

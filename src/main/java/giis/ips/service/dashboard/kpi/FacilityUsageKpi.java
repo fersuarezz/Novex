@@ -3,6 +3,7 @@ package giis.ips.service.dashboard.kpi;
 import giis.ips.domain.model.dashboard.ChartDto;
 import giis.ips.domain.model.dashboard.ChartPointDto;
 import giis.ips.domain.model.dashboard.ChartType;
+import giis.ips.domain.model.dashboard.DashboardActivity;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.FacilityUsageDto;
@@ -29,6 +30,12 @@ public class FacilityUsageKpi implements KpiProvider {
     @Override
     public KpiKey key() {
         return KpiKey.FACILITY_USAGE;
+    }
+
+    /** Las reservas se hacen con bonos: sus usos son actividad de bonos. */
+    @Override
+    public DashboardActivity activity() {
+        return DashboardActivity.PASSES;
     }
 
     @Override

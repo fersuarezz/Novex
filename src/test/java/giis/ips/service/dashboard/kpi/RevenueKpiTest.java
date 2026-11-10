@@ -1,7 +1,9 @@
 package giis.ips.service.dashboard.kpi;
 
 import giis.ips.domain.model.dashboard.ChartPointDto;
+import giis.ips.domain.model.dashboard.ChartTone;
 import giis.ips.domain.model.dashboard.ChartType;
+import giis.ips.domain.model.dashboard.DashboardActivity;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.KpiDto;
@@ -19,12 +21,13 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class RevenueKpiTest {
 
     private static final DateRange OCTUBRE = new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
-    private static final DashboardFilter PISCINAS = new DashboardFilter(null, "POOL");
+    private static final DashboardFilter PISCINAS = new DashboardFilter(null, "POOL", null);
 
     private final PassStatsDao passStatsDao = mock(PassStatsDao.class);
     private final CourseStatsDao courseStatsDao = mock(CourseStatsDao.class);
@@ -49,11 +52,41 @@ class RevenueKpiTest {
         assertEquals(KpiUnit.EUR, resultado.chart().unit());
         assertEquals(TimeBucket.DAY, resultado.chart().bucket());
         assertEquals(List.of(
-                ChartPointDto.translated("dashboard.revenue.passes", new BigDecimal("60.0000"), null),
-                ChartPointDto.translated("dashboard.revenue.courses", new BigDecimal("60.00"), "/courses")),
+                ChartPointDto.translated("dashboard.revenue.passes", new BigDecimal("60.0000"), null).withTone(ChartTone.PASSES),
+                ChartPointDto.translated("dashboard.revenue.courses", new BigDecimal("60.00"), "/courses").withTone(ChartTone.COURSES)),
                 resultado.chart().points());
         assertEquals(31, resultado.chart().columns().size());
         assertEquals(List.of(BigDecimal.ZERO, new BigDecimal("60.00")), resultado.chart().columns().get(0).values());
         assertEquals(List.of(new BigDecimal("8.0000"), BigDecimal.ZERO), resultado.chart().columns().get(2).values());
+    }
+
+    @Test
+    void alFiltrarPorUnaActividadSoloSeSumaEsaYNoSeDesglosa() {
+        DashboardFilter cursillos = new DashboardFilter(null, null, DashboardActivity.COURSES);
+        when(courseStatsDao.collectedRevenueByDay(OCTUBRE, cursillos)).thenReturn(Map.of(
+                LocalDate.of(2026, 10, 1), new BigDecimal("60.00")));
+
+        KpiDto resultado = kpi.compute(OCTUBRE, cursillos);
+
+        assertEquals(List.of(KpiMetricDto.euros("dashboard.metric.totalRevenue", new BigDecimal("60.00"))),
+                resultado.metrics());
+        assertEquals(List.of(ChartPointDto.translated("dashboard.revenue.courses", new BigDecimal("60.00"), "/courses")
+                .withTone(ChartTone.COURSES)), resultado.chart().points());
+        assertEquals(List.of(new BigDecimal("60.00")), resultado.chart().columns().get(0).values());
+        verifyNoInteractions(passStatsDao);
+    }
+
+    @Test
+    void conSoloBonosNoSeConsultanLosCursos() {
+        DashboardFilter bonos = new DashboardFilter(null, null, DashboardActivity.PASSES);
+        when(passStatsDao.revenueByDay(OCTUBRE, bonos)).thenReturn(Map.of(
+                LocalDate.of(2026, 10, 3), new BigDecimal("22.40")));
+
+        KpiDto resultado = kpi.compute(OCTUBRE, bonos);
+
+        assertEquals(List.of(KpiMetricDto.euros("dashboard.metric.totalRevenue", new BigDecimal("22.40"))),
+                resultado.metrics());
+        assertEquals(ChartTone.PASSES, resultado.chart().points().get(0).tone());
+        verifyNoInteractions(courseStatsDao);
     }
 }

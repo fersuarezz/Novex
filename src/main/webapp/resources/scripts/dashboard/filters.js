@@ -8,6 +8,7 @@
 
     const typeSelect = form.querySelector('[data-facility-type]');
     const facilitySelect = form.querySelector('[data-facility]');
+    const activitySelect = form.querySelector('[data-activity]');
 
     function showFacilitiesOfType() {
         const type = typeSelect.value;
@@ -34,6 +35,8 @@
         showFacilitiesOfType();
         form.requestSubmit();
     });
+
+    activitySelect.addEventListener('change', () => form.requestSubmit());
 
     showFacilitiesOfType();
 })();

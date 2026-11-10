@@ -1,6 +1,7 @@
 package giis.ips.service.dashboard.kpi;
 
 import giis.ips.domain.model.dashboard.ChartPointDto;
+import giis.ips.domain.model.dashboard.DashboardActivity;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.KpiDto;
@@ -54,5 +55,10 @@ class PassSalesKpiTest {
                 ChartPointDto.translated("facility.POOL", "POOL", BigDecimal.valueOf(5), "/facilities?type=POOL"),
                 ChartPointDto.translated("facility.OTHER", "OTHER", BigDecimal.valueOf(2), "/facilities?type=OTHER"),
                 ChartPointDto.translated("facility.GYM", "GYM", BigDecimal.ZERO, "/facilities?type=GYM")), puntos);
+    }
+
+    @Test
+    void esDeBonos() {
+        assertEquals(DashboardActivity.PASSES, kpi.activity());
     }
 }

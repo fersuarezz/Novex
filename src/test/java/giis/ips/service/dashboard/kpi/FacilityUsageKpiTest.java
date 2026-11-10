@@ -1,6 +1,7 @@
 package giis.ips.service.dashboard.kpi;
 
 import giis.ips.domain.model.dashboard.ChartPointDto;
+import giis.ips.domain.model.dashboard.DashboardActivity;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.FacilityUsageDto;
@@ -58,5 +59,10 @@ class FacilityUsageKpiTest {
         when(dao.countActiveMembers()).thenReturn(0L);
 
         assertNull(kpi.compute(OCTUBRE, DashboardFilter.NONE).metrics().get(1).value());
+    }
+
+    @Test
+    void lasReservasSonActividadDeBonos() {
+        assertEquals(DashboardActivity.PASSES, kpi.activity());
     }
 }

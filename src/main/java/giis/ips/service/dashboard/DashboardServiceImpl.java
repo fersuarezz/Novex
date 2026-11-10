@@ -42,6 +42,7 @@ public class DashboardServiceImpl implements DashboardService {
         logger.debug("Dashboard de {} ({}) con filtro {}", period, range, validFilter);
 
         List<KpiDto> kpis = kpiProviders.stream()
+                .filter(provider -> provider.activity() == null || validFilter.includes(provider.activity()))
                 .map(provider -> computeSafely(provider, range, validFilter))
                 .toList();
         return new DashboardDto(period, range, validFilter, kpis);
@@ -68,7 +69,7 @@ public class DashboardServiceImpl implements DashboardService {
         if (filter.facilityId() != null) {
             FacilityDto facility = facilityDao.getById(filter.facilityId())
                     .orElseThrow(() -> new NotFoundException("facility.notFound"));
-            return new DashboardFilter(facility.id(), facility.type().name());
+            return filter.withFacility(facility.id(), facility.type().name());
         }
         if (filter.facilityType() != null && !facilityDao.existsTypeByName(filter.facilityType())) {
             throw new NotFoundException("facilityType.notFound");

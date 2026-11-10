@@ -1,6 +1,7 @@
 package giis.ips.controller.dashboard;
 
 import giis.ips.domain.exception.NotFoundException;
+import giis.ips.domain.model.dashboard.DashboardActivity;
 import giis.ips.domain.model.dashboard.DashboardPeriod;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.RequiresRole;
@@ -27,6 +28,7 @@ public class DashboardController {
     public String dashboard(DashboardQuery query, Model model) throws NotFoundException {
         model.addAttribute("dashboard", dashboardService.getDashboard(query.periodOrDefault(), query.filter()));
         model.addAttribute("periods", DashboardPeriod.values());
+        model.addAttribute("activities", DashboardActivity.values());
         model.addAttribute("facilities", facilityService.listFacilities());
         model.addAttribute("facilityTypes", facilityService.getFacilityTypes());
         return VIEW;

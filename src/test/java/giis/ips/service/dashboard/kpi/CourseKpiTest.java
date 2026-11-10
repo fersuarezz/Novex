@@ -2,6 +2,7 @@ package giis.ips.service.dashboard.kpi;
 
 import giis.ips.domain.model.dashboard.ChartPointDto;
 import giis.ips.domain.model.dashboard.CourseEnrolmentDto;
+import giis.ips.domain.model.dashboard.DashboardActivity;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.KpiDto;
@@ -65,5 +66,10 @@ class CourseKpiTest {
         when(dao.enrolmentsByCourse(OCTUBRE, DashboardFilter.NONE)).thenReturn(List.of());
 
         assertNull(kpi.compute(OCTUBRE, DashboardFilter.NONE).metrics().get(0).value());
+    }
+
+    @Test
+    void esDeCursillos() {
+        assertEquals(DashboardActivity.COURSES, kpi.activity());
     }
 }

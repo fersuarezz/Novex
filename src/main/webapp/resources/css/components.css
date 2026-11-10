@@ -3440,6 +3440,10 @@ path.leaflet-interactive:focus {
     --chart-series-4: #c93400;
     --chart-series-5: #6c6c70;
 
+    /* Cada actividad con su color, filtre lo que se filtre */
+    --chart-PASSES: var(--chart-series-0);
+    --chart-COURSES: var(--chart-series-1);
+
     /* Iconos de los KPI: colores del sistema, como los de Ajustes */
     --kpi-icon-REVENUE: #34c759;
     --kpi-icon-PASS_SALES: #007aff;

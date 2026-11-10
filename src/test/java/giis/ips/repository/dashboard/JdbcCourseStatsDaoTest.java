@@ -43,15 +43,15 @@ class JdbcCourseStatsDaoTest {
     @Test
     void laRecaudacionRespetaElFiltro() {
         assertEquals(Map.of(LocalDate.of(2026, 10, 16), new BigDecimal("25.50")),
-                dao.collectedRevenueByDay(OCTUBRE, new DashboardFilter(2L, "OTHER")));
+                dao.collectedRevenueByDay(OCTUBRE, new DashboardFilter(2L, "OTHER", null)));
         assertEquals(Map.of(LocalDate.of(2026, 10, 1), new BigDecimal("30.00"), LocalDate.of(2026, 10, 31), new BigDecimal("30.00")),
-                dao.collectedRevenueByDay(OCTUBRE, new DashboardFilter(null, "POOL")));
+                dao.collectedRevenueByDay(OCTUBRE, new DashboardFilter(null, "POOL", null)));
     }
 
     @Test
     void lasInscripcionesNuevasNoCuentanCanceladas() {
         assertEquals(3, dao.newEnrolments(OCTUBRE, DashboardFilter.NONE));
-        assertEquals(1, dao.newEnrolments(OCTUBRE, new DashboardFilter(2L, "OTHER")));
+        assertEquals(1, dao.newEnrolments(OCTUBRE, new DashboardFilter(2L, "OTHER", null)));
     }
 
     @Test
@@ -65,6 +65,6 @@ class JdbcCourseStatsDaoTest {
     @Test
     void losCursosRespetanElFiltro() {
         assertEquals(List.of(new CourseEnrolmentDto(1, "Natacion", 10, 2, 1)),
-                dao.enrolmentsByCourse(OCTUBRE, new DashboardFilter(null, "POOL")));
+                dao.enrolmentsByCourse(OCTUBRE, new DashboardFilter(null, "POOL", null)));
     }
 }

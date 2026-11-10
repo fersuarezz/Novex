@@ -1,5 +1,6 @@
 package giis.ips.controller.dashboard;
 
+import giis.ips.domain.model.dashboard.DashboardActivity;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DashboardPeriod;
 
@@ -7,7 +8,8 @@ import giis.ips.domain.model.dashboard.DashboardPeriod;
 public record DashboardQuery(
         DashboardPeriod period,
         Long facilityId,
-        String facilityType) {
+        String facilityType,
+        DashboardActivity activity) {
 
     static final DashboardPeriod DEFAULT_PERIOD = DashboardPeriod.MONTH;
 
@@ -16,6 +18,6 @@ public record DashboardQuery(
     }
 
     public DashboardFilter filter() {
-        return new DashboardFilter(facilityId, facilityType);
+        return new DashboardFilter(facilityId, facilityType, activity);
     }
 }

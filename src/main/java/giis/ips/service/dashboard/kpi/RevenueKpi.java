@@ -1,6 +1,8 @@
 package giis.ips.service.dashboard.kpi;
 
 import giis.ips.domain.model.dashboard.ChartDto;
+import giis.ips.domain.model.dashboard.ChartTone;
+import giis.ips.domain.model.dashboard.DashboardActivity;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.KpiDto;
@@ -15,6 +17,7 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -25,6 +28,9 @@ import java.util.List;
 @RequiredArgsConstructor
 public class RevenueKpi implements KpiProvider {
 
+    private static final String PASSES = "dashboard.revenue.passes";
+    private static final String COURSES = "dashboard.revenue.courses";
+
     private final PassStatsDao passStatsDao;
     private final CourseStatsDao courseStatsDao;
 
@@ -33,19 +39,25 @@ public class RevenueKpi implements KpiProvider {
         return KpiKey.REVENUE;
     }
 
+    /** Filtrando por actividad solo se suma la elegida, y el total ya es su parte: no se desglosa. */
     @Override
     public KpiDto compute(DateRange range, DashboardFilter filter) {
-        ChartDto chart = TimeSeriesChart.stacked(KpiUnit.EUR, range, List.of(
-                new TimeSeriesChart.Series("dashboard.revenue.passes", null, null,
-                        passStatsDao.revenueByDay(range, filter)),
-                new TimeSeriesChart.Series("dashboard.revenue.courses", Paths.COURSES, null,
-                        courseStatsDao.collectedRevenueByDay(range, filter))));
-        return new KpiDto(key(),
-                List.of(KpiMetricDto.euros("dashboard.metric.totalRevenue", euros(chart.total())),
-                        KpiMetricDto.euros("dashboard.revenue.passes", euros(chart.points().get(0).value())),
-                        KpiMetricDto.euros("dashboard.revenue.courses", euros(chart.points().get(1).value()))),
-                chart,
-                null);
+        List<TimeSeriesChart.Series> series = new ArrayList<>();
+        if (filter.includes(DashboardActivity.PASSES)) {
+            series.add(new TimeSeriesChart.Series(PASSES, null, ChartTone.PASSES, passStatsDao.revenueByDay(range, filter)));
+        }
+        if (filter.includes(DashboardActivity.COURSES)) {
+            series.add(new TimeSeriesChart.Series(COURSES, Paths.COURSES, ChartTone.COURSES,
+                    courseStatsDao.collectedRevenueByDay(range, filter)));
+        }
+        ChartDto chart = TimeSeriesChart.stacked(KpiUnit.EUR, range, series);
+
+        List<KpiMetricDto> metrics = new ArrayList<>();
+        metrics.add(KpiMetricDto.euros("dashboard.metric.totalRevenue", euros(chart.total())));
+        if (series.size() > 1) {
+            chart.points().forEach(point -> metrics.add(KpiMetricDto.euros(point.labelKey(), euros(point.value()))));
+        }
+        return new KpiDto(key(), metrics, chart, null);
     }
 
     private static BigDecimal euros(BigDecimal amount) {

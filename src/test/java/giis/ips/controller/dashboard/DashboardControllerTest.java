@@ -4,6 +4,7 @@ import giis.ips.config.WebConfig;
 import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.dashboard.DashboardDto;
+import giis.ips.domain.model.dashboard.DashboardActivity;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DashboardPeriod;
 import giis.ips.domain.model.dashboard.DateRange;
@@ -77,22 +78,22 @@ class DashboardControllerTest {
         mockMvc.perform(get("/dashboard"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("dashboard/index"))
-                .andExpect(model().attributeExists("dashboard", "periods", "facilities", "facilityTypes"));
+                .andExpect(model().attributeExists("dashboard", "periods", "activities", "facilities", "facilityTypes"));
 
         verify(dashboardService).getDashboard(DashboardPeriod.MONTH, DashboardFilter.NONE);
     }
 
     @Test
     void elPeriodoYLosFiltrosLleganAlServicio() throws Exception {
-        mockMvc.perform(get("/dashboard").param("period", "WEEK").param("facilityType", "POOL"))
+        mockMvc.perform(get("/dashboard").param("period", "WEEK").param("facilityType", "POOL").param("activity", "COURSES"))
                 .andExpect(status().isOk());
 
-        verify(dashboardService).getDashboard(DashboardPeriod.WEEK, new DashboardFilter(null, "POOL"));
+        verify(dashboardService).getDashboard(DashboardPeriod.WEEK, new DashboardFilter(null, "POOL", DashboardActivity.COURSES));
     }
 
     @Test
     void laOpcionTodosDeLosDesplegablesNoFiltra() throws Exception {
-        mockMvc.perform(get("/dashboard").param("period", "YEAR").param("facilityId", "").param("facilityType", ""))
+        mockMvc.perform(get("/dashboard").param("period", "YEAR").param("facilityId", "").param("facilityType", "").param("activity", ""))
                 .andExpect(status().isOk());
 
         verify(dashboardService).getDashboard(DashboardPeriod.YEAR, DashboardFilter.NONE);
@@ -103,7 +104,7 @@ class DashboardControllerTest {
         mockMvc.perform(get("/dashboard").param("facilityId", "3"))
                 .andExpect(status().isOk());
 
-        verify(dashboardService).getDashboard(DashboardPeriod.MONTH, new DashboardFilter(3L, null));
+        verify(dashboardService).getDashboard(DashboardPeriod.MONTH, new DashboardFilter(3L, null, null));
     }
 
     @Test
@@ -116,7 +117,7 @@ class DashboardControllerTest {
 
     @Test
     void filtrarPorAlgoQueNoExisteDaNoEncontrado() throws Exception {
-        when(dashboardService.getDashboard(DashboardPeriod.MONTH, new DashboardFilter(99L, null)))
+        when(dashboardService.getDashboard(DashboardPeriod.MONTH, new DashboardFilter(99L, null, null)))
                 .thenThrow(new NotFoundException("facility.notFound"));
 
         mockMvc.perform(get("/dashboard").param("facilityId", "99"))

@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class DashboardDtoTest {
 
     private static final DateRange RANGO = new DateRange(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30));
-    private static final DashboardFilter SIN_FILTROS = new DashboardFilter(null, null);
+    private static final DashboardFilter SIN_FILTROS = new DashboardFilter(null, null, null);
 
     @Test
     void kpisWithChartDejaFueraLosQueSoloTienenCifrasYLosQueHanFallado() {

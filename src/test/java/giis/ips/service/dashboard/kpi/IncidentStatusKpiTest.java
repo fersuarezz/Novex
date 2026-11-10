@@ -23,7 +23,7 @@ import static org.mockito.Mockito.when;
 class IncidentStatusKpiTest {
 
     private static final DateRange OCTUBRE = new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
-    private static final DashboardFilter PISCINA = new DashboardFilter(1L, "POOL");
+    private static final DashboardFilter PISCINA = new DashboardFilter(1L, "POOL", null);
 
     private final TicketStatsDao dao = mock(TicketStatsDao.class);
     private final IncidentStatusKpi kpi = new IncidentStatusKpi(dao);
