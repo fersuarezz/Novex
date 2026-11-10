@@ -1,5 +1,5 @@
 -- =====================================================================
---  Esquema de la base de datos ips (modelo docs/db-07.drawio)
+--  Esquema de la base de datos ips (modelo docs/db-08.drawio)
 --
 --  * La jerarquia User <- {Employee, Admin, Client} {overlapping, complete}
 --    se implementa con una tabla por clase: `user` guarda los atributos
@@ -150,6 +150,9 @@ CREATE TABLE facility (
                           capacity  INTEGER       NOT NULL COMMENT 'Aforo maximo de la instalacion',
                           team_id   BIGINT        NULL,
                           min_capacity INTEGER    NULL COMMENT 'Aforo minimo de una reserva en grupo; NULL = 2. Solo en tipos COLLECTIVE',
+                          latitude   DECIMAL(9, 6) NULL COMMENT 'Centro de la instalacion en el mapa (grados, WGS84)',
+                          longitude  DECIMAL(9, 6) NULL COMMENT 'Centro de la instalacion en el mapa (grados, WGS84)',
+                          outline    JSON          NULL COMMENT 'Contorno en el mapa: [[lat, lng], ...]',
                           PRIMARY KEY (id),
                           CONSTRAINT uq_facility_name UNIQUE (name),
                           CONSTRAINT chk_facility_capacity CHECK (capacity > 0),
@@ -289,8 +292,8 @@ CREATE TABLE workday (
 CREATE TABLE `event` (
     id             BIGINT            NOT NULL AUTO_INCREMENT,
     name           VARCHAR(150)      NOT NULL,
-    -- TODO: el diagrama no define los valores de type
-    type           ENUM('CLASS', 'COURSE', 'COMPETITION') NOT NULL,
+    -- De momento solo hay cursos
+    type           ENUM('COURSE') NOT NULL,
     start_date     DATE              NOT NULL,
     end_date       DATE              NOT NULL,
     start_time     TIME              NOT NULL,
@@ -345,6 +348,7 @@ CREATE TABLE payment (
 CREATE TABLE `pass` (
     id             BIGINT       NOT NULL AUTO_INCREMENT,
     remaining_uses INT          NOT NULL,
+    price          DECIMAL(10, 2) NOT NULL COMMENT 'Precio base al comprarlo, sin descuentos: reparte el pago entre sus bonos',
     bought_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     facility_type  VARCHAR(50)  NOT NULL,
     client_id      BIGINT       NOT NULL,
@@ -359,7 +363,8 @@ CREATE TABLE `pass` (
     CONSTRAINT fk_pass_payment
         FOREIGN KEY (payment_id) REFERENCES payment (id)
             ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT chk_pass_remaining_uses CHECK (remaining_uses >= 0)
+    CONSTRAINT chk_pass_remaining_uses CHECK (remaining_uses >= 0),
+    CONSTRAINT chk_pass_price CHECK (price >= 0)
 ) ENGINE = InnoDB;
 
 CREATE TABLE booking (

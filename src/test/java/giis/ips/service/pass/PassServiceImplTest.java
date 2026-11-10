@@ -35,6 +35,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -226,7 +227,7 @@ class PassServiceImplTest {
         service.consultPrice(CLIENTE_ID, List.of(PISCINA_5));
 
         verifyNoInteractions(paymentDao);
-        verify(passDao, never()).addPass(anyLong(), anyString(), anyInt(), anyLong());
+        verify(passDao, never()).addPass(anyLong(), anyString(), anyInt(), any(BigDecimal.class), anyLong());
     }
 
     // --- Comprar ---
@@ -239,8 +240,8 @@ class PassServiceImplTest {
         PassPurchaseDto compra = service.buyPasses(CLIENTE_ID, List.of(PISCINA_10, PISCINA_5));
 
         assertEquals(new BigDecimal("22.40"), compra.total());
-        verify(passDao).addPass(CLIENTE_ID, "POOL", 10, PAGO_ID);
-        verify(passDao).addPass(CLIENTE_ID, "POOL", 5, PAGO_ID);
+        verify(passDao).addPass(CLIENTE_ID, "POOL", 10, new BigDecimal("18.00"), PAGO_ID);
+        verify(passDao).addPass(CLIENTE_ID, "POOL", 5, new BigDecimal("10.00"), PAGO_ID);
     }
 
     @Test
@@ -249,7 +250,7 @@ class PassServiceImplTest {
 
         assertError("pass.invalidType", () -> service.buyPasses(CLIENTE_ID, List.of(PISCINA_5, new NewPassDto("POOL", 7))));
         verifyNoInteractions(paymentDao);
-        verify(passDao, never()).addPass(anyLong(), anyString(), anyInt(), anyLong());
+        verify(passDao, never()).addPass(anyLong(), anyString(), anyInt(), any(BigDecimal.class), anyLong());
     }
 
     @Test

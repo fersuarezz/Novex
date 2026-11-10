@@ -1,6 +1,8 @@
 package giis.ips.controller.devTools;
 
+import giis.ips.domain.exception.DevToolsException;
 import giis.ips.domain.model.facility.BookType;
+import giis.ips.service.devTools.DevToolsService;
 import giis.ips.service.facility.FacilityService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -12,9 +14,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 public class DevToolsController {
 
     private final FacilityService facilityService;
+    private final DevToolsService devToolsService;
 
-    public DevToolsController(FacilityService facilityService) {
+    public DevToolsController(FacilityService facilityService, DevToolsService devToolsService) {
         this.facilityService = facilityService;
+        this.devToolsService = devToolsService;
     }
 
     @GetMapping
@@ -23,7 +27,8 @@ public class DevToolsController {
     }
 
     @GetMapping("/database")
-    public String database() {
+    public String database(Model model) throws DevToolsException {
+        model.addAttribute("dataSets", devToolsService.listDataSets());
         return "devtools/database";
     }
 

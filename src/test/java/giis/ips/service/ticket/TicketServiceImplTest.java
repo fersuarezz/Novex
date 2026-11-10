@@ -12,6 +12,7 @@ import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
+import giis.ips.domain.model.ticket.TicketFilter;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.ticket.event.NewAssignedEventDto;
@@ -21,6 +22,8 @@ import giis.ips.domain.model.ticket.event.NewCreatedEventDto;
 import giis.ips.domain.model.ticket.event.NewInfoAnsweredEventDto;
 import giis.ips.domain.model.ticket.event.NewInfoRequestedEventDto;
 import giis.ips.domain.model.ticket.event.NewReportedEventDto;
+import giis.ips.domain.model.ticket.event.NewStatusChangedEventDto;
+import giis.ips.domain.model.ticket.event.NewUnassignedEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventType;
 import giis.ips.domain.model.user.UserDto;
@@ -42,6 +45,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -49,6 +54,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +63,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
@@ -512,6 +519,361 @@ public class TicketServiceImplTest {
         verify(ticketDao, never()).fetchAllTickets();
     }
 
+    // ---------- Listar paginado ----------
+
+    private static List<TicketDto> tickets(long... ids) {
+        return Arrays.stream(ids).mapToObj(id -> ticket(id, TicketStatus.ASSIGNED)).toList();
+    }
+
+    private static List<Long> ids(Page<TicketDto> page) {
+        return page.getContent().stream().map(TicketDto::id).toList();
+    }
+
+    @Test
+    void adminPaginaTodosLosTicketsRespetandoElOrdenDelDao() {
+        when(userDao.isAdmin(1L)).thenReturn(true);
+        when(ticketDao.fetchAllTickets()).thenReturn(tickets(9, 8, 7, 6, 5));
+
+        Page<TicketDto> segunda = service.getTicketsPageVisibleTo(1L, TicketFilter.none(), PageRequest.of(1, 2));
+
+        assertEquals(List.of(7L, 6L), ids(segunda));
+        assertEquals(5L, segunda.getTotalElements());
+        assertEquals(3, segunda.getTotalPages());
+        assertTrue(segunda.hasPrevious());
+        assertTrue(segunda.hasNext());
+        verify(ticketDao, never()).fetchTicketsCreatedReportedOrAssignedTo(anyLong());
+    }
+
+    @Test
+    void empleadoPaginaSoloSusTicketsYLaUltimaPaginaPuedeEstarIncompleta() {
+        when(userDao.isAdmin(9L)).thenReturn(false);
+        when(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(9L)).thenReturn(tickets(7, 5, 2, 1));
+
+        Page<TicketDto> primera = service.getTicketsPageVisibleTo(9L, TicketFilter.none(), PageRequest.of(0, 3));
+        Page<TicketDto> segunda = service.getTicketsPageVisibleTo(9L, TicketFilter.none(), PageRequest.of(1, 3));
+
+        assertEquals(List.of(7L, 5L, 2L), ids(primera));
+        assertEquals(List.of(1L), ids(segunda));
+        assertEquals(2, primera.getTotalPages());
+        assertFalse(segunda.hasNext());
+        verify(ticketDao, never()).fetchAllTickets();
+    }
+
+    @Test
+    void empleadoConPaginaFueraDeRangoRecibePaginaVaciaSinExcepcion() {
+        when(userDao.isAdmin(9L)).thenReturn(false);
+        when(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(9L)).thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED)));
+
+        Page<TicketDto> page = service.getTicketsPageVisibleTo(9L, TicketFilter.none(), PageRequest.of(5, 10));
+
+        assertTrue(page.getContent().isEmpty());
+        assertEquals(1L, page.getTotalElements());
+    }
+
+    // ---------- Listar filtrado ----------
+
+    private static TicketDto ticket(long id, TicketType type, LocalDate openedOn, Long assigneeId) {
+        return new TicketDto(id, type, TicketStatus.ASSIGNED, openedOn, null, 5L, assigneeId);
+    }
+
+    private static final LocalDate DIA_1 = LocalDate.of(2026, 10, 1);
+    private static final LocalDate DIA_2 = LocalDate.of(2026, 10, 2);
+    private static final LocalDate DIA_3 = LocalDate.of(2026, 10, 3);
+
+    private void adminVe(TicketDto... tickets) {
+        when(userDao.isAdmin(1L)).thenReturn(true);
+        when(ticketDao.fetchAllTickets()).thenReturn(List.of(tickets));
+    }
+
+    private List<Long> filtrar(TicketFilter filter) {
+        return ids(service.getTicketsPageVisibleTo(1L, filter, PageRequest.of(0, 10)));
+    }
+
+    @Test
+    void filtroPorRangoDeFechasIncluyeAmbosExtremos() {
+        adminVe(ticket(1, TicketType.INCIDENT, DIA_1, 2L), ticket(2, TicketType.INCIDENT, DIA_2, 2L),
+                ticket(3, TicketType.INCIDENT, DIA_3, 2L));
+
+        assertEquals(List.of(2L, 3L), filtrar(new TicketFilter(DIA_2, DIA_3, null, null, null)));
+        assertEquals(List.of(1L, 2L), filtrar(new TicketFilter(null, DIA_2, null, null, null)));
+    }
+
+    @Test
+    void filtroPorTipo() {
+        adminVe(ticket(1, TicketType.INCIDENT, DIA_1, 2L), ticket(2, TicketType.MAINTENANCE, DIA_1, 2L));
+
+        assertEquals(List.of(2L), filtrar(new TicketFilter(null, null, TicketType.MAINTENANCE, null, null)));
+    }
+
+    @Test
+    void filtroPorAsignadoExcluyeLosSinAsignar() {
+        adminVe(ticket(1, TicketType.INCIDENT, DIA_1, 2L), ticket(2, TicketType.INCIDENT, DIA_1, 3L),
+                ticket(3, TicketType.INCIDENT, DIA_1, null));
+
+        assertEquals(List.of(2L), filtrar(new TicketFilter(null, null, null, 3L, null)));
+    }
+
+    @Test
+    void filtroPorReportanteUsaLosTicketsQueHaCreadoOReportado() {
+        adminVe(ticket(1, TicketType.INCIDENT, DIA_1, 2L), ticket(2, TicketType.INCIDENT, DIA_1, 2L),
+                ticket(3, TicketType.INCIDENT, DIA_1, 2L));
+        when(ticketEventDao.fetchTicketIdsReportedBy(4L)).thenReturn(Set.of(1L, 3L));
+
+        assertEquals(List.of(1L, 3L), filtrar(new TicketFilter(null, null, null, null, 4L)));
+    }
+
+    @Test
+    void sinFiltroPorReportanteNoConsultaLosEventos() {
+        adminVe(ticket(1, TicketType.INCIDENT, DIA_1, 2L));
+
+        assertEquals(List.of(1L), filtrar(TicketFilter.none()));
+        verify(ticketEventDao, never()).fetchTicketIdsReportedBy(anyLong());
+    }
+
+    @Test
+    void variosFiltrosSeCombinan() {
+        adminVe(ticket(1, TicketType.INCIDENT, DIA_1, 3L), ticket(2, TicketType.MAINTENANCE, DIA_2, 3L),
+                ticket(3, TicketType.MAINTENANCE, DIA_2, 2L), ticket(4, TicketType.MAINTENANCE, DIA_3, 3L));
+
+        assertEquals(List.of(2L), filtrar(new TicketFilter(DIA_2, DIA_2, TicketType.MAINTENANCE, 3L, null)));
+    }
+
+    @Test
+    void elTotalDePaginasCuentaSoloLosFiltrados() {
+        adminVe(ticket(1, TicketType.INCIDENT, DIA_1, 2L), ticket(2, TicketType.MAINTENANCE, DIA_1, 2L),
+                ticket(3, TicketType.MAINTENANCE, DIA_1, 2L), ticket(4, TicketType.INCIDENT, DIA_1, 2L));
+
+        Page<TicketDto> page = service.getTicketsPageVisibleTo(1L,
+                new TicketFilter(null, null, TicketType.MAINTENANCE, null, null), PageRequest.of(0, 1));
+
+        assertEquals(List.of(2L), ids(page));
+        assertEquals(2L, page.getTotalElements());
+        assertEquals(2, page.getTotalPages());
+    }
+
+    @Test
+    void elFiltroNoAmpliaLaVisibilidadDeUnEmpleado() {
+        when(userDao.isAdmin(9L)).thenReturn(false);
+        when(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(9L))
+                .thenReturn(List.of(ticket(1, TicketType.INCIDENT, DIA_1, 3L)));
+
+        Page<TicketDto> page = service.getTicketsPageVisibleTo(9L,
+                new TicketFilter(null, null, null, 3L, null), PageRequest.of(0, 10));
+
+        assertEquals(List.of(1L), ids(page));
+        verify(ticketDao, never()).fetchAllTickets();
+    }
+
+    // ---------- Gestión del administrador: reasignar ----------
+
+    private void esAdmin(long id) {
+        lenient().when(userDao.isAdmin(id)).thenReturn(true);
+    }
+
+    private void existeTicket(TicketStatus status, Long assigneeId) {
+        lenient().when(ticketDao.fetchTicket(3L)).thenReturn(Optional.of(
+                new TicketDto(3L, TicketType.INCIDENT, status, LocalDate.of(2026, 10, 12), null, 5L, assigneeId)));
+    }
+
+    private void empleadoAsignable(long id) {
+        UserDto asignable = new UserDto(id, "Ana", "Pérez", true);
+        lenient().when(employeeDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(asignable));
+        lenient().when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class)))
+                .thenReturn(List.of(jornada(asignable, EnumSet.allOf(DayOfWeek.class))));
+    }
+
+    @Test
+    void adminReasignaYRegistraElEventoConElAnteriorAsignado() throws Exception {
+        esAdmin(1L);
+        existeTicket(TicketStatus.PENDING_RESPONSE, 20L);
+        empleadoAsignable(7L);
+
+        service.adminReassign(1L, 3L, 7L);
+
+        verify(ticketDao).assignTo(3L, 7L);
+        verify(ticketEventDao).newAssigned(new NewAssignedEventDto(3L, 1L, TicketStatus.PENDING_RESPONSE, 20L, 7L));
+    }
+
+    @Test
+    void adminReasignaUnTicketSinAsignar() throws Exception {
+        esAdmin(1L);
+        existeTicket(TicketStatus.OPEN, null);
+        empleadoAsignable(7L);
+
+        service.adminReassign(1L, 3L, 7L);
+
+        verify(ticketEventDao).newAssigned(new NewAssignedEventDto(3L, 1L, TicketStatus.OPEN, null, 7L));
+    }
+
+    @Test
+    void adminDejaSinAsignarYRegistraElEventoSinNuevoAsignado() throws Exception {
+        esAdmin(1L);
+        existeTicket(TicketStatus.PENDING_RESPONSE, 20L);
+        when(ticketDao.unAssign(3L)).thenReturn(1);
+
+        service.adminReassign(1L, 3L, null);
+
+        verify(ticketDao).unAssign(3L);
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+        verify(ticketEventDao).newUnassigned(new NewUnassignedEventDto(3L, 1L, TicketStatus.PENDING_RESPONSE, 20L));
+        verify(ticketEventDao, never()).newAssigned(any());
+        verify(employeeDao, never()).getWorkingOnFacilityOrderedByOpenedTickets(anyLong());
+    }
+
+    @Test
+    void adminReasignaAUnEmpleadoNoDesasigna() throws Exception {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+        empleadoAsignable(7L);
+
+        service.adminReassign(1L, 3L, 7L);
+
+        verify(ticketDao, never()).unAssign(anyLong());
+        verify(ticketEventDao, never()).newUnassigned(any());
+    }
+
+    @Test
+    void dejarSinAsignarUnTicketYaSinAsignarFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.OPEN, null);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.adminReassign(1L, 3L, null));
+        assertEquals("ticket.sameAssignee", e.getKey());
+        verify(ticketDao, never()).unAssign(anyLong());
+    }
+
+    @Test
+    void reasignarSinSerAdminEsForbidden() {
+        when(userDao.isAdmin(9L)).thenReturn(false);
+
+        assertThrows(ForbiddenException.class, () -> service.adminReassign(9L, 3L, 7L));
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+    }
+
+    @Test
+    void reasignarTicketInexistenteEsNotFound() {
+        esAdmin(1L);
+        when(ticketDao.fetchTicket(3L)).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class, () -> service.adminReassign(1L, 3L, 7L));
+    }
+
+    @Test
+    void reasignarTicketCerradoFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.CLOSED, 20L);
+        empleadoAsignable(7L);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.adminReassign(1L, 3L, 7L));
+        assertEquals("ticket.alreadyClosed", e.getKey());
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+    }
+
+    @Test
+    void reasignarAlMismoEmpleadoFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 7L);
+        empleadoAsignable(7L);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.adminReassign(1L, 3L, 7L));
+        assertEquals("ticket.sameAssignee", e.getKey());
+    }
+
+    private void reasignarA7FallaPorNoCumplirRequisitos() {
+        ValidationException e = assertThrows(ValidationException.class, () -> service.adminReassign(1L, 3L, 7L));
+        assertEquals("ticket.assigneeNotEligible", e.getKey());
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+        verify(ticketEventDao, never()).newAssigned(any());
+    }
+
+    @Test
+    void reasignarAEmpleadoDeOtroEquipoFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+        trabajanTodosLosDias(empleado);
+
+        reasignarA7FallaPorNoCumplirRequisitos();
+    }
+
+    @Test
+    void reasignarAEmpleadoSinTurnoEnLaVentanaFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+        when(employeeDao.getWorkingOnFacilityOrderedByOpenedTickets(5L))
+                .thenReturn(List.of(new UserDto(7L, "Ana", "Pérez", true)));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class))).thenReturn(List.of());
+
+        reasignarA7FallaPorNoCumplirRequisitos();
+    }
+
+    @Test
+    void reasignarAEmpleadoConPermisoEnLaVentanaFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+        empleadoAsignable(7L);
+        when(absenceDao.findApprovedCovering(any())).thenAnswer(inv -> List.of(new AbsenceRequestDto(
+                null, AbsenceType.VACATION, inv.getArgument(0), inv.getArgument(0), 1,
+                AbsenceStatus.APPROVED, null, null, null, 7L, null)));
+
+        reasignarA7FallaPorNoCumplirRequisitos();
+    }
+
+    // ---------- Gestión del administrador: cambiar estado ----------
+
+    @ParameterizedTest
+    @EnumSource(TicketStatus.class)
+    void cambiarEstadoDeUnTicketCerradoFalla(TicketStatus destino) {
+        esAdmin(1L);
+        existeTicket(TicketStatus.CLOSED, 20L);
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.adminChangeStatus(1L, 3L, destino));
+        assertEquals("ticket.alreadyClosed", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+        verify(ticketEventDao, never()).newStatusChanged(any());
+    }
+
+    @Test
+    void adminCambiaEntreEstadosAbiertosYRegistraElEvento() throws Exception {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+        service.adminChangeStatus(1L, 3L, TicketStatus.PENDING_RESPONSE);
+
+        verify(ticketEventDao).newStatusChanged(
+                new NewStatusChangedEventDto(3L, 1L, TicketStatus.ASSIGNED, TicketStatus.PENDING_RESPONSE));
+    }
+
+    @Test
+    void adminCerrarRegistraUnEventoDeCierre() throws Exception {
+        esAdmin(1L);
+        existeTicket(TicketStatus.OPEN, null);
+
+        service.adminChangeStatus(1L, 3L, TicketStatus.CLOSED);
+
+        verify(ticketDao).changeStatus(3L, TicketStatus.CLOSED);
+        verify(ticketEventDao).newClosed(new NewClosedEventDto(3L, 1L, TicketStatus.OPEN));
+        verify(ticketEventDao, never()).newStatusChanged(any());
+    }
+
+    @Test
+    void cambiarAlMismoEstadoFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.adminChangeStatus(1L, 3L, TicketStatus.ASSIGNED));
+        assertEquals("ticket.sameStatus", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+    }
+
+    @Test
+    void cambiarEstadoSinSerAdminEsForbidden() {
+        when(userDao.isAdmin(9L)).thenReturn(false);
+
+        assertThrows(ForbiddenException.class, () -> service.adminChangeStatus(9L, 3L, TicketStatus.CLOSED));
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+    }
+
     // ---------- Usuarios del historial ----------
 
     @Test
@@ -668,6 +1030,37 @@ public class TicketServiceImplTest {
         when(facilityDao.getById(5L)).thenReturn(Optional.of(piscina));
 
         assertEquals("Piscina", service.getEventsFromTicket(9L, 3L).facilityName());
+    }
+
+    @Test
+    void detalleParaUnAdminSoloIncluyeLosEmpleadosQueCumplenLosRequisitos() throws Exception {
+        UserDto sinTurno = new UserDto(8L, "Luis", "Gómez", true);
+        esAdmin(1L);
+        existeTicket(TicketStatus.OPEN, null);
+        when(employeeDao.getWorkingOnFacilityOrderedByOpenedTickets(5L)).thenReturn(List.of(marta, sinTurno));
+        when(workdayDao.getActiveOn(anyCollection(), any(LocalDate.class)))
+                .thenReturn(List.of(jornada(marta, EnumSet.allOf(DayOfWeek.class))));
+
+        assertEquals(List.of(marta), service.getEventsFromTicket(1L, 3L).assignableEmployees());
+    }
+
+    @Test
+    void detalleParaUnAdminMantieneAlAsignadoActualAunqueNoCumplaLosRequisitos() throws Exception {
+        UserDto asignado = new UserDto(20L, "Luis", "Gómez", true);
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+        trabajanTodosLosDias(marta);
+        when(userDao.getById(20L)).thenReturn(Optional.of(asignado));
+
+        assertEquals(List.of(marta, asignado), service.getEventsFromTicket(1L, 3L).assignableEmployees());
+    }
+
+    @Test
+    void detalleParaUnEmpleadoNoIncluyeEmpleadosAsignables() throws Exception {
+        ticketVisible(TicketStatus.ASSIGNED);
+
+        assertTrue(service.getEventsFromTicket(9L, 3L).assignableEmployees().isEmpty());
+        verify(employeeDao, never()).getWorkingOnFacilityOrderedByOpenedTickets(anyLong());
     }
 
     @Test

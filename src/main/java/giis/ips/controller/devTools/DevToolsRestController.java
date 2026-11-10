@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -39,10 +40,18 @@ public class DevToolsRestController {
         return Map.of("mensaje", messageSource.getMessage("devtools.reset.ok", null, locale));
     }
 
+    /**
+     * @param dataSet los datos de un desarrollador que se cargan encima de los generales; vacío o sin él, solo los generales
+     */
     @PostMapping("/load")
-    public Map<String, String> load(Locale locale) throws DevToolsException {
-        devToolsService.loadInitialData();
-        return Map.of("mensaje", messageSource.getMessage("devtools.load.ok", null, locale));
+    public Map<String, String> load(@RequestParam(required = false) String dataSet, Locale locale)
+            throws ApplicationException {
+        if (dataSet == null || dataSet.isBlank()) {
+            devToolsService.loadInitialData(null);
+            return Map.of("mensaje", messageSource.getMessage("devtools.load.ok", null, locale));
+        }
+        devToolsService.loadInitialData(dataSet);
+        return Map.of("mensaje", messageSource.getMessage("devtools.load.dataSetOk", new Object[]{dataSet}, locale));
     }
 
     /**

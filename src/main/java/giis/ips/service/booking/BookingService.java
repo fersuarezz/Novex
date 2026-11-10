@@ -19,7 +19,7 @@ public interface BookingService {
      * Reserva una franja de una o dos horas de una instalación que se pueda reservar, como mucho 72 horas después
      * de ahora. En las de uso individual caben a la vez tantas reservas como aforo tenga; en las de uso colectivo el
      * grupo, de entre el aforo mínimo y el aforo, la usa en exclusiva. Cada miembro gasta un uso de un bono suyo del
-     * tipo de la instalación y ninguno puede pasar de 2 horas de ese tipo de instalación en las 24 horas antes y después.
+     * tipo de la instalación y ninguno puede pasar de 2 horas de ese tipo de instalación en ningún periodo de 24 horas.
      * Si algún miembro no cumple, nadie reserva y se lanza {@link giis.ips.domain.exception.BookingMembersException}
      * con los fallos de todos.
      *
