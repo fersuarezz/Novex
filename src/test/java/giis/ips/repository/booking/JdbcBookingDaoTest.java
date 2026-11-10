@@ -127,8 +127,8 @@ class JdbcBookingDaoTest {
 
     @Test
     void findByClientIncluyeAlRestoDelGrupoYQuienReservo() {
-        jdbc.update("INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, payment_id) VALUES"
-                + " (20, 1, '2026-11-01 10:00:00', 'PADEL', 20, 1), (21, 1, '2026-11-01 10:00:00', 'PADEL', 22, 3)");
+        jdbc.update("INSERT INTO `pass` (id, remaining_uses, price, bought_at, facility_type, client_id, payment_id) VALUES"
+                + " (20, 1, 10.00, '2026-11-01 10:00:00', 'PADEL', 20, 1), (21, 1, 10.00, '2026-11-01 10:00:00', 'PADEL', 22, 3)");
         LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 10, 0);
         dao.insert(20, 6, inicio, 1, 20);
         long deHugo = dao.insert(21, 6, inicio, 1, 20);
@@ -156,8 +156,8 @@ class JdbcBookingDaoTest {
     @Test
     void lasReservasDelMismoTipoCuentanAunqueSeanDeOtraInstalacion() {
         jdbc.update("INSERT INTO facility (id, name, type, capacity) VALUES (9, 'Gimnasio Norte', 'GYM', 20)");
-        jdbc.update("INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, payment_id) VALUES"
-                + " (30, 1, '2026-11-01 10:00:00', 'GYM', 21, 1)");
+        jdbc.update("INSERT INTO `pass` (id, remaining_uses, price, bought_at, facility_type, client_id, payment_id) VALUES"
+                + " (30, 1, 10.00, '2026-11-01 10:00:00', 'GYM', 21, 1)");
         LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 10, 0);
         dao.insert(30, 9, inicio, 1, 21);
 

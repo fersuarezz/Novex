@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -30,9 +31,9 @@ public class JdbcPassDao implements PassDao {
     private final JdbcTemplate jdbc;
 
     @Override
-    public long addPass(long clientId, String facilityType, int uses, long paymentId) {
-        Long id = jdbc.queryForObject("INSERT INTO pass (client_id, facility_type, remaining_uses, payment_id) values (?, ?, ?, ?) RETURNING id",
-                Long.class, clientId, facilityType, uses, paymentId);
+    public long addPass(long clientId, String facilityType, int uses, BigDecimal price, long paymentId) {
+        Long id = jdbc.queryForObject("INSERT INTO pass (client_id, facility_type, remaining_uses, price, payment_id) values (?, ?, ?, ?, ?) RETURNING id",
+                Long.class, clientId, facilityType, uses, price, paymentId);
         return Objects.requireNonNull(id, "INSERT into pass returned a null id");
     }
 

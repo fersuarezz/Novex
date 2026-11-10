@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -54,13 +55,14 @@ class JdbcPassDaoTest {
     }
 
     @Test
-    void addPassGuardaElBonoConTodosSusUsosYElPago() {
-        long id = dao.addPass(5, "POOL", 10, 1);
+    void addPassGuardaElBonoConTodosSusUsosSuPrecioYElPago() {
+        long id = dao.addPass(5, "POOL", 10, new BigDecimal("18.00"), 1);
 
         PassDto bono = dao.getPassesByClientId(5).stream().filter(p -> p.id() == id).findFirst().orElseThrow();
         assertEquals(10, bono.remainingUses());
         assertEquals("POOL", bono.facilityType());
         assertEquals(1, bono.paymentId());
+        assertEquals(new BigDecimal("18.00"), jdbc.queryForObject("SELECT price FROM `pass` WHERE id = ?", BigDecimal.class, id));
     }
 
     @Test

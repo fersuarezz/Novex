@@ -19,8 +19,8 @@ INSERT INTO payment (id, amount, created_at) VALUES
     (2, 10.00, '2026-10-20 18:30:00');
 
 -- Carla tiene un pack de dos (uno ya agotado) y un bono suelto más reciente; Dario uno suyo
-INSERT INTO `pass` (id, remaining_uses, bought_at, facility_type, client_id, payment_id) VALUES
-    (1, 3, '2026-09-01 10:00:00', 'POOL', 4, 1),
-    (2, 0, '2026-09-01 10:00:00', 'POOL', 4, 1),
-    (3, 5, '2026-10-20 18:30:00', 'POOL', 4, 2),
-    (4, 5, '2026-10-20 18:30:00', 'POOL', 5, 2);
+INSERT INTO `pass` (id, remaining_uses, price, bought_at, facility_type, client_id, payment_id) VALUES
+    (1, 3, 18.00, '2026-09-01 10:00:00', 'POOL', 4, 1),
+    (2, 0, 10.00, '2026-09-01 10:00:00', 'POOL', 4, 1),
+    (3, 5, 10.00, '2026-10-20 18:30:00', 'POOL', 4, 2),
+    (4, 5, 10.00, '2026-10-20 18:30:00', 'POOL', 5, 2);

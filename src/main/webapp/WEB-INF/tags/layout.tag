@@ -42,13 +42,16 @@
         </div>
 
         <nav class="sidebar__nav" aria-label="<spring:message code='nav.sidebar.label'/>">
-            <ul class="sidebar__list">
-                <t:sidebar-link href="/map" icon="fa-map-location-dot" labelKey="nav.home"/>
-            </ul>
-
             <c:set var="isAdmin" value="${currentRoles.contains('ADMIN')}"/>
             <c:set var="isEmployee" value="${currentRoles.contains('EMPLOYEE')}"/>
             <c:set var="isClient" value="${currentRoles.contains('CLIENT')}"/>
+
+            <ul class="sidebar__list">
+                <t:sidebar-link href="/map" icon="fa-map-location-dot" labelKey="nav.home"/>
+                <c:if test="${isAdmin}">
+                    <t:sidebar-link href="/dashboard" icon="fa-chart-pie" labelKey="nav.dashboard"/>
+                </c:if>
+            </ul>
 
             <c:if test="${isAdmin or isClient}">
                 <t:sidebar-group id="activities" icon="fa-graduation-cap" labelKey="nav.sidebar.activities">

@@ -9,6 +9,7 @@ import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RoleInterceptor;
+import giis.ips.service.devTools.DevToolsService;
 import giis.ips.service.facility.FacilityService;
 import giis.ips.service.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +43,9 @@ class DevToolsControllerTest {
     @MockitoBean
     private FacilityService facilityService;
 
+    @MockitoBean
+    private DevToolsService devToolsService;
+
     @BeforeEach
     void setUp() throws Exception {
         UserDto admin = new UserDto(1, "Laura", "García López", true);
@@ -58,10 +62,13 @@ class DevToolsControllerTest {
     }
 
     @Test
-    void laPaginaDeBaseDeDatosSeMuestra() throws Exception {
+    void laPaginaDeBaseDeDatosOfreceLosDatosDeCadaDesarrollador() throws Exception {
+        when(devToolsService.listDataSets()).thenReturn(List.of("diego", "maria"));
+
         mockMvc.perform(get("/dev-tools/database"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("devtools/database"));
+                .andExpect(view().name("devtools/database"))
+                .andExpect(model().attribute("dataSets", List.of("diego", "maria")));
     }
 
     @Test
