@@ -115,6 +115,7 @@ Las tablas se crean automáticamente al arrancar la aplicación a partir de `sch
 Para conservar los datos entre arranques, cambiar `spring.sql.init.mode=always` por `never` en `application.properties`.
 
 #### Herramientras de desarrollador de bases de datos
+La aplicación arranca en el mapa de instalaciones (la raíz `/` redirige a `/map`); a `/dev-tools` se accede desde el menú lateral.
 Se proporcionan en `/dev-tools` dos opciones para gestionar la base de datos desde un entorno gráfico:
 - Inicializar base de datos: crea la estructura de la base de datos sin ningún dato inicial.
 - Cargar datos de ejemplo: carga los datos de ejemplo en la base de datos.

@@ -1,18 +1,78 @@
 -- =====================================================================
---  * Las multiplicidades mínimas "2..*" (miembros de un equipo) y
---    "1..*" (eventos de un ticket) no se pueden imponer con
---    restricciones declarativas; deben validarse en la aplicacion.
+--  Esquema de la base de datos ips (modelo docs/db-08.drawio)
+--
+--  * La jerarquia User <- {Employee, Admin, Client} {overlapping, complete}
+--    se implementa con una tabla por clase: `user` guarda los atributos
+--    comunes y `employee`, `admin` y `client` comparten su clave primaria.
+--    Los roles de un usuario son las tablas en las que aparece; puede
+--    aparecer en varias, y que aparezca en al menos una debe garantizarlo
+--    la aplicacion.
+--  * Las multiplicidades mínimas "2..*" (miembros de un equipo),
+--    "1..*" (eventos de un ticket, miembros de una familia, pases de un
+--    pago, facturas de un recibo y recibos de un lote) no se pueden
+--    imponer con restricciones declarativas; deben validarse en la
+--    aplicacion. Las facturas de un recibo son todas de su cliente.
+--  * Recibos: los no generados se calculan a partir de las cuotas sin cobrar y
+--    no se guardan. Se guardan al generarlos (GENERATED, sin lote); al exportarlos
+--    en un lote pasan a ISSUED y despues, segun la respuesta del banco, a
+--    COLLECTED o RETURNED. Solo los ISSUED, COLLECTED y RETURNED tienen lote;
+--    MariaDB no permite un CHECK sobre `receipt_batch_id` por su clave foranea,
+--    asi que lo garantiza la aplicacion, igual que que todos los recibos de un
+--    lote sean de clientes de la entidad `receipt_batch.bank_code`. El banco
+--    responde una sola vez a cada lote (`intake`, con el fichero recibido):
+--    los recibos que aparecen en la respuesta pasan a RETURNED con su motivo
+--    y sus facturas apuntan al `intake` (`rejected_intake_id`); el resto, a
+--    COLLECTED.
+--  * Cursos (`event` de tipo COURSE): las plazas ocupadas (inscripciones
+--    ACTIVE) no pueden superar `event.capacity`, y esta no puede superar
+--    `facility.capacity`; lo garantiza la aplicacion. Varios cursos solo
+--    pueden coincidir en una instalacion si su tipo tiene
+--    `allows_concurrent_courses` y la suma de sus plazas no supera el aforo. Al cancelarse una
+--    inscripcion ACTIVE, la aplicacion promociona a la primera en espera
+--    (WAITLIST, por `created_at`).
+--  * Reservas (`booking`): solo de instalaciones cuyo tipo no es NONE. Cada
+--    una gasta un uso (`pass.remaining_uses`) de un bono del tipo de la
+--    instalacion, asi que un bono puede estar en varias reservas. Empieza a una
+--    hora en punto, dura 1 o 2 horas (`duration_hours`) y como mucho 72 h
+--    despues de reservarla. En INDIVIDUAL cada socio tiene su reserva y caben a
+--    la vez tantas como aforo tenga la instalacion. En COLLECTIVE el grupo usa
+--    la instalacion en exclusiva, con una fila por miembro y el mismo
+--    `booked_by`; tiene entre `facility.min_capacity` (aforo minimo) y
+--    `facility.capacity` (aforo) socios. Que `min_capacity` solo se use en
+--    instalaciones de tipo COLLECTIVE lo garantiza la aplicacion. Un socio
+--    puede sumar como mucho 2 horas de un mismo tipo de instalacion en las
+--    24 h antes y despues de cada reserva. No puede haber cursos y reservas a la vez: al crear un
+--    curso, las reservas que coinciden con sus sesiones se cancelan
+--    (`cancel_event_id`) y se devuelve el uso al bono. Todo ello lo garantiza
+--    la aplicacion.
+--  * Un entrenador (`employee.is_instructor`) no puede pertenecer a un
+--    equipo; MariaDB no permite un CHECK sobre `team_id` por su clave
+--    foranea, asi que lo garantiza la aplicacion.
 -- =====================================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS intake;
+DROP TABLE IF EXISTS invoice;
+DROP TABLE IF EXISTS receipt;
+DROP TABLE IF EXISTS receipt_batch;
+DROP TABLE IF EXISTS booking;
+DROP TABLE IF EXISTS `pass`;
+DROP TABLE IF EXISTS payment;
+DROP TABLE IF EXISTS event_subscription;
+DROP TABLE IF EXISTS `event`;
 DROP TABLE IF EXISTS workday;
 DROP TABLE IF EXISTS absence_request;
 DROP TABLE IF EXISTS pool_measurement;
 DROP TABLE IF EXISTS ticket_event;
 DROP TABLE IF EXISTS ticket;
 DROP TABLE IF EXISTS facility;
+DROP TABLE IF EXISTS facility_type;
+DROP TABLE IF EXISTS client;
+DROP TABLE IF EXISTS admin;
+DROP TABLE IF EXISTS employee;
 DROP TABLE IF EXISTS `user`;
+DROP TABLE IF EXISTS family;
 DROP TABLE IF EXISTS team;
 
 CREATE TABLE team (
@@ -22,30 +82,85 @@ CREATE TABLE team (
                       CONSTRAINT uq_team_name UNIQUE (name)
 ) ENGINE = InnoDB;
 
+CREATE TABLE family (
+    id  BIGINT  NOT NULL AUTO_INCREMENT,
+    PRIMARY KEY (id)
+) ENGINE = InnoDB;
+
 CREATE TABLE `user` (
-                        id       BIGINT        NOT NULL AUTO_INCREMENT,
-                        nif      VARCHAR(16)   NOT NULL,
-                        name     VARCHAR(100)  NOT NULL,
-                        surname  VARCHAR(150)  NOT NULL,
-                        email    VARCHAR(255)  NOT NULL,
-                        role     ENUM('ADMIN', 'USER', 'EMPLOYEE') NOT NULL,
-                        active   BOOLEAN       NOT NULL DEFAULT TRUE,
-                        team_id  BIGINT        NULL,
+                        id          BIGINT        NOT NULL AUTO_INCREMENT,
+                        nif         VARCHAR(16)   NOT NULL,
+                        name        VARCHAR(100)  NOT NULL,
+                        surname     VARCHAR(150)  NOT NULL,
+                        email       VARCHAR(255)  NOT NULL,
+                        active      BOOLEAN       NOT NULL DEFAULT TRUE,
                         PRIMARY KEY (id),
                         CONSTRAINT uq_user_nif   UNIQUE (nif),
-                        CONSTRAINT uq_user_email UNIQUE (email),
-                        CONSTRAINT fk_user_team
-                            FOREIGN KEY (team_id) REFERENCES team (id)
-                                ON DELETE SET NULL ON UPDATE CASCADE
+                        CONSTRAINT uq_user_email UNIQUE (email)
+) ENGINE = InnoDB;
+
+CREATE TABLE employee (
+    id             BIGINT   NOT NULL,
+    team_id        BIGINT   NULL,
+    is_instructor  BOOLEAN  NOT NULL DEFAULT FALSE
+                   COMMENT 'Entrenador: imparte cursos, no resuelve incidencias ni cubre instalaciones',
+    PRIMARY KEY (id),
+    CONSTRAINT fk_employee_user
+        FOREIGN KEY (id) REFERENCES `user` (id)
+            ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_employee_team
+        FOREIGN KEY (team_id) REFERENCES team (id)
+            ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE admin (
+    id  BIGINT  NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_admin_user
+        FOREIGN KEY (id) REFERENCES `user` (id)
+            ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE client (
+    id          BIGINT       NOT NULL,
+    birth_date  DATE         NOT NULL,
+    iban        VARCHAR(34)  NOT NULL,
+    family_id   BIGINT       NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_client_user
+        FOREIGN KEY (id) REFERENCES `user` (id)
+            ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_client_family
+        FOREIGN KEY (family_id) REFERENCES family (id)
+            ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE facility_type (
+    name       VARCHAR(50)  NOT NULL,
+    book_type ENUM('NONE', 'INDIVIDUAL', 'COLLECTIVE') NOT NULL COMMENT 'NONE: no se reserva',
+    allows_concurrent_courses  BOOLEAN NOT NULL DEFAULT FALSE
+        COMMENT 'Si admite varios cursos a la vez mientras sus plazas sumen como mucho el aforo',
+    PRIMARY KEY (name)
 ) ENGINE = InnoDB;
 
 CREATE TABLE facility (
-                          id       BIGINT        NOT NULL AUTO_INCREMENT,
-                          name     VARCHAR(150)  NOT NULL,
-                          type     ENUM('POOL', 'OTHER') NOT NULL,
-                          team_id  BIGINT        NULL,
+                          id        BIGINT        NOT NULL AUTO_INCREMENT,
+                          name      VARCHAR(150)  NOT NULL,
+                          type      VARCHAR(50)   NOT NULL,
+                          capacity  INTEGER       NOT NULL COMMENT 'Aforo maximo de la instalacion',
+                          team_id   BIGINT        NULL,
+                          min_capacity INTEGER    NULL COMMENT 'Aforo minimo de una reserva en grupo; NULL = 2. Solo en tipos COLLECTIVE',
+                          latitude   DECIMAL(9, 6) NULL COMMENT 'Centro de la instalacion en el mapa (grados, WGS84)',
+                          longitude  DECIMAL(9, 6) NULL COMMENT 'Centro de la instalacion en el mapa (grados, WGS84)',
+                          outline    JSON          NULL COMMENT 'Contorno en el mapa: [[lat, lng], ...]',
                           PRIMARY KEY (id),
                           CONSTRAINT uq_facility_name UNIQUE (name),
+                          CONSTRAINT chk_facility_capacity CHECK (capacity > 0),
+                          CONSTRAINT chk_facility_min_capacity
+                              CHECK (min_capacity IS NULL OR (min_capacity >= 2 AND min_capacity <= capacity)),
+                          CONSTRAINT fk_facility_type
+                              FOREIGN KEY (type) REFERENCES facility_type (name)
+                                  ON DELETE RESTRICT ON UPDATE CASCADE,
                           CONSTRAINT fk_facility_team
                               FOREIGN KEY (team_id) REFERENCES team (id)
                                   ON DELETE SET NULL ON UPDATE CASCADE
@@ -66,7 +181,7 @@ CREATE TABLE ticket (
                             FOREIGN KEY (facility_id) REFERENCES facility (id)
                                 ON DELETE RESTRICT ON UPDATE CASCADE,
                         CONSTRAINT fk_ticket_assignee
-                            FOREIGN KEY (assignee_id) REFERENCES `user` (id)
+                            FOREIGN KEY (assignee_id) REFERENCES employee (id)
                                 ON DELETE SET NULL ON UPDATE CASCADE,
                         CONSTRAINT uq_ticket_open_per_facility_type_day
                             UNIQUE (facility_id, type, opened_on, is_open)
@@ -85,6 +200,7 @@ CREATE TABLE ticket_event (
                               new_assignee_id       BIGINT     NULL,
                               pool_measurement_id   BIGINT     NULL,
                               PRIMARY KEY (id),
+                              CONSTRAINT uq_ticket_event_measurement UNIQUE (pool_measurement_id),
                               CONSTRAINT fk_ticket_event_ticket
                                   FOREIGN KEY (ticket_id) REFERENCES ticket (id)
                                       ON DELETE CASCADE ON UPDATE CASCADE,
@@ -92,10 +208,10 @@ CREATE TABLE ticket_event (
                                   FOREIGN KEY (actor_id) REFERENCES `user` (id)
                                       ON DELETE SET NULL ON UPDATE CASCADE,
                               CONSTRAINT fk_ticket_event_previous_assignee
-                                  FOREIGN KEY (previous_assignee_id) REFERENCES `user` (id)
+                                  FOREIGN KEY (previous_assignee_id) REFERENCES employee (id)
                                       ON DELETE SET NULL ON UPDATE CASCADE,
                               CONSTRAINT fk_ticket_event_new_assignee
-                                  FOREIGN KEY (new_assignee_id) REFERENCES `user` (id)
+                                  FOREIGN KEY (new_assignee_id) REFERENCES employee (id)
                                       ON DELETE SET NULL ON UPDATE CASCADE,
                               CONSTRAINT fk_ticket_event_measurement
                                   FOREIGN KEY (pool_measurement_id) REFERENCES pool_measurement (id)
@@ -117,7 +233,7 @@ CREATE TABLE pool_measurement (
                                       FOREIGN KEY (facility_id) REFERENCES facility (id)
                                           ON DELETE RESTRICT ON UPDATE CASCADE,
                                   CONSTRAINT fk_pool_measurement_user
-                                      FOREIGN KEY (user_id) REFERENCES `user` (id)
+                                      FOREIGN KEY (user_id) REFERENCES employee (id)
                                           ON DELETE RESTRICT ON UPDATE CASCADE,
                                   CONSTRAINT chk_pool_measurement_ph CHECK (ph BETWEEN 0 AND 14),
                                   CONSTRAINT chk_pool_measurement_non_negative CHECK (
@@ -141,10 +257,10 @@ CREATE TABLE absence_request (
     approver_id        BIGINT    NULL,
     PRIMARY KEY (id),
     CONSTRAINT fk_absence_request_requester
-        FOREIGN KEY (requester_id) REFERENCES `user` (id)
+        FOREIGN KEY (requester_id) REFERENCES employee (id)
             ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_absence_request_approver
-        FOREIGN KEY (approver_id) REFERENCES `user` (id)
+        FOREIGN KEY (approver_id) REFERENCES admin (id)
             ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT chk_absence_request_days CHECK (days > 0),
     CONSTRAINT chk_absence_request_dates CHECK (endDate >= startDate),
@@ -165,12 +281,187 @@ CREATE TABLE workday (
                          user_id            BIGINT            NOT NULL,
                          PRIMARY KEY (id),
                          CONSTRAINT fk_workday_user
-                             FOREIGN KEY (user_id) REFERENCES `user` (id)
+                             FOREIGN KEY (user_id) REFERENCES employee (id)
                                  ON DELETE CASCADE ON UPDATE CASCADE,
                          CONSTRAINT chk_workday_active_days CHECK (activeDays <= 127),
                          CONSTRAINT chk_workday_contract_dates CHECK (
                              contractEndDate >= contractStartDate
                              )
+) ENGINE = InnoDB;
+
+CREATE TABLE `event` (
+    id             BIGINT            NOT NULL AUTO_INCREMENT,
+    name           VARCHAR(150)      NOT NULL,
+    -- De momento solo hay cursos
+    type           ENUM('COURSE') NOT NULL,
+    start_date     DATE              NOT NULL,
+    end_date       DATE              NOT NULL,
+    start_time     TIME              NOT NULL,
+    duration_min   INTEGER           NOT NULL,
+    active_days    TINYINT UNSIGNED  NOT NULL,
+    capacity       INTEGER           NOT NULL,
+    facility_id    BIGINT            NOT NULL,
+    instructor_id  BIGINT            NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_event_facility
+        FOREIGN KEY (facility_id) REFERENCES facility (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_event_instructor
+        FOREIGN KEY (instructor_id) REFERENCES employee (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT chk_event_dates CHECK (end_date >= start_date),
+    CONSTRAINT chk_event_duration CHECK (duration_min > 0),
+    CONSTRAINT chk_event_active_days CHECK (active_days > 0 AND active_days <= 126 AND (active_days & 1) = 0),
+    CONSTRAINT chk_event_capacity CHECK (capacity > 0),
+    INDEX idx_event_facility_dates (facility_id, start_date, end_date),
+    INDEX idx_event_instructor_dates (instructor_id, start_date, end_date)
+) ENGINE = InnoDB;
+
+CREATE TABLE event_subscription (
+    id            BIGINT     NOT NULL AUTO_INCREMENT,
+    status        ENUM('ACTIVE', 'WAITLIST', 'CANCELLED') NOT NULL DEFAULT 'ACTIVE',
+    created_at    TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Orden de la lista de espera',
+    cancelled_at  TIMESTAMP  NULL DEFAULT NULL,
+    event_id      BIGINT     NOT NULL,
+    client_id     BIGINT     NOT NULL,
+    is_current    TINYINT AS (IF(status <> 'CANCELLED', 1, NULL)) PERSISTENT,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_event_subscription_current UNIQUE (event_id, client_id, is_current),
+    CONSTRAINT fk_event_subscription_event
+        FOREIGN KEY (event_id) REFERENCES `event` (id)
+            ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_event_subscription_client
+        FOREIGN KEY (client_id) REFERENCES client (id)
+            ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT chk_event_subscription_cancelled CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL)),
+    INDEX idx_event_subscription_queue (event_id, status, created_at, id)
+) ENGINE = InnoDB;
+
+CREATE TABLE payment (
+    id          BIGINT         NOT NULL AUTO_INCREMENT,
+    amount      DECIMAL(10, 2) NOT NULL,
+    created_at  TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT chk_payment_amount CHECK (amount >= 0)
+) ENGINE = InnoDB;
+
+CREATE TABLE `pass` (
+    id             BIGINT       NOT NULL AUTO_INCREMENT,
+    remaining_uses INT          NOT NULL,
+    price          DECIMAL(10, 2) NOT NULL COMMENT 'Precio base al comprarlo, sin descuentos: reparte el pago entre sus bonos',
+    bought_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    facility_type  VARCHAR(50)  NOT NULL,
+    client_id      BIGINT       NOT NULL,
+    payment_id     BIGINT       NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_pass_facility_type
+        FOREIGN KEY (facility_type) REFERENCES facility_type (name)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_pass_client
+        FOREIGN KEY (client_id) REFERENCES client (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_pass_payment
+        FOREIGN KEY (payment_id) REFERENCES payment (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT chk_pass_remaining_uses CHECK (remaining_uses >= 0),
+    CONSTRAINT chk_pass_price CHECK (price >= 0)
+) ENGINE = InnoDB;
+
+CREATE TABLE booking (
+    id               BIGINT     NOT NULL AUTO_INCREMENT,
+    reserved_at      TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Inicio de la franja reservada',
+    duration_hours   TINYINT    NOT NULL DEFAULT 1 COMMENT 'Horas que dura la reserva',
+    pass_id          BIGINT     NOT NULL,
+    facility_id      BIGINT     NOT NULL,
+    booked_by        BIGINT     NULL COMMENT 'Socio que hizo la reserva; en grupo es el mismo para todos los miembros',
+    status           ENUM('ACTIVE', 'CANCELLED') NOT NULL DEFAULT 'ACTIVE',
+    cancelled_at     TIMESTAMP  NULL DEFAULT NULL,
+    cancel_event_id  BIGINT     NULL COMMENT 'Curso que provoco la cancelacion',
+    PRIMARY KEY (id),
+    CONSTRAINT fk_booking_pass
+        FOREIGN KEY (pass_id) REFERENCES `pass` (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_booking_facility
+        FOREIGN KEY (facility_id) REFERENCES facility (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_booking_booked_by
+        FOREIGN KEY (booked_by) REFERENCES client (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_booking_cancel_event
+        FOREIGN KEY (cancel_event_id) REFERENCES `event` (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT chk_booking_cancelled CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL)),
+    CONSTRAINT chk_booking_duration CHECK (duration_hours BETWEEN 1 AND 2),
+    INDEX idx_booking_facility_time (facility_id, status, reserved_at)
+) ENGINE = InnoDB;
+
+CREATE TABLE receipt_batch (
+    id          BIGINT     NOT NULL AUTO_INCREMENT COMMENT 'Numero de lote que identifica la exportacion ante el banco',
+    created_at  TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Cuando se exporto',
+    bank_code   CHAR(4)    NOT NULL COMMENT 'Entidad (digitos 5 a 8 del IBAN) de todos los clientes del lote',
+    PRIMARY KEY (id)
+) ENGINE = InnoDB;
+
+CREATE TABLE receipt (
+    id                BIGINT     NOT NULL AUTO_INCREMENT,
+    created_at        TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    client_id         BIGINT     NOT NULL,
+    receipt_batch_id  BIGINT     NULL COMMENT 'Lote con el que se exporto; NULL mientras no se haya exportado',
+    status            ENUM('GENERATED', 'ISSUED', 'COLLECTED', 'RETURNED') NOT NULL
+                      DEFAULT 'GENERATED',
+    return_reason     VARCHAR(255) NULL COMMENT 'Motivo por el que el banco no pudo cobrarlo',
+    PRIMARY KEY (id),
+    CONSTRAINT chk_receipt_return_reason CHECK ((status = 'RETURNED') = (return_reason IS NOT NULL)),
+    CONSTRAINT fk_receipt_client
+        FOREIGN KEY (client_id) REFERENCES client (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_receipt_receipt_batch
+        FOREIGN KEY (receipt_batch_id) REFERENCES receipt_batch (id)
+            ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE intake (
+    id                BIGINT        NOT NULL AUTO_INCREMENT COMMENT 'Respuesta del banco a un lote',
+    date              DATE          NOT NULL COMMENT 'Cuando se cargo la respuesta: fecha de cobro o de devolucion',
+    bank              VARCHAR(100)  NOT NULL,
+    receipt_batch_id  BIGINT        NOT NULL,
+    file_name         VARCHAR(255)  NOT NULL COMMENT 'Nombre del fichero de respuesta del banco',
+    file_content      MEDIUMBLOB    NOT NULL COMMENT 'Fichero de respuesta del banco, tal como se cargo',
+    PRIMARY KEY (id),
+    CONSTRAINT uq_intake_receipt_batch UNIQUE (receipt_batch_id),
+    CONSTRAINT fk_intake_receipt_batch
+        FOREIGN KEY (receipt_batch_id) REFERENCES receipt_batch (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE invoice (
+    id                  BIGINT            NOT NULL AUTO_INCREMENT,
+    issue_date          DATE              NOT NULL,
+    value_date          DATE              NOT NULL,
+    period              DATE              NOT NULL COMMENT 'Dia 1 del mes que se cobra',
+    concept             VARCHAR(255)      NOT NULL,
+    amount              DECIMAL(10, 2)    NOT NULL,
+    activeDays          TINYINT UNSIGNED  NOT NULL
+                        COMMENT 'Mapa de bits de dias activos, como en workday',
+    client_id           BIGINT            NOT NULL,
+    event_id            BIGINT            NOT NULL,
+    receipt_id          BIGINT            NOT NULL,
+    rejected_intake_id  BIGINT            NULL COMMENT 'Intake que rechaza la factura',
+    PRIMARY KEY (id),
+    CONSTRAINT uq_invoice_period UNIQUE (client_id, event_id, period),
+    CONSTRAINT fk_invoice_client
+        FOREIGN KEY (client_id) REFERENCES client (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_invoice_event
+        FOREIGN KEY (event_id) REFERENCES `event` (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_invoice_receipt
+        FOREIGN KEY (receipt_id) REFERENCES receipt (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_invoice_rejected_intake
+        FOREIGN KEY (rejected_intake_id) REFERENCES intake (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT chk_invoice_active_days CHECK (activeDays <= 127)
 ) ENGINE = InnoDB;
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -7,12 +7,14 @@ import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
+import giis.ips.domain.model.ticket.TicketFilter;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RoleInterceptor;
+import giis.ips.service.employee.EmployeeService;
 import giis.ips.service.facility.FacilityService;
 import giis.ips.service.ticket.TicketService;
 import giis.ips.service.user.UserService;
@@ -21,21 +23,28 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -57,18 +66,102 @@ class TicketControllerTest {
     @MockitoBean
     private FacilityService facilityService;
 
+    @MockitoBean
+    private EmployeeService employeeService;
+
     // Sin perfil elegido, la sesión usa al primer administrador
-    private final UserDto admin = new UserDto(1, "Laura", "García López", Role.ADMIN, true);
+    private final UserDto admin = new UserDto(1, "Laura", "García López", true);
 
     @BeforeEach
     void setUp() throws NotFoundException {
         when(userService.listActiveUsers()).thenReturn(List.of(admin));
         when(userService.changeToUser(1)).thenReturn(admin);
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
     }
 
     private void detalle(TicketStatus status, Long assigneeId) throws NotFoundException {
+        detalle(status, assigneeId, List.of());
+    }
+
+    private void detalle(TicketStatus status, Long assigneeId, List<UserDto> asignables) throws NotFoundException {
         TicketDto ticket = new TicketDto(3L, TicketType.INCIDENT, status, LocalDate.of(2026, 10, 12), null, 5L, assigneeId);
-        when(ticketService.getEventsFromTicket(1L, 3L)).thenReturn(new TicketDetailDto(ticket, List.of(), Map.of()));
+        when(ticketService.getEventsFromTicket(1L, 3L))
+                .thenReturn(new TicketDetailDto(ticket, "Piscina", List.of(), Map.of(), asignables));
+    }
+
+    // --- Listado paginado ---
+
+    private void listado(Pageable pedida) {
+        TicketDto ticket = new TicketDto(3L, TicketType.INCIDENT, TicketStatus.ASSIGNED, LocalDate.of(2026, 10, 12), null, 5L, 1L);
+        when(ticketService.getTicketsPageVisibleTo(eq(1L), any(TicketFilter.class), eq(pedida)))
+                .thenReturn(new PageImpl<>(List.of(ticket), pedida, 1));
+    }
+
+    @Test
+    void sinParametrosDeFiltroNoFiltraPorNada() throws Exception {
+        listado(PageRequest.of(0, 10));
+
+        mockMvc.perform(get("/tickets"))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeExists("filter", "ticketTypes", "employees"));
+
+        verify(ticketService).getTicketsPageVisibleTo(1L, TicketFilter.none(), PageRequest.of(0, 10));
+    }
+
+    @Test
+    void losParametrosDeLaUrlSeConviertenEnElFiltro() throws Exception {
+        listado(PageRequest.of(0, 10));
+
+        mockMvc.perform(get("/tickets")
+                        .param("from", "2026-10-01").param("to", "2026-10-31")
+                        .param("type", "MAINTENANCE").param("assigneeId", "3").param("reporterId", "2"))
+                .andExpect(status().isOk());
+
+        verify(ticketService).getTicketsPageVisibleTo(1L,
+                new TicketFilter(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31), TicketType.MAINTENANCE, 3L, 2L),
+                PageRequest.of(0, 10));
+    }
+
+    @Test
+    void losCamposVaciosDelFormularioNoFiltran() throws Exception {
+        listado(PageRequest.of(0, 10));
+
+        mockMvc.perform(get("/tickets")
+                        .param("from", "").param("to", "").param("type", "")
+                        .param("assigneeId", "").param("reporterId", ""))
+                .andExpect(status().isOk());
+
+        verify(ticketService).getTicketsPageVisibleTo(1L, TicketFilter.none(), PageRequest.of(0, 10));
+    }
+
+    @Test
+    void sinParametrosPideLaPrimeraPaginaConElTamanoPorDefecto() throws Exception {
+        listado(PageRequest.of(0, 10));
+
+        mockMvc.perform(get("/tickets"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("tickets/index"))
+                .andExpect(model().attributeExists("tickets", "ticketPage", "pageSizes"));
+    }
+
+    @Test
+    void laPaginaDeLaUrlEmpiezaEnUno() throws Exception {
+        listado(PageRequest.of(1, 25)); // ?page=2 → índice 1 en Spring
+
+        mockMvc.perform(get("/tickets").param("page", "2").param("size", "25"))
+                .andExpect(status().isOk());
+
+        verify(ticketService).getTicketsPageVisibleTo(1L, TicketFilter.none(), PageRequest.of(1, 25));
+    }
+
+    @Test
+    void elTamanoDePaginaNoSuperaElMaximo() throws Exception {
+        listado(PageRequest.of(0, 50));
+
+        mockMvc.perform(get("/tickets").param("size", "10000"))
+                .andExpect(status().isOk());
+
+        verify(ticketService).getTicketsPageVisibleTo(1L, TicketFilter.none(), PageRequest.of(0, 50));
     }
 
     // --- Detalle ---
@@ -168,5 +261,110 @@ class TicketControllerTest {
 
         mockMvc.perform(post("/tickets/3/request-info").param("comment", "¿Qué vestuario?"))
                 .andExpect(status().isForbidden());
+    }
+
+    // --- Gestión del administrador ---
+
+    private MockHttpSession sesionDeEmpleado() throws Exception {
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.EMPLOYEE));
+        MockHttpSession sesion = new MockHttpSession();
+        mockMvc.perform(post("/profile/change").param("userId", "1").session(sesion))
+                .andExpect(status().is3xxRedirection());
+        return sesion;
+    }
+
+    @Test
+    void elDetallePasaLosEmpleadosAsignablesQueDevuelveElServicio() throws Exception {
+        List<UserDto> asignables = List.of(new UserDto(7L, "Ana", "Pérez", true));
+        detalle(TicketStatus.ASSIGNED, 20L, asignables);
+
+        mockMvc.perform(get("/tickets/3"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("assigneeId", 20L))
+                .andExpect(model().attribute("employees", asignables))
+                .andExpect(model().attribute("ticketStatuses", TicketStatus.values()))
+                .andExpect(model().attribute("currentRoles", Set.of("ADMIN")));
+    }
+
+    @Test
+    void unEmpleadoNoTieneRolDeAdminEnLaVista() throws Exception {
+        MockHttpSession sesion = sesionDeEmpleado();
+        detalle(TicketStatus.ASSIGNED, 1L);
+
+        mockMvc.perform(get("/tickets/3").session(sesion))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("employees", List.of()))
+                .andExpect(model().attribute("currentRoles", Set.of("EMPLOYEE")));
+    }
+
+    @Test
+    void adminReasignaYVuelveAlDetalle() throws Exception {
+        mockMvc.perform(post("/tickets/3/admin/reassign").param("assigneeId", "7"))
+                .andExpect(redirectedUrl("/tickets/3"));
+
+        verify(ticketService).adminReassign(1L, 3L, 7L);
+    }
+
+    @Test
+    void adminReasignaConErrorDeNegocioMuestraElErrorEnElDetalle() throws Exception {
+        doThrow(new ValidationException("ticket.sameAssignee")).when(ticketService).adminReassign(1L, 3L, 7L);
+
+        mockMvc.perform(post("/tickets/3/admin/reassign").param("assigneeId", "7"))
+                .andExpect(redirectedUrl("/tickets/3"))
+                .andExpect(flash().attribute("errorKey", "error.ticket.sameAssignee"));
+    }
+
+    @Test
+    void adminDejaSinAsignarConLaOpcionVacia() throws Exception {
+        mockMvc.perform(post("/tickets/3/admin/reassign").param("assigneeId", ""))
+                .andExpect(redirectedUrl("/tickets/3"));
+
+        verify(ticketService).adminReassign(1L, 3L, null);
+    }
+
+    @Test
+    void unEmpleadoNoPuedeReasignar() throws Exception {
+        MockHttpSession sesion = sesionDeEmpleado();
+
+        mockMvc.perform(post("/tickets/3/admin/reassign").param("assigneeId", "7").session(sesion))
+                .andExpect(status().isForbidden());
+
+        verify(ticketService, never()).adminReassign(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void adminCambiaElEstadoYVuelveAlDetalle() throws Exception {
+        mockMvc.perform(post("/tickets/3/admin/status").param("status", "CLOSED"))
+                .andExpect(redirectedUrl("/tickets/3"));
+
+        verify(ticketService).adminChangeStatus(1L, 3L, TicketStatus.CLOSED);
+    }
+
+    @Test
+    void adminCambiaElEstadoConErrorDeNegocioMuestraElErrorEnElDetalle() throws Exception {
+        doThrow(new ValidationException("ticket.alreadyClosed"))
+                .when(ticketService).adminChangeStatus(1L, 3L, TicketStatus.ASSIGNED);
+
+        mockMvc.perform(post("/tickets/3/admin/status").param("status", "ASSIGNED"))
+                .andExpect(redirectedUrl("/tickets/3"))
+                .andExpect(flash().attribute("errorKey", "error.ticket.alreadyClosed"));
+    }
+
+    @Test
+    void cambiarAUnEstadoInexistenteDa400() throws Exception {
+        mockMvc.perform(post("/tickets/3/admin/status").param("status", "PATATA"))
+                .andExpect(status().isBadRequest());
+
+        verify(ticketService, never()).adminChangeStatus(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void unEmpleadoNoPuedeCambiarElEstado() throws Exception {
+        MockHttpSession sesion = sesionDeEmpleado();
+
+        mockMvc.perform(post("/tickets/3/admin/status").param("status", "CLOSED").session(sesion))
+                .andExpect(status().isForbidden());
+
+        verify(ticketService, never()).adminChangeStatus(anyLong(), anyLong(), any());
     }
 }

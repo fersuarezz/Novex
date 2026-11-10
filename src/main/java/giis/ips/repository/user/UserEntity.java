@@ -1,13 +1,9 @@
 package giis.ips.repository.user;
 
 record UserEntity(
-        Long id,
-        String nif,
+        long id,
         String name,
         String surname,
-        String email,
-        String role,
-        Boolean active,
-        Long teamId
+        boolean active
 ) {
 }

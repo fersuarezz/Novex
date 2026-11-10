@@ -6,13 +6,11 @@
 
 <t:layout titleKey="measurement.history.title">
     <div class="page-header">
-        <div>
-            <h1><spring:message code="measurement.history.title"/></h1>
-            <p class="muted"><c:out value="${facility.name()}"/></p>
-        </div>
+        <h1><spring:message code="measurement.history.title"/></h1>
         <a class="btn" href="<c:url value='/facilities'><c:param name='type' value='POOL'/></c:url>">
             <spring:message code="common.back"/></a>
     </div>
+    <p class="page-header__subtitle"><c:out value="${facility.name()}"/></p>
 
     <div class="table-card">
         <c:choose>

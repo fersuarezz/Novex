@@ -4,6 +4,7 @@ import giis.ips.config.WebConfig;
 import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.exception.WorkdayOverwriteException;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.employee.UpdateEmployeeDto;
@@ -17,6 +18,7 @@ import giis.ips.service.employee.EmployeeService;
 import giis.ips.service.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -32,6 +34,8 @@ import java.util.List;
 import java.util.Set;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -69,14 +73,16 @@ class EmployeeRestControllerTest {
              "startTime":"08:00","activeDays":["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY"],
              "contractStartDate":"2026-01-01","contractEndDate":"2026-12-31","workdayType":"FULL_TIME"}""";
 
-    private final UserDto admin =new UserDto(1, "Laura", "García López", Role.ADMIN, true);
-    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", Role.EMPLOYEE, true);
+    private final UserDto admin =new UserDto(1, "Laura", "García López", true);
+    private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", true);
 
     @BeforeEach
     void setUp() throws NotFoundException {
         when(userService.listActiveUsers()).thenReturn(List.of(admin, empleado));
         when(userService.changeToUser(1)).thenReturn(admin);
+        when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
         when(userService.changeToUser(2)).thenReturn(empleado);
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE));
     }
 
     @Test
@@ -129,6 +135,30 @@ class EmployeeRestControllerTest {
                 .andExpect(jsonPath("$.mensaje").value("Empleado 'Ana Lopez' creado correctamente"));
 
         verify(employeeService).createEmployee(any(NewEmployeeDto.class));
+    }
+
+    @Test
+    void crearUnEmpleadoSinIndicarSiEsEntrenadorLoCreaComoNoEntrenador() throws Exception {
+        mockMvc.perform(post("/api/employees")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(EMPLEADO_JSON))
+                .andExpect(status().isCreated());
+
+        ArgumentCaptor<NewEmployeeDto> captor = ArgumentCaptor.forClass(NewEmployeeDto.class);
+        verify(employeeService).createEmployee(captor.capture());
+        assertFalse(captor.getValue().instructor());
+    }
+
+    @Test
+    void crearUnEntrenadorLlegaMarcadoAlServicio() throws Exception {
+        mockMvc.perform(post("/api/employees")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(EMPLEADO_JSON.replace("\"workdayType\"", "\"instructor\":true,\"workdayType\"")))
+                .andExpect(status().isCreated());
+
+        ArgumentCaptor<NewEmployeeDto> captor = ArgumentCaptor.forClass(NewEmployeeDto.class);
+        verify(employeeService).createEmployee(captor.capture());
+        assertTrue(captor.getValue().instructor());
     }
 
     @Test
@@ -209,6 +239,26 @@ class EmployeeRestControllerTest {
                         .content(EDICION_JSON))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Ya existe un empleado con el mismo NIF"));
+    }
+
+    @Test
+    void actualizarUnaJornadaQueSobrescribeOtraDevuelve409ConLasDosJornadasEnElDetalle() throws Exception {
+        WorkdayDto existente = new WorkdayDto(3L, WorkdayType.FULL_TIME, LocalDate.of(2026, 1, 1),
+                LocalDate.of(2026, 12, 31), LocalTime.of(8, 0),
+                Set.of(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY), 5L);
+        WorkdayDto nueva = new WorkdayDto(null, WorkdayType.PART_TIME, LocalDate.of(2026, 3, 1),
+                LocalDate.of(2026, 6, 30), LocalTime.of(10, 0),
+                Set.of(DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY), 5L);
+        doThrow(new WorkdayOverwriteException(existente, nueva))
+                .when(employeeService).update(eq(5L), any(UpdateEmployeeDto.class));
+
+        mockMvc.perform(put("/api/employees/5")
+                        .header("Accept-Language", "es")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(EDICION_JSON))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("1 ene 2026 – 31 dic 2026, Jornada completa, 08:00, L M X J V")))
+                .andExpect(jsonPath("$.detail").value(containsString("1 mar 2026 – 30 jun 2026, Media jornada, 10:00, M X J V S")));
     }
 
     @Test

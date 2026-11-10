@@ -13,6 +13,7 @@ RUN useradd --system --create-home appuser
 USER appuser
 
 COPY --from=build /app/target/*.war app.war
+COPY config ./config
 
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.war"]

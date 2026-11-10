@@ -7,6 +7,8 @@ import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.DevToolsException;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
+import giis.ips.domain.exception.WorkdayOverwriteException;
+import giis.ips.domain.model.workday.WorkdayDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
@@ -15,6 +17,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -40,6 +43,13 @@ public class RestExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, errorMessages.of(e, locale));
     }
 
+    @ExceptionHandler(WorkdayOverwriteException.class)
+    public ProblemDetail handleWorkdayOverwrite(WorkdayOverwriteException e, Locale locale) {
+        String detail = errorMessages.of(e.getKey(), locale,
+                describe(e.getExisting(), locale), describe(e.getProposed(), locale));
+        return problem(HttpStatus.CONFLICT, detail);
+    }
+
     @ExceptionHandler(ApplicationException.class)
     public ProblemDetail handleApplication(ApplicationException e, Locale locale) {
         log.warn("Error de negocio (API): {}", e.getKey());
@@ -58,6 +68,12 @@ public class RestExceptionHandler {
     public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException e, Locale locale) {
         return problem(HttpStatus.BAD_REQUEST,
                 errorMessages.of("typeMismatch", locale, e.getName(), e.getValue()));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail handleUnreadableBody(HttpMessageNotReadableException e, Locale locale) {
+        log.debug("Cuerpo de la peticion no valido (API): {}", e.getMessage());
+        return problem(HttpStatus.BAD_REQUEST, errorMessages.of("badRequest", locale, HttpStatus.BAD_REQUEST.value()));
     }
 
     @ExceptionHandler(DevToolsException.class)
@@ -86,6 +102,16 @@ public class RestExceptionHandler {
         }
         log.error("Error inesperado (API)", e);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, errorMessages.of("unexpected", locale));
+    }
+
+    private String describe(WorkdayDto workday, Locale locale) {
+        String days = workday.activeDays().stream()
+                .sorted()
+                .map(day -> messageSource.getMessage("day.short." + day, null, locale))
+                .collect(Collectors.joining(" "));
+        return DateFormats.date(workday.contractStartDate(), locale) + " – " + DateFormats.date(workday.contractEndDate(), locale)
+                + ", " + messageSource.getMessage("workday." + workday.type(), null, locale)
+                + ", " + workday.startHour() + ", " + days;
     }
 
     private ProblemDetail problem(HttpStatusCode status, String mensaje) {

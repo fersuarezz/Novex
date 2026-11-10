@@ -2,16 +2,16 @@ package giis.ips.service.team;
 
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
-import giis.ips.domain.model.facility.FacilityType;
+import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.team.EmployeeScheduleDto;
 import giis.ips.domain.model.team.NewTeamDto;
 import giis.ips.domain.model.team.TeamDto;
-import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.facility.FacilityDao;
-import giis.ips.service.user.UserDao;
+import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.util.CoverageCalculator;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,13 +44,14 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class TeamServiceImplTest {
+    private static final FacilityTypeDto OTHER = new FacilityTypeDto("OTHER", BookType.INDIVIDUAL);
 
     private static final LocalDate HOY = LocalDate.of(2026, 10, 4);
 
     @Mock
     private TeamDao teamDao;
     @Mock
-    private UserDao userDao;
+    private EmployeeDao employeeDao;
     @Mock
     private FacilityDao facilityDao;
     @Mock
@@ -58,12 +59,12 @@ class TeamServiceImplTest {
 
     private TeamServiceImpl service;
 
-    private final UserDto ana = new UserDto(9, "Ana", "Ruiz", Role.EMPLOYEE, true);
-    private final UserDto diego = new UserDto(10, "Diego", "López", Role.EMPLOYEE, true);
-    private final FacilityDto gimnasio = new FacilityDto(5, "Gimnasio", FacilityType.OTHER,null);
+    private final UserDto ana = new UserDto(9, "Ana", "Ruiz", true);
+    private final UserDto diego = new UserDto(10, "Diego", "López", true);
+    private final FacilityDto gimnasio = new FacilityDto(5, "Gimnasio", OTHER, 20, null);
 
     private static WorkdayDto jornada(long userId, int hora) {
-        return new WorkdayDto(userId, WorkdayType.FULL_TIME, LocalDate.of(2025, 1, 1), null,
+        return new WorkdayDto(userId, WorkdayType.FULL_TIME, LocalDate.of(2025, 1, 1), LocalDate.of(2027, 12, 31),
                 LocalTime.of(hora, 0), EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.SATURDAY), userId);
     }
 
@@ -71,11 +72,13 @@ class TeamServiceImplTest {
     void setUp() {
         Clock clock = Clock.fixed(HOY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
         CoverageCalculator calculator = new CoverageCalculator(LocalTime.of(7, 0), LocalTime.of(22, 0), 8, 4);
-        service = new TeamServiceImpl(teamDao, userDao, facilityDao, workdayDao, calculator, clock);
+        service = new TeamServiceImpl(teamDao, employeeDao, facilityDao, workdayDao, calculator, clock);
 
-        lenient().when(userDao.getActiveEmployeesWithoutTeam()).thenReturn(List.of(ana, diego));
+        lenient().when(employeeDao.getActiveWithoutTeam()).thenReturn(List.of(ana, diego));
         lenient().when(facilityDao.getAvailableFacilities()).thenReturn(List.of(gimnasio));
         lenient().when(workdayDao.getActiveOn(List.of(9L, 10L), HOY))
+                .thenReturn(List.of(jornada(9, 7), jornada(10, 14)));
+        lenient().when(workdayDao.getOverlapping(List.of(9L, 10L), HOY, HOY.plusDays(90)))
                 .thenReturn(List.of(jornada(9, 7), jornada(10, 14)));
     }
 
@@ -137,9 +140,23 @@ class TeamServiceImplTest {
 
     @Test
     void noSeCreaSiNoCubreElHorario() {
-        when(workdayDao.getActiveOn(List.of(9L, 10L), HOY)).thenReturn(List.of(jornada(9, 7)));
+        when(workdayDao.getOverlapping(List.of(9L, 10L), HOY, HOY.plusDays(90))).thenReturn(List.of(jornada(9, 7)));
 
-        assertValidation("team.notCovered", new NewTeamDto("Nuevo", List.of(9L, 10L), List.of(5L)));
+        assertValidation("team.notCoveredOn", new NewTeamDto("Nuevo", List.of(9L, 10L), List.of(5L)));
+    }
+
+    @Test
+    void noSeCreaSiLaCoberturaSePierdeDentroDeLosProximos90Dias() {
+        when(workdayDao.getOverlapping(List.of(9L, 10L), HOY, HOY.plusDays(90))).thenReturn(List.of(
+                jornada(9, 7),
+                new WorkdayDto(10L, WorkdayType.FULL_TIME, LocalDate.of(2025, 1, 1), LocalDate.of(2026, 12, 1),
+                        LocalTime.of(14, 0), EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.SATURDAY), 10L)));
+
+        ValidationException error = assertThrows(ValidationException.class,
+                () -> service.createTeam(new NewTeamDto("Nuevo", List.of(9L, 10L), List.of(5L))));
+
+        assertEquals("team.notCoveredOn", error.getKey());
+        assertEquals(LocalDate.of(2026, 12, 2), error.getArgs()[0]);
     }
 
     @Test
@@ -168,8 +185,8 @@ class TeamServiceImplTest {
     private static final LocalDate INICIO_CONTRATO = LocalDate.of(2026, 1, 1);
     private static final LocalDate FIN_CONTRATO = LocalDate.of(2027, 12, 31);
 
-    private final UserDto carlos = new UserDto(11, "Carlos", "Gil", Role.EMPLOYEE, true);
-    private final UserDto raul = new UserDto(12, "Raul", "Mora", Role.EMPLOYEE, false);
+    private final UserDto carlos = new UserDto(11, "Carlos", "Gil", true);
+    private final UserDto raul = new UserDto(12, "Raul", "Mora", false);
 
     private static WorkdayDto contrato(long userId, int hora, LocalDate inicio, LocalDate fin) {
         return new WorkdayDto(userId, WorkdayType.FULL_TIME, inicio, fin, LocalTime.of(hora, 0),

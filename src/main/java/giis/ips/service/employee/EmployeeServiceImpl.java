@@ -32,16 +32,18 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final static Logger logger = LoggerFactory.getLogger(EmployeeServiceImpl.class);
 
     private final UserDao userDao;
+    private final EmployeeDao employeeDao;
     private final WorkdayDao workdayDao;
     private final WorkdayValidator workdayValidator;
     private final WorkdayService workdayService;
     private final TeamService teamService;
     private final TicketService ticketService;
 
-    public EmployeeServiceImpl(UserDao userDao, WorkdayDao workdayDao, WorkdayValidator workdayValidator,
+    public EmployeeServiceImpl(UserDao userDao, EmployeeDao employeeDao, WorkdayDao workdayDao, WorkdayValidator workdayValidator,
                                WorkdayService workdayService, TeamService teamService,
                                TicketService ticketService) {
         this.userDao = userDao;
+        this.employeeDao = employeeDao;
         this.workdayDao = workdayDao;
         this.workdayValidator = workdayValidator;
         this.workdayService = workdayService;
@@ -54,7 +56,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     public EmployeeDto getEmployee(long id) throws NotFoundException {
         logger.info("Fetching employee with ID: {}", id);
 
-        EmployeeDto employee = userDao.getActiveEmployeeById(id)
+        EmployeeDto employee = employeeDao.getActiveById(id)
                 .orElseThrow(() -> new NotFoundException("employee.notFound"));
 
         List<WorkdayDto> workdays = workdayDao.getAllByUsers(List.of(id));
@@ -65,7 +67,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Transactional(readOnly = true)
     public List<EmployeeDto> getAllActiveEmployees() {
         logger.info("Fetching all active employees");
-        List<EmployeeDto> employees = userDao.getAllActiveEmployees();
+        List<EmployeeDto> employees = employeeDao.getAllActive();
 
         List<Long> ids = employees.stream().map(EmployeeDto::id).toList();
         Map<Long, List<WorkdayDto>> workdaysByUser = workdayDao.getAllByUsers(ids).stream()
@@ -104,6 +106,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         } catch (DuplicateEmailException e) {
             throw new ValidationException("employee.duplicateEmail");
         }
+        employeeDao.insert(userId, newEmployee.instructor());
         workdayDao.create(workday.withUserId(userId));
 
         return userId;
@@ -114,7 +117,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     public void deactivateEmployee(long employeeId) throws NotFoundException, ValidationException {
         logger.info("Deactivating employee with ID: {}", employeeId);
 
-        EmployeeDto employee = userDao.getActiveEmployeeById(employeeId)
+        EmployeeDto employee = employeeDao.getActiveById(employeeId)
                 .orElseThrow(() -> new NotFoundException("employee.notFound"));
 
         if (employee.teamId() != null)
@@ -130,7 +133,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         logger.info("Updating employee with ID: {}", id);
 
         validateNif(employee.nif());
-        EmployeeDto employeeInDB = userDao.getActiveEmployeeById(id)
+        EmployeeDto employeeInDB = employeeDao.getActiveById(id)
                 .orElseThrow(() -> new NotFoundException("employee.notFound"));
 
         if (!employee.nif().equals(employeeInDB.nif()) && userDao.existsByNif(employee.nif()))
@@ -144,7 +147,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         if (employeeInDB.teamId() != null && workdayService.isChange(id, workday))
             teamService.checkCoverageReplacing(employeeInDB.teamId(), id, workday);
 
-        workdayService.save(id, workday);
+        workdayService.save(id, workday, employee.confirmOverwrite());
 
         try {
             userDao.update(id, employee.toUser());
@@ -159,7 +162,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     public void deleteWorkday(long employeeId, long workdayId) throws NotFoundException, ValidationException {
         logger.info("Deleting workday {} of employee {}", workdayId, employeeId);
 
-        EmployeeDto employee = userDao.getActiveEmployeeById(employeeId)
+        EmployeeDto employee = employeeDao.getActiveById(employeeId)
                 .orElseThrow(() -> new NotFoundException("employee.notFound"));
 
         WorkdayDto workday = workdayDao.getAllByUsers(List.of(employeeId)).stream()

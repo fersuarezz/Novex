@@ -8,7 +8,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.0</version>
+		<version>4.1.2</version>
 		<relativePath />
 	</parent>
 
@@ -28,7 +28,7 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
-		<surefire.version>3.6.0</surefire.version>
+		<surefire.version>3.6.1</surefire.version>
 	</properties>
 
 	<dependencies>
@@ -75,6 +75,12 @@
 			<artifactId>spring-boot-starter-jdbc</artifactId>
 		</dependency>
 
+		<!-- Spring Data Commons: Pageable / Page para paginar listados (version gestionada por Spring Boot) -->
+		<dependency>
+			<groupId>org.springframework.data</groupId>
+			<artifactId>spring-data-commons</artifactId>
+		</dependency>
+
 		<!-- Driver de MariaDB (version gestionada por Spring Boot) -->
 		<dependency>
 			<groupId>org.mariadb.jdbc</groupId>
@@ -94,6 +100,13 @@
 			<groupId>org.projectlombok</groupId>
 			<artifactId>lombok</artifactId>
 			<scope>provided</scope>
+		</dependency>
+
+		<!-- Generacion de los PDF de las ordenes SEPA a partir de HTML -->
+		<dependency>
+			<groupId>io.github.openhtmltopdf</groupId>
+			<artifactId>openhtmltopdf-pdfbox</artifactId>
+			<version>1.1.24</version>
 		</dependency>
 
 		<!-- Pruebas: incluye JUnit 6 (con tests parametrizados), AssertJ y Mockito -->
@@ -173,7 +186,7 @@
 			<plugin>
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
-				<version>0.8.15</version>
+				<version>0.8.16</version>
 				<configuration>
 					<excludes>
 						<exclude>**/Application.*</exclude>

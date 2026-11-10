@@ -4,4 +4,4 @@
 <%@ attribute name="toast" required="false" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
-<div class="alert ${tipo}${toast ? ' toast' : ''}"><c:out value="${mensaje}"/></div>
+<div class="alert ${tipo}${toast ? ' toast' : ''}" role="${tipo == 'error' ? 'alert' : 'status'}"><c:out value="${mensaje}"/></div>

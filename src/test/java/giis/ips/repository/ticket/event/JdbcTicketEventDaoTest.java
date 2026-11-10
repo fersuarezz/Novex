@@ -9,6 +9,8 @@ import giis.ips.domain.model.ticket.event.NewCreatedEventDto;
 import giis.ips.domain.model.ticket.event.NewInfoAnsweredEventDto;
 import giis.ips.domain.model.ticket.event.NewInfoRequestedEventDto;
 import giis.ips.domain.model.ticket.event.NewReportedEventDto;
+import giis.ips.domain.model.ticket.event.NewStatusChangedEventDto;
+import giis.ips.domain.model.ticket.event.NewUnassignedEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventDto;
 import giis.ips.domain.model.ticket.event.TicketEventType;
 import giis.ips.repository.ticket.JdbcTicketDao;
@@ -62,6 +64,18 @@ public class JdbcTicketEventDaoTest {
     }
 
     @Test
+    void newUnassignedGuardaElAnteriorAsignadoYVuelveAOpen() {
+        TicketEventDto evento = buscar(2, eventDao.newUnassigned(
+                new NewUnassignedEventDto(2, 1, TicketStatus.ASSIGNED, 3)));
+
+        assertEquals(TicketEventType.ASSIGNED, evento.type());
+        assertEquals(TicketStatus.ASSIGNED, evento.from());
+        assertEquals(TicketStatus.OPEN, evento.to());
+        assertEquals(3L, evento.previousAssigneeId());
+        assertNull(evento.newAssigneeId());
+    }
+
+    @Test
     void getLinkedToMapeaMedicionDePiscina() {
         assertEquals(1L, buscar(3, 5).poolMeasurementId());
     }
@@ -99,6 +113,41 @@ public class JdbcTicketEventDaoTest {
     }
 
     @Test
+    void isReporterDelCreador() {
+        assertTrue(eventDao.isReporter(1, 2));
+    }
+
+    @Test
+    void isReporterDeQuienLaReportaDespues() {
+        assertTrue(eventDao.isReporter(1, 3));
+    }
+
+    @Test
+    void isReporterFalsoParaElAsignadoQueNoLaReporto() {
+        assertFalse(eventDao.isReporter(1, 5));
+    }
+
+    @Test
+    void isReporterFalsoSiReportoOtroTicket() {
+        assertFalse(eventDao.isReporter(2, 2));
+    }
+
+    @Test
+    void fetchTicketIdsReportedByIncluyeLosCreadosYNoOtrosEventos() {
+        assertEquals(Set.of(1L, 3L), eventDao.fetchTicketIdsReportedBy(2));
+    }
+
+    @Test
+    void fetchTicketIdsReportedByIncluyeLosReportadosDespues() {
+        assertEquals(Set.of(1L), eventDao.fetchTicketIdsReportedBy(3));
+    }
+
+    @Test
+    void fetchTicketIdsReportedByDeQuienNoHaReportadoNadaEsVacio() {
+        assertTrue(eventDao.fetchTicketIdsReportedBy(5).isEmpty());
+    }
+
+    @Test
     void newCreatedDevuelveIdNuevo() {
         long id = eventDao.newCreated(new NewCreatedEventDto(4, 5, "Nuevo", null));
 
@@ -125,7 +174,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newCreatedConMedicion() {
-        assertEquals(1L, buscar(1, eventDao.newCreated(new NewCreatedEventDto(1, 2, "Medicion", 1L))).poolMeasurementId());
+        assertEquals(2L, buscar(1, eventDao.newCreated(new NewCreatedEventDto(1, 2, "Medicion", 2L))).poolMeasurementId());
     }
 
     @Test
@@ -167,7 +216,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newReportedConMedicion() {
-        assertEquals(1L, buscar(1, eventDao.newReported(new NewReportedEventDto(1, 5, TicketStatus.OPEN, "Medicion", 1L))).poolMeasurementId());
+        assertEquals(2L, buscar(1, eventDao.newReported(new NewReportedEventDto(1, 5, TicketStatus.OPEN, "Medicion", 2L))).poolMeasurementId());
     }
 
     @Test
@@ -207,7 +256,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newAssignedGuardaAsignadoAnteriorYNuevo() {
-        TicketEventDto evento = buscar(2, eventDao.newAssigned(new NewAssignedEventDto(2, 1L, TicketStatus.ASSIGNED, 3L, 2)));
+        TicketEventDto evento = buscar(2, eventDao.newAssigned(new NewAssignedEventDto(2, 1L, TicketStatus.ASSIGNED, 3L, 2L)));
 
         assertEquals(TicketEventType.ASSIGNED, evento.type());
         assertEquals(1L, evento.actorId());
@@ -217,7 +266,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newAssignedSinActorLoGuardaComoSistema() {
-        TicketEventDto evento = buscar(5, eventDao.newAssigned(new NewAssignedEventDto(5, null, TicketStatus.OPEN, null, 3)));
+        TicketEventDto evento = buscar(5, eventDao.newAssigned(new NewAssignedEventDto(5, null, TicketStatus.OPEN, null, 3L)));
 
         assertNull(evento.actorId());
         assertEquals(3L, evento.newAssigneeId());
@@ -225,7 +274,7 @@ public class JdbcTicketEventDaoTest {
 
     @Test
     void newAssignedDejaToStatusEnAssigned() {
-        TicketEventDto evento = buscar(5, eventDao.newAssigned(new NewAssignedEventDto(5, 1L, TicketStatus.PENDING_RESPONSE, 2L, 3)));
+        TicketEventDto evento = buscar(5, eventDao.newAssigned(new NewAssignedEventDto(5, 1L, TicketStatus.PENDING_RESPONSE, 2L, 3L)));
 
         assertEquals(TicketStatus.PENDING_RESPONSE, evento.from());
         assertEquals(TicketStatus.ASSIGNED, evento.to());
@@ -234,7 +283,7 @@ public class JdbcTicketEventDaoTest {
     @Test
     void newAssignedConAsignadoInexistenteFalla() {
         assertThrows(DataIntegrityViolationException.class,
-                () -> eventDao.newAssigned(new NewAssignedEventDto(2, 1L, TicketStatus.ASSIGNED, 3L, 999)));
+                () -> eventDao.newAssigned(new NewAssignedEventDto(2, 1L, TicketStatus.ASSIGNED, 3L, 999L)));
     }
 
     @Test
@@ -271,6 +320,28 @@ public class JdbcTicketEventDaoTest {
     @Test
     void newInfoRequestedNoTieneAsignadosNiMedicion() {
         TicketEventDto evento = buscar(2, eventDao.newInfoRequested(new NewInfoRequestedEventDto(2, 3, TicketStatus.ASSIGNED)));
+
+        assertNull(evento.previousAssigneeId());
+        assertNull(evento.newAssigneeId());
+        assertNull(evento.poolMeasurementId());
+    }
+
+    @Test
+    void newStatusChangedGuardaElCambioEntreLosEstadosIndicados() {
+        TicketEventDto evento = buscar(3, eventDao.newStatusChanged(
+                new NewStatusChangedEventDto(3, 1, TicketStatus.CLOSED, TicketStatus.OPEN)));
+
+        assertEquals(TicketEventType.STATUS_CHANGED, evento.type());
+        assertEquals(1L, evento.actorId());
+        assertEquals(TicketStatus.CLOSED, evento.from());
+        assertEquals(TicketStatus.OPEN, evento.to());
+        assertNull(evento.comment());
+    }
+
+    @Test
+    void newStatusChangedNoTieneAsignadosNiMedicion() {
+        TicketEventDto evento = buscar(3, eventDao.newStatusChanged(
+                new NewStatusChangedEventDto(3, 1, TicketStatus.CLOSED, TicketStatus.ASSIGNED)));
 
         assertNull(evento.previousAssigneeId());
         assertNull(evento.newAssigneeId());

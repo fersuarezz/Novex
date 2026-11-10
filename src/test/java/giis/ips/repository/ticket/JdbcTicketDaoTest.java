@@ -221,6 +221,16 @@ public class JdbcTicketDaoTest {
     }
 
     @Test
+    void fetchTicketsCreatedReportedOrAssignedToOrdenaDelMasRecienteAlMasAntiguo() {
+        assertEquals(List.of(1L, 4L), ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(5)));
+    }
+
+    @Test
+    void fetchTicketsCreatedReportedOrAssignedToDesempataPorIdDescendenteLosDelMismoDia() {
+        assertEquals(List.of(3L, 2L, 1L), ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3)));
+    }
+
+    @Test
     void fetchTicketIfCreatedReportedOrAssignedToDevuelveElCreadoPorElEmpleado() {
         assertEquals(1L, ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(2, 1).orElseThrow().id());
     }
@@ -247,41 +257,62 @@ public class JdbcTicketDaoTest {
 
     @Test
     void assignToGuardaElAsignado() {
-        assertEquals(1, ticketDao.assignTo(1, 4));
+        assertEquals(1, ticketDao.assignTo(1, 4L));
 
         assertEquals(4L, ticketDao.fetchTicket(1).orElseThrow().assigneeId());
     }
 
     @Test
     void assignToCambiaElEstadoAAsignado() {
-        ticketDao.assignTo(5, 3);
+        ticketDao.assignTo(5, 3L);
 
         assertEquals(TicketStatus.ASSIGNED, ticketDao.fetchTicket(5).orElseThrow().status());
     }
 
     @Test
     void assignToReasignaUnTicketYaAsignado() {
-        ticketDao.assignTo(2, 2);
+        ticketDao.assignTo(2, 2L);
 
         assertEquals(2L, ticketDao.fetchTicket(2).orElseThrow().assigneeId());
     }
 
     @Test
     void assignToNoTocaOtrosTickets() {
-        ticketDao.assignTo(1, 4);
+        ticketDao.assignTo(1, 4L);
 
         assertEquals(5L, ticketDao.fetchTicket(4).orElseThrow().assigneeId());
         assertEquals(3L, ticketDao.fetchTicket(2).orElseThrow().assigneeId());
     }
 
     @Test
+    void unAssignDejaElTicketSinAsignarYAbierto() {
+        assertEquals(1, ticketDao.unAssign(2));
+
+        TicketDto ticket = ticketDao.fetchTicket(2).orElseThrow();
+        assertNull(ticket.assigneeId());
+        assertEquals(TicketStatus.OPEN, ticket.status());
+    }
+
+    @Test
+    void unAssignNoTocaOtrosTickets() {
+        ticketDao.unAssign(2);
+
+        assertEquals(5L, ticketDao.fetchTicket(1).orElseThrow().assigneeId());
+    }
+
+    @Test
+    void unAssignTicketInexistenteNoModificaFilas() {
+        assertEquals(0, ticketDao.unAssign(999));
+    }
+
+    @Test
     void assignToEmpleadoInexistenteFalla() {
-        assertThrows(DataIntegrityViolationException.class, () -> ticketDao.assignTo(1, 999));
+        assertThrows(DataIntegrityViolationException.class, () -> ticketDao.assignTo(1, 999L));
     }
 
     @Test
     void assignToTicketInexistenteNoModificaFilas() {
-        assertEquals(0, ticketDao.assignTo(999, 5));
+        assertEquals(0, ticketDao.assignTo(999, 5L));
     }
 
     @Test

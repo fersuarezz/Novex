@@ -35,7 +35,7 @@
             </c:if>
         </h1>
     </div>
-    <p class="muted"><spring:message code="absences.help"/></p>
+    <p class="page-header__subtitle"><spring:message code="absences.help"/></p>
 
     <spring:message code="absences.reason.placeholder" var="txtPlaceholder"/>
     <spring:message code="absences.comment.placeholder" var="txtCommentPlaceholder"/>

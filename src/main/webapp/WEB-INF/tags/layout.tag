@@ -5,63 +5,130 @@
 
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
+<%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
 
 <!DOCTYPE html>
 <html lang="${pageContext.response.locale.language}">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#f2f2f7">
     <title><spring:message code="${titleKey}"/></title>
     <link rel="stylesheet" href="<c:url value='/resources/css/variables.css'/>">
     <link rel="stylesheet" href="<c:url value='/resources/css/estilos.css'/>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="<c:url value='/resources/css/components.css'/>">
+    <link rel="stylesheet" href="<c:url value='/resources/css/sidebar.css'/>">
+    <link rel="stylesheet" href="<c:url value='/resources/css/glass.css'/>">
+    <script>
+        /* Aplica el estado guardado antes de pintar para evitar parpadeos */
+        try {
+            if (localStorage.getItem('sidebar.collapsed') === '1') {
+                document.documentElement.classList.add('sidebar-collapsed');
+            }
+        } catch (e) { /* almacenamiento no disponible */ }
+    </script>
 </head>
 <body>
-    <header class="site-header">
-        <nav class="container nav-bar">
-            <a href="<c:url value='/'/>"><spring:message code="nav.home"/></a>
-            <c:if test="${currentProfile.role().name() == 'ADMIN'}">
-                <a href="<c:url value='/employees'/>"><spring:message code="nav.employees"/></a>
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar__top">
+            <button type="button" class="btn-icon" id="sidebar-toggle"
+                    aria-controls="sidebar" aria-expanded="true"
+                    data-label-collapse="<spring:message code='nav.sidebar.collapse' htmlEscape='true'/>"
+                    data-label-expand="<spring:message code='nav.sidebar.expand' htmlEscape='true'/>">
+                <i class="fa-solid fa-bars" aria-hidden="true"></i>
+            </button>
+        </div>
+
+        <nav class="sidebar__nav" aria-label="<spring:message code='nav.sidebar.label'/>">
+            <c:set var="isAdmin" value="${currentRoles.contains('ADMIN')}"/>
+            <c:set var="isEmployee" value="${currentRoles.contains('EMPLOYEE')}"/>
+            <c:set var="isClient" value="${currentRoles.contains('CLIENT')}"/>
+
+            <ul class="sidebar__list">
+                <t:sidebar-link href="/map" icon="fa-map-location-dot" labelKey="nav.home"/>
+                <c:if test="${isAdmin}">
+                    <t:sidebar-link href="/dashboard" icon="fa-chart-pie" labelKey="nav.dashboard"/>
+                </c:if>
+            </ul>
+
+            <c:if test="${isAdmin or isClient}">
+                <t:sidebar-group id="activities" icon="fa-graduation-cap" labelKey="nav.sidebar.activities">
+                    <c:if test="${isAdmin}">
+                        <t:sidebar-link href="/courses" icon="fa-chalkboard-user" labelKey="nav.courses"/>
+                    </c:if>
+                    <c:if test="${isClient}">
+                        <t:sidebar-link href="/my-courses" icon="fa-graduation-cap" labelKey="nav.myCourses"/>
+                        <t:sidebar-link href="/my-bookings" icon="fa-calendar-plus" labelKey="nav.myBookings"/>
+                        <t:sidebar-link href="/passes" icon="fa-ticket-simple" labelKey="nav.passes"/>
+                        <%-- Si además es personal, ya tiene instalaciones en mantenimiento --%>
+                        <c:if test="${not (isAdmin or isEmployee)}">
+                            <t:sidebar-link href="/facilities" icon="fa-building" labelKey="nav.facilities"/>
+                        </c:if>
+                    </c:if>
+                </t:sidebar-group>
             </c:if>
-            <c:if test="${currentProfile.role() == 'ADMIN'}">
-                <a href="<c:url value='/teams'/>"><spring:message code="nav.teams"/></a>
+
+            <c:if test="${isAdmin}">
+                <t:sidebar-group id="billing" icon="fa-file-invoice-dollar" labelKey="nav.sidebar.billing">
+                    <t:sidebar-link href="/receipts" icon="fa-receipt" labelKey="nav.receipts"/>
+                </t:sidebar-group>
             </c:if>
-            <c:if test="${currentProfile.role() == 'ADMIN'}">
-            <a href="<c:url value='/availability/facilities'/>"><spring:message code="nav.availability"/></a>
+
+            <c:if test="${isAdmin or isEmployee}">
+                <t:sidebar-group id="staff" icon="fa-users" labelKey="nav.sidebar.staff">
+                    <c:if test="${isAdmin}">
+                        <t:sidebar-link href="/employees" icon="fa-user-tie" labelKey="nav.employees"/>
+                        <t:sidebar-link href="/availability/facilities" icon="fa-calendar-check" labelKey="nav.availability"/>
+                        <t:sidebar-link href="/absencerequest/pending" icon="fa-inbox" labelKey="nav.absenceAdmin"/>
+                    </c:if>
+                    <c:if test="${isEmployee}">
+                        <t:sidebar-link href="/absencerequest" icon="fa-umbrella-beach" labelKey="nav.absenceRequest"/>
+                    </c:if>
+                </t:sidebar-group>
+
+                <t:sidebar-group id="maintenance" icon="fa-wrench" labelKey="nav.sidebar.maintenance">
+                    <t:sidebar-link href="/facilities" icon="fa-building" labelKey="nav.facilities"/>
+                    <c:if test="${isAdmin}">
+                        <t:sidebar-link href="/teams" icon="fa-people-group" labelKey="nav.teams"/>
+                    </c:if>
+                    <t:sidebar-link href="/tickets" icon="fa-ticket" labelKey="nav.tickets"/>
+                </t:sidebar-group>
             </c:if>
-            <c:if test="${currentProfile.role() == 'ADMIN' or currentProfile.role() == 'EMPLOYEE'}">
-                <a href="<c:url value='/facilities'/>"><spring:message code="nav.facilities"/></a>
-            </c:if>
-            <c:if test="${currentProfile.role() == 'ADMIN' or currentProfile.role() == 'EMPLOYEE'}">
-                <a href="<c:url value='/tickets'/>"><spring:message code="nav.tickets"/></a>
-            </c:if>
-            <c:if test="${currentProfile.role() == 'ADMIN'}">
-                <a href="<c:url value='/absencerequest/pending'/>"><spring:message code="nav.absenceAdmin"/></a>
-            </c:if>
-            <c:if test="${currentProfile.role() == 'EMPLOYEE'}">
-                <a href="<c:url value='/absencerequest'/>"><spring:message code="nav.absenceRequest"/></a>
-            </c:if>
-            <form method="post" action="<c:url value='/profile/change'/>" class="profile-selector">
-                <select id="profile-select" name="userId" aria-label="<spring:message code='profile.selector.label'/>" onchange="this.form.submit()">
-                    <c:forEach var="p" items="${activeProfiles}">
-                        <option value="${p.id()}" ${p.id() == currentProfile.id() ? 'selected' : ''}>
-                            <c:out value="${p.name()} ${p.surname()}"/>
-                            (<spring:message code="role.${p.role()}"/>)
-                        </option>
-                    </c:forEach>
-                </select>
-                <noscript>
-                    <button type="submit"><spring:message code="profile.selector.submit"/></button>
-                </noscript>
-            </form>
+
+            <t:sidebar-group id="devtools" icon="fa-screwdriver-wrench" labelKey="nav.sidebar.devtools">
+                <t:sidebar-link href="/dev-tools/database" icon="fa-database" labelKey="nav.devtools.database"/>
+                <t:sidebar-link href="/dev-tools/facilities" icon="fa-building" labelKey="nav.devtools.facilities"/>
+            </t:sidebar-group>
         </nav>
-    </header>
-    <main class="container${wide ? ' container--wide' : ''}">
-        <jsp:doBody/>
-    </main>
-    <footer class="site-footer">
-        <div class="container">IPS2026-PL41</div>
-    </footer>
+
+        <form method="post" action="<c:url value='/profile/change'/>" class="profile-selector sidebar__profile">
+            <select id="profile-select" name="userId" aria-label="<spring:message code='profile.selector.label'/>" onchange="this.form.submit()">
+                <c:forEach var="p" items="${activeProfiles}">
+                    <option value="${p.id()}" ${p.id() == currentProfile.id() ? 'selected' : ''}>
+                        <c:out value="${p.name()} ${p.surname()}"/>
+                        <c:if test="${not empty profileRoles[p.id()]}">
+                            (<c:forEach var="r" items="${profileRoles[p.id()]}" varStatus="s"><spring:message code="role.${r}"/>${s.last ? '' : ', '}</c:forEach>)
+                        </c:if>
+                    </option>
+                </c:forEach>
+            </select>
+            <noscript>
+                <button type="submit"><spring:message code="profile.selector.submit"/></button>
+            </noscript>
+        </form>
+    </aside>
+
+    <div class="app-body">
+        <main class="container${wide ? ' container--wide' : ''}">
+            <jsp:doBody/>
+        </main>
+        <footer class="site-footer">
+            <div class="container">IPS2026-PL41</div>
+        </footer>
+    </div>
+    <script src="<c:url value='/resources/scripts/sidebar.js'/>"></script>
     <script src="<c:url value='/resources/scripts/toast.js'/>"></script>
 </body>
 </html>

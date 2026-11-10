@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.annotation.SessionScope;
 
 import java.util.Optional;
+import java.util.Set;
 
 @Component
 @SessionScope
@@ -36,7 +37,13 @@ public class ProfileSession {
         }
 
         return userService.listActiveUsers().stream()
-                .filter(u -> u.role() == Role.ADMIN)
+                .filter(u -> userService.getRoles(u.id()).contains(Role.ADMIN))
                 .findFirst();
+    }
+
+    public Set<Role> getCurrentRoles() {
+        return getCurrentUser()
+                .map(u -> userService.getRoles(u.id()))
+                .orElse(Set.of());
     }
 }

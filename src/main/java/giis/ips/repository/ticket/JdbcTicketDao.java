@@ -69,7 +69,8 @@ public class JdbcTicketDao implements TicketDao {
 
     @Override
     public List<TicketDto> fetchTicketsCreatedReportedOrAssignedTo(long employeeId) {
-        return jdbc.query(SELECT_TICKETS + " WHERE " + CREATED_REPORTED_OR_ASSIGNED_TO,
+        return jdbc.query(SELECT_TICKETS + " WHERE " + CREATED_REPORTED_OR_ASSIGNED_TO
+                        + " ORDER BY opened_on DESC, id DESC",
                 ENTITY_MAPPER, employeeId, employeeId)
                 .stream()
                 .map(this::toDto)
@@ -113,6 +114,11 @@ public class JdbcTicketDao implements TicketDao {
     @Override
     public int assignTo(long ticketId, long employeeId) {
         return jdbc.update("UPDATE ticket SET assignee_id = ?, status = '" + TicketStatus.ASSIGNED.name() + "' WHERE id = ?", employeeId, ticketId);
+    }
+
+    @Override
+    public int unAssign(long ticketId) {
+        return jdbc.update("UPDATE ticket SET assignee_id = NULL, status = '" + TicketStatus.OPEN.name() + "' WHERE id = ?", ticketId);
     }
 
     @Override
