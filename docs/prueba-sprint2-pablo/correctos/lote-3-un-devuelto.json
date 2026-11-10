@@ -1,0 +1,6 @@
+{
+  "batchId": 3,
+  "rejected": [
+    {"receiptId": 11, "reason": "Cuenta cancelada"}
+  ]
+}

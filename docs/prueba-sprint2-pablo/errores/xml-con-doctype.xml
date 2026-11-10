@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE bankResponse [<!ENTITY xxe SYSTEM "file:///C:/Windows/win.ini">]>
+<bankResponse>
+    <batchId>3</batchId>
+    <rejected>
+        <receipt><receiptId>10</receiptId><reason>&xxe;</reason></receipt>
+    </rejected>
+</bankResponse>
