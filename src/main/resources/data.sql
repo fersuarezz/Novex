@@ -2,16 +2,19 @@
 -- Datos de prueba de la base de datos ips
 --
 -- Pensados para probar el miércoles 11 de noviembre de 2026 entre las 13:00 y las 15:00 las historias de
--- usuario del mapa de instalaciones, las reservas, la disponibilidad de los empleados y las ausencias.
+-- usuario del mapa de instalaciones, las reservas, los bonos, la disponibilidad de los empleados, las
+-- ausencias y las incidencias.
 -- Las fechas son fijas (no relativas a CURDATE()): otro día, lo que dependa de "hoy" no saldrá igual.
 --
 -- Se han generado con la propia aplicación, llamando a sus endpoints con el reloj puesto en cada fecha
--- (1 de septiembre, 1 y 9 de noviembre y el 11 a las 08:30), así que cumplen todas sus validaciones.
--- Solo se metieron por SQL los datos que ninguna pantalla permite crear: la administradora, los socios
+-- (1 de septiembre, 1 y 9 de noviembre, el 11 a las 08:30 y, para las incidencias y las mediciones, la
+-- hora de cada una), así que cumplen todas sus validaciones.
+-- Solo se metieron por SQL los datos que ninguna pantalla permite crear: las administradoras, los socios
 -- (IBAN y familia), que Ana también sea socia y las coordenadas de las instalaciones en el mapa.
 --
 -- Usuarios (DNI)
 --   Laura 12345678Z: administradora y socia. Es el perfil por defecto.
+--   Beatriz 23232323T: solo administradora (no es socia ni empleada).
 --   Socios: Hugo 91919191T, Claudia 92929292G, Iván 93939393M, Alba 94949494F, Rosa 96969696V,
 --           Sergio 77777777B (de baja), y los del mapa: Alberto 70707070R, María 80808080M,
 --           Hugo Menéndez 90909090N, Carmen 12121212C, Lucas 13131313D, Paula Iglesias 14141414E.
@@ -31,12 +34,21 @@
 -- Reservas
 --   * Bonos sin usar: Alba piscina (5), Ana piscina (5), Iván gimnasio (5), Claudia pista (5),
 --     Laura gimnasio y pista (5); Hugo piscina (5 y 10), pista (5) y gimnasio (4: reservó el viernes 13
---     a las 10:00). Hugo no tiene bono de fútbol ni de pabellón; Alba no tiene de gimnasio; Iván no
+--     a las 10:00). Hugo gastó otro de piscina del 1 al 4 de septiembre (sus reservas pasadas). Hugo no tiene bono de fútbol ni de pabellón; Alba no tiene de gimnasio; Iván no
 --     tiene de pista.
 --   * Rosa reservó la Piscina de Verano Sur el jueves 12 a las 10:00 y la "Natación terapéutica" se la
 --     canceló al crearse: en sus reservas sale cancelada por el curso y el uso se le devolvió.
 --   * Límite: como mucho 2 horas del mismo tipo de instalación en cualquier periodo de 24 horas.
 --     Los socios del mapa tienen ya 1 o 2 horas hoy de los tipos que reservaron.
+--
+-- Bonos
+--   * "Bonos" solo sale a los socios: Beatriz (administradora no socia) y Carlos (empleado) no lo ven.
+--   * Hugo tiene 5, del más reciente al más antiguo: piscina 5 y 10 (9 nov), pista 5, gimnasio 4 y
+--     piscina 0 ("Agotado") (1 sep). "Piscina" muestra los 3 de piscina; "Todas", los 5.
+--   * Sin bonos ("No tienes bonos"): Mario y Daniel Soto.
+--   * Descuentos: Hugo adulto sin familia, Claudia menor sin familia, Iván mayor de 65, Alba adulta con
+--     familia y Mario menor con familia. El día 11 cumplen años Rosa (65: aún no tiene descuento por edad)
+--     y Daniel Soto (18: ya no lo tiene). Los dos pagos de 22,50 y 22,40 son packs de 3 y de 2 bonos.
 --
 -- Disponibilidad de los empleados (a las 13:00)
 --   * Mantenimiento Norte (piscinas Centro y Norte, gimnasio y pistas de pádel): Carlos y Marta
@@ -53,6 +65,33 @@
 --   * Lucía (Mantenimiento Norte) tiene pendiente del 24 al 27 de noviembre (la cubre Javier).
 --   * Denegadas al pedirlas: Teresa (20-21 nov, el sábado nadie la cubre) y Álvaro (16 nov, tiene curso).
 --   * Ya resueltas: Elena rechazada por la administradora, Pablo cancelada por él, Raúl aprobada.
+--
+-- Incidencias (22, numeradas por orden de apertura: la 1 el 3 de septiembre y la 22 hoy a las 08:30)
+--   * Abiertas: 8 bomba de la Piscina de Verano Sur (Pablo), 9 duchas de la Piscina Cubierta Norte (Marta),
+--     12 impresora de Recepción (Nuria, pendiente de que responda Óscar), 14 cristal de las Pistas de Pádel
+--     (Raúl, que está de vacaciones), 16 puerta de la Pista de Pádel 2 (sin asignar), 18 fluorescentes del
+--     Pabellón (Elena), 19 aspersores del Campo de Fútbol 7 (Diego), 20 cloro de la Piscina Cubierta Norte
+--     (Marta), 21 remo del Gimnasio (Carlos) y 22 datáfono de Recepción (Óscar). El resto están cerradas;
+--     la 11 la cerró Laura a mano.
+--   * Laura las ve todas, de la 22 a la 1: 3 páginas de 10 (10, 10 y 2); con 25 por página, una sola.
+--   * Filtros con Laura: Incidencia, 11 (1, 4, 7, 9, 11, 13, 14, 17, 18, 21 y 22: 2 páginas);
+--     Mantenimiento, 3, 5, 8, 12, 16 y 19; Calidad del agua, 2, 6, 10, 15 y 20. Desde el 01/11, de la 17
+--     a la 22; hasta el 30/09, de la 1 a la 8; desde y hasta el 02/10, solo la 9. Asignado a Marta: 9, 15
+--     y 20 (con Incidencia, solo la 9). Reportada por Carlos: 2, 6, 9 y 20 (la 9 la abrió Pablo y Carlos
+--     la volvió a reportar); por Javier: 6 y 16. Reportada por Teresa: ninguna.
+--   * Empleados (ven las que abrieron, reportaron o tienen asignadas): Pablo, 1, 3, 7, 8, 9, 13 y 19 (no
+--     la 2, tampoco por URL); Javier, 6 y 16 (filtrando por asignado a Marta no ve nada); Carlos, 2, 5,
+--     6, 9, 20 y 21, sin los desplegables de "Asignado a" y "Estado".
+--   * Reasignar (empleados del equipo que trabajan en las próximas 72 h): en Mantenimiento Norte salen
+--     Javier, Lucía, Carlos y Marta; Raúl no por las vacaciones, salvo en la 14, donde sale por ser el
+--     asignado. En la 8, 18 y 19, los cinco de Mantenimiento Sur; en la 12 y la 22, los cuatro de Recepción.
+--   * Cambio de estado: la 18 (Asignado) se puede pasar a Pendiente de respuesta o cerrar; en las cerradas
+--     (p. ej. la 1) los desplegables están desactivados y no se puede comentar.
+--   * Una incidencia nueva en Mantenimiento Norte se asigna a Javier (no tiene ninguna abierta). Otra
+--     Incidencia en Recepción hoy se añade a la 22. Si Óscar comenta la 12, vuelve a Asignado. Pista
+--     Polideportiva y Pista de Baloncesto no tienen equipo: no se les puede abrir incidencia.
+--   * Mediciones: las fuera de rango abrieron la 2, 6 (Javier la volvió a reportar con otra), 10, 15 y 20;
+--     las del 1 sep, 8 sep y 5 nov están en rango.
 -- =====================================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
@@ -128,12 +167,14 @@ INSERT INTO `user` (`id`, `nif`, `name`, `surname`, `email`, `active`) VALUES (1
 (33,'88888888Y','Ana','Ruiz Pérez','ana.ruiz@ipsclub.es',1),
 (34,'70707070Z','Álvaro','Serrano Blanco','alvaro.serrano@ipsclub.es',1),
 (35,'80808080S','Marina','Cortés Ibáñez','marina.cortes@ipsclub.es',1),
-(36,'81818181T','Tomás','Herrero Gil','tomas.herrero@ipsclub.es',1);
+(36,'81818181T','Tomás','Herrero Gil','tomas.herrero@ipsclub.es',1),
+(37,'23232323T','Beatriz','Llano Coto','beatriz.llano@example.com',1);
 
 -- ---------------------------------------------------------------------
 -- Administradora
 -- ---------------------------------------------------------------------
-INSERT INTO `admin` (`id`) VALUES (1);
+INSERT INTO `admin` (`id`) VALUES (1),
+(37);
 
 -- ---------------------------------------------------------------------
 -- Familias
@@ -251,7 +292,7 @@ INSERT INTO `absence_request` (`id`, `type`, `startDate`, `endDate`, `days`, `st
 -- ---------------------------------------------------------------------
 -- Pagos de bonos
 -- ---------------------------------------------------------------------
-INSERT INTO `payment` (`id`, `amount`, `created_at`) VALUES (1,16.00,'2026-09-01 09:00:28'),
+INSERT INTO `payment` (`id`, `amount`, `created_at`) VALUES (1,22.50,'2026-09-01 09:00:28'),
 (2,28.00,'2026-11-09 18:00:10'),
 (3,22.40,'2026-11-09 18:00:10'),
 (4,9.50,'2026-11-09 18:00:11'),
@@ -271,47 +312,179 @@ INSERT INTO `payment` (`id`, `amount`, `created_at`) VALUES (1,16.00,'2026-09-01
 -- ---------------------------------------------------------------------
 INSERT INTO `pass` (`id`, `remaining_uses`, `price`, `bought_at`, `facility_type`, `client_id`, `payment_id`) VALUES (1,5,10.00,'2026-09-01 09:00:28','COURT',3,1),
 (2,4,10.00,'2026-09-01 09:00:28','GYM',3,1),
-(3,5,10.00,'2026-11-09 18:00:10','GYM',1,2),
-(4,5,10.00,'2026-11-09 18:00:10','COURT',1,2),
-(5,4,10.00,'2026-11-09 18:00:10','TENNIS',1,2),
-(6,4,10.00,'2026-11-09 18:00:10','POOL',1,2),
-(7,5,10.00,'2026-11-09 18:00:10','POOL',3,3),
-(8,10,18.00,'2026-11-09 18:00:10','POOL',3,3),
-(9,5,10.00,'2026-11-09 18:00:11','COURT',4,4),
-(10,5,10.00,'2026-11-09 18:00:11','GYM',5,5),
-(11,5,10.00,'2026-11-09 18:00:11','POOL',6,6),
-(12,5,10.00,'2026-11-09 18:00:11','POOL',8,7),
-(13,5,10.00,'2026-11-09 18:00:11','POOL',33,8),
-(14,4,10.00,'2026-11-09 18:00:11','TENNIS',10,9),
-(15,4,10.00,'2026-11-09 18:00:11','BASKETBALL',10,9),
-(16,4,10.00,'2026-11-09 18:00:11','COURT',11,10),
-(17,4,10.00,'2026-11-09 18:00:11','COURT',13,11),
-(18,4,10.00,'2026-11-09 18:00:11','BASKETBALL',13,11),
-(19,4,10.00,'2026-11-09 18:00:11','TENNIS',14,12),
-(20,4,10.00,'2026-11-09 18:00:11','FOOTBALL',14,12),
-(21,4,10.00,'2026-11-09 18:00:11','COURT',14,12),
-(22,4,10.00,'2026-11-09 18:00:11','TENNIS',15,13),
-(23,4,10.00,'2026-11-09 18:00:11','COURT',15,13),
-(24,9,18.00,'2026-11-09 18:00:11','FOOTBALL',12,14);
+(3,0,10.00,'2026-09-01 09:00:28','POOL',3,1),
+(4,5,10.00,'2026-11-09 18:00:10','GYM',1,2),
+(5,5,10.00,'2026-11-09 18:00:10','COURT',1,2),
+(6,4,10.00,'2026-11-09 18:00:10','TENNIS',1,2),
+(7,4,10.00,'2026-11-09 18:00:10','POOL',1,2),
+(8,5,10.00,'2026-11-09 18:00:10','POOL',3,3),
+(9,10,18.00,'2026-11-09 18:00:10','POOL',3,3),
+(10,5,10.00,'2026-11-09 18:00:11','COURT',4,4),
+(11,5,10.00,'2026-11-09 18:00:11','GYM',5,5),
+(12,5,10.00,'2026-11-09 18:00:11','POOL',6,6),
+(13,5,10.00,'2026-11-09 18:00:11','POOL',8,7),
+(14,5,10.00,'2026-11-09 18:00:11','POOL',33,8),
+(15,4,10.00,'2026-11-09 18:00:11','TENNIS',10,9),
+(16,4,10.00,'2026-11-09 18:00:11','BASKETBALL',10,9),
+(17,4,10.00,'2026-11-09 18:00:11','COURT',11,10),
+(18,4,10.00,'2026-11-09 18:00:11','COURT',13,11),
+(19,4,10.00,'2026-11-09 18:00:11','BASKETBALL',13,11),
+(20,4,10.00,'2026-11-09 18:00:11','TENNIS',14,12),
+(21,4,10.00,'2026-11-09 18:00:11','FOOTBALL',14,12),
+(22,4,10.00,'2026-11-09 18:00:11','COURT',14,12),
+(23,4,10.00,'2026-11-09 18:00:11','TENNIS',15,13),
+(24,4,10.00,'2026-11-09 18:00:11','COURT',15,13),
+(25,9,18.00,'2026-11-09 18:00:11','FOOTBALL',12,14);
 
 -- ---------------------------------------------------------------------
 -- Reservas
 -- ---------------------------------------------------------------------
-INSERT INTO `booking` (`id`, `reserved_at`, `duration_hours`, `pass_id`, `facility_id`, `booked_by`, `status`, `cancelled_at`, `cancel_event_id`) VALUES (1,'2026-11-12 10:00:00',1,12,3,8,'CANCELLED','2026-11-09 18:00:11',12),
-(2,'2026-11-11 13:00:00',2,16,9,11,'ACTIVE',NULL,NULL),
-(3,'2026-11-11 13:00:00',2,17,9,11,'ACTIVE',NULL,NULL),
-(4,'2026-11-11 13:00:00',1,5,10,1,'ACTIVE',NULL,NULL),
-(5,'2026-11-11 13:00:00',1,14,10,1,'ACTIVE',NULL,NULL),
-(6,'2026-11-11 14:00:00',1,19,11,14,'ACTIVE',NULL,NULL),
-(7,'2026-11-11 14:00:00',1,22,11,14,'ACTIVE',NULL,NULL),
-(8,'2026-11-11 13:00:00',2,24,13,12,'ACTIVE',NULL,NULL),
-(9,'2026-11-11 13:00:00',2,20,13,12,'ACTIVE',NULL,NULL),
-(10,'2026-11-11 14:00:00',1,15,14,10,'ACTIVE',NULL,NULL),
-(11,'2026-11-11 14:00:00',1,18,14,10,'ACTIVE',NULL,NULL),
-(12,'2026-11-11 17:00:00',1,23,15,15,'ACTIVE',NULL,NULL),
-(13,'2026-11-11 17:00:00',1,21,15,15,'ACTIVE',NULL,NULL),
-(14,'2026-11-11 18:00:00',1,6,3,1,'ACTIVE',NULL,NULL),
-(15,'2026-11-13 10:00:00',1,2,5,3,'ACTIVE',NULL,NULL);
+INSERT INTO `booking` (`id`, `reserved_at`, `duration_hours`, `pass_id`, `facility_id`, `booked_by`, `status`, `cancelled_at`, `cancel_event_id`) VALUES (1,'2026-09-01 10:00:00',1,3,3,3,'ACTIVE',NULL,NULL),
+(2,'2026-09-01 18:00:00',1,3,3,3,'ACTIVE',NULL,NULL),
+(3,'2026-09-02 18:00:00',1,3,3,3,'ACTIVE',NULL,NULL),
+(4,'2026-09-03 18:00:00',1,3,3,3,'ACTIVE',NULL,NULL),
+(5,'2026-09-04 08:00:00',1,3,3,3,'ACTIVE',NULL,NULL),
+(6,'2026-11-12 10:00:00',1,13,3,8,'CANCELLED','2026-11-09 18:00:11',12),
+(7,'2026-11-11 13:00:00',2,17,9,11,'ACTIVE',NULL,NULL),
+(8,'2026-11-11 13:00:00',2,18,9,11,'ACTIVE',NULL,NULL),
+(9,'2026-11-11 13:00:00',1,6,10,1,'ACTIVE',NULL,NULL),
+(10,'2026-11-11 13:00:00',1,15,10,1,'ACTIVE',NULL,NULL),
+(11,'2026-11-11 14:00:00',1,20,11,14,'ACTIVE',NULL,NULL),
+(12,'2026-11-11 14:00:00',1,23,11,14,'ACTIVE',NULL,NULL),
+(13,'2026-11-11 13:00:00',2,25,13,12,'ACTIVE',NULL,NULL),
+(14,'2026-11-11 13:00:00',2,21,13,12,'ACTIVE',NULL,NULL),
+(15,'2026-11-11 14:00:00',1,16,14,10,'ACTIVE',NULL,NULL),
+(16,'2026-11-11 14:00:00',1,19,14,10,'ACTIVE',NULL,NULL),
+(17,'2026-11-11 17:00:00',1,24,15,15,'ACTIVE',NULL,NULL),
+(18,'2026-11-11 17:00:00',1,22,15,15,'ACTIVE',NULL,NULL),
+(19,'2026-11-11 18:00:00',1,7,3,1,'ACTIVE',NULL,NULL),
+(20,'2026-11-13 10:00:00',1,2,5,3,'ACTIVE',NULL,NULL);
+
+-- ---------------------------------------------------------------------
+-- Mediciones de las piscinas
+-- ---------------------------------------------------------------------
+INSERT INTO `pool_measurement` (`id`, `ph`, `free_chlorine`, `alcalinity`, `cyanuric_acid`, `calcium_hardness`, `measured_at`, `facility_id`, `user_id`) VALUES (1,7.40,1.20,105.00,40.00,250.00,'2026-09-01 10:15:00',1,22),
+(2,9.30,0.00,95.00,35.00,220.00,'2026-09-07 09:05:00',2,20),
+(3,7.40,1.40,98.00,35.00,220.00,'2026-09-08 10:30:00',2,22),
+(4,7.20,5.60,95.00,80.00,260.00,'2026-09-21 09:00:00',1,20),
+(5,7.30,5.20,98.00,78.00,255.00,'2026-09-21 15:30:00',1,23),
+(6,7.40,1.10,30.00,35.00,40.00,'2026-10-05 09:30:00',2,21),
+(7,5.60,0.40,85.00,30.00,210.00,'2026-10-27 09:15:00',1,22),
+(8,7.40,1.30,100.00,40.00,240.00,'2026-11-05 09:00:00',2,20),
+(9,7.50,5.40,110.00,45.00,260.00,'2026-11-09 09:10:00',2,20);
+
+-- ---------------------------------------------------------------------
+-- Incidencias
+-- ---------------------------------------------------------------------
+INSERT INTO `ticket` (`id`, `type`, `status`, `opened_on`, `closed_at`, `facility_id`, `assignee_id`) VALUES (1,'INCIDENT','CLOSED','2026-09-03','2026-09-03 12:30:00',4,25),
+(2,'WATER_QUALITY','CLOSED','2026-09-07','2026-09-08 10:40:00',2,20),
+(3,'MAINTENANCE','CLOSED','2026-09-09','2026-09-10 11:15:00',8,25),
+(4,'INCIDENT','CLOSED','2026-09-14','2026-09-15 09:20:00',7,30),
+(5,'MAINTENANCE','CLOSED','2026-09-16','2026-09-18 11:00:00',5,20),
+(6,'WATER_QUALITY','CLOSED','2026-09-21','2026-09-22 10:00:00',1,20),
+(7,'INCIDENT','CLOSED','2026-09-24','2026-09-25 10:00:00',10,25),
+(8,'MAINTENANCE','ASSIGNED','2026-09-29',NULL,3,25),
+(9,'INCIDENT','ASSIGNED','2026-10-02',NULL,2,22),
+(10,'WATER_QUALITY','CLOSED','2026-10-05','2026-10-07 10:00:00',2,21),
+(11,'INCIDENT','CLOSED','2026-10-07','2026-10-09 09:30:00',13,26),
+(12,'MAINTENANCE','PENDING_RESPONSE','2026-10-13',NULL,7,30),
+(13,'INCIDENT','CLOSED','2026-10-19','2026-10-20 12:00:00',11,26),
+(14,'INCIDENT','ASSIGNED','2026-10-22',NULL,6,21),
+(15,'WATER_QUALITY','CLOSED','2026-10-27','2026-10-28 10:30:00',1,22),
+(16,'MAINTENANCE','OPEN','2026-10-30',NULL,15,NULL),
+(17,'INCIDENT','CLOSED','2026-11-02','2026-11-03 11:00:00',7,31),
+(18,'INCIDENT','ASSIGNED','2026-11-04',NULL,4,26),
+(19,'MAINTENANCE','ASSIGNED','2026-11-06',NULL,8,27),
+(20,'WATER_QUALITY','ASSIGNED','2026-11-09',NULL,2,22),
+(21,'INCIDENT','ASSIGNED','2026-11-10',NULL,5,20),
+(22,'INCIDENT','ASSIGNED','2026-11-11',NULL,7,31);
+
+-- ---------------------------------------------------------------------
+-- Historial de las incidencias
+-- ---------------------------------------------------------------------
+INSERT INTO `ticket_event` (`id`, `type`, `from_status`, `to_status`, `comment`, `created_at`, `ticket_id`, `actor_id`, `previous_assignee_id`, `new_assignee_id`, `pool_measurement_id`) VALUES (1,'CREATED',NULL,'OPEN','Una de las canastas de la pista central tiene el aro suelto.','2026-09-03 09:40:00',1,25,NULL,NULL,NULL),
+(2,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-09-03 09:40:00',1,NULL,NULL,25,NULL),
+(3,'COMMENTED','ASSIGNED','ASSIGNED','Aro apretado y revisado; la canasta ya se puede usar.','2026-09-03 12:30:00',1,25,NULL,NULL,NULL),
+(4,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-09-03 12:30:00',1,25,NULL,NULL,NULL),
+(5,'CREATED',NULL,'OPEN','pH fuera de rango (9.3); cloro libre fuera de rango (0)','2026-09-07 09:05:00',2,20,NULL,NULL,2),
+(6,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-09-07 09:05:00',2,NULL,NULL,20,NULL),
+(7,'COMMENTED','ASSIGNED','ASSIGNED','Añadido reductor de pH y cloro de choque; en la medición de hoy los valores ya están dentro de rango.','2026-09-08 10:40:00',2,20,NULL,NULL,NULL),
+(8,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-09-08 10:40:00',2,20,NULL,NULL,NULL),
+(9,'CREATED',NULL,'OPEN','La red de la portería norte está rota por la parte de abajo.','2026-09-09 17:30:00',3,27,NULL,NULL,NULL),
+(10,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-09-09 17:30:00',3,NULL,NULL,25,NULL),
+(11,'COMMENTED','ASSIGNED','ASSIGNED','Red cambiada por una nueva.','2026-09-10 11:15:00',3,25,NULL,NULL,NULL),
+(12,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-09-10 11:15:00',3,25,NULL,NULL,NULL),
+(13,'CREATED',NULL,'OPEN','El lector de tarjetas del torno de entrada no reconoce algunas tarjetas.','2026-09-14 15:00:00',4,33,NULL,NULL,NULL),
+(14,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-09-14 15:00:00',4,NULL,NULL,30,NULL),
+(15,'COMMENTED','ASSIGNED','ASSIGNED','Reiniciado el lector y actualizado el firmware; ya lee todas las tarjetas.','2026-09-15 09:20:00',4,30,NULL,NULL,NULL),
+(16,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-09-15 09:20:00',4,30,NULL,NULL,NULL),
+(17,'CREATED',NULL,'OPEN','La cinta de correr número 3 hace un ruido fuerte al subir la velocidad.','2026-09-16 10:20:00',5,1,NULL,NULL,NULL),
+(18,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-09-16 10:20:00',5,NULL,NULL,20,NULL),
+(19,'COMMENTED','ASSIGNED','ASSIGNED','¿El ruido viene del motor o de la banda? ¿Pasa con cualquier inclinación?','2026-09-16 12:00:00',5,20,NULL,NULL,NULL),
+(20,'STATUS_CHANGED','ASSIGNED','PENDING_RESPONSE',NULL,'2026-09-16 12:00:00',5,20,NULL,NULL,NULL),
+(21,'COMMENTED','PENDING_RESPONSE','PENDING_RESPONSE','De la banda, y solo a partir de 10 km/h.','2026-09-16 13:05:00',5,1,NULL,NULL,NULL),
+(22,'STATUS_CHANGED','PENDING_RESPONSE','ASSIGNED',NULL,'2026-09-16 13:05:00',5,NULL,NULL,NULL,NULL),
+(23,'COMMENTED','ASSIGNED','ASSIGNED','Cambiado el rodillo trasero y tensada la banda.','2026-09-18 11:00:00',5,20,NULL,NULL,NULL),
+(24,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-09-18 11:00:00',5,20,NULL,NULL,NULL),
+(25,'CREATED',NULL,'OPEN','cloro libre fuera de rango (5.6); ácido cianúrico fuera de rango (80)','2026-09-21 09:00:00',6,20,NULL,NULL,4),
+(26,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-09-21 09:00:00',6,NULL,NULL,20,NULL),
+(27,'REPORTED','ASSIGNED','ASSIGNED','cloro libre fuera de rango (5.2); ácido cianúrico fuera de rango (78)','2026-09-21 15:30:00',6,23,NULL,NULL,5),
+(28,'COMMENTED','ASSIGNED','ASSIGNED','Vaciado parcial y renovación del agua; el cloro y el ácido cianúrico ya están en rango.','2026-09-22 10:00:00',6,20,NULL,NULL,NULL),
+(29,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-09-22 10:00:00',6,20,NULL,NULL,NULL),
+(30,'CREATED',NULL,'OPEN','Uno de los focos de la pista no se enciende.','2026-09-24 18:30:00',7,29,NULL,NULL,NULL),
+(31,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-09-24 18:30:00',7,NULL,NULL,25,NULL),
+(32,'COMMENTED','ASSIGNED','ASSIGNED','Cambiada la lámpara del foco.','2026-09-25 10:00:00',7,25,NULL,NULL,NULL),
+(33,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-09-25 10:00:00',7,25,NULL,NULL,NULL),
+(34,'CREATED',NULL,'OPEN','La bomba hace un ruido metálico al arrancar y pierde algo de agua.','2026-09-29 08:20:00',8,26,NULL,NULL,NULL),
+(35,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-09-29 08:20:00',8,NULL,NULL,25,NULL),
+(36,'COMMENTED','ASSIGNED','ASSIGNED','¿El ruido es en la bomba principal o en la de la depuradora?','2026-09-30 11:00:00',8,25,NULL,NULL,NULL),
+(37,'STATUS_CHANGED','ASSIGNED','PENDING_RESPONSE',NULL,'2026-09-30 11:00:00',8,25,NULL,NULL,NULL),
+(38,'COMMENTED','PENDING_RESPONSE','PENDING_RESPONSE','En la de la depuradora; el charco aparece junto a la válvula de entrada.','2026-10-01 09:10:00',8,26,NULL,NULL,NULL),
+(39,'STATUS_CHANGED','PENDING_RESPONSE','ASSIGNED',NULL,'2026-10-01 09:10:00',8,NULL,NULL,NULL,NULL),
+(40,'CREATED',NULL,'OPEN','Una de las duchas del vestuario femenino no tiene agua caliente.','2026-10-02 10:00:00',9,25,NULL,NULL,NULL),
+(41,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-02 10:00:00',9,NULL,NULL,20,NULL),
+(42,'REPORTED','ASSIGNED','ASSIGNED','En la ducha de al lado tampoco sale agua caliente.','2026-10-02 12:00:00',9,20,NULL,NULL,NULL),
+(43,'CREATED',NULL,'OPEN','alcalinidad fuera de rango (30); dureza cálcica fuera de rango (40)','2026-10-05 09:30:00',10,21,NULL,NULL,6),
+(44,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-05 09:30:00',10,NULL,NULL,21,NULL),
+(45,'COMMENTED','ASSIGNED','ASSIGNED','Pedida la junta de recambio al proveedor; tarda unas semanas en llegar.','2026-10-05 10:30:00',8,25,NULL,NULL,NULL),
+(46,'COMMENTED','ASSIGNED','ASSIGNED','Añadido incrementador de alcalinidad y cloruro cálcico.','2026-10-07 10:00:00',10,21,NULL,NULL,NULL),
+(47,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-10-07 10:00:00',10,21,NULL,NULL,NULL),
+(48,'CREATED',NULL,'OPEN','Hay una placa del suelo levantada junto a la portería; se puede tropezar.','2026-10-07 16:10:00',11,28,NULL,NULL,NULL),
+(49,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-07 16:10:00',11,NULL,NULL,26,NULL),
+(50,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-10-09 09:30:00',11,1,NULL,NULL,NULL),
+(51,'CREATED',NULL,'OPEN','La impresora de recibos se atasca cada pocos tickets.','2026-10-13 11:45:00',12,31,NULL,NULL,NULL),
+(52,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-13 11:45:00',12,NULL,NULL,30,NULL),
+(53,'COMMENTED','ASSIGNED','ASSIGNED','¿Pasa también con un rollo nuevo o solo con el que estaba puesto?','2026-10-14 09:00:00',12,30,NULL,NULL,NULL),
+(54,'STATUS_CHANGED','ASSIGNED','PENDING_RESPONSE',NULL,'2026-10-14 09:00:00',12,30,NULL,NULL,NULL),
+(55,'CREATED',NULL,'OPEN','La red está destensada y la manivela del poste no gira.','2026-10-19 10:00:00',13,25,NULL,NULL,NULL),
+(56,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-19 10:00:00',13,NULL,NULL,26,NULL),
+(57,'COMMENTED','ASSIGNED','ASSIGNED','Engrasada la manivela y tensada la red.','2026-10-20 12:00:00',13,26,NULL,NULL,NULL),
+(58,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-10-20 12:00:00',13,26,NULL,NULL,NULL),
+(59,'CREATED',NULL,'OPEN','Un cristal del fondo de la pista tiene una grieta.','2026-10-22 12:00:00',14,1,NULL,NULL,NULL),
+(60,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-22 12:00:00',14,NULL,NULL,21,NULL),
+(61,'CREATED',NULL,'OPEN','pH fuera de rango (5.6)','2026-10-27 09:15:00',15,22,NULL,NULL,7),
+(62,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-27 09:15:00',15,NULL,NULL,22,NULL),
+(63,'COMMENTED','ASSIGNED','ASSIGNED','Añadido incrementador de pH y subido el cloro.','2026-10-28 10:30:00',15,22,NULL,NULL,NULL),
+(64,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-10-28 10:30:00',15,22,NULL,NULL,NULL),
+(65,'CREATED',NULL,'OPEN','Faltan dos tornillos en la puerta de acceso y no cierra bien.','2026-10-30 17:00:00',16,23,NULL,NULL,NULL),
+(66,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-30 17:00:00',16,NULL,NULL,22,NULL),
+(67,'COMMENTED','ASSIGNED','ASSIGNED','La arreglará el proveedor de las pistas; la dejo sin asignar hasta que venga.','2026-11-02 08:55:00',16,1,NULL,NULL,NULL),
+(68,'ASSIGNED','ASSIGNED','OPEN',NULL,'2026-11-02 09:00:00',16,1,22,NULL,NULL),
+(69,'CREATED',NULL,'OPEN','La puerta automática de la entrada se queda abierta.','2026-11-02 10:30:00',17,30,NULL,NULL,NULL),
+(70,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-02 10:30:00',17,NULL,NULL,31,NULL),
+(71,'COMMENTED','ASSIGNED','ASSIGNED','Ajustado el sensor de presencia.','2026-11-03 11:00:00',17,31,NULL,NULL,NULL),
+(72,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-03 11:00:00',17,31,NULL,NULL,NULL),
+(73,'CREATED',NULL,'OPEN','Se ha fundido la mitad de los fluorescentes de la grada.','2026-11-04 08:45:00',18,26,NULL,NULL,NULL),
+(74,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-04 08:45:00',18,NULL,NULL,26,NULL),
+(75,'CREATED',NULL,'OPEN','Los aspersores del lateral este no se apagan.','2026-11-06 11:20:00',19,25,NULL,NULL,NULL),
+(76,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-06 11:20:00',19,NULL,NULL,27,NULL),
+(77,'CREATED',NULL,'OPEN','cloro libre fuera de rango (5.4)','2026-11-09 09:10:00',20,20,NULL,NULL,9),
+(78,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-09 09:10:00',20,NULL,NULL,22,NULL),
+(79,'ASSIGNED','ASSIGNED','ASSIGNED',NULL,'2026-11-10 09:00:00',9,1,20,22,NULL),
+(80,'CREATED',NULL,'OPEN','La máquina de remo tiene el asiento suelto.','2026-11-10 18:40:00',21,24,NULL,NULL,NULL),
+(81,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-10 18:40:00',21,NULL,NULL,20,NULL),
+(82,'CREATED',NULL,'OPEN','El datáfono del mostrador se desconecta cada poco.','2026-11-11 08:30:00',22,31,NULL,NULL,NULL),
+(83,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-11 08:30:00',22,NULL,NULL,31,NULL);
 
 COMMIT;
 SET FOREIGN_KEY_CHECKS = 1;
