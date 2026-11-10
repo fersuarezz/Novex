@@ -50,7 +50,7 @@ public class CourseKpi implements KpiProvider {
         List<ChartPointDto> points = Ranking.byValue(courses.stream()
                 .map(course -> ChartPointDto.literal(course.name(),
                         Objects.requireNonNullElse(KpiMetricDto.percentOf(course.active(), course.capacity()), BigDecimal.ZERO),
-                        Paths.COURSES))
+                        Paths.COURSES).withWaitlist(course.waitlist()))
                 .toList());
         return new KpiDto(key(),
                 List.of(KpiMetricDto.percent("dashboard.metric.occupancy", occupied, places),

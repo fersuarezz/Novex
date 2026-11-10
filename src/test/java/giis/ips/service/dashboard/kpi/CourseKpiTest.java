@@ -56,9 +56,22 @@ class CourseKpiTest {
 
         assertEquals(KpiUnit.PERCENT, resultado.chart().unit());
         assertEquals(List.of(
-                ChartPointDto.literal("Padel", BigDecimal.valueOf(25), "/courses"),
-                ChartPointDto.literal("Natacion", BigDecimal.valueOf(20), "/courses"),
+                ChartPointDto.literal("Padel", BigDecimal.valueOf(25), "/courses").withWaitlist(2),
+                ChartPointDto.literal("Natacion", BigDecimal.valueOf(20), "/courses").withWaitlist(1),
                 ChartPointDto.literal("Sin aforo", BigDecimal.ZERO, "/courses")), resultado.chart().points());
+    }
+
+    @Test
+    void entreDosCursosLlenosVaPrimeroElQueTieneGenteEsperando() {
+        when(dao.enrolmentsByCourse(OCTUBRE, DashboardFilter.NONE)).thenReturn(List.of(
+                new CourseEnrolmentDto(1, "Lleno", 4, 4, 0),
+                new CourseEnrolmentDto(2, "Lleno con cola", 2, 2, 3)));
+
+        List<ChartPointDto> puntos = kpi.compute(OCTUBRE, DashboardFilter.NONE).chart().points();
+
+        assertEquals(List.of(
+                ChartPointDto.literal("Lleno con cola", BigDecimal.valueOf(100), "/courses").withWaitlist(3),
+                ChartPointDto.literal("Lleno", BigDecimal.valueOf(100), "/courses")), puntos);
     }
 
     @Test

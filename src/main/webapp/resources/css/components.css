@@ -1764,8 +1764,12 @@ html:has(dialog[open]) {
     position: absolute;
     width: 1px;
     height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
     overflow: hidden;
     clip: rect(0 0 0 0);
+    clip-path: inset(50%);
     white-space: nowrap;
 }
 
@@ -3712,10 +3716,10 @@ path.leaflet-interactive:focus {
 
 .kpi-bars__row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
     grid-template-areas:
-        "label value chevron"
-        "track track track";
+        "label note value chevron"
+        "track track track track";
     align-items: center;
     gap: 6px var(--space-2);
     min-height: var(--size-control);
@@ -3745,6 +3749,16 @@ path.leaflet-interactive:focus {
 
 .kpi-bars__chevron {
     grid-area: chevron;
+}
+
+/* Lista de espera de un curso: estado con icono y texto, no solo color */
+.kpi-bars__waitlist {
+    grid-area: note;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding-inline: var(--space-2);
+    white-space: nowrap;
 }
 
 .kpi-bars__track {

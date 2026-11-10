@@ -51,7 +51,10 @@
 
     <d:legend chart="${chart}"/>
 
-    <table class="visually-hidden">
+    <%-- Se oculta el contenedor y no la tabla: a una tabla no se le aplican height ni overflow, así que seguiría
+         ocupando todas sus filas y alargaría la página por debajo del menú lateral --%>
+    <div class="visually-hidden">
+    <table>
         <caption>${label}</caption>
         <thead>
             <tr>
@@ -72,4 +75,5 @@
             </c:forEach>
         </tbody>
     </table>
+    </div>
 </div>

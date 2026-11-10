@@ -76,7 +76,7 @@ class ChartDtoTest {
     void withToneConservaElRestoDelPunto() {
         ChartPointDto punto = ChartPointDto.literal("Piscina", BigDecimal.TEN, "/facilities/1").withTone(ChartTone.DANGER);
 
-        assertEquals(new ChartPointDto(null, "Piscina", BigDecimal.TEN, "/facilities/1", ChartTone.DANGER), punto);
+        assertEquals(new ChartPointDto(null, "Piscina", BigDecimal.TEN, "/facilities/1", ChartTone.DANGER, 0), punto);
     }
 
     @Test
