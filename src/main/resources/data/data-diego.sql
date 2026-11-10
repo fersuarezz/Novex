@@ -19,7 +19,13 @@
 --     altas posteriores al 2 nov están sin facturar (salen en los recibos pendientes de generar).
 --   * Bonos: 9 compras de Lucía Vega, Mateo, Paula Núñez y Daniel Ríos (socios que data.sql no usa en
 --     sus demos; Mario y Daniel Soto siguen sin bonos) y 58 usos ya disfrutados del 9 sep al 10 nov.
---   * Incidencias: no se añaden. El dashboard usa las 22 de data.sql, que tienen sus propias demos.
+--   * Incidencias: 19 más que las 22 de data.sql (la 1000 a la 1018), para que en la gráfica haya días
+--     con incidencias sin resolver y resueltas a la vez: el 2, 13, 22 y 30 de octubre y el 4, 6, 7, 9 y
+--     10 de noviembre. 3 siguen sin resolver (la 1011, 1014 y 1016, de Mantenimiento Sur); el resto se
+--     cerraron en horas o al día siguiente. Las abre alguien del equipo que estaba de turno, las asigna la
+--     regla de la aplicación (menos abiertas, de turno en las 24 h siguientes y sin permiso) y las cierra
+--     el asignado durante su turno; a las de data.sql les siguen tocando los mismos empleados.
+--     Cambian las demos del listado de incidencias de data.sql (número de páginas, filtros...).
 --
 -- Como data.sql, está pensado para el miércoles 11 de noviembre de 2026 y nada pasa después del
 -- martes 10 a las 18:00. No hay reservas nuevas a partir del día 11, para no cambiar la demo del mapa.
@@ -496,5 +502,101 @@ INSERT INTO `booking` (`id`, `reserved_at`, `duration_hours`, `pass_id`, `facili
 (1059,'2026-10-28 17:00:00',1,1004,11,17,'ACTIVE',NULL,NULL),
 (1060,'2026-11-04 18:00:00',1,1013,10,17,'ACTIVE',NULL,NULL),
 (1061,'2026-11-04 18:00:00',1,1004,10,17,'ACTIVE',NULL,NULL);
+
+-- ---------------------------------------------------------------------
+-- Incidencias (las asigna la regla de la aplicación y las cierra el asignado en su turno)
+-- ---------------------------------------------------------------------
+INSERT INTO `ticket` (`id`, `type`, `status`, `opened_on`, `closed_at`, `facility_id`, `assignee_id`) VALUES
+(1000,'INCIDENT','CLOSED','2026-10-02','2026-10-02 13:30:00',8,26),
+(1001,'INCIDENT','CLOSED','2026-10-13','2026-10-13 12:30:00',5,21),
+(1002,'MAINTENANCE','CLOSED','2026-10-22','2026-10-23 09:00:00',11,26),
+(1003,'INCIDENT','CLOSED','2026-10-30','2026-10-30 13:00:00',7,31),
+(1004,'INCIDENT','CLOSED','2026-11-02','2026-11-03 09:00:00',5,22),
+(1005,'INCIDENT','CLOSED','2026-11-03','2026-11-03 11:30:00',1,22),
+(1006,'INCIDENT','CLOSED','2026-11-04','2026-11-04 12:30:00',7,31),
+(1007,'INCIDENT','CLOSED','2026-11-04','2026-11-05 09:00:00',9,22),
+(1008,'INCIDENT','CLOSED','2026-11-05','2026-11-05 15:00:00',3,27),
+(1009,'INCIDENT','CLOSED','2026-11-06','2026-11-06 15:00:00',8,28),
+(1010,'INCIDENT','CLOSED','2026-11-07','2026-11-07 15:00:00',11,28),
+(1011,'MAINTENANCE','ASSIGNED','2026-11-07',NULL,11,26),
+(1012,'INCIDENT','CLOSED','2026-11-09','2026-11-09 15:00:00',5,23),
+(1013,'INCIDENT','CLOSED','2026-11-09','2026-11-09 19:00:00',4,29),
+(1014,'MAINTENANCE','ASSIGNED','2026-11-09',NULL,13,28),
+(1015,'INCIDENT','CLOSED','2026-11-10','2026-11-10 15:00:00',1,23),
+(1016,'INCIDENT','ASSIGNED','2026-11-10',NULL,10,29),
+(1017,'INCIDENT','CLOSED','2026-11-10','2026-11-10 13:30:00',9,20),
+(1018,'MAINTENANCE','CLOSED','2026-11-10','2026-11-10 15:30:00',2,20);
+
+INSERT INTO `ticket_event` (`id`, `type`, `from_status`, `to_status`, `comment`, `created_at`, `ticket_id`, `actor_id`, `previous_assignee_id`, `new_assignee_id`, `pool_measurement_id`) VALUES
+(1000,'CREATED',NULL,'OPEN','Falta la red de una de las porterías.','2026-10-02 11:30:00',1000,25,NULL,NULL,NULL),
+(1001,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-02 11:30:00',1000,NULL,NULL,26,NULL),
+(1002,'COMMENTED','ASSIGNED','ASSIGNED','Red puesta.','2026-10-02 13:30:00',1000,26,NULL,NULL,NULL),
+(1003,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-10-02 13:30:00',1000,26,NULL,NULL,NULL),
+(1004,'CREATED',NULL,'OPEN','La cinta de correr 2 se para a los pocos minutos.','2026-10-13 09:30:00',1001,20,NULL,NULL,NULL),
+(1005,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-13 09:30:00',1001,NULL,NULL,21,NULL),
+(1006,'COMMENTED','ASSIGNED','ASSIGNED','Cambiada la llave de seguridad; ya funciona.','2026-10-13 12:30:00',1001,21,NULL,NULL,NULL),
+(1007,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-10-13 12:30:00',1001,21,NULL,NULL,NULL),
+(1008,'CREATED',NULL,'OPEN','Hay que repintar la línea de fondo, casi no se ve.','2026-10-22 16:00:00',1002,27,NULL,NULL,NULL),
+(1009,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-22 16:00:00',1002,NULL,NULL,26,NULL),
+(1010,'COMMENTED','ASSIGNED','ASSIGNED','Línea repintada.','2026-10-23 09:00:00',1002,26,NULL,NULL,NULL),
+(1011,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-10-23 09:00:00',1002,26,NULL,NULL,NULL),
+(1012,'CREATED',NULL,'OPEN','El torno de la entrada no lee algunas tarjetas.','2026-10-30 10:00:00',1003,30,NULL,NULL,NULL),
+(1013,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-30 10:00:00',1003,NULL,NULL,31,NULL),
+(1014,'COMMENTED','ASSIGNED','ASSIGNED','Limpiado el lector y actualizado el firmware.','2026-10-30 13:00:00',1003,31,NULL,NULL,NULL),
+(1015,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-10-30 13:00:00',1003,31,NULL,NULL,NULL),
+(1016,'CREATED',NULL,'OPEN','Una de las bicicletas de spinning tiene el pedal suelto.','2026-11-02 09:15:00',1004,21,NULL,NULL,NULL),
+(1017,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-02 09:15:00',1004,NULL,NULL,22,NULL),
+(1018,'COMMENTED','ASSIGNED','ASSIGNED','Pedal apretado.','2026-11-03 09:00:00',1004,22,NULL,NULL,NULL),
+(1019,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-03 09:00:00',1004,22,NULL,NULL,NULL),
+(1020,'CREATED',NULL,'OPEN','Se ha soltado una corchera de la calle 4.','2026-11-03 10:00:00',1005,22,NULL,NULL,NULL),
+(1021,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-03 10:00:00',1005,NULL,NULL,22,NULL),
+(1022,'COMMENTED','ASSIGNED','ASSIGNED','Corchera enganchada de nuevo.','2026-11-03 11:30:00',1005,22,NULL,NULL,NULL),
+(1023,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-03 11:30:00',1005,22,NULL,NULL,NULL),
+(1024,'CREATED',NULL,'OPEN','La impresora de tarjetas saca las fotos movidas.','2026-11-04 09:30:00',1006,31,NULL,NULL,NULL),
+(1025,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-04 09:30:00',1006,NULL,NULL,31,NULL),
+(1026,'COMMENTED','ASSIGNED','ASSIGNED','Limpiado el cabezal.','2026-11-04 12:30:00',1006,31,NULL,NULL,NULL),
+(1027,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-04 12:30:00',1006,31,NULL,NULL,NULL),
+(1028,'CREATED',NULL,'OPEN','No se enciende uno de los focos del fondo.','2026-11-04 17:00:00',1007,23,NULL,NULL,NULL),
+(1029,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-04 17:00:00',1007,NULL,NULL,22,NULL),
+(1030,'COMMENTED','ASSIGNED','ASSIGNED','Cambiada la lámpara.','2026-11-05 09:00:00',1007,22,NULL,NULL,NULL),
+(1031,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-05 09:00:00',1007,22,NULL,NULL,NULL),
+(1032,'CREATED',NULL,'OPEN','La escalera de la zona infantil tiene un peldaño flojo.','2026-11-05 11:00:00',1008,26,NULL,NULL,NULL),
+(1033,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-05 11:00:00',1008,NULL,NULL,27,NULL),
+(1034,'COMMENTED','ASSIGNED','ASSIGNED','Peldaño atornillado.','2026-11-05 15:00:00',1008,27,NULL,NULL,NULL),
+(1035,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-05 15:00:00',1008,27,NULL,NULL,NULL),
+(1036,'CREATED',NULL,'OPEN','Falta un banderín de córner.','2026-11-06 12:30:00',1009,25,NULL,NULL,NULL),
+(1037,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-06 12:30:00',1009,NULL,NULL,28,NULL),
+(1038,'COMMENTED','ASSIGNED','ASSIGNED','Puesto uno nuevo.','2026-11-06 15:00:00',1009,28,NULL,NULL,NULL),
+(1039,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-06 15:00:00',1009,28,NULL,NULL,NULL),
+(1040,'CREATED',NULL,'OPEN','El banco de los jugadores tiene una tabla rota.','2026-11-07 10:30:00',1010,26,NULL,NULL,NULL),
+(1041,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-07 10:30:00',1010,NULL,NULL,28,NULL),
+(1042,'CREATED',NULL,'OPEN','La red tiene un agujero cerca del poste derecho.','2026-11-07 12:00:00',1011,26,NULL,NULL,NULL),
+(1043,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-07 12:00:00',1011,NULL,NULL,26,NULL),
+(1044,'COMMENTED','ASSIGNED','ASSIGNED','Tabla cambiada.','2026-11-07 15:00:00',1010,28,NULL,NULL,NULL),
+(1045,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-07 15:00:00',1010,28,NULL,NULL,NULL),
+(1046,'CREATED',NULL,'OPEN','Hay una mancuerna de 10 kg con el disco suelto.','2026-11-09 09:30:00',1012,20,NULL,NULL,NULL),
+(1047,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-09 09:30:00',1012,NULL,NULL,23,NULL),
+(1048,'CREATED',NULL,'OPEN','El marcador electrónico no enciende.','2026-11-09 12:30:00',1013,25,NULL,NULL,NULL),
+(1049,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-09 12:30:00',1013,NULL,NULL,29,NULL),
+(1050,'COMMENTED','ASSIGNED','ASSIGNED','Mancuerna retirada y cambiada por otra.','2026-11-09 15:00:00',1012,23,NULL,NULL,NULL),
+(1051,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-09 15:00:00',1012,23,NULL,NULL,NULL),
+(1052,'CREATED',NULL,'OPEN','Una de las porterías se mueve al chutar: faltan los anclajes.','2026-11-09 16:00:00',1014,27,NULL,NULL,NULL),
+(1053,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-09 16:00:00',1014,NULL,NULL,28,NULL),
+(1054,'COMMENTED','ASSIGNED','ASSIGNED','Era el fusible; cambiado.','2026-11-09 19:00:00',1013,29,NULL,NULL,NULL),
+(1055,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-09 19:00:00',1013,29,NULL,NULL,NULL),
+(1056,'CREATED',NULL,'OPEN','El banco del vestuario femenino está suelto de la pared.','2026-11-10 08:30:00',1015,22,NULL,NULL,NULL),
+(1057,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-10 08:30:00',1015,NULL,NULL,23,NULL),
+(1058,'CREATED',NULL,'OPEN','Uno de los postes de la red se mueve.','2026-11-10 10:15:00',1016,25,NULL,NULL,NULL),
+(1059,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-10 10:15:00',1016,NULL,NULL,29,NULL),
+(1060,'CREATED',NULL,'OPEN','La moqueta está levantada en una esquina.','2026-11-10 12:00:00',1017,20,NULL,NULL,NULL),
+(1061,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-10 12:00:00',1017,NULL,NULL,20,NULL),
+(1062,'COMMENTED','ASSIGNED','ASSIGNED','Moqueta pegada.','2026-11-10 13:30:00',1017,20,NULL,NULL,NULL),
+(1063,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-10 13:30:00',1017,20,NULL,NULL,NULL),
+(1064,'CREATED',NULL,'OPEN','La rejilla del desagüe de la calle 1 está suelta.','2026-11-10 14:30:00',1018,24,NULL,NULL,NULL),
+(1065,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-10 14:30:00',1018,NULL,NULL,20,NULL),
+(1066,'COMMENTED','ASSIGNED','ASSIGNED','Banco anclado otra vez.','2026-11-10 15:00:00',1015,23,NULL,NULL,NULL),
+(1067,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-10 15:00:00',1015,23,NULL,NULL,NULL),
+(1068,'COMMENTED','ASSIGNED','ASSIGNED','Rejilla atornillada.','2026-11-10 15:30:00',1018,20,NULL,NULL,NULL),
+(1069,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-10 15:30:00',1018,20,NULL,NULL,NULL);
 
 COMMIT;
