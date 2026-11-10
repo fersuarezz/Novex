@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 @Repository
 @RequiredArgsConstructor
@@ -63,6 +64,12 @@ public class JdbcTicketEventDao implements TicketEventDao {
     }
 
     @Override
+    public long newUnassigned(NewUnassignedEventDto event) {
+        return insert(TicketEventType.ASSIGNED, event.from(), TicketStatus.OPEN, null,
+                event.ticketId(), event.actorId(), event.previousAssigneeId(), null, null);
+    }
+
+    @Override
     public long newClosed(NewClosedEventDto event) {
         return insert(TicketEventType.CLOSED, event.from(), TicketStatus.CLOSED, null,
                 event.ticketId(), event.actorId(), null, null, null);
@@ -77,6 +84,12 @@ public class JdbcTicketEventDao implements TicketEventDao {
     @Override
     public long newInfoAnswered(NewInfoAnsweredEventDto event) {
         return insert(TicketEventType.STATUS_CHANGED, event.from(), TicketStatus.ASSIGNED, null,
+                event.ticketId(), event.actorId(), null, null, null);
+    }
+
+    @Override
+    public long newStatusChanged(NewStatusChangedEventDto event) {
+        return insert(TicketEventType.STATUS_CHANGED, event.from(), event.to(), null,
                 event.ticketId(), event.actorId(), null, null, null);
     }
 
@@ -102,6 +115,13 @@ public class JdbcTicketEventDao implements TicketEventDao {
                 "SELECT EXISTS(SELECT 1 FROM ticket_event WHERE ticket_id = ? AND actor_id = ? AND type IN ('CREATED', 'REPORTED'))",
                 Boolean.class, ticketId, employeeId);
         return Boolean.TRUE.equals(exists);
+    }
+
+    @Override
+    public Set<Long> fetchTicketIdsReportedBy(long employeeId) {
+        return Set.copyOf(jdbc.queryForList(
+                "SELECT DISTINCT ticket_id FROM ticket_event WHERE actor_id = ? AND type IN ('CREATED', 'REPORTED')",
+                Long.class, employeeId));
     }
 
     private long insert(TicketEventType type, TicketStatus from, TicketStatus to, String comment,

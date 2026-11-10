@@ -1,24 +1,33 @@
 package giis.ips.controller.ticket;
 
+import giis.ips.config.WebConfig;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
+import giis.ips.domain.model.ticket.TicketDto;
+import giis.ips.domain.model.ticket.TicketFilter;
+import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.controller.ticket.dto.NewCommentDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RequiresRole;
+import giis.ips.service.employee.EmployeeService;
 import giis.ips.service.facility.FacilityService;
 import giis.ips.service.ticket.TicketService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.ui.Model;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.List;
 import java.util.stream.Collectors;
 
 
@@ -26,14 +35,18 @@ import java.util.stream.Collectors;
 @RequestMapping("/tickets")
 @RequiresRole({Role.ADMIN, Role.EMPLOYEE})
 public class TicketController {
+    static final List<Integer> PAGE_SIZES = List.of(WebConfig.DEFAULT_PAGE_SIZE, 25, WebConfig.MAX_PAGE_SIZE);
 
     private final TicketService ticketService;
     private final FacilityService facilityService;
+    private final EmployeeService employeeService;
     private final ProfileSession profileSession;
 
-    public TicketController(TicketService ticketService, FacilityService facilityService, ProfileSession profileSession){
+    public TicketController(TicketService ticketService, FacilityService facilityService,
+                            EmployeeService employeeService, ProfileSession profileSession){
         this.ticketService = ticketService;
         this.facilityService = facilityService;
+        this.employeeService = employeeService;
         this.profileSession = profileSession;
     }
 
@@ -64,10 +77,15 @@ public class TicketController {
     }
 
     @GetMapping
-    public String getTickets(Model model) throws ForbiddenException {
+    public String getTickets(@ModelAttribute("filter") TicketFilter filter, Pageable pageable, Model model) throws ForbiddenException {
         long employeeId = getEmployeeId();
 
-        model.addAttribute("tickets", ticketService.getTicketsVisibleTo(employeeId));
+        Page<TicketDto> ticketPage = ticketService.getTicketsPageVisibleTo(employeeId, filter, pageable);
+        model.addAttribute("tickets", ticketPage.getContent());
+        model.addAttribute("ticketTypes", TicketType.values());
+        model.addAttribute("employees", employeeService.getAllActiveEmployees());
+        model.addAttribute("ticketPage", ticketPage);
+        model.addAttribute("pageSizes", PAGE_SIZES);
         model.addAttribute("facilityNames", facilityService.listFacilities().stream()
                 .collect(Collectors.toMap(FacilityDto::id, FacilityDto::name)));
 
@@ -113,6 +131,30 @@ public class TicketController {
         return "redirect:/tickets/" + id;
     }
 
+    @RequiresRole(Role.ADMIN)
+    @PostMapping("/{id}/admin/reassign")
+    public String adminReassign(@PathVariable long id, @RequestParam(required = false) Long assigneeId,
+                                RedirectAttributes redirectAttributes) throws ForbiddenException, NotFoundException {
+        try {
+            ticketService.adminReassign(getEmployeeId(), id, assigneeId);
+        } catch (ValidationException e) {
+            redirectAttributes.addFlashAttribute("errorKey", "error." + e.getKey());
+        }
+        return "redirect:/tickets/" + id;
+    }
+
+    @RequiresRole(Role.ADMIN)
+    @PostMapping("/{id}/admin/status")
+    public String adminChangeStatus(@PathVariable long id, @RequestParam TicketStatus status,
+                                    RedirectAttributes redirectAttributes) throws ForbiddenException, NotFoundException {
+        try {
+            ticketService.adminChangeStatus(getEmployeeId(), id, status);
+        } catch (ValidationException e) {
+            redirectAttributes.addFlashAttribute("errorKey", "error." + e.getKey());
+        }
+        return "redirect:/tickets/" + id;
+    }
+
     private String showTicketDetail(long id, Model model) throws ForbiddenException, NotFoundException {
         long employeeId = getEmployeeId();
 
@@ -125,6 +167,10 @@ public class TicketController {
         model.addAttribute("isAssignee", Long.valueOf(employeeId).equals(detail.ticket().assigneeId()));
         model.addAttribute("events", detail.events());
         model.addAttribute("users", detail.users());
+
+        model.addAttribute("assigneeId", detail.ticket().assigneeId());
+        model.addAttribute("employees", detail.assignableEmployees());
+        model.addAttribute("ticketStatuses", TicketStatus.values());
 
         return "tickets/events";
     }

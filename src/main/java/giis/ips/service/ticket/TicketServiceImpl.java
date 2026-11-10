@@ -8,6 +8,7 @@ import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
+import giis.ips.domain.model.ticket.TicketFilter;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.event.*;
 import giis.ips.domain.model.user.UserDto;
@@ -22,12 +23,16 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -96,8 +101,10 @@ public class TicketServiceImpl implements TicketService{
         }
 
         if (ticket.assigneeId() == null) {
-            Optional<Long> newAssignee = getEmployeeForAssigningTo(newTicket.facilityId(), ASSIGNMENT_WINDOW_HOURS);
-            long assigneeId = newAssignee.orElseThrow(() -> new ValidationException("ticket.noAvailableEmployee"));
+            long assigneeId = getEmployeesForAssigningTo(newTicket.facilityId(), ASSIGNMENT_WINDOW_HOURS).stream()
+                    .findFirst()
+                    .map(UserDto::id)
+                    .orElseThrow(() -> new ValidationException("ticket.noAvailableEmployee"));
             int rows = ticketDao.assignTo(ticketId, assigneeId);
             if (rows != 1) {
                 throw new IllegalStateException("Asignar el ticket " + ticketId + " modificó " + rows + " filas en vez de 1");
@@ -114,7 +121,9 @@ public class TicketServiceImpl implements TicketService{
         logger.info("Reassigning open tickets of employee with ID: {}", employeeId);
 
         for (TicketDto ticket : ticketDao.fetchOpenAssignedTo(employeeId)) {
-            long newAssigneeId = getEmployeeForAssigningTo(ticket.facilityId(), REASSIGNMENT_WINDOW_HOURS)
+            long newAssigneeId = getEmployeesForAssigningTo(ticket.facilityId(), REASSIGNMENT_WINDOW_HOURS).stream()
+                    .findFirst()
+                    .map(UserDto::id)
                     .orElseThrow(() -> new ValidationException("ticket.noAvailableEmployee"));
             int rows = ticketDao.assignTo(ticket.id(), newAssigneeId);
             if (rows != 1) {
@@ -138,6 +147,29 @@ public class TicketServiceImpl implements TicketService{
 
     @Override
     @Transactional(readOnly = true)
+    public Page<TicketDto> getTicketsPageVisibleTo(long employeeId, TicketFilter filter, Pageable pageable) {
+        logger.info("Fetching page {} (size {}) of tickets visible to employee with ID: {} filtered by {}",
+                pageable.getPageNumber(), pageable.getPageSize(), employeeId, filter);
+
+        List<TicketDto> all = filter(getTicketsVisibleTo(employeeId), filter);
+        int from = (int) Math.min(pageable.getOffset(), all.size());
+        int to = Math.min(from + pageable.getPageSize(), all.size());
+        return new PageImpl<>(all.subList(from, to), pageable, all.size());
+    }
+
+    private List<TicketDto> filter(List<TicketDto> tickets, TicketFilter f) {
+        Set<Long> reported = f.reporterId() == null ? null : ticketEventDao.fetchTicketIdsReportedBy(f.reporterId());
+        return tickets.stream()
+                .filter(t -> f.from() == null || !t.openedOn().isBefore(f.from()))
+                .filter(t -> f.to() == null || !t.openedOn().isAfter(f.to()))
+                .filter(t -> f.type() == null || t.type() == f.type())
+                .filter(t -> f.assigneeId() == null || f.assigneeId().equals(t.assigneeId()))
+                .filter(t -> reported == null || reported.contains(t.id()))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public TicketDetailDto getEventsFromTicket(long employeeId, long ticketId) throws NotFoundException {
         logger.info("Employee with ID: {} fetching detail of ticket with ID: {}", employeeId, ticketId);
         TicketDto ticket = getVisibleTicket(employeeId, ticketId); // Asegurar que existe y employee tiene permisos
@@ -147,7 +179,11 @@ public class TicketServiceImpl implements TicketService{
                 .map(FacilityDto::name)
                 .orElse(null);
 
-        return new TicketDetailDto(ticket, facilityName, events, getUsersInEvents(events));
+        List<UserDto> assignable = userDao.isAdmin(employeeId)
+                ? getEmployeesForReassigning(ticket)
+                : List.of();
+
+        return new TicketDetailDto(ticket, facilityName, events, getUsersInEvents(events), assignable);
     }
 
     @Override
@@ -243,6 +279,71 @@ public class TicketServiceImpl implements TicketService{
         }
     }
 
+    @Override
+    @Transactional(rollbackFor = ValidationException.class)
+    public void adminReassign(long adminId, long ticketId, Long newAssigneeId)
+            throws ForbiddenException, NotFoundException, ValidationException {
+        logger.info("Admin with ID: {} reassigning ticket with ID: {} to employee with ID: {}", adminId, ticketId, newAssigneeId);
+
+        TicketDto ticket = getTicketAsAdmin(adminId, ticketId);
+        if (ticket.status() == TicketStatus.CLOSED) {
+            throw new ValidationException("ticket.alreadyClosed");
+        }
+        if (Objects.equals(newAssigneeId, ticket.assigneeId())) {
+            throw new ValidationException("ticket.sameAssignee");
+        }
+        if (newAssigneeId != null && getEmployeesForAssigningTo(ticket.facilityId(), REASSIGNMENT_WINDOW_HOURS).stream()
+                .noneMatch(employee -> employee.id() == newAssigneeId)) {
+            throw new ValidationException("ticket.assigneeNotEligible");
+        }
+
+        if (newAssigneeId == null) {
+            if (ticketDao.unAssign(ticketId) != 1) {
+                throw new NotFoundException("notFound", ticketId);
+            }
+            ticketEventDao.newUnassigned(new NewUnassignedEventDto(ticketId, adminId, ticket.status(), ticket.assigneeId()));
+        } else {
+            if (ticketDao.assignTo(ticketId, newAssigneeId) != 1) {
+                throw new NotFoundException("notFound", ticketId);
+            }
+            ticketEventDao.newAssigned(new NewAssignedEventDto(ticketId, adminId, ticket.status(), ticket.assigneeId(), newAssigneeId));
+        }
+        logger.info("Ticket with ID: {} reassigned from employee {} to employee {}", ticketId, ticket.assigneeId(), newAssigneeId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = ValidationException.class)
+    public void adminChangeStatus(long adminId, long ticketId, TicketStatus newStatus)
+            throws ForbiddenException, NotFoundException, ValidationException {
+        logger.info("Admin with ID: {} changing status of ticket with ID: {} to {}", adminId, ticketId, newStatus);
+
+        TicketDto ticket = getTicketAsAdmin(adminId, ticketId);
+        if (ticket.status() == TicketStatus.CLOSED) {
+            throw new ValidationException("ticket.alreadyClosed");
+        }
+        if (newStatus == ticket.status()) {
+            throw new ValidationException("ticket.sameStatus");
+        }
+
+        if (ticketDao.changeStatus(ticketId, newStatus) != 1) {
+            throw new NotFoundException("notFound", ticketId);
+        }
+
+        if (newStatus == TicketStatus.CLOSED) {
+            ticketEventDao.newClosed(new NewClosedEventDto(ticketId, adminId, ticket.status()));
+        } else {
+            ticketEventDao.newStatusChanged(new NewStatusChangedEventDto(ticketId, adminId, ticket.status(), newStatus));
+        }
+        logger.info("Ticket with ID: {} status changed manually from {} to {}", ticketId, ticket.status(), newStatus);
+    }
+
+    private TicketDto getTicketAsAdmin(long adminId, long ticketId) throws ForbiddenException, NotFoundException {
+        if (!userDao.isAdmin(adminId)) {
+            throw new ForbiddenException("forbidden");
+        }
+        return ticketDao.fetchTicket(ticketId).orElseThrow(() -> new NotFoundException("notFound", ticketId));
+    }
+
     private Map<Long, UserDto> getUsersInEvents(List<TicketEventDto> events) {
         return events.stream()
                 .flatMap(e -> Stream.of(e.actorId(), e.previousAssigneeId(), e.newAssigneeId()))
@@ -260,8 +361,20 @@ public class TicketServiceImpl implements TicketService{
         return ticket.orElseThrow(() -> new NotFoundException("notFound", ticketId)); // NotFound en vez de forbidden por seguridad
     }
 
-    private Optional<Long> getEmployeeForAssigningTo(long facilityId, int windowHours) {
-        List<Long> workerIds = employeeDao.getWorkingOnFacilityOrderedByOpenedTickets(facilityId).stream()
+    private List<UserDto> getEmployeesForReassigning(TicketDto ticket) {
+        List<UserDto> employees = new ArrayList<>(getEmployeesForAssigningTo(ticket.facilityId(), REASSIGNMENT_WINDOW_HOURS));
+
+        // El asignado actual se muestra aunque ya no cumpla los requisitos, para no aparecer como sin asignar
+        Long assigneeId = ticket.assigneeId();
+        if (assigneeId != null && employees.stream().noneMatch(employee -> employee.id() == assigneeId)) {
+            userDao.getById(assigneeId).ifPresent(employees::add);
+        }
+        return employees;
+    }
+
+    private List<UserDto> getEmployeesForAssigningTo(long facilityId, int windowHours) {
+        List<UserDto> workers = employeeDao.getWorkingOnFacilityOrderedByOpenedTickets(facilityId);
+        List<Long> workerIds = workers.stream()
                 .map(UserDto::id)
                 .toList();
 
@@ -291,8 +404,8 @@ public class TicketServiceImpl implements TicketService{
                 })
                 .collect(Collectors.toSet());
 
-        return workerIds.stream()
-                .filter(workingInWindow::contains)
-                .findFirst();
+        return workers.stream()
+                .filter(worker -> workingInWindow.contains(worker.id()))
+                .toList();
     }
 }
