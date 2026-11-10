@@ -43,12 +43,12 @@ class IncidentStatusKpiTest {
     }
 
     @Test
-    void cadaEstadoLlevaAlListadoFiltradoPorEseEstadoYTieneSuColor() {
+    void cadaEstadoLlevaAlListadoDeIncidenciasYTieneSuColor() {
         when(dao.countByStatus(PISCINA)).thenReturn(Map.of());
 
         List<ChartPointDto> puntos = kpi.compute(OCTUBRE, PISCINA).chart().points();
 
-        assertEquals("/tickets?status=OPEN", puntos.get(0).href());
+        assertEquals("/tickets", puntos.get(0).href());
         assertEquals(ChartTone.DANGER, puntos.get(0).tone());
         assertEquals(ChartTone.WARNING, puntos.get(1).tone());
         assertEquals(ChartTone.PRIMARY, puntos.get(2).tone());

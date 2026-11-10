@@ -56,8 +56,8 @@ class IncidentResolutionTimeKpiTest {
 
         assertEquals(ChartType.COLUMNS, resultado.chart().type());
         assertEquals(List.of(
-                ChartPointDto.translated("dashboard.incidents.unresolved", BigDecimal.ONE, "/tickets").withTone(ChartTone.WARNING),
-                ChartPointDto.translated("dashboard.incidents.resolved", BigDecimal.valueOf(2), "/tickets?status=CLOSED")
+                ChartPointDto.translated("dashboard.incidents.unresolved", BigDecimal.ONE, "/tickets?from=2026-10-01&to=2026-10-31").withTone(ChartTone.WARNING),
+                ChartPointDto.translated("dashboard.incidents.resolved", BigDecimal.valueOf(2), "/tickets?from=2026-10-01&to=2026-10-31")
                         .withTone(ChartTone.NEUTRAL)),
                 resultado.chart().points());
         assertEquals(List.of(BigDecimal.ONE, BigDecimal.valueOf(2)), resultado.chart().columns().get(1).values());

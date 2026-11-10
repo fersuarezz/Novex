@@ -4,7 +4,7 @@
 -- -> Base de datos -> Datos del desarrollador: data-diego.sql).
 --
 -- Generado con un script que simula las reglas de la aplicación (plazas y lista de espera, facturación
--- mensual, precios y descuentos de los bonos, límites de las reservas y asignación de incidencias), así
+-- mensual, precios y descuentos de los bonos y límites de las reservas), así
 -- que todo es lo que habrían dejado sus pantallas. Si se toca a mano, hay que mantener esas reglas.
 --
 -- Qué hay
@@ -17,10 +17,9 @@
 --     y octubre cobradas salvo un recibo devuelto cada mes (Hugo Menéndez y Daniel Ríos). De noviembre
 --     solo se han exportado y cobrado las entidades 2100 y 0049; el resto está GENERATED sin lote. Las
 --     altas posteriores al 2 nov están sin facturar (salen en los recibos pendientes de generar).
---   * Bonos: 12 compras de Lucía Vega, Mateo, Paula Núñez, Daniel Ríos, Mario y Daniel Soto (socios que
---     data.sql no usa en sus demos) y 62 usos ya disfrutados entre el 9 sep y el 10 nov.
---   * Incidencias: 11 cerradas y 3 abiertas: Pistas de Pádel (Marta, asignada), Piscina Centro (Carlos,
---     pendiente de que Ana responda) y Pista de Tenis 2 (Pablo, recién asignada).
+--   * Bonos: 9 compras de Lucía Vega, Mateo, Paula Núñez y Daniel Ríos (socios que data.sql no usa en
+--     sus demos; Mario y Daniel Soto siguen sin bonos) y 58 usos ya disfrutados del 9 sep al 10 nov.
+--   * Incidencias: no se añaden. El dashboard usa las 22 de data.sql, que tienen sus propias demos.
 --
 -- Como data.sql, está pensado para el miércoles 11 de noviembre de 2026 y nada pasa después del
 -- martes 10 a las 18:00. No hay reservas nuevas a partir del día 11, para no cambiar la demo del mapa.
@@ -414,14 +413,11 @@ INSERT INTO `payment` (`id`, `amount`, `created_at`) VALUES
 (1001,22.40,'2026-09-14 19:00:00'),
 (1002,10.00,'2026-09-21 10:00:00'),
 (1003,16.00,'2026-09-28 17:00:00'),
-(1004,9.03,'2026-10-03 11:00:00'),
-(1005,15.20,'2026-10-05 18:00:00'),
 (1006,32.00,'2026-10-13 19:30:00'),
 (1007,22.50,'2026-10-19 09:30:00'),
 (1008,18.00,'2026-10-26 20:00:00'),
 (1009,39.20,'2026-11-02 18:00:00'),
-(1010,10.00,'2026-11-05 12:00:00'),
-(1011,17.10,'2026-11-07 10:00:00');
+(1010,10.00,'2026-11-05 12:00:00');
 
 INSERT INTO `pass` (`id`, `remaining_uses`, `price`, `bought_at`, `facility_type`, `client_id`, `payment_id`) VALUES
 (1000,0,18.00,'2026-09-07 18:30:00','POOL',16,1000),
@@ -430,9 +426,6 @@ INSERT INTO `pass` (`id`, `remaining_uses`, `price`, `bought_at`, `facility_type
 (1003,2,10.00,'2026-09-21 10:00:00','TENNIS',18,1002),
 (1004,1,10.00,'2026-09-28 17:00:00','TENNIS',19,1003),
 (1005,1,10.00,'2026-09-28 17:00:00','COURT',19,1003),
-(1006,2,10.00,'2026-10-03 11:00:00','POOL',7,1004),
-(1007,5,10.00,'2026-10-05 18:00:00','BASKETBALL',9,1005),
-(1008,5,10.00,'2026-10-05 18:00:00','FOOTBALL',9,1005),
 (1009,13,32.00,'2026-10-13 19:30:00','GYM',16,1006),
 (1010,2,10.00,'2026-10-19 09:30:00','POOL',18,1007),
 (1011,1,10.00,'2026-10-19 09:30:00','GYM',18,1007),
@@ -442,8 +435,7 @@ INSERT INTO `pass` (`id`, `remaining_uses`, `price`, `bought_at`, `facility_type
 (1015,8,18.00,'2026-11-02 18:00:00','POOL',19,1009),
 (1016,5,10.00,'2026-11-02 18:00:00','COURT',19,1009),
 (1017,5,10.00,'2026-11-02 18:00:00','TENNIS',19,1009),
-(1018,4,10.00,'2026-11-05 12:00:00','COURT',16,1010),
-(1019,9,18.00,'2026-11-07 10:00:00','POOL',9,1011);
+(1018,4,10.00,'2026-11-05 12:00:00','COURT',16,1010);
 
 INSERT INTO `booking` (`id`, `reserved_at`, `duration_hours`, `pass_id`, `facility_id`, `booked_by`, `status`, `cancelled_at`, `cancel_event_id`) VALUES
 (1000,'2026-09-09 10:00:00',1,1000,1,16,'ACTIVE',NULL,NULL),
@@ -485,10 +477,6 @@ INSERT INTO `booking` (`id`, `reserved_at`, `duration_hours`, `pass_id`, `facili
 (1036,'2026-11-09 08:00:00',1,1014,5,19,'ACTIVE',NULL,NULL),
 (1037,'2026-11-04 20:00:00',1,1015,1,19,'ACTIVE',NULL,NULL),
 (1038,'2026-11-06 20:00:00',1,1015,2,19,'ACTIVE',NULL,NULL),
-(1039,'2026-10-10 11:00:00',1,1006,1,7,'ACTIVE',NULL,NULL),
-(1040,'2026-10-17 11:00:00',1,1006,1,7,'ACTIVE',NULL,NULL),
-(1041,'2026-10-24 11:00:00',1,1006,1,7,'ACTIVE',NULL,NULL),
-(1042,'2026-11-07 17:00:00',1,1019,3,9,'ACTIVE',NULL,NULL),
 (1043,'2026-10-01 19:00:00',1,1002,9,17,'ACTIVE',NULL,NULL),
 (1044,'2026-10-01 19:00:00',1,1005,9,17,'ACTIVE',NULL,NULL),
 (1045,'2026-10-15 20:00:00',2,1005,6,19,'ACTIVE',NULL,NULL),
@@ -508,86 +496,5 @@ INSERT INTO `booking` (`id`, `reserved_at`, `duration_hours`, `pass_id`, `facili
 (1059,'2026-10-28 17:00:00',1,1004,11,17,'ACTIVE',NULL,NULL),
 (1060,'2026-11-04 18:00:00',1,1013,10,17,'ACTIVE',NULL,NULL),
 (1061,'2026-11-04 18:00:00',1,1004,10,17,'ACTIVE',NULL,NULL);
-
--- ---------------------------------------------------------------------
--- Incidencias
--- ---------------------------------------------------------------------
-INSERT INTO `ticket` (`id`, `type`, `status`, `opened_on`, `closed_at`, `facility_id`, `assignee_id`) VALUES
-(1000,'INCIDENT','CLOSED','2026-09-03','2026-09-04 12:30:00',5,20), -- La cinta de correr 3 se para sola a los pocos minutos. · Carlos
-(1001,'MAINTENANCE','CLOSED','2026-09-10','2026-09-11 10:05:00',10,25), -- La red de la Pista de Tenis 1 está destensada. · Pablo
-(1002,'INCIDENT','CLOSED','2026-09-18','2026-09-18 15:30:00',7,30), -- El torno de la entrada no lee los carnés. · Nuria
-(1003,'MAINTENANCE','CLOSED','2026-09-29','2026-10-02 11:45:00',1,20), -- La bomba de la depuradora hace un ruido raro. · Carlos
-(1004,'INCIDENT','CLOSED','2026-10-06','2026-10-09 13:00:00',4,25), -- Gotera en el techo junto a la grada norte. · Pablo
-(1005,'INCIDENT','CLOSED','2026-10-14','2026-10-16 11:00:00',15,20), -- Cristal de la pared del fondo agrietado. · Carlos
-(1006,'MAINTENANCE','CLOSED','2026-10-21','2026-10-21 15:15:00',3,25), -- Hay que cambiar las corcheras de las calles 1 y 2. · Pablo
-(1007,'INCIDENT','CLOSED','2026-10-27','2026-10-29 10:40:00',13,25), -- La portería de la derecha está suelta del anclaje. · Pablo
-(1008,'INCIDENT','CLOSED','2026-11-02','2026-11-03 12:00:00',2,20), -- No sale agua caliente en las duchas de mujeres. · Carlos
-(1009,'MAINTENANCE','CLOSED','2026-11-04','2026-11-06 13:30:00',5,20), -- Revisión trimestral de las máquinas de musculación. · Carlos
-(1010,'INCIDENT','CLOSED','2026-11-05','2026-11-09 09:30:00',8,25), -- El foco 4 del Campo de Fútbol 7 está fundido. · Pablo
-(1011,'INCIDENT','ASSIGNED','2026-11-07',NULL,6,22), -- La puerta de acceso a las Pistas de Pádel no cierra bien. · Marta
-(1012,'MAINTENANCE','PENDING_RESPONSE','2026-11-09',NULL,1,20), -- Los socios dicen que el agua del vaso pequeño pica en los oj · Carlos
-(1013,'INCIDENT','ASSIGNED','2026-11-10',NULL,11,25); -- La línea de fondo de la Pista de Tenis 2 se está despegando. · Pablo
-
-INSERT INTO `ticket_event` (`id`, `type`, `from_status`, `to_status`, `comment`, `created_at`, `ticket_id`, `actor_id`, `previous_assignee_id`, `new_assignee_id`, `pool_measurement_id`) VALUES
-(1000,'CREATED',NULL,'OPEN','La cinta de correr 3 se para sola a los pocos minutos.','2026-09-03 09:15:00',1000,22,NULL,NULL,NULL),
-(1001,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-09-03 09:15:00',1000,NULL,NULL,20,NULL),
-(1002,'COMMENTED','ASSIGNED','ASSIGNED','Cambiada la placa de control del motor. Probada 30 minutos sin fallos.','2026-09-04 12:30:00',1000,20,NULL,NULL,NULL),
-(1003,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-09-04 12:30:00',1000,20,NULL,NULL,NULL),
-(1004,'CREATED',NULL,'OPEN','La red de la Pista de Tenis 1 está destensada.','2026-09-10 17:40:00',1001,27,NULL,NULL,NULL),
-(1005,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-09-10 17:40:00',1001,NULL,NULL,25,NULL),
-(1006,'COMMENTED','ASSIGNED','ASSIGNED','Tensada la red y cambiada la cinta central.','2026-09-11 10:05:00',1001,25,NULL,NULL,NULL),
-(1007,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-09-11 10:05:00',1001,25,NULL,NULL,NULL),
-(1008,'CREATED',NULL,'OPEN','El torno de la entrada no lee los carnés.','2026-09-18 11:00:00',1002,31,NULL,NULL,NULL),
-(1009,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-09-18 11:00:00',1002,NULL,NULL,30,NULL),
-(1010,'COMMENTED','ASSIGNED','ASSIGNED','Llamado al técnico del fabricante; viene esta tarde.','2026-09-18 12:10:00',1002,30,NULL,NULL,NULL),
-(1011,'COMMENTED','ASSIGNED','ASSIGNED','El técnico ha cambiado el lector. Funciona.','2026-09-18 15:30:00',1002,30,NULL,NULL,NULL),
-(1012,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-09-18 15:30:00',1002,30,NULL,NULL,NULL),
-(1013,'CREATED',NULL,'OPEN','La bomba de la depuradora hace un ruido raro.','2026-09-29 14:20:00',1003,33,NULL,NULL,NULL),
-(1014,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-09-29 14:20:00',1003,NULL,NULL,20,NULL),
-(1015,'COMMENTED','ASSIGNED','ASSIGNED','¿El ruido es continuo o solo al arrancar?','2026-09-29 15:00:00',1003,20,NULL,NULL,NULL),
-(1016,'STATUS_CHANGED','ASSIGNED','PENDING_RESPONSE',NULL,'2026-09-29 15:00:00',1003,20,NULL,NULL,NULL),
-(1017,'COMMENTED','PENDING_RESPONSE','PENDING_RESPONSE','Solo al arrancar, durante un par de minutos.','2026-09-29 16:10:00',1003,33,NULL,NULL,NULL),
-(1018,'STATUS_CHANGED','PENDING_RESPONSE','ASSIGNED',NULL,'2026-09-29 16:10:00',1003,NULL,NULL,NULL,NULL),
-(1019,'COMMENTED','ASSIGNED','ASSIGNED','Cambiados los rodamientos de la bomba.','2026-10-02 11:45:00',1003,20,NULL,NULL,NULL),
-(1020,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-10-02 11:45:00',1003,20,NULL,NULL,NULL),
-(1021,'CREATED',NULL,'OPEN','Gotera en el techo junto a la grada norte.','2026-10-06 09:00:00',1004,25,NULL,NULL,NULL),
-(1022,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-06 09:00:00',1004,NULL,NULL,25,NULL),
-(1023,'COMMENTED','ASSIGNED','ASSIGNED','Acotada la zona. Pedido presupuesto a la empresa de cubiertas.','2026-10-06 11:30:00',1004,25,NULL,NULL,NULL),
-(1024,'COMMENTED','ASSIGNED','ASSIGNED','Sellada la junta de la cubierta. Sin goteras con la lluvia de hoy.','2026-10-09 13:00:00',1004,25,NULL,NULL,NULL),
-(1025,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-10-09 13:00:00',1004,25,NULL,NULL,NULL),
-(1026,'CREATED',NULL,'OPEN','Cristal de la pared del fondo agrietado.','2026-10-14 15:30:00',1005,23,NULL,NULL,NULL),
-(1027,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-14 15:30:00',1005,NULL,NULL,20,NULL),
-(1028,'COMMENTED','ASSIGNED','ASSIGNED','Sustituido el cristal.','2026-10-16 11:00:00',1005,20,NULL,NULL,NULL),
-(1029,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-10-16 11:00:00',1005,20,NULL,NULL,NULL),
-(1030,'CREATED',NULL,'OPEN','Hay que cambiar las corcheras de las calles 1 y 2.','2026-10-21 08:45:00',1006,26,NULL,NULL,NULL),
-(1031,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-21 08:45:00',1006,NULL,NULL,25,NULL),
-(1032,'REPORTED','ASSIGNED','ASSIGNED','La de la calle 5 también está rota.','2026-10-21 14:10:00',1006,28,NULL,NULL,NULL),
-(1033,'COMMENTED','ASSIGNED','ASSIGNED','Cambiadas las corcheras de las calles 1, 2 y 5.','2026-10-21 15:15:00',1006,25,NULL,NULL,NULL),
-(1034,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-10-21 15:15:00',1006,25,NULL,NULL,NULL),
-(1035,'CREATED',NULL,'OPEN','La portería de la derecha está suelta del anclaje.','2026-10-27 19:10:00',1007,29,NULL,NULL,NULL),
-(1036,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-10-27 19:10:00',1007,NULL,NULL,25,NULL),
-(1037,'COMMENTED','ASSIGNED','ASSIGNED','Reapretados los anclajes y puesto uno nuevo.','2026-10-29 10:40:00',1007,25,NULL,NULL,NULL),
-(1038,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-10-29 10:40:00',1007,25,NULL,NULL,NULL),
-(1039,'CREATED',NULL,'OPEN','No sale agua caliente en las duchas de mujeres.','2026-11-02 08:30:00',1008,30,NULL,NULL,NULL),
-(1040,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-02 08:30:00',1008,NULL,NULL,20,NULL),
-(1041,'COMMENTED','ASSIGNED','ASSIGNED','Purgado el circuito de ACS y cambiada una válvula.','2026-11-03 12:00:00',1008,20,NULL,NULL,NULL),
-(1042,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-03 12:00:00',1008,20,NULL,NULL,NULL),
-(1043,'CREATED',NULL,'OPEN','Revisión trimestral de las máquinas de musculación.','2026-11-04 10:00:00',1009,22,NULL,NULL,NULL),
-(1044,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-04 10:00:00',1009,NULL,NULL,20,NULL),
-(1045,'CREATED',NULL,'OPEN','El foco 4 del Campo de Fútbol 7 está fundido.','2026-11-05 16:20:00',1010,27,NULL,NULL,NULL),
-(1046,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-05 16:20:00',1010,NULL,NULL,25,NULL),
-(1047,'COMMENTED','ASSIGNED','ASSIGNED','Revisadas y engrasadas todas. La prensa necesita un cable nuevo en enero.','2026-11-06 13:30:00',1009,20,NULL,NULL,NULL),
-(1048,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-06 13:30:00',1009,20,NULL,NULL,NULL),
-(1049,'CREATED',NULL,'OPEN','La puerta de acceso a las Pistas de Pádel no cierra bien.','2026-11-07 15:00:00',1011,24,NULL,NULL,NULL),
-(1050,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-07 15:00:00',1011,NULL,NULL,22,NULL),
-(1051,'COMMENTED','ASSIGNED','ASSIGNED','Pedida una bisagra nueva; llega la semana que viene.','2026-11-07 15:40:00',1011,22,NULL,NULL,NULL),
-(1052,'COMMENTED','ASSIGNED','ASSIGNED','Cambiada la lámpara del foco 4.','2026-11-09 09:30:00',1010,25,NULL,NULL,NULL),
-(1053,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-11-09 09:30:00',1010,25,NULL,NULL,NULL),
-(1054,'CREATED',NULL,'OPEN','Los socios dicen que el agua del vaso pequeño pica en los ojos.','2026-11-09 15:00:00',1012,33,NULL,NULL,NULL),
-(1055,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-09 15:00:00',1012,NULL,NULL,20,NULL),
-(1056,'COMMENTED','ASSIGNED','ASSIGNED','¿Desde cuándo pasa? ¿Solo por la tarde?','2026-11-10 09:30:00',1012,20,NULL,NULL,NULL),
-(1057,'STATUS_CHANGED','ASSIGNED','PENDING_RESPONSE',NULL,'2026-11-10 09:30:00',1012,20,NULL,NULL,NULL),
-(1058,'CREATED',NULL,'OPEN','La línea de fondo de la Pista de Tenis 2 se está despegando.','2026-11-10 10:15:00',1013,26,NULL,NULL,NULL),
-(1059,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-10 10:15:00',1013,NULL,NULL,25,NULL);
 
 COMMIT;

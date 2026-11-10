@@ -10,7 +10,6 @@ import giis.ips.domain.model.dashboard.KpiMetricDto;
 import giis.ips.domain.model.dashboard.KpiUnit;
 import giis.ips.domain.model.dashboard.OpenedTicketsDto;
 import giis.ips.domain.model.dashboard.TicketResolutionStatsDto;
-import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.service.dashboard.KpiProvider;
 import giis.ips.service.dashboard.TicketStatsDao;
 import lombok.RequiredArgsConstructor;
@@ -43,18 +42,19 @@ public class IncidentResolutionTimeKpi implements KpiProvider {
     public KpiDto compute(DateRange range, DashboardFilter filter) {
         TicketResolutionStatsDto stats = ticketStatsDao.resolutionStatsClosedIn(range, filter);
         List<OpenedTicketsDto> opened = ticketStatsDao.openedByDay(range, filter);
+        // El listado no filtra por estado ni por instalación: lleva a las abiertas en los mismos días
+        String openedInRange = Paths.ticketsOpenedIn(range);
         ChartDto chart = TimeSeriesChart.stacked(KpiUnit.COUNT, range, List.of(
-                new TimeSeriesChart.Series("dashboard.incidents.unresolved", Paths.TICKETS, ChartTone.WARNING,
+                new TimeSeriesChart.Series("dashboard.incidents.unresolved", openedInRange, ChartTone.WARNING,
                         byDay(opened, OpenedTicketsDto::unresolved)),
-                new TimeSeriesChart.Series("dashboard.incidents.resolved",
-                        Paths.ticketsWithStatus(TicketStatus.CLOSED.name()), ChartTone.NEUTRAL,
+                new TimeSeriesChart.Series("dashboard.incidents.resolved", openedInRange, ChartTone.NEUTRAL,
                         byDay(opened, OpenedTicketsDto::closed))));
         return new KpiDto(key(),
                 List.of(KpiMetricDto.duration("dashboard.metric.averageResolution", stats.averageResolution()),
                         KpiMetricDto.count("dashboard.metric.opened", chart.total().longValueExact()),
                         KpiMetricDto.count("dashboard.metric.closed", stats.closedCount())),
                 chart,
-                Paths.TICKETS);
+                openedInRange);
     }
 
     private static Map<LocalDate, BigDecimal> byDay(List<OpenedTicketsDto> opened, ToLongFunction<OpenedTicketsDto> count) {

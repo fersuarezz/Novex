@@ -49,7 +49,8 @@ public class IncidentStatusKpi implements KpiProvider {
         List<ChartPointDto> points = TONES.entrySet().stream()
                 .map(status -> ChartPointDto.translated("ticket.status." + status.getKey().name(),
                                 BigDecimal.valueOf(countByStatus.getOrDefault(status.getKey(), 0L)),
-                                Paths.ticketsWithStatus(status.getKey().name()))
+                                // El estado es el de hoy, no el del periodo, y el listado no filtra por estado
+                                Paths.TICKETS)
                         .withTone(status.getValue()))
                 .toList();
         long unresolved = TONES.keySet().stream().mapToLong(status -> countByStatus.getOrDefault(status, 0L)).sum();

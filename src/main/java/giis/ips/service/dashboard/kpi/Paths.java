@@ -1,5 +1,7 @@
 package giis.ips.service.dashboard.kpi;
 
+import giis.ips.domain.model.dashboard.DateRange;
+
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
@@ -13,8 +15,9 @@ final class Paths {
     private Paths() {
     }
 
-    static String ticketsWithStatus(String status) {
-        return TICKETS + "?status=" + encode(status);
+    /** Listado de incidencias filtrado por su fecha de apertura, con los mismos días que el periodo del dashboard. */
+    static String ticketsOpenedIn(DateRange range) {
+        return TICKETS + "?from=" + range.from() + "&to=" + range.to();
     }
 
     static String facility(long facilityId) {
