@@ -4196,3 +4196,245 @@ path.leaflet-interactive:focus {
         transform: none;
     }
 }
+
+/* --- Controles del dashboard: periodo, fechas y filtros o comparación --- */
+.dashboard-controls {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
+}
+
+.dashboard-controls__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+}
+
+.dashboard-controls__row--top {
+    align-items: flex-start;
+}
+
+/* Etiqueta de cada fila: todas miden lo mismo, así los controles empiezan alineados */
+.dashboard-controls__label {
+    flex: 0 0 7.5rem;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    font-weight: 600;
+}
+
+.dashboard-controls .filter {
+    gap: var(--space-2);
+}
+
+.dashboard-controls__row + .dashboard-controls__row {
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-separator);
+}
+
+/* «hidden» pierde frente a display:flex si no se dice expresamente */
+.date-range-fields,
+.compare-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.date-range-fields[hidden],
+.compare-options[hidden],
+.dashboard-controls .filter-field[hidden] {
+    display: none;
+}
+
+.date-range-fields i {
+    color: var(--color-text-muted);
+}
+
+.date-range-fields input[type="date"] {
+    min-width: 0;
+}
+
+button.tab {
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+button.tab:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+button.tab-active,
+button.tab-active:hover {
+    background: var(--color-surface);
+}
+
+/* --- Comparación: opciones que se marcan --- */
+.compare-picker {
+    display: flex;
+    flex: 1 1 20rem;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.compare-options {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Cada opción es una casilla con aspecto de chip; el cuadradito toma el color que tendrá en las gráficas */
+.compare-option {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--size-control);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--color-separator);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    font-size: var(--font-size-small);
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-default),
+                border-color var(--duration-fast) var(--ease-default);
+}
+
+.compare-option input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+}
+
+.compare-option__swatch {
+    width: .625rem;
+    height: .625rem;
+    border: 1.5px solid var(--color-text-muted);
+    border-radius: 3px;
+}
+
+.compare-option:hover {
+    background: rgba(118, 118, 128, .08);
+}
+
+.compare-option:has(input:checked) {
+    border-color: var(--color-primary);
+    background: var(--color-primary-tint);
+    font-weight: 600;
+}
+
+.compare-option:has(input:checked) .compare-option__swatch {
+    border-color: var(--tone);
+    background: var(--tone);
+}
+
+.compare-option:has(input:focus-visible) {
+    box-shadow: var(--focus-ring);
+}
+
+.compare-option:has(input:disabled) {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+.compare-panel__hint {
+    min-height: 1.25em;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+.compare-empty {
+    margin-top: var(--space-8);
+}
+
+/* --- Comparación: resultados --- */
+.dashboard-grid--compare {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+}
+
+.compare-table__scroll {
+    overflow-x: auto;
+}
+
+.compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--font-size-small);
+}
+
+.compare-table th,
+.compare-table td {
+    padding: var(--space-2);
+    border: 0;
+    background: none;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Las cabeceras de cifra pueden ser largas («Abiertas en el periodo»): se parten en lugar de cortarse */
+.compare-table thead th {
+    max-width: 8rem;
+    color: var(--color-text-muted);
+    font-weight: 400;
+    text-transform: none;
+    white-space: normal;
+    vertical-align: bottom;
+}
+
+.compare-table tbody th {
+    text-align: left;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.compare-table tbody tr + tr > * {
+    border-top: 1px solid var(--color-separator);
+}
+
+.compare-table tbody th .kpi-legend__swatch {
+    display: inline-block;
+    margin-right: var(--space-1);
+}
+
+/* La primera cifra de cada fila es la que importa */
+.compare-table tbody td:nth-child(2) {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -.02em;
+}
+
+.compare-table__na {
+    color: var(--color-text-muted);
+}
+
+.compare-charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: var(--space-4);
+}
+
+.compare-charts__item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.compare-charts__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--font-size-small);
+    font-weight: 600;
+}

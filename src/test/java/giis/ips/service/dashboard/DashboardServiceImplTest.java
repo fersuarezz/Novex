@@ -27,6 +27,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import giis.ips.domain.model.dashboard.ComparedSeriesDto;
+import giis.ips.domain.model.dashboard.ComparisonDto;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class DashboardServiceImplTest {
 
@@ -226,5 +229,78 @@ class DashboardServiceImplTest {
         serviceWith(proveedor).getDashboard(DashboardPeriod.YEAR, new DashboardFilter(null, "POOL", null));
 
         assertEquals(List.of(new DashboardFilter(null, "POOL", null)), proveedor.receivedFilters);
+    }
+
+    // --- Rango propio ---
+
+    @Test
+    void conUnRangoPropioNoHayPeriodoYSeCalculaSobreEseRango() throws NotFoundException {
+        FakeProvider proveedor = new FakeProvider(KpiKey.INCIDENT_STATUS);
+        DateRange rango = new DateRange(LocalDate.of(2026, 3, 10), LocalDate.of(2026, 4, 2));
+
+        DashboardDto dashboard = serviceWith(proveedor).getDashboardInRange(rango, DashboardFilter.NONE);
+
+        assertNull(dashboard.period());
+        assertEquals(rango, dashboard.range());
+        assertEquals(List.of(rango), proveedor.receivedRanges);
+    }
+
+    @Test
+    void elRangoDeUnPeriodoVaDesdeSuInicioHastaHoy() {
+        assertEquals(OCTUBRE_HASTA_HOY, serviceWith().rangeOf(DashboardPeriod.MONTH));
+    }
+
+    // --- Comparación ---
+
+    @Test
+    void cadaElementoComparadoSeCalculaConSuFiltroSobreElMismoRango() throws NotFoundException {
+        when(facilityDao.existsTypeByName("TENNIS")).thenReturn(true);
+        FakeProvider proveedor = new FakeProvider(KpiKey.PASS_SALES);
+        DashboardFilter bonos = new DashboardFilter(null, null, DashboardActivity.PASSES);
+        DashboardFilter tenis = new DashboardFilter(null, "TENNIS", null);
+
+        ComparisonDto comparacion = serviceWith(proveedor).compare(OCTUBRE_HASTA_HOY, List.of(bonos, tenis));
+
+        assertEquals(OCTUBRE_HASTA_HOY, comparacion.range());
+        assertEquals(List.of(bonos, tenis), comparacion.series().stream().map(ComparedSeriesDto::filter).toList());
+        assertEquals(List.of(bonos, tenis), proveedor.receivedFilters);
+        assertEquals(List.of(OCTUBRE_HASTA_HOY, OCTUBRE_HASTA_HOY), proveedor.receivedRanges);
+    }
+
+    @Test
+    void alCompararUnaActividadNoSeCalculanLosKpisDeLaOtra() throws NotFoundException {
+        FakeProvider bonos = new FakeProvider(KpiKey.PASS_SALES, DashboardActivity.PASSES);
+        FakeProvider cursos = new FakeProvider(KpiKey.COURSES, DashboardActivity.COURSES);
+
+        ComparisonDto comparacion = serviceWith(bonos, cursos).compare(OCTUBRE_HASTA_HOY, List.of(
+                new DashboardFilter(null, null, DashboardActivity.PASSES),
+                new DashboardFilter(null, null, DashboardActivity.COURSES)));
+
+        assertEquals(List.of(KpiKey.PASS_SALES), keys(comparacion.series().get(0)));
+        assertEquals(List.of(KpiKey.COURSES), keys(comparacion.series().get(1)));
+        assertEquals(List.of(KpiKey.PASS_SALES, KpiKey.COURSES), comparacion.kpiKeys());
+    }
+
+    private static List<KpiKey> keys(ComparedSeriesDto series) {
+        return series.kpis().stream().map(KpiDto::key).toList();
+    }
+
+    @Test
+    void compararExigeEntreDosYSeisElementos() {
+        DashboardFilter todo = DashboardFilter.NONE;
+
+        assertThrows(IllegalArgumentException.class, () -> serviceWith().compare(OCTUBRE_HASTA_HOY, List.of()));
+        assertThrows(IllegalArgumentException.class, () -> serviceWith().compare(OCTUBRE_HASTA_HOY, List.of(todo)));
+        assertThrows(IllegalArgumentException.class,
+                () -> serviceWith().compare(OCTUBRE_HASTA_HOY, java.util.Collections.nCopies(7, todo)));
+    }
+
+    @Test
+    void compararConUnaInstalacionQueNoExisteEsUnError() {
+        when(facilityDao.getById(99)).thenReturn(Optional.empty());
+
+        NotFoundException e = assertThrows(NotFoundException.class, () -> serviceWith().compare(OCTUBRE_HASTA_HOY,
+                List.of(DashboardFilter.NONE, new DashboardFilter(99L, null, null))));
+        assertEquals("facility.notFound", e.getKey());
     }
 }
