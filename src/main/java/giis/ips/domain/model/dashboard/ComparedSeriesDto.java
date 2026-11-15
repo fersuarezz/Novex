@@ -5,13 +5,15 @@ import jakarta.annotation.Nullable;
 import java.util.List;
 
 /**
- * Un elemento comparado: lo que sale de calcular todos los KPIs con un filtro concreto (una instalación, un tipo,
- * bonos o cursillos, o una mezcla).
+ * Un elemento comparado: lo que sale de calcular todos los KPIs con un filtro y un rango concretos (una instalación,
+ * un tipo, bonos o cursillos, o una mezcla, en unos días determinados).
  *
- * @param filter       filtro ya validado que define el elemento
- * @param kpis         KPIs que le aplican; faltan los de la otra actividad (los bonos no tienen incidencias, etc.)
+ * @param range  días que abarca este elemento; pueden ser distintos de los de otro elemento comparado
+ * @param filter filtro ya validado que define el elemento
+ * @param kpis   KPIs que le aplican; faltan los de la otra actividad (los bonos no tienen incidencias, etc.)
  */
 public record ComparedSeriesDto(
+        DateRange range,
         DashboardFilter filter,
         List<KpiDto> kpis
 ) {

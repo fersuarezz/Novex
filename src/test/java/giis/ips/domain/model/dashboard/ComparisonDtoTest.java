@@ -19,15 +19,15 @@ class ComparisonDtoTest {
         return new KpiDto(key, List.of(metrics), chart, null);
     }
 
-    private final ComparedSeriesDto bonos = new ComparedSeriesDto(
+    private final ComparedSeriesDto bonos = new ComparedSeriesDto(RANGO,
             new DashboardFilter(null, null, DashboardActivity.PASSES),
             List.of(kpi(KpiKey.PASS_SALES, GRAFICA, KpiMetricDto.count("m.sold", 7), KpiMetricDto.count("m.purchases", 3)),
                     kpi(KpiKey.REVENUE, null, KpiMetricDto.euros("m.total", BigDecimal.TEN))));
-    private final ComparedSeriesDto cursillos = new ComparedSeriesDto(
+    private final ComparedSeriesDto cursillos = new ComparedSeriesDto(RANGO,
             new DashboardFilter(null, null, DashboardActivity.COURSES),
             List.of(kpi(KpiKey.COURSES, null, KpiMetricDto.count("m.occupancy", 2)),
                     kpi(KpiKey.REVENUE, null, KpiMetricDto.euros("m.total", BigDecimal.ONE))));
-    private final ComparisonDto comparacion = new ComparisonDto(RANGO, List.of(cursillos, bonos));
+    private final ComparisonDto comparacion = new ComparisonDto(List.of(cursillos, bonos));
 
     @Test
     void losKpisSonLosDeAlgunElementoEnElOrdenDelDashboard() {
@@ -51,5 +51,14 @@ class ComparisonDtoTest {
         assertNull(cursillos.metric(KpiKey.PASS_SALES, "m.sold"));
         assertNull(bonos.metric(KpiKey.PASS_SALES, "otra"));
         assertEquals(7, bonos.metric(KpiKey.PASS_SALES, "m.sold").value().intValue());
+    }
+
+    @Test
+    void elRangoComunSoloExisteSiTodosLosElementosComparanLosMismosDias() {
+        assertEquals(RANGO, comparacion.commonRange());
+
+        DateRange otro = new DateRange(LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30));
+        ComparedSeriesDto enOtroPeriodo = new ComparedSeriesDto(otro, bonos.filter(), bonos.kpis());
+        assertNull(new ComparisonDto(List.of(bonos, enOtroPeriodo)).commonRange());
     }
 }

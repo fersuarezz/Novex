@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -60,5 +62,13 @@ class PassSalesKpiTest {
     @Test
     void esDeBonos() {
         assertEquals(DashboardActivity.PASSES, kpi.activity());
+    }
+
+    @Test
+    void soloSaleCuandoNoSeFiltraPorUnaInstalacionConcretaNiPorCursillos() {
+        assertTrue(kpi.appliesTo(DashboardFilter.NONE));
+        assertTrue(kpi.appliesTo(new DashboardFilter(null, "POOL", DashboardActivity.PASSES)));
+        assertFalse(kpi.appliesTo(new DashboardFilter(1L, "POOL", null)));
+        assertFalse(kpi.appliesTo(new DashboardFilter(null, null, DashboardActivity.COURSES)));
     }
 }

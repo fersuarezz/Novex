@@ -2,6 +2,7 @@ package giis.ips.service.dashboard;
 
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.dashboard.ComparisonDto;
+import giis.ips.domain.model.dashboard.ComparisonRequest;
 import giis.ips.domain.model.dashboard.DashboardDto;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DashboardPeriod;
@@ -29,11 +30,17 @@ public interface DashboardService {
     DashboardDto getDashboardInRange(DateRange range, DashboardFilter filter) throws NotFoundException;
 
     /**
-     * Calcula los mismos KPIs para cada filtro sobre un único rango, para ponerlos uno junto a otro.
+     * Calcula los mismos KPIs para cada elemento, cada uno con su filtro y su rango, para ponerlos uno junto a otro.
      *
-     * @param filters entre {@link ComparisonDto#MIN_SERIES} y {@link ComparisonDto#MAX_SERIES} filtros
+     * @param requests entre {@link ComparisonDto#MIN_SERIES} y {@link ComparisonDto#MAX_SERIES} elementos
      * @throws IllegalArgumentException si hay menos o más de los permitidos
      * @throws NotFoundException        si algún filtro apunta a una instalación o a un tipo que no existe
      */
-    ComparisonDto compare(DateRange range, List<DashboardFilter> filters) throws NotFoundException;
+    ComparisonDto compare(List<ComparisonRequest> requests) throws NotFoundException;
+
+    /**
+     * Lo mismo que {@link #compare} para el cruce de dos dimensiones: admite desde un elemento hasta
+     * {@link ComparisonDto#MAX_CELLS}.
+     */
+    ComparisonDto explore(List<ComparisonRequest> requests) throws NotFoundException;
 }

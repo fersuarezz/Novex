@@ -3,6 +3,7 @@ package giis.ips.service.dashboard;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.dashboard.ComparedSeriesDto;
 import giis.ips.domain.model.dashboard.ComparisonDto;
+import giis.ips.domain.model.dashboard.ComparisonRequest;
 import giis.ips.domain.model.dashboard.DashboardDto;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DashboardPeriod;
@@ -54,17 +55,25 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
-    public ComparisonDto compare(DateRange range, List<DashboardFilter> filters) throws NotFoundException {
-        if (filters.size() < ComparisonDto.MIN_SERIES || filters.size() > ComparisonDto.MAX_SERIES) {
-            throw new IllegalArgumentException("Se comparan entre " + ComparisonDto.MIN_SERIES + " y "
-                    + ComparisonDto.MAX_SERIES + " elementos, no " + filters.size());
+    public ComparisonDto compare(List<ComparisonRequest> requests) throws NotFoundException {
+        return calculate(requests, ComparisonDto.MIN_SERIES, ComparisonDto.MAX_SERIES);
+    }
+
+    @Override
+    public ComparisonDto explore(List<ComparisonRequest> requests) throws NotFoundException {
+        return calculate(requests, 1, ComparisonDto.MAX_CELLS);
+    }
+
+    private ComparisonDto calculate(List<ComparisonRequest> requests, int min, int max) throws NotFoundException {
+        if (requests.size() < min || requests.size() > max) {
+            throw new IllegalArgumentException("Se calculan entre " + min + " y " + max + " elementos, no " + requests.size());
         }
         List<ComparedSeriesDto> series = new ArrayList<>();
-        for (DashboardFilter filter : filters) {
-            DashboardFilter valid = validate(filter);
-            series.add(new ComparedSeriesDto(valid, computeKpis(range, valid)));
+        for (ComparisonRequest request : requests) {
+            DashboardFilter valid = validate(request.filter());
+            series.add(new ComparedSeriesDto(request.range(), valid, computeKpis(request.range(), valid)));
         }
-        return new ComparisonDto(range, series);
+        return new ComparisonDto(series);
     }
 
     private DashboardDto build(DashboardPeriod period, DateRange range, DashboardFilter filter) throws NotFoundException {
@@ -75,7 +84,7 @@ public class DashboardServiceImpl implements DashboardService {
 
     private List<KpiDto> computeKpis(DateRange range, DashboardFilter validFilter) {
         return kpiProviders.stream()
-                .filter(provider -> provider.activity() == null || validFilter.includes(provider.activity()))
+                .filter(provider -> provider.appliesTo(validFilter))
                 .map(provider -> computeSafely(provider, range, validFilter))
                 .toList();
     }

@@ -27,7 +27,7 @@
                     <tr>
                         <th scope="row">
                             <span class="kpi-legend__swatch" style="--tone: var(--chart-series-${s.index})" aria-hidden="true"></span>
-                            <d:series-label filter="${series.filter()}"/>
+                            <d:series-label series="${series}" byPeriod="${rows.dimension() == 'PERIOD'}"/>
                         </th>
                         <c:forEach var="labelKey" items="${comparison.metricLabelKeys(key)}">
                             <c:set var="metric" value="${series.metric(key, labelKey)}"/>

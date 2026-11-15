@@ -1,20 +1,28 @@
 package giis.ips.domain.model.dashboard;
 
+import jakarta.annotation.Nullable;
+
 import java.util.Comparator;
 import java.util.List;
 
 /**
- * Varios elementos del club calculados sobre el mismo rango de fechas para verlos uno junto a otro.
+ * Varios elementos del club calculados para verlos uno junto a otro. Cada uno trae su propio rango de fechas.
  */
-public record ComparisonDto(
-        DateRange range,
-        List<ComparedSeriesDto> series
-) {
+public record ComparisonDto(List<ComparedSeriesDto> series) {
 
     /** Se comparan como mucho 6 elementos: son los colores distintos que tiene la paleta de las gráficas. */
     public static final int MAX_SERIES = 6;
     /** Comparar es poner al menos dos elementos frente a frente. */
     public static final int MIN_SERIES = 2;
+    /** Al explorar se cruzan dos dimensiones de hasta {@link #MAX_SERIES} elementos cada una. */
+    public static final int MAX_CELLS = MAX_SERIES * MAX_SERIES;
+
+    /** El rango que comparten todos los elementos, o nulo si alguno tiene otro (se comparan periodos). */
+    @Nullable
+    public DateRange commonRange() {
+        DateRange first = series.isEmpty() ? null : series.get(0).range();
+        return series.stream().allMatch(s -> s.range().equals(first)) ? first : null;
+    }
 
     /** Los KPIs que tiene algún elemento, en el orden del dashboard normal. */
     public List<KpiKey> kpiKeys() {

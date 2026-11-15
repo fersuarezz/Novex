@@ -17,7 +17,7 @@
             <div class="compare-charts__item">
                 <h4 class="compare-charts__title">
                     <span class="kpi-legend__swatch" style="--tone: var(--chart-series-${s.index})" aria-hidden="true"></span>
-                    <d:series-label filter="${series.filter()}"/>
+                    <d:series-label series="${series}" byPeriod="${rows.dimension() == 'PERIOD'}"/>
                 </h4>
                 <c:choose>
                     <c:when test="${empty kpi or empty kpi.chart()}">

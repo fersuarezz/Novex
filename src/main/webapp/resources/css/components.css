@@ -3555,13 +3555,15 @@ path.leaflet-interactive:focus {
     --chart-DANGER: #d70015;
     --chart-NEUTRAL: #8e8e93;
 
-    /* Serie para datos sin significado propio */
-    --chart-series-0: #0071e3;
-    --chart-series-1: #3634a3;
-    --chart-series-2: #0071a4;
-    --chart-series-3: #8944ab;
-    --chart-series-4: #c93400;
-    --chart-series-5: #6c6c70;
+    /* Serie para datos sin significado propio. Orden y tonos validados (distancia entre colores adyacentes también
+       para daltonismo): azul, naranja, aguamarina, amarillo, magenta y verde. Aguamarina, amarillo y magenta no
+       llegan a 3:1 sobre blanco, así que toda gráfica los acompaña de etiquetas o de su tabla */
+    --chart-series-0: #2a78d6;
+    --chart-series-1: #eb6834;
+    --chart-series-2: #1baf7a;
+    --chart-series-3: #eda100;
+    --chart-series-4: #e87ba4;
+    --chart-series-5: #008300;
 
     /* Cada actividad con su color, filtre lo que se filtre */
     --chart-PASSES: var(--chart-series-0);
@@ -3570,6 +3572,7 @@ path.leaflet-interactive:focus {
     /* Iconos de los KPI: colores del sistema, como los de Ajustes */
     --kpi-icon-REVENUE: #34c759;
     --kpi-icon-PASS_SALES: #007aff;
+    --kpi-icon-PASS_USES: #007aff;
     --kpi-icon-COURSES: #5856d6;
     --kpi-icon-FACILITY_USAGE: #ff9500;
     --kpi-icon-INCIDENT_STATUS: #ff3b30;
@@ -3681,6 +3684,7 @@ path.leaflet-interactive:focus {
 
 .kpi-icon--REVENUE { --kpi-icon-tint: var(--kpi-icon-REVENUE); }
 .kpi-icon--PASS_SALES { --kpi-icon-tint: var(--kpi-icon-PASS_SALES); }
+.kpi-icon--PASS_USES { --kpi-icon-tint: var(--kpi-icon-PASS_USES); }
 .kpi-icon--COURSES { --kpi-icon-tint: var(--kpi-icon-COURSES); }
 .kpi-icon--FACILITY_USAGE { --kpi-icon-tint: var(--kpi-icon-FACILITY_USAGE); }
 .kpi-icon--INCIDENT_STATUS { --kpi-icon-tint: var(--kpi-icon-INCIDENT_STATUS); }
@@ -4198,41 +4202,7 @@ path.leaflet-interactive:focus {
 }
 
 /* --- Controles del dashboard: periodo, fechas y filtros o comparación --- */
-.dashboard-controls {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    margin-bottom: var(--space-4);
-}
-
-.dashboard-controls__row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-4);
-}
-
-.dashboard-controls__row--top {
-    align-items: flex-start;
-}
-
 /* Etiqueta de cada fila: todas miden lo mismo, así los controles empiezan alineados */
-.dashboard-controls__label {
-    flex: 0 0 7.5rem;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-    font-weight: 600;
-}
-
-.dashboard-controls .filter {
-    gap: var(--space-2);
-}
-
-.dashboard-controls__row + .dashboard-controls__row {
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--color-separator);
-}
-
 /* «hidden» pierde frente a display:flex si no se dice expresamente */
 .date-range-fields,
 .compare-options {
@@ -4244,10 +4214,6 @@ path.leaflet-interactive:focus {
 
 .date-range-fields[hidden],
 .compare-options[hidden],
-.dashboard-controls .filter-field[hidden] {
-    display: none;
-}
-
 .date-range-fields i {
     color: var(--color-text-muted);
 }
@@ -4358,7 +4324,7 @@ button.tab-active:hover {
 
 /* --- Comparación: resultados --- */
 .dashboard-grid--compare {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
 }
 
 .compare-table__scroll {
@@ -4392,6 +4358,8 @@ button.tab-active:hover {
 
 .compare-table tbody th {
     text-align: left;
+    text-transform: none;
+    letter-spacing: normal;
     font-weight: 600;
     overflow-wrap: anywhere;
 }
@@ -4437,4 +4405,631 @@ button.tab-active:hover {
     margin: 0;
     font-size: var(--font-size-small);
     font-weight: 600;
+}
+
+
+/* --- Periodos a comparar: una fila de fechas por periodo --- */
+.period-editor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.period-editor[hidden] {
+    display: none;
+}
+
+.period-rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.period-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.period-row .compare-option__swatch {
+    border-color: var(--tone);
+    background: var(--tone);
+}
+
+.period-row.compare-option--plain .compare-option__swatch,
+.compare-option--plain .compare-option__swatch {
+    display: none;
+}
+
+.period-row i {
+    color: var(--color-text-muted);
+}
+
+.period-row--invalid input[type="date"] {
+    border-color: var(--chart-DANGER);
+}
+
+.period-row__remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--size-control-sm);
+    height: var(--size-control-sm);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+}
+
+.period-row__remove:hover {
+    background: rgba(118, 118, 128, .12);
+    color: var(--color-text);
+}
+
+.period-row__remove:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+button.tab:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+/* --- Explorar: cifra, gráfica y lienzo --- */
+.explorer {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.explorer__header_unused {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+}
+
+.explorer__title {
+    margin: 0;
+    font-size: var(--font-size-h3);
+}
+
+.explorer__hint {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+.explorer__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3) var(--space-4);
+}
+
+.explorer__bar--options {
+    align-items: center;
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-separator);
+}
+
+.explorer__bar [hidden] {
+    display: none;
+}
+
+.explorer__spacer {
+    flex: 1 1 0;
+}
+
+.explorer__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.explorer__bar--options .explorer__field {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.explorer__label {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    font-weight: 600;
+}
+
+.explorer__field select {
+    min-width: 12rem;
+    max-width: 22rem;
+}
+
+.explorer__check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-small);
+}
+
+.explorer__note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+.explorer__stage {
+    min-width: 0;
+    min-height: 12rem;
+}
+
+/* --- Explorar: marcas y ejes (todo el texto en tonos de texto, nunca en el de la serie) --- */
+.ex-svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    overflow: visible;
+    font-family: inherit;
+}
+
+.ex-grid {
+    stroke: var(--color-separator);
+    stroke-width: 1;
+}
+
+.ex-tick,
+.ex-value {
+    fill: var(--color-text-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ex-label {
+    fill: var(--color-text);
+    font-size: 12px;
+}
+
+.ex-axis-title {
+    fill: var(--color-text-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ex-hit {
+    fill: transparent;
+}
+
+.ex-band:focus {
+    outline: none;
+}
+
+.ex-band:focus-visible .ex-hit {
+    stroke: var(--color-primary);
+    stroke-width: 2;
+    rx: 8;
+}
+
+.ex-mark {
+    transition: opacity var(--duration-fast) var(--ease-default);
+}
+
+/* La barra sobre la que se pasa se destaca: el resto de la fila cede un poco */
+.ex-band:hover .ex-mark,
+.ex-band:focus .ex-mark {
+    opacity: .82;
+}
+
+.ex-cell {
+    stroke: transparent;
+    stroke-width: 1.5;
+}
+
+.ex-band:hover .ex-cell,
+.ex-band:focus .ex-cell {
+    stroke: var(--color-text);
+}
+
+.ex-cell__value {
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+.ex-dot {
+    stroke: var(--color-surface);
+    stroke-width: 2;
+}
+
+.ex-focus {
+    fill: none;
+    stroke: var(--color-text);
+    stroke-width: 1.5;
+    pointer-events: none;
+}
+
+.ex-line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.ex-cursor {
+    stroke: var(--color-text-muted);
+    stroke-width: 1;
+    pointer-events: none;
+}
+
+.ex-multiples {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.ex-panel {
+    min-width: 0;
+    margin: 0;
+}
+
+.ex-panel__title {
+    margin-bottom: var(--space-1);
+    font-size: var(--font-size-small);
+    font-weight: 600;
+}
+
+/* --- Explorar: leyenda, rampa y tooltip --- */
+.ex-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-size-small);
+}
+
+.ex-legend__item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.ex-legend__swatch {
+    width: .75rem;
+    height: .75rem;
+    border-radius: 3px;
+}
+
+.ex-legend__line {
+    width: 1rem;
+    height: 2px;
+    border-radius: 1px;
+}
+
+.ex-ramp__wrap {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    max-width: 24rem;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    font-variant-numeric: tabular-nums;
+}
+
+.ex-ramp {
+    flex: 1;
+    height: .5rem;
+    border-radius: var(--radius-pill);
+}
+
+.explorer__tooltip {
+    position: absolute;
+    z-index: 5;
+    min-width: 10rem;
+    max-width: 22rem;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-2);
+    font-size: var(--font-size-small);
+    pointer-events: none;
+}
+
+.explorer__tooltip[hidden] {
+    display: none;
+}
+
+.ex-tip__title {
+    margin-bottom: var(--space-1);
+    color: var(--color-text-muted);
+}
+
+.ex-tip__row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.ex-tip__key {
+    width: .875rem;
+    height: 2px;
+    border-radius: 1px;
+}
+
+.ex-tip__name {
+    flex: 1;
+    color: var(--color-text-muted);
+}
+
+.ex-tip__value {
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Explorar: tabla --- */
+.explorer-table thead th {
+    max-width: 9rem;
+}
+
+.explorer-table th.is-selected,
+.explorer-table td.is-selected {
+    background: var(--color-primary-tint);
+}
+
+/* En la tabla de explorar todas las cifras pesan igual: se anula el énfasis de la primera de las tarjetas */
+.compare-table.explorer-table tbody td:nth-child(2) {
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    letter-spacing: normal;
+}
+
+.explorer-table__sort {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.explorer-table__group {
+    font-size: .6875rem;
+    opacity: .7;
+}
+
+/* En pantallas estrechas las pestañas de varias opciones pasan a otra línea en lugar de salirse */
+.explorer .tabs {
+    flex-wrap: wrap;
+    max-width: 100%;
+}
+
+.explorer .tab {
+    white-space: nowrap;
+}
+
+
+/* ===================================================================
+ * Espacio de trabajo del dashboard
+ * A la izquierda un panel de controles que se queda a la vista, con secciones como las listas agrupadas de Ajustes
+ * (título pequeño en mayúsculas y debajo lo que se elige); a la derecha, lo que sale. Las tres vistas (resumen,
+ * comparar y explorar) comparten esta estructura, solo cambian las secciones del panel.
+ * =================================================================== */
+.dashboard-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 23rem) minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+}
+
+.dashboard-results {
+    min-width: 0;
+}
+
+.dashboard-results > .dashboard-section:first-child {
+    margin-top: 0;
+}
+
+@media (max-width: 72rem) {
+    .dashboard-workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .inspector {
+        position: static;
+        max-height: none;
+    }
+}
+
+.inspector {
+    position: sticky;
+    top: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    max-height: calc(100vh - 2 * var(--space-4));
+    padding: 0;
+    overflow-y: auto;
+}
+
+.inspector [hidden] {
+    display: none !important;
+}
+
+.inspector__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4) 1.25rem;
+}
+
+.inspector__section + .inspector__section {
+    border-top: 1px solid var(--color-separator);
+}
+
+.inspector__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.inspector__title {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-family: inherit;
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.inspector__aside,
+.inspector__hint {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+.inspector__link {
+    color: var(--color-primary);
+    font-size: var(--font-size-small);
+    text-decoration: none;
+}
+
+.inspector__link:hover {
+    text-decoration: underline;
+}
+
+.inspector__fields,
+.inspector__panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.inspector select,
+.inspector input[type="date"] {
+    width: 100%;
+    min-width: 0;
+}
+
+.inspector input[type="date"] {
+    min-height: 2.25rem;
+    padding-inline: .375rem;
+    font-size: .75rem;
+}
+
+/* Las opciones de una dimensión caben en dos columnas: pastillas pequeñas que se parten en líneas */
+.tabs--grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+}
+
+.tabs--grid .tab {
+    justify-content: center;
+    min-height: 2rem;
+    text-align: center;
+}
+
+.inspector .compare-options {
+    gap: var(--space-2);
+}
+
+.inspector .compare-option {
+    min-height: 2rem;
+    padding: 0 var(--space-3);
+}
+
+.inspector .date-range-fields,
+.period-row {
+    flex-wrap: nowrap;
+}
+
+.period-row > input[type="date"],
+.date-range-fields > input[type="date"] {
+    flex: 1 1 0;
+}
+
+.period-row__remove {
+    flex: none;
+}
+
+.period-add select {
+    color: var(--color-primary);
+    font-weight: 500;
+}
+
+.inspector .alert {
+    margin: 0;
+}
+
+/* Botones de herramienta sin borde, como los de una barra de herramientas de Apple */
+.icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--size-control-sm);
+    height: var(--size-control-sm);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--color-primary);
+    font-size: .9375rem;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-default);
+}
+
+.icon-button:hover {
+    background: var(--color-primary-tint);
+}
+
+.icon-button:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.icon-button[hidden] {
+    display: none;
+}
+
+/* Explorar dentro de su columna: la cifra ocupa lo que sobra al lado de los tipos de gráfica */
+.explorer__bar > .explorer__field:first-child {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+.explorer__bar > .explorer__field:first-child select {
+    width: 100%;
+    max-width: none;
+}
+
+.explorer__field select {
+    min-width: 0;
+}
+
+.explorer__bar--options {
+    min-height: 2.5rem;
+}
+
+/* El selector de opciones ya no reparte el ancho con una etiqueta: ocupa lo que necesita y nada más */
+.inspector .compare-picker {
+    flex: none;
+}
+
+.compare-panel__hint:empty {
+    display: none;
 }
