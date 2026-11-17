@@ -4391,6 +4391,16 @@ button.tab-active:hover {
     gap: var(--space-4);
 }
 
+/* Aviso de que las gráficas comparten escala: discreto, como una nota al pie de la cabecera */
+.compare-charts__scale {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex: none;
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+}
+
 .compare-charts__item {
     display: flex;
     flex-direction: column;

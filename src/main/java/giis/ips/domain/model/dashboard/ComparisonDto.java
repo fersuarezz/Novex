@@ -2,6 +2,7 @@ package giis.ips.domain.model.dashboard;
 
 import jakarta.annotation.Nullable;
 
+import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 
@@ -41,5 +42,16 @@ public record ComparisonDto(List<ComparedSeriesDto> series) {
     public List<KpiKey> kpiKeysWithChart() {
         return kpiKeys().stream().filter(key -> series.stream()
                 .map(s -> s.kpi(key)).anyMatch(kpi -> kpi != null && kpi.chart() != null)).toList();
+    }
+
+    /**
+     * La escala que comparten las gráficas de barras o de columnas de un KPI: la mayor de todas. Con cada una a su
+     * escala, una serie pequeña parecería tan grande como una enorme. Las barras repartidas (un reparto sobre el
+     * total) y los porcentajes ya tienen una escala común.
+     */
+    public BigDecimal sharedScale(KpiKey key) {
+        return series.stream().map(s -> s.kpi(key)).filter(kpi -> kpi != null && kpi.chart() != null)
+                .map(KpiDto::chart).filter(chart -> chart.type() != ChartType.SEGMENTED)
+                .map(ChartDto::peak).reduce(BigDecimal.ZERO, BigDecimal::max);
     }
 }

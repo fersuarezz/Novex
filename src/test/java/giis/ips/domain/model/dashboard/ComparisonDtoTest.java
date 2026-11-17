@@ -61,4 +61,20 @@ class ComparisonDtoTest {
         ComparedSeriesDto enOtroPeriodo = new ComparedSeriesDto(otro, bonos.filter(), bonos.kpis());
         assertNull(new ComparisonDto(List.of(bonos, enOtroPeriodo)).commonRange());
     }
+
+    @Test
+    void lasGraficasDeUnKpiCompartenLaEscalaDelMayorValorDeTodas() {
+        ChartDto pequena = new ChartDto(ChartType.BAR, KpiUnit.COUNT,
+                List.of(ChartPointDto.literal("a", BigDecimal.valueOf(3), null)));
+        ChartDto grande = new ChartDto(ChartType.BAR, KpiUnit.COUNT,
+                List.of(ChartPointDto.literal("b", BigDecimal.valueOf(40), null)));
+        ComparisonDto dos = new ComparisonDto(List.of(
+                new ComparedSeriesDto(RANGO, new DashboardFilter(null, null, DashboardActivity.PASSES),
+                        List.of(kpi(KpiKey.PASS_SALES, pequena))),
+                new ComparedSeriesDto(RANGO, new DashboardFilter(null, null, DashboardActivity.COURSES),
+                        List.of(kpi(KpiKey.PASS_SALES, grande)))));
+
+        assertEquals(BigDecimal.valueOf(40), dos.sharedScale(KpiKey.PASS_SALES));
+        assertEquals(BigDecimal.ZERO, dos.sharedScale(KpiKey.COURSES));
+    }
 }
