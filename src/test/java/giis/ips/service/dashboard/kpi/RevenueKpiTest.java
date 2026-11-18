@@ -20,7 +20,10 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -88,5 +91,22 @@ class RevenueKpiTest {
                 resultado.metrics());
         assertEquals(ChartTone.PASSES, resultado.chart().points().get(0).tone());
         verifyNoInteractions(courseStatsDao);
+    }
+
+    @Test
+    void enUnaInstalacionLosBonosCuentanPorUsoYNoPorVenta() {
+        DashboardFilter pista = new DashboardFilter(3L, "TENNIS", null);
+        when(passStatsDao.usageRevenueByDay(OCTUBRE, 3)).thenReturn(Map.of(
+                LocalDate.of(2026, 10, 5), new BigDecimal("1.60")));
+        when(courseStatsDao.collectedRevenueByDay(OCTUBRE, pista)).thenReturn(Map.of());
+
+        KpiDto resultado = kpi.compute(OCTUBRE, pista);
+
+        assertEquals(List.of(
+                        KpiMetricDto.euros("dashboard.metric.totalRevenue", new BigDecimal("1.60")),
+                        KpiMetricDto.euros("dashboard.revenue.passesByUse", new BigDecimal("1.60")),
+                        KpiMetricDto.euros("dashboard.revenue.courses", new BigDecimal("0.00"))),
+                resultado.metrics());
+        verify(passStatsDao, never()).revenueByDay(any(), any());
     }
 }

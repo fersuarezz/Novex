@@ -8,6 +8,8 @@ package giis.ips.domain.model.dashboard;
 public enum KpiKey {
     REVENUE,
     PASS_SALES,
+    /** Los bonos de una instalación concreta: no se venden en ella, se gastan. */
+    PASS_USES,
     COURSES,
     FACILITY_USAGE,
     INCIDENT_STATUS,

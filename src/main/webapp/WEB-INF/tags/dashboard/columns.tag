@@ -1,6 +1,7 @@
 <%@ tag pageEncoding="UTF-8" trimDirectiveWhitespaces="true" import="java.time.format.DateTimeFormatter" %>
 <%@ attribute name="chart" required="true" type="giis.ips.domain.model.dashboard.ChartDto" %>
 <%@ attribute name="label" required="true" %>
+<%@ attribute name="scale" required="false" type="java.math.BigDecimal" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
@@ -8,11 +9,12 @@
 <%-- Columnas apiladas en el tiempo: una por día o por mes, con la primera serie abajo. Al pasar el ratón cada
      columna muestra su desglose; los lectores de pantalla leen la tabla oculta y la leyenda enlaza a cada vista --%>
 <c:set var="count" value="${chart.columns().size()}"/>
+<c:set var="top" value="${empty scale ? chart.maxColumnTotal() : scale}"/>
 <c:set var="pattern" value="${chart.bucket() == 'MONTH' ? 'MMM' : (count <= 7 ? 'EEE d' : 'd')}"/>
 <c:set var="formatter" value="${DateTimeFormatter.ofPattern(pattern, pageContext.response.locale)}"/>
 <div class="kpi-columns">
     <div class="kpi-columns__plot" aria-hidden="true">
-        <span class="kpi-columns__max"><d:value value="${chart.maxColumnTotal()}" unit="${chart.unit()}"/></span>
+        <span class="kpi-columns__max"><d:value value="${top}" unit="${chart.unit()}"/></span>
         <ol class="kpi-columns__bars" style="--columns: ${count}">
             <c:forEach var="column" items="${chart.columns()}" varStatus="s">
                 <%-- Con muchos días solo se rotula uno por semana (1, 8, 15...) para que no se pisen --%>
@@ -22,7 +24,7 @@
                 <c:set var="edge" value="${s.index < count / 4 ? ' kpi-columns__column--start' : (s.index >= count * 3 / 4 ? ' kpi-columns__column--end' : '')}"/>
                 <li class="kpi-columns__column${edge}">
                     <span class="kpi-columns__area">
-                        <span class="kpi-columns__stack" style="height: ${chart.percentOfMaxColumn(column)}%">
+                        <span class="kpi-columns__stack" style="height: ${chart.percentOfColumnOn(column, scale)}%">
                             <c:forEach var="value" items="${column.values()}" varStatus="v">
                                 <c:if test="${value.signum() > 0}">
                                     <c:set var="tone" value="${chart.points()[v.index].tone()}"/>
