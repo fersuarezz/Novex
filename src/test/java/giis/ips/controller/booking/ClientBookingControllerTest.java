@@ -6,6 +6,7 @@ import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.exception.BookingMembersException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.booking.AvailableSlotDto;
+import giis.ips.domain.model.booking.BookingCancellation;
 import giis.ips.domain.model.booking.BookingFormData;
 import giis.ips.domain.model.booking.MemberProblem;
 import giis.ips.domain.model.booking.NewBookingDto;
@@ -85,6 +86,39 @@ class ClientBookingControllerTest {
         when(bookingService.listMine(CLIENT_ID)).thenReturn(List.of());
 
         sesionCliente = sesionDe(CLIENT_ID);
+    }
+
+    @Test
+    void cancelarRedirigeALaListaConElResultado() throws Exception {
+        when(bookingService.cancel(CLIENT_ID, 40L)).thenReturn(
+                new BookingCancellation(BookingCancellation.Outcome.CANCELLED, true, null));
+
+        mockMvc.perform(post("/my-bookings/40/cancel").session(sesionCliente).header("Accept-Language", "es"))
+                .andExpect(redirectedUrl("/my-bookings"))
+                .andExpect(flash().attribute("mensajeOk", "Reserva cancelada. Se te ha devuelto el uso del bono."))
+                .andExpect(flash().attributeCount(1));
+    }
+
+    @Test
+    void siLaCancelacionLePenalizaSoloSeAvisaDeLaCancelacion() throws Exception {
+        when(bookingService.cancel(CLIENT_ID, 40L)).thenReturn(new BookingCancellation(
+                BookingCancellation.Outcome.CANCELLED, false, LocalDateTime.of(2026, 11, 27, 10, 0)));
+
+        mockMvc.perform(post("/my-bookings/40/cancel").session(sesionCliente).header("Accept-Language", "es"))
+                .andExpect(redirectedUrl("/my-bookings"))
+                .andExpect(flash().attribute("mensajeOk",
+                        "Reserva cancelada. Como faltaban menos de 12 horas, no se te devuelve el uso del bono."))
+                .andExpect(flash().attributeCount(1));
+    }
+
+    @Test
+    void siNoSePuedeCancelarSeVuelveConElError() throws Exception {
+        when(bookingService.cancel(CLIENT_ID, 40L)).thenThrow(new ValidationException("booking.cancel.tooLate", 1L));
+
+        mockMvc.perform(post("/my-bookings/40/cancel").session(sesionCliente).header("Accept-Language", "es"))
+                .andExpect(redirectedUrl("/my-bookings"))
+                .andExpect(flash().attribute("mensajeError",
+                        "Solo se puede cancelar una reserva hasta 1 hora antes de que empiece"));
     }
 
     private static BookingFormData formulario(Long facilityId, LocalDate date, Integer hours,

@@ -22,6 +22,7 @@ import java.util.Map;
  *                           puede reservar por el límite de horas cada 24 horas; vacío sin instalación
  * @param dayBookings        reservas activas del socio ese día, en cualquier instalación, de la más temprana a la
  *                           más tardía; vacío sin instalación
+ * @param cancellations      cancelaciones recientes del socio y, si está penalizado, hasta cuándo no puede cancelar
  */
 public record BookingFormData(
         List<FacilityDto> facilities,
@@ -32,8 +33,17 @@ public record BookingFormData(
         LocalDate date,
         int hours,
         List<AvailableSlotDto> slots,
-        List<ClientBookingDto> dayBookings
+        List<ClientBookingDto> dayBookings,
+        CancellationStatus cancellations
 ) {
+    public BookingFormData(List<FacilityDto> facilities, Map<String, Integer> passes,
+                           Map<String, Long> facilityTypeCounts, List<BookingDay> days, @Nullable FacilityDto facility,
+                           LocalDate date, int hours, List<AvailableSlotDto> slots,
+                           List<ClientBookingDto> dayBookings) {
+        this(facilities, passes, facilityTypeCounts, days, facility, date, hours, slots, dayBookings,
+                CancellationStatus.NONE);
+    }
+
     /**
      * Horas que se pueden reservar de un mismo tipo de instalación cada 24 horas.
      */

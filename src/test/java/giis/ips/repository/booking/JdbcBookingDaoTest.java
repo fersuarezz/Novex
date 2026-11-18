@@ -3,6 +3,7 @@ package giis.ips.repository.booking;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.BookingStatus;
+import giis.ips.domain.model.booking.CancellableBooking;
 import giis.ips.domain.model.booking.ClientBookingDto;
 import giis.ips.service.booking.BookingDao;
 import org.junit.jupiter.api.Test;
@@ -166,6 +167,112 @@ class JdbcBookingDaoTest {
         assertEquals("Gimnasio Norte", deGimnasio.get(0).facilityName());
         assertTrue(dao.findActiveOfClientByTypeStrictlyBetween(21, "POOL",
                 inicio.minusHours(1), inicio.plusHours(1)).isEmpty());
+    }
+
+    // --- Cancelar ---
+
+    @Test
+    void findCancellableDevuelveElDuenoDelBonoYElEstado() {
+        CancellableBooking reserva = dao.findCancellable(4).orElseThrow();
+
+        assertEquals(21, reserva.clientId());
+        assertEquals(5, reserva.facilityId());
+        assertEquals(BookingStatus.ACTIVE, reserva.status());
+        assertFalse(reserva.isCancelRequested());
+        assertTrue(dao.findCancellable(999).isEmpty());
+    }
+
+    @Test
+    void cancelByClientConDevolucionDevuelveElUsoAlBono() {
+        LocalDateTime ahora = LocalDateTime.of(2026, 11, 9, 8, 0);
+
+        dao.cancelByClient(4, ahora, true);
+
+        ClientBookingDto cancelada = dao.findByClient(21).stream().filter(b -> b.id() == 4).findFirst().orElseThrow();
+        assertEquals(BookingStatus.CANCELLED, cancelada.status());
+        assertEquals(ahora, cancelada.cancelledAt());
+        assertTrue(cancelada.cancelledByClient());
+        assertTrue(cancelada.passRefunded());
+        assertEquals(1, usosDelBono(4));
+        assertThrows(IllegalStateException.class, () -> dao.cancelByClient(4, ahora, true));
+    }
+
+    @Test
+    void cancelByClientSinDevolucionNoTocaElBono() {
+        dao.cancelByClient(4, LocalDateTime.of(2026, 11, 10, 11, 0), false);
+
+        assertEquals(0, usosDelBono(4));
+        assertFalse(dao.findByClient(21).stream().filter(b -> b.id() == 4).findFirst().orElseThrow().passRefunded());
+    }
+
+    @Test
+    void requestCancelDejaLaReservaActivaConLaSolicitud() {
+        LocalDateTime ahora = LocalDateTime.of(2026, 11, 9, 8, 0);
+
+        dao.requestCancel(3, ahora);
+
+        CancellableBooking pedida = dao.findCancellable(3).orElseThrow();
+        assertEquals(BookingStatus.ACTIVE, pedida.status());
+        assertEquals(ahora, pedida.cancelRequestedAt());
+        assertEquals(List.of(3L), dao.findActiveByFacilityBetween(6, LocalDateTime.of(2026, 11, 11, 0, 0),
+                LocalDateTime.of(2026, 11, 12, 0, 0)).stream().map(ActiveBooking::id).toList());
+    }
+
+    @Test
+    void findActiveGroupJuntaLasDelMismoSocioQueReservoALaMismaHora() {
+        jdbc.update("INSERT INTO `pass` (id, remaining_uses, price, bought_at, facility_type, client_id, payment_id) VALUES"
+                + " (30, 2, 10.00, '2026-11-01 10:00:00', 'PADEL', 20, 1), (31, 1, 10.00, '2026-11-01 10:00:00', 'PADEL', 22, 1)");
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 10, 0);
+        long mia = dao.insert(30, 6, inicio, 1, 20);
+        long deHugo = dao.insert(31, 6, inicio, 1, 20);
+        dao.insert(30, 6, inicio.plusHours(1), 1, 20);
+
+        assertEquals(List.of(mia, deHugo), dao.findActiveGroup(6, inicio, 20L).stream()
+                .map(CancellableBooking::id).toList());
+        // Las antiguas, sin socio que reservó, también se agrupan
+        assertEquals(List.of(3L), dao.findActiveGroup(6, LocalDateTime.of(2026, 11, 11, 18, 0), null).stream()
+                .map(CancellableBooking::id).toList());
+    }
+
+    @Test
+    void soloCuentanLasCanceladasPorElSocioDesdeLaFecha() {
+        dao.cancelByClient(4, LocalDateTime.of(2026, 11, 9, 8, 0), false);
+        dao.cancelByClient(7, LocalDateTime.of(2026, 11, 3, 8, 0), false);
+        dao.cancelByCourse(List.of(6L), 1);
+
+        assertEquals(1, dao.countCancelledByClientSince(21, LocalDateTime.of(2026, 11, 9, 8, 0)));
+        assertEquals(2, dao.countCancelledByClientSince(21, LocalDateTime.of(2026, 11, 1, 0, 0)));
+        assertEquals(0, dao.countCancelledByClientSince(20, LocalDateTime.of(2026, 11, 1, 0, 0)));
+    }
+
+    @Test
+    void lasSolicitudesDeCancelacionCuentanDesdeQueSePidenYUnaSolaVez() {
+        LocalDateTime pedida = LocalDateTime.of(2026, 11, 9, 8, 0);
+        dao.requestCancel(4, pedida);
+
+        // Pendiente: ya cuenta desde que se pidió
+        assertEquals(1, dao.countCancelledByClientSince(21, pedida));
+        assertEquals(0, dao.countCancelledByClientSince(21, pedida.plusMinutes(1)));
+
+        // Al cancelarse después, sigue contando una vez y desde que se pidió
+        dao.cancelByClient(4, pedida.plusDays(1), true);
+        assertEquals(1, dao.countCancelledByClientSince(21, pedida));
+        assertEquals(0, dao.countCancelledByClientSince(21, pedida.plusHours(1)));
+    }
+
+    @Test
+    void blockUntilGuardaHastaCuandoNoPuedeReservar() {
+        assertTrue(dao.findBlockedUntil(21).isEmpty());
+        LocalDateTime hasta = LocalDateTime.of(2026, 11, 16, 8, 0);
+
+        dao.blockUntil(21, hasta);
+
+        assertEquals(Optional.of(hasta), dao.findBlockedUntil(21));
+        assertTrue(dao.findBlockedUntil(20).isEmpty());
+    }
+
+    private int usosDelBono(long passId) {
+        return jdbc.queryForObject("SELECT remaining_uses FROM `pass` WHERE id = ?", Integer.class, passId);
     }
 
     private static List<Long> ids(List<ActiveBooking> bookings) {

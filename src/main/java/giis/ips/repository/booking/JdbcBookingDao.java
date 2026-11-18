@@ -3,6 +3,7 @@ package giis.ips.repository.booking;
 import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.BookingSlotDto;
 import giis.ips.domain.model.booking.BookingStatus;
+import giis.ips.domain.model.booking.CancellableBooking;
 import giis.ips.domain.model.booking.ClientBookingDto;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.service.booking.BookingDao;
@@ -41,7 +42,8 @@ public class JdbcBookingDao implements BookingDao {
     // Reservas del socio con lo que necesita su panel: instalación, curso que la canceló y quién la hizo
     private static final String SELECT_CLIENT_BOOKINGS =
             "SELECT b.id, b.facility_id, f.name AS facility_name, ft.book_type, b.reserved_at, b.duration_hours, b.status,"
-                    + " b.cancelled_at, e.name AS course_name, b.booked_by,"
+                    + " b.cancelled_at, e.name AS course_name, b.booked_by, b.cancelled_by_client, b.pass_refunded,"
+                    + " b.cancel_requested_at,"
                     + " CONCAT(bu.name, ' ', bu.surname) AS booked_by_name"
                     + " FROM booking b JOIN `pass` p ON p.id = b.pass_id"
                     + " JOIN facility f ON f.id = b.facility_id JOIN facility_type ft ON ft.name = f.type"
@@ -66,7 +68,28 @@ public class JdbcBookingDao implements BookingDao {
                     + " RETURNING id";
     private static final String CANCEL_BOOKINGS =
             "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP,"
-                    + " b.cancel_event_id = :course WHERE b.id IN (:ids) AND" + ACTIVE;
+                    + " b.cancel_event_id = :course, b.pass_refunded = TRUE WHERE b.id IN (:ids) AND" + ACTIVE;
+
+    // Cancelación por el propio socio
+    private static final String SELECT_CANCELLABLE =
+            "SELECT b.id, p.client_id, b.facility_id, b.reserved_at, b.duration_hours, b.status, b.booked_by,"
+                    + " b.cancel_requested_at FROM booking b JOIN `pass` p ON p.id = b.pass_id";
+    private static final String CANCEL_BY_CLIENT =
+            "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = ?,"
+                    + " b.cancelled_by_client = TRUE, b.pass_refunded = ? WHERE b.id = ? AND" + ACTIVE;
+    private static final String RETURN_USE =
+            "UPDATE `pass` p JOIN booking b ON b.pass_id = p.id SET p.remaining_uses = p.remaining_uses + 1"
+                    + " WHERE b.id = ?";
+    private static final String REQUEST_CANCEL =
+            "UPDATE booking b SET b.cancel_requested_at = ? WHERE b.id = ? AND" + ACTIVE;
+    // Cuentan las que canceló el socio y las que pidió cancelar en grupo, desde que lo pidió; cada una una sola vez
+    private static final String COUNT_CANCELLED_BY_CLIENT =
+            "SELECT COUNT(*) FROM booking b JOIN `pass` p ON p.id = b.pass_id"
+                    + " WHERE p.client_id = ? AND (b.cancel_requested_at IS NOT NULL"
+                    + " OR (b.status = '" + BookingStatus.CANCELLED + "' AND b.cancelled_by_client))"
+                    + " AND COALESCE(b.cancel_requested_at, b.cancelled_at) >= ?";
+    private static final String SELECT_BLOCKED_UNTIL = "SELECT booking_blocked_until FROM client WHERE id = ?";
+    private static final String BLOCK_UNTIL = "UPDATE client SET booking_blocked_until = ? WHERE id = ?";
     private static final String USE_PASS =
             "UPDATE `pass` SET remaining_uses = remaining_uses - 1 WHERE id = ? AND remaining_uses > 0";
     // Devuelve un uso por cada reserva cancelada, aunque varias gastaran el mismo bono
@@ -90,6 +113,17 @@ public class JdbcBookingDao implements BookingDao {
             rs.getObject("reserved_at", LocalDateTime.class),
             rs.getInt("duration_hours"),
             rs.getString("client_name")
+    );
+
+    private static final RowMapper<CancellableBooking> CANCELLABLE_MAPPER = (rs, rowNum) -> new CancellableBooking(
+            rs.getLong("id"),
+            rs.getLong("client_id"),
+            rs.getLong("facility_id"),
+            rs.getObject("reserved_at", LocalDateTime.class),
+            rs.getInt("duration_hours"),
+            BookingStatus.valueOf(rs.getString("status")),
+            rs.getObject("booked_by", Long.class),
+            rs.getObject("cancel_requested_at", LocalDateTime.class)
     );
 
     private final JdbcTemplate jdbc;
@@ -172,12 +206,60 @@ public class JdbcBookingDao implements BookingDao {
                     rs.getString("course_name"),
                     bookedBy == null || bookedBy == clientId ? null : rs.getString("booked_by_name"),
                     members.getOrDefault(id, List.of()),
-                    rs.getInt("duration_hours"));
+                    rs.getInt("duration_hours"),
+                    rs.getBoolean("cancelled_by_client"),
+                    rs.getBoolean("pass_refunded"),
+                    rs.getObject("cancel_requested_at", LocalDateTime.class));
         }, clientId);
     }
 
     @Override
     public List<BookingSlotDto> getBookingsOn(LocalDate day) {
         return jdbc.query(SELECT_BOOKINGS_ON, BOOKING_SLOT_MAPPER, day.atStartOfDay(), day.plusDays(1).atStartOfDay());
+    }
+
+    @Override
+    public Optional<CancellableBooking> findCancellable(long bookingId) {
+        return jdbc.query(SELECT_CANCELLABLE + " WHERE b.id = ?", CANCELLABLE_MAPPER, bookingId).stream().findFirst();
+    }
+
+    @Override
+    public List<CancellableBooking> findActiveGroup(long facilityId, LocalDateTime start, Long bookedBy) {
+        // <=> para que también agrupe las antiguas, sin socio que reservó
+        return jdbc.query(SELECT_CANCELLABLE + " WHERE" + ACTIVE + " AND b.facility_id = ? AND b.reserved_at = ?"
+                + " AND b.booked_by <=> ? ORDER BY b.id", CANCELLABLE_MAPPER, facilityId, start, bookedBy);
+    }
+
+    @Override
+    public void cancelByClient(long bookingId, LocalDateTime cancelledAt, boolean refund) {
+        if (jdbc.update(CANCEL_BY_CLIENT, cancelledAt, refund, bookingId) != 1)
+            throw new IllegalStateException("La reserva " + bookingId + " no está activa");
+        if (refund)
+            jdbc.update(RETURN_USE, bookingId);
+    }
+
+    @Override
+    public void requestCancel(long bookingId, LocalDateTime requestedAt) {
+        if (jdbc.update(REQUEST_CANCEL, requestedAt, bookingId) != 1)
+            throw new IllegalStateException("La reserva " + bookingId + " no está activa");
+    }
+
+    @Override
+    public int countCancelledByClientSince(long clientId, LocalDateTime since) {
+        Integer count = jdbc.queryForObject(COUNT_CANCELLED_BY_CLIENT, Integer.class, clientId, since);
+        return count == null ? 0 : count;
+    }
+
+    @Override
+    public Optional<LocalDateTime> findBlockedUntil(long clientId) {
+        return jdbc.query(SELECT_BLOCKED_UNTIL, (rs, rowNum) -> rs.getObject(1, LocalDateTime.class), clientId)
+                .stream()
+                .filter(Objects::nonNull)
+                .findFirst();
+    }
+
+    @Override
+    public void blockUntil(long clientId, LocalDateTime until) {
+        jdbc.update(BLOCK_UNTIL, until, clientId);
     }
 }

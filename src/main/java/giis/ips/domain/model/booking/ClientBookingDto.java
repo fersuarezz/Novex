@@ -13,6 +13,9 @@ import java.util.List;
  * @param groupMembers      resto de miembros del grupo; vacío en las individuales
  * @param cancelledByCourse curso que provocó la cancelación, si se canceló por uno
  * @param hours             horas que dura (1 o 2)
+ * @param cancelledByClient si la canceló el propio socio
+ * @param passRefunded      si al cancelarla se le devolvió el uso del bono
+ * @param cancelRequestedAt cuándo pidió cancelarla, si su grupo no llegaba sin él al aforo mínimo y sigue activa
  */
 public record ClientBookingDto(
         long id,
@@ -25,8 +28,19 @@ public record ClientBookingDto(
         @Nullable String cancelledByCourse,
         @Nullable String bookedBy,
         List<String> groupMembers,
-        int hours
+        int hours,
+        boolean cancelledByClient,
+        boolean passRefunded,
+        @Nullable LocalDateTime cancelRequestedAt
 ) {
+
+    public ClientBookingDto(long id, long facilityId, String facilityName, BookType usage, LocalDateTime start,
+                            BookingStatus status, @Nullable LocalDateTime cancelledAt,
+                            @Nullable String cancelledByCourse, @Nullable String bookedBy, List<String> groupMembers,
+                            int hours) {
+        this(id, facilityId, facilityName, usage, start, status, cancelledAt, cancelledByCourse, bookedBy,
+                groupMembers, hours, false, cancelledByCourse != null, null);
+    }
 
     public LocalDateTime end() {
         return new BookingSlot(start, hours).end();
@@ -38,5 +52,31 @@ public record ClientBookingDto(
 
     public boolean isOngoing(LocalDateTime now) {
         return !start.isAfter(now) && end().isAfter(now);
+    }
+
+    public boolean isCancelRequested() {
+        return status == BookingStatus.ACTIVE && cancelRequestedAt != null;
+    }
+
+    /**
+     * Si el socio aún puede cancelarla: activa, sin solicitud pendiente y con al menos 1 hora de antelación.
+     */
+    public boolean canBeCancelled(LocalDateTime now) {
+        return status == BookingStatus.ACTIVE && cancelRequestedAt == null && CancellationPolicy.canCancel(start, now);
+    }
+
+    /**
+     * Si al cancelarla ahora se devolvería el uso del bono.
+     */
+    public boolean refundsIfCancelled(LocalDateTime now) {
+        return CancellationPolicy.refunds(start, now);
+    }
+
+    public LocalDateTime cancelDeadline() {
+        return CancellationPolicy.deadline(start);
+    }
+
+    public LocalDateTime refundDeadline() {
+        return CancellationPolicy.refundDeadline(start);
     }
 }

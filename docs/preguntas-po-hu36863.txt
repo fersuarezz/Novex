@@ -1,0 +1,102 @@
+Preguntas para el Product Owner - HU 36863: Como socio quiero cancelar reservas
+================================================================================
+
+RESPONDIDAS (para tenerlo por escrito)
+--------------------------------------
+-  ¿Qué se bloquea con la penalización, reservar o cancelar?
+   PO: Se bloquea cancelar, no reservar. Si cancelas 3 en 7 días, durante 7 días no puedes cancelar (pierdes el
+       uso del bono si no vas).
+   Implementado: el socio penalizado puede reservar, pero no cancelar hasta que acabe la penalización.
+
+1. ¿El bloqueo es general o solo para el tipo de instalación en el que se canceló?
+   PO: General.
+   Implementado: general.
+
+2. ¿"Una semana" es la semana natural (lunes a domingo) o los últimos 7 días?
+   PO: Los últimos 7 días.
+   Implementado: los últimos 7 días.
+
+3. ¿Las cancelaciones de reservas grupales cuentan para la penalización? ¿Y si se quedan en "solicitud de cancelación"?
+   PO: Cuenta todo, tanto la cancelación como la solicitud de cancelación.
+   Implementado: la solicitud cuenta desde que se pide (y no vuelve a contar cuando se hace efectiva).
+
+4. Si pido cancelar con más de 12 h de antelación, pero el resto del grupo cancela con menos de 12 h, ¿se me devuelve el uso?
+   PO: A cada uno le cuenta el momento en que lo pide o lo acepta. Si uno acepta cuando quedan 13 h se le devuelve;
+       si el último cancela cuando queda 1 h, a ese no.
+   Implementado: así.
+
+6. ¿Puede un socio retirar su solicitud de cancelación?
+   PO: No.
+   Implementado: no se puede.
+
+7. Cuando el grupo entero acaba cancelando, ¿cuenta como cancelación para todos los miembros?
+   PO: Sí, para todos.
+   Implementado: sí.
+
+8. Si cancela el socio que hizo la reserva y el resto sigue llegando al aforo mínimo, ¿la reserva sigue en pie?
+   PO: Sí, sigue para los demás.
+   Implementado: sí.
+
+11. ¿Un socio penalizado puede ir como acompañante en la reserva de otro?
+    PO: Sí. La penalización solo afecta a cancelar, así que siempre se puede reservar.
+    Implementado: el penalizado puede reservar por su cuenta y como acompañante.
+
+12. ¿Las reservas canceladas por un curso cuentan para la penalización?
+    PO: No.
+    Implementado: no cuentan, y siempre se devuelve el uso.
+
+14. ¿La penalización salta al llegar a 3 cancelaciones o al pasar de 3?
+    PO: Salta con la 3ª.
+    Implementado: con la 3ª.
+
+15. Durante la penalización, ¿puede un socio pedir la cancelación de una reserva en grupo?
+    PO: No. Si los compañeros solicitan la cancelación, él no puede hacer nada.
+    Implementado: no puede ni cancelar ni pedirlo.
+
+16. Si un socio penalizado está en un grupo y todos los demás piden cancelar, ¿qué pasa con su reserva?
+    PO (por la 15): él no puede hacer nada.
+    Implementado: la reserva sigue en pie, porque él no ha pedido cancelar.
+
+18. ¿Hay que avisar al socio antes de la cancelación que le va a penalizar?
+    PO: Sí, dejarlo así.
+    Implementado: el diálogo de confirmación le avisa cuando esa cancelación es la que le penaliza.
+
+5. Si llega la hora de la reserva y la solicitud de cancelación sigue pendiente, ¿hay que avisar al socio o al grupo?
+   PO: No hay que avisar; lo tiene que ver en sus reservas.
+   Implementado: no se avisa; el socio lo ve en su tarjeta como "Cancelación pedida".
+
+9. ¿Los 7 días de penalización empiezan en el momento de la cancelación que la provoca?
+   PO: Empiezan con la cancelación o solicitud que la dispara.
+   Implementado: así.
+
+13. ¿El administrador tiene que poder ver las cancelaciones de los socios o quitar una penalización?
+    PO: No.
+    Implementado: no hay nada para el administrador.
+
+19. Si un curso cancela la reserva de un socio penalizado, ¿se le devuelve el uso?
+    PO: Sí, se devuelve el uso (se contempla en otra HU).
+    Implementado: el curso cancela y devuelve el uso aunque el socio esté penalizado.
+
+PENDIENTES
+----------
+Ninguna.
+
+ESTADO EN EL KANBAN (respondidas en persona; pendiente de que el PO responda por escrito)
+-----------------------------------------------------------------------------------------
+Publicadas:
+- ¿La penalización se aplica a la hora de cancelar, no a la de reservar? (se bloquea cancelar)
+- ¿El bloqueo es general o por instalación/tipo?
+- ¿Las cancelaciones grupales cuentan para la penalización, incluso en solicitud de cancelación?
+- ¿La semana es natural o los últimos 7 días?
+- ¿El reembolso de cada miembro del grupo depende del momento en que él pide o acepta la cancelación?
+- ¿Un socio penalizado puede seguir reservando, por su cuenta y como acompañante?
+- Mientras está penalizado, ¿puede pedir la cancelación de una reserva grupal? ¿Su reserva sigue en pie si el resto la pide?
+- ¿La semana de penalización empieza con la cancelación o solicitud que la dispara?
+- Si cancela el socio que hizo la reserva grupal y el resto llega al aforo mínimo, ¿la reserva sigue para los demás?
+
+Sin publicar todavía:
+- Si el grupo entero acaba cancelando, ¿cuenta como cancelación para todos los miembros?
+- ¿Se puede retirar una solicitud de cancelación?
+- Si la solicitud sigue pendiente cuando empieza la reserva, ¿hay que avisar a alguien o basta con verlo en sus reservas?
+- Las reservas que cancela un curso, ¿cuentan para la penalización?
+- ¿El administrador necesita ver las cancelaciones o quitar penalizaciones?

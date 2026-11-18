@@ -3414,18 +3414,243 @@ path.leaflet-interactive:focus {
 
 .booking-tickets {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
-    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+    gap: var(--space-2);
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
+.booking-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    align-items: stretch;
+    gap: var(--space-2) var(--space-6);
+    margin-bottom: var(--space-8);
+}
+
+.booking-overview .booking-upcoming {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 0;
+}
+
+/* Sin reservas, la tarjeta vacía llega hasta abajo de las normas */
+.booking-overview .booking-upcoming__empty {
+    flex: 1;
+    justify-content: center;
+}
+
+.booking-overview .booking-tickets {
+    align-content: start;
+}
+
+.booking-overview .booking-rules {
+    align-self: start;
+}
+
+@media (max-width: 60rem) {
+    .booking-overview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.booking-upcoming__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-8) var(--space-4);
+    text-align: center;
+}
+
+.booking-upcoming__empty p {
+    margin: 0;
+}
+
+.booking-upcoming__empty > i {
+    color: var(--color-text-muted);
+    font-size: 2rem;
+}
+
+.booking-section__subtitle {
+    margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+}
+
 .booking-ticket {
     display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-4);
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    font-size: var(--font-size-small);
+}
+
+.booking-ticket__main {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2) var(--space-3);
+}
+
+
+.booking-ticket__footer {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+}
+
+.booking-ticket__footer form {
+    margin: 0;
+}
+
+/* Cancelar: enlace de texto, sin aspecto de botón */
+.booking-ticket__cancel {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-danger);
+    font: inherit;
+    font-size: var(--font-size-small);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.booking-ticket__cancel:hover {
+    text-decoration: underline;
+}
+
+.booking-ticket__cancel:focus-visible {
+    outline: 2px solid var(--color-danger);
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+
+.booking-ticket__cancel:disabled {
+    color: var(--color-text-muted);
+    cursor: default;
+}
+
+.booking-ticket__note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+}
+
+/* El pie (nota o botón) va siempre al fondo con su línea: las tarjetas de una fila miden lo mismo y los pies
+   quedan alineados */
+.booking-ticket__footer,
+.booking-ticket > .booking-ticket__note {
+    margin-top: auto;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-separator);
+}
+
+.booking-ticket__note--danger {
+    color: var(--color-danger);
+}
+
+.booking-ticket__note--warning {
+    color: var(--color-warning);
+}
+
+/* Normas de reserva y cancelación: nota al margen, sin caja */
+.booking-rules {
+    padding-left: var(--space-4);
+    border-left: 1px solid var(--color-separator);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    line-height: 1.5;
+}
+
+.booking-rules__title {
+    margin: 0 0 var(--space-2);
+    color: var(--color-text);
+    font-size: var(--font-size-small);
+    font-weight: 600;
+}
+
+.booking-rules dl {
+    margin: 0;
+}
+
+.booking-rules dt {
+    margin-top: var(--space-3);
+    color: var(--color-text);
+    font-weight: 600;
+}
+
+.booking-rules dt:first-child {
+    margin-top: 0;
+}
+
+.booking-rules dd {
+    margin: 2px 0 0;
+}
+
+@media (max-width: 60rem) {
+    .booking-rules {
+        padding: var(--space-3) 0 0;
+        border-left: 0;
+        border-top: 1px solid var(--color-separator);
+    }
+}
+
+.booking-upcoming__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+}
+
+.booking-upcoming__count {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+.booking-upcoming__count.is-warning {
+    color: var(--color-warning);
+    font-weight: 600;
+}
+
+/* Cabecera en la primera fila; tarjetas y normas en la segunda, empezando a la misma altura */
+@media (min-width: 60.01rem) {
+    .booking-overview {
+        row-gap: 0;
+    }
+
+    .booking-overview .booking-upcoming__header {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .booking-overview .booking-upcoming {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .booking-overview .booking-rules {
+        grid-column: 2;
+        grid-row: 2;
+    }
+}
+
+/* Socio penalizado por cancelar demasiadas reservas: va como subtítulo de la página */
+.booking-blocked i {
+    margin-right: var(--space-1);
+    font-size: .85em;
+}
+
+.booking-blocked strong {
+    color: var(--color-text);
+    font-weight: 600;
+}
+
+/* Las reservas empiezan justo bajo la cabecera, sin el hueco de sección */
+.booking-overview .section-title {
+    margin-top: 0;
 }
 
 .booking-ticket__date {
@@ -3433,8 +3658,8 @@ path.leaflet-interactive:focus {
     flex: 0 0 auto;
     flex-direction: column;
     align-items: center;
-    width: 3rem;
-    padding-right: var(--space-4);
+    width: 2.25rem;
+    padding-right: var(--space-3);
     border-right: 1px solid var(--color-separator);
     color: var(--color-text-muted);
     font-size: var(--font-size-label);
@@ -3444,7 +3669,7 @@ path.leaflet-interactive:focus {
 
 .booking-ticket__date strong {
     color: var(--color-text);
-    font-size: var(--font-size-h2);
+    font-size: var(--font-size-h3);
     font-variant-numeric: tabular-nums;
 }
 
@@ -3455,11 +3680,6 @@ path.leaflet-interactive:focus {
     color: var(--color-text-muted);
 }
 
-.booking-ticket__body > .booking-ticket__reason {
-    color: var(--color-danger);
-    font-size: var(--font-size-small);
-    white-space: normal;
-}
 
 .booking-ticket--ONGOING .booking-ticket__date,
 .booking-ticket--ONGOING .booking-ticket__date strong {
@@ -3468,17 +3688,61 @@ path.leaflet-interactive:focus {
 
 .booking-ticket__body {
     display: flex;
-    flex: 1;
+    flex: 1 1 10rem;
     flex-direction: column;
     min-width: 0;
     font-variant-numeric: tabular-nums;
 }
 
 .booking-ticket__body > span {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
 }
+
+/* Por dentro: nombre (y estado si no es el normal), hora y tipo, y con quién */
+.booking-ticket__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-1);
+}
+
+.booking-ticket__name {
+    color: var(--color-text);
+    font-size: var(--font-size-base);
+    font-weight: 600;
+}
+
+/* Estado con su color, separado del nombre */
+.booking-ticket__state {
+    flex: 0 0 auto;
+    margin-top: 1px;
+}
+
+.booking-ticket__when {
+    margin-top: 2px;
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.booking-ticket__usage {
+    color: var(--color-text-muted);
+}
+
+.booking-ticket__group {
+    margin-top: 2px;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+}
+
+/* Cancelada: toda la tarjeta apagada */
+.booking-ticket--CANCELLED .booking-ticket__date,
+.booking-ticket--CANCELLED .booking-ticket__name,
+.booking-ticket--CANCELLED .booking-ticket__when,
+.booking-ticket--CANCELLED .booking-ticket__group {
+    opacity: .55;
+}
+
 
 
 .request-item--ACTIVE::before  { background: #34c759; }
