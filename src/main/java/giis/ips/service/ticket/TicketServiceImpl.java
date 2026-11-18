@@ -1,10 +1,12 @@
 package giis.ips.service.ticket;
 
+import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.absence.AbsenceRequestDto;
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.repair.RepairOrderDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
@@ -14,7 +16,9 @@ import giis.ips.domain.model.ticket.event.*;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.absence.AbsenceRequestDao;
+import giis.ips.service.booking.BookingService;
 import giis.ips.service.facility.FacilityDao;
+import giis.ips.service.repair.RepairOrderDao;
 import giis.ips.service.pool.PoolMeasurementDao;
 import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.user.UserDao;
@@ -31,7 +35,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +57,7 @@ public class TicketServiceImpl implements TicketService{
 
     static final int ASSIGNMENT_WINDOW_HOURS = 24;
     static final int REASSIGNMENT_WINDOW_HOURS = 72;
+    static final int MAX_REPAIR_HOURS = 999;
 
     private final TicketDao ticketDao;
     private final TicketEventDao ticketEventDao;
@@ -60,6 +67,9 @@ public class TicketServiceImpl implements TicketService{
     private final PoolMeasurementDao poolDao;
     private final WorkdayDao workdayDao;
     private final AbsenceRequestDao absenceDao;
+    private final RepairOrderDao repairOrderDao;
+    private final BookingService bookingService;
+    private final ClubHours clubHours;
     private final Clock clock;
 
     @Override
@@ -200,6 +210,8 @@ public class TicketServiceImpl implements TicketService{
             throw new ValidationException("ticket.alreadyClosed");
         }
 
+        ensureNoRepairOrder(ticketId);
+
         boolean answersInfoRequest = dto.status() == TicketStatus.PENDING_RESPONSE
                 && ticketEventDao.isReporter(ticketId, employeeId);
 
@@ -234,6 +246,7 @@ public class TicketServiceImpl implements TicketService{
         if (previous == TicketStatus.CLOSED) {
             throw new ValidationException("ticket.alreadyClosed");
         }
+        ensureNoRepairOrder(ticketId);
 
         if (ticketDao.changeStatus(ticketId, TicketStatus.CLOSED) == 0) {
             throw new NotFoundException("notFound", ticketId);
@@ -262,6 +275,7 @@ public class TicketServiceImpl implements TicketService{
         if (previous == TicketStatus.CLOSED) {
             throw new ValidationException("ticket.alreadyClosed");
         }
+        ensureNoRepairOrder(ticketId);
 
         boolean changesStatus = previous != TicketStatus.PENDING_RESPONSE;
 
@@ -292,6 +306,7 @@ public class TicketServiceImpl implements TicketService{
         if (Objects.equals(newAssigneeId, ticket.assigneeId())) {
             throw new ValidationException("ticket.sameAssignee");
         }
+        ensureNoRepairOrder(ticketId);
         if (newAssigneeId != null && getEmployeesForAssigningTo(ticket.facilityId(), REASSIGNMENT_WINDOW_HOURS).stream()
                 .noneMatch(employee -> employee.id() == newAssigneeId)) {
             throw new ValidationException("ticket.assigneeNotEligible");
@@ -324,6 +339,7 @@ public class TicketServiceImpl implements TicketService{
         if (newStatus == ticket.status()) {
             throw new ValidationException("ticket.sameStatus");
         }
+        ensureNoRepairOrder(ticketId);
 
         if (ticketDao.changeStatus(ticketId, newStatus) != 1) {
             throw new NotFoundException("notFound", ticketId);
@@ -336,6 +352,95 @@ public class TicketServiceImpl implements TicketService{
         }
         logger.info("Ticket with ID: {} status changed manually from {} to {}", ticketId, ticket.status(), newStatus);
     }
+
+    @Override
+    public int openRepairOrder(long employeeId, long ticketId, LocalDateTime startsAt, Integer estimatedHours, String actions)
+            throws ForbiddenException, NotFoundException, ValidationException {
+        logger.info("Employee with ID: {} opening repair order on ticket with ID: {} from {} for {} hour(s)",
+                employeeId, ticketId, startsAt, estimatedHours);
+
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (startsAt == null) {
+            throw new ValidationException("repair.startRequired");
+        }
+        // Se permite empezarlo en el mninuto actual
+        if (startsAt.isBefore(now.truncatedTo(ChronoUnit.MINUTES))) {
+            throw new ValidationException("repair.startInPast");
+        }
+        LocalDateTime start = startsAt.isBefore(now) ? now : startsAt;
+        if (estimatedHours == null || estimatedHours < 1 || estimatedHours > MAX_REPAIR_HOURS) {
+            throw new ValidationException("repair.invalidHours");
+        }
+        if (actions == null || actions.isBlank()) {
+            throw new ValidationException("repair.actionsRequired");
+        }
+        if (!ticketDao.isAssignedTo(ticketId, employeeId)) {
+            throw new ForbiddenException("forbidden");
+        }
+
+        TicketDto ticket = ticketDao.fetchTicket(ticketId)
+                .orElseThrow(() -> new NotFoundException("notFound", ticketId));
+        if (ticket.status() == TicketStatus.CLOSED) {
+            throw new ValidationException("ticket.alreadyClosed");
+        }
+        if (repairOrderDao.findUnfinishedByTicket(ticketId, now).isPresent()) {
+            throw new ValidationException("repair.alreadyOpen");
+        }
+
+        LocalDateTime expectedEnd = clubHours.plusOpenTime(start, Duration.ofHours(estimatedHours));
+
+        // Nadie reserva mientras se abre la orden
+        repairOrderDao.lockFacility(ticket.facilityId());
+        if (!repairOrderDao.findBlockingBetween(ticket.facilityId(), start, expectedEnd).isEmpty()) {
+            throw new ValidationException("repair.facilityInRepair");
+        }
+
+        // La incidencia no cambia de estado
+        long orderId = repairOrderDao.insert(ticketId, ticket.facilityId(), employeeId, actions, estimatedHours,
+                now, start, expectedEnd);
+
+        int cancelled = bookingService.cancelBookingsForRepair(ticket.facilityId(), start, expectedEnd);
+        logger.info("Repair order with ID: {} opened on ticket with ID: {}, from {} to {}",
+                orderId, ticketId, start, expectedEnd);
+        return cancelled;
+    }
+
+    @Override
+    public void closeRepairOrder(long employeeId, long ticketId)
+            throws ForbiddenException, NotFoundException, ValidationException {
+        logger.info("Employee with ID: {} closing repair order of ticket with ID: {}", employeeId, ticketId);
+
+        if (!ticketDao.isAssignedTo(ticketId, employeeId) && !userDao.isAdmin(employeeId)) {
+            throw new ForbiddenException("forbidden");
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+        RepairOrderDto order = repairOrderDao.findUnfinishedByTicket(ticketId, now)
+                .orElseThrow(() -> new ValidationException("repair.notOpen"));
+
+        if (repairOrderDao.close(order.id(), employeeId, now) != 1) {
+            throw new ValidationException("repair.notOpen");
+        }
+        logger.info("Repair order with ID: {} of ticket with ID: {} closed", order.id(), ticketId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<RepairOrderDto> getCurrentRepairOrder(long ticketId) {
+        return repairOrderDao.findUnfinishedByTicket(ticketId, LocalDateTime.now(clock));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> getTicketIdsInRepair() {
+        return repairOrderDao.findTicketIdsInRepair(LocalDateTime.now(clock));
+    }
+
+    private void ensureNoRepairOrder(long ticketId) throws ValidationException {
+        if (repairOrderDao.findUnfinishedByTicket(ticketId, LocalDateTime.now(clock)).isPresent()) {
+            throw new ValidationException("ticket.inRepair");
+        }
+    }
+
 
     private TicketDto getTicketAsAdmin(long adminId, long ticketId) throws ForbiddenException, NotFoundException {
         if (!userDao.isAdmin(adminId)) {

@@ -11,6 +11,7 @@ import giis.ips.domain.model.course.CourseSchedule;
 import jakarta.annotation.Nullable;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface BookingService {
@@ -80,4 +81,12 @@ public interface BookingService {
      * @return reservas canceladas, para avisar a quien crea el curso
      */
     List<CancelledBookingDto> cancelForCourse(long courseId, long facilityId, CourseSchedule schedule);
+
+    /**
+     * Cancela las reservas de la instalación que coinciden con {@code [from, to)}, incluidas las que ya están en
+     * curso, porque se abre una orden de reparación. De momento no se devuelve el uso de los bonos.
+     *
+     * @return cuántas reservas se han cancelado
+     */
+    int cancelBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
 }

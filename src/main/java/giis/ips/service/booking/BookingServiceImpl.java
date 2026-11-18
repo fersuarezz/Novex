@@ -19,9 +19,11 @@ import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.repair.RepairOrderDto;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.facility.FacilityDao;
+import giis.ips.service.repair.RepairOrderDao;
 import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -59,6 +61,7 @@ public class BookingServiceImpl implements BookingService {
     private final FacilityDao facilityDao;
     private final CourseDao courseDao;
     private final ClientDao clientDao;
+    private final RepairOrderDao repairOrderDao;
     private final ClubHours clubHours;
     private final Clock clock;
 
@@ -74,6 +77,8 @@ public class BookingServiceImpl implements BookingService {
             throw new ValidationException("booking.clientNotFound");
 
         bookingDao.lockFacility(facility.id());
+        if (!repairOrderDao.findBlockingBetween(facility.id(), slot.start(), slot.end()).isEmpty())
+            throw new ValidationException("booking.underRepair");
         Optional<Course> course = clashingCourse(facility.id(), slot);
         if (course.isPresent())
             throw new ValidationException("booking.courseClash", course.get().name());
@@ -252,17 +257,26 @@ public class BookingServiceImpl implements BookingService {
                 .toList();
     }
 
+    @Override
+    public int cancelBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        int cancelled = bookingDao.cancelForRepair(facilityId, from, to);
+        logger.info("Repair order cancelled {} booking(s) in facility {} between {} and {}",
+                cancelled, facilityId, from, to);
+        return cancelled;
+    }
+
     /**
      * Horas del día a las que empieza una franja libre de esa duración: dentro del horario del club y del plazo de
-     * 72 horas, sin curso y con sitio en todas sus horas.
+     * 72 horas, sin curso ni orden de reparación y con sitio en todas sus horas.
      */
     private List<AvailableSlotDto> availableSlots(FacilityDto facility, LocalDate date, int hours) {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime latestStart = now.plus(BookingSlot.MAX_AHEAD);
         if (!clubHours.isOpenOn(date.getDayOfWeek()) || date.isBefore(now.toLocalDate()))
             return List.of();
-
         List<Course> courses = coursesOn(facility.id(), date);
+        List<RepairOrderDto> repairs = repairOrderDao.findBlockingBetween(facility.id(),
+                date.atStartOfDay(), date.plusDays(1).atStartOfDay());
         List<ActiveBooking> bookings = bookingDao.findActiveByFacilityBetween(facility.id(),
                 date.atStartOfDay().minus(BookingSlot.MAX_DURATION), date.plusDays(1).atStartOfDay());
 
@@ -270,7 +284,8 @@ public class BookingServiceImpl implements BookingService {
         for (LocalTime time = clubHours.opening(); fitsInClubHours(time, hours); time = time.plus(BookingSlot.HOUR)) {
             BookingSlot slot = new BookingSlot(date.atTime(time), hours);
             if (!slot.start().isAfter(now) || slot.start().isAfter(latestStart)
-                    || courses.stream().anyMatch(c -> clashes(c, slot)))
+                    || courses.stream().anyMatch(c -> clashes(c, slot))
+                    || repairs.stream().anyMatch(r -> r.startsAt().isBefore(slot.end()) && r.endsAt().isAfter(slot.start())))
                 continue;
             int free = freePlaces(facility, bookings, slot);
             if (free > 0)
