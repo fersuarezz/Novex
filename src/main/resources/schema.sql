@@ -45,6 +45,16 @@
 --    curso, las reservas que coinciden con sus sesiones se cancelan
 --    (`cancel_event_id`) y se devuelve el uso al bono. Todo ello lo garantiza
 --    la aplicacion.
+--  * Ordenes de reparacion (`repair_order`): las abre (`opened_at`) el
+--    empleado asignado a una incidencia no cerrada y bloquean su instalacion
+--    desde `starts_at` hasta `expected_end_at`, que es `starts_at` mas
+--    `estimated_hours` de tiempo habil (solo cuenta el horario del club). Al
+--    llegar a `expected_end_at` termina sola; cerrarla a mano antes
+--    (`closed_at`) la termina en ese momento. Al abrirla se cancelan las
+--    reservas de ese periodo y no se puede reservar en el. Mientras este en
+--    curso la incidencia se muestra "En reparacion" sin cambiar `ticket.status`.
+--    Que no se solapen dos ordenes de una instalacion ni haya mas de una sin
+--    terminar por incidencia lo garantiza la aplicacion.
 --  * Un entrenador (`employee.is_instructor`) no puede pertenecer a un
 --    equipo; MariaDB no permite un CHECK sobre `team_id` por su clave
 --    foranea, asi que lo garantiza la aplicacion.
@@ -64,6 +74,7 @@ DROP TABLE IF EXISTS `event`;
 DROP TABLE IF EXISTS workday;
 DROP TABLE IF EXISTS absence_request;
 DROP TABLE IF EXISTS pool_measurement;
+DROP TABLE IF EXISTS repair_order;
 DROP TABLE IF EXISTS ticket_event;
 DROP TABLE IF EXISTS ticket;
 DROP TABLE IF EXISTS facility;
@@ -216,6 +227,37 @@ CREATE TABLE ticket_event (
                               CONSTRAINT fk_ticket_event_measurement
                                   FOREIGN KEY (pool_measurement_id) REFERENCES pool_measurement (id)
                                       ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE repair_order (
+    id               BIGINT    NOT NULL AUTO_INCREMENT,
+    ticket_id        BIGINT    NOT NULL,
+    facility_id      BIGINT    NOT NULL,
+    opened_by        BIGINT    NULL,
+    actions          TEXT      NOT NULL,
+    estimated_hours  INTEGER   NOT NULL,
+    opened_at        DATETIME  NOT NULL,
+    starts_at        DATETIME  NOT NULL,
+    expected_end_at  DATETIME  NOT NULL,
+    closed_at        DATETIME  NULL,
+    closed_by        BIGINT    NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_repair_order_ticket
+        FOREIGN KEY (ticket_id) REFERENCES ticket (id)
+            ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_repair_order_facility
+        FOREIGN KEY (facility_id) REFERENCES facility (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_repair_order_opened_by
+        FOREIGN KEY (opened_by) REFERENCES employee (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_repair_order_closed_by
+        FOREIGN KEY (closed_by) REFERENCES `user` (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT chk_repair_order_hours CHECK (estimated_hours > 0),
+    CONSTRAINT chk_repair_order_end CHECK (expected_end_at > starts_at),
+    CONSTRAINT chk_repair_order_closed CHECK (closed_at IS NULL OR closed_at >= opened_at),
+    INDEX idx_repair_order_facility_time (facility_id, starts_at, expected_end_at)
 ) ENGINE = InnoDB;
 
 CREATE TABLE pool_measurement (

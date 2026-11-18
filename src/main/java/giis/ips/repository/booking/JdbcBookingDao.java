@@ -67,6 +67,11 @@ public class JdbcBookingDao implements BookingDao {
     private static final String CANCEL_BOOKINGS =
             "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP,"
                     + " b.cancel_event_id = :course WHERE b.id IN (:ids) AND" + ACTIVE;
+    // Las que coinciden en algún momento con [desde, hasta), incluidas las que ya están en curso
+    private static final String CANCEL_BOOKINGS_FOR_REPAIR =
+            "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP"
+                    + " WHERE b.facility_id = ? AND" + ACTIVE + " AND b.reserved_at < ?"
+                    + " AND b.reserved_at + INTERVAL b.duration_hours HOUR > ?";
     private static final String USE_PASS =
             "UPDATE `pass` SET remaining_uses = remaining_uses - 1 WHERE id = ? AND remaining_uses > 0";
     // Devuelve un uso por cada reserva cancelada, aunque varias gastaran el mismo bono
@@ -148,6 +153,11 @@ public class JdbcBookingDao implements BookingDao {
         Map<String, Object> params = Map.of("ids", bookingIds, "course", courseId);
         namedJdbc.update(CANCEL_BOOKINGS, params);
         namedJdbc.update(RETURN_USES, params);
+    }
+
+    @Override
+    public int cancelForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        return jdbc.update(CANCEL_BOOKINGS_FOR_REPAIR, facilityId, to, from);
     }
 
     @Override
