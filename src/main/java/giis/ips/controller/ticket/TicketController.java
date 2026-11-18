@@ -12,6 +12,7 @@ import giis.ips.domain.model.ticket.TicketFilter;
 import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.controller.ticket.dto.NewCommentDto;
+import giis.ips.controller.ticket.dto.NewRepairOrderDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RequiresRole;
@@ -27,6 +28,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.ui.Model;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -41,13 +45,15 @@ public class TicketController {
     private final FacilityService facilityService;
     private final EmployeeService employeeService;
     private final ProfileSession profileSession;
+    private final Clock clock;
 
     public TicketController(TicketService ticketService, FacilityService facilityService,
-                            EmployeeService employeeService, ProfileSession profileSession){
+                            EmployeeService employeeService, ProfileSession profileSession, Clock clock){
         this.ticketService = ticketService;
         this.facilityService = facilityService;
         this.employeeService = employeeService;
         this.profileSession = profileSession;
+        this.clock = clock;
     }
 
     @PostMapping("/new")
@@ -85,6 +91,7 @@ public class TicketController {
         model.addAttribute("ticketTypes", TicketType.values());
         model.addAttribute("employees", employeeService.getAllActiveEmployees());
         model.addAttribute("ticketPage", ticketPage);
+        model.addAttribute("ticketsInRepair", ticketService.getTicketIdsInRepair());
         model.addAttribute("pageSizes", PAGE_SIZES);
         model.addAttribute("facilityNames", facilityService.listFacilities().stream()
                 .collect(Collectors.toMap(FacilityDto::id, FacilityDto::name)));
@@ -131,6 +138,29 @@ public class TicketController {
         return "redirect:/tickets/" + id;
     }
 
+    @PostMapping("/{id}/repair")
+    public String openRepairOrder(@PathVariable long id, @ModelAttribute NewRepairOrderDto dto,
+                                  RedirectAttributes redirectAttributes) throws ForbiddenException, NotFoundException {
+        try {
+            int cancelled = ticketService.openRepairOrder(getEmployeeId(), id, dto.startsAt(), dto.estimatedHours(), dto.actions());
+            redirectAttributes.addFlashAttribute("cancelledBookings", cancelled);
+        } catch (ValidationException e) {
+            redirectAttributes.addFlashAttribute("errorKey", "error." + e.getKey());
+        }
+        return "redirect:/tickets/" + id;
+    }
+
+    @PostMapping("/{id}/repair/close")
+    public String closeRepairOrder(@PathVariable long id, RedirectAttributes redirectAttributes)
+            throws ForbiddenException, NotFoundException {
+        try {
+            ticketService.closeRepairOrder(getEmployeeId(), id);
+        } catch (ValidationException e) {
+            redirectAttributes.addFlashAttribute("errorKey", "error." + e.getKey());
+        }
+        return "redirect:/tickets/" + id;
+    }
+
     @RequiresRole(Role.ADMIN)
     @PostMapping("/{id}/admin/reassign")
     public String adminReassign(@PathVariable long id, @RequestParam(required = false) Long assigneeId,
@@ -166,6 +196,9 @@ public class TicketController {
         model.addAttribute("ticketStatus", detail.ticket().status());
         model.addAttribute("isAssignee", Long.valueOf(employeeId).equals(detail.ticket().assigneeId()));
         model.addAttribute("events", detail.events());
+        model.addAttribute("repairOrder", ticketService.getCurrentRepairOrder(id).orElse(null));
+        model.addAttribute("inRepair", ticketService.getTicketIdsInRepair().contains(id));
+        model.addAttribute("repairDefaultStart", LocalDateTime.now(clock).truncatedTo(ChronoUnit.MINUTES));
         model.addAttribute("users", detail.users());
 
         model.addAttribute("assigneeId", detail.ticket().assigneeId());
