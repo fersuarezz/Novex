@@ -88,7 +88,8 @@ public class ReceiptBatchServiceImpl implements ReceiptBatchService {
                 || receipt.batchId() != null))
             throw new ValidationException("receipt.alreadyInBatch");
 
-        Map<Long, String> banks = bankCodes(receipts.stream().map(Receipt::clientId).collect(Collectors.toSet()));
+        Map<Long, String> banks = receipts.isEmpty() ? Map.of()
+                : bankCodes(receipts.stream().map(Receipt::clientId).collect(Collectors.toSet()));
         Set<String> batchBanks = receipts.stream()
                 .map(receipt -> banks.get(receipt.clientId()))
                 .collect(Collectors.toCollection(TreeSet::new));
