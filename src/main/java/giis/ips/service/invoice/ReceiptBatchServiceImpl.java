@@ -27,7 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -72,13 +74,14 @@ public class ReceiptBatchServiceImpl implements ReceiptBatchService {
     }
 
     @Override
-    public ReceiptBatchExport createBatch(List<Long> receiptIds) throws ApplicationException {
-        logger.info("Exporting a batch with receipts {}", receiptIds);
+    public ReceiptBatchExport createBatch(List<Long> receiptIds, boolean includeReclaimed)
+            throws ApplicationException {
+        logger.info("Exporting a batch with receipts {} (reclaimed included: {})", receiptIds, includeReclaimed);
 
         Set<Long> ids = new LinkedHashSet<>(receiptIds);
-        if (ids.isEmpty())
+        if (ids.isEmpty() && !includeReclaimed)
             throw new ValidationException("receipt.noneSelected");
-        List<Receipt> receipts = receiptDao.findByIds(ids);
+        List<Receipt> receipts = ids.isEmpty() ? List.of() : receiptDao.findByIds(ids);
         if (receipts.size() != ids.size())
             throw new NotFoundException("receipt.notFound");
         if (receipts.stream().anyMatch(receipt -> receipt.status() != ReceiptStatus.GENERATED
@@ -92,13 +95,32 @@ public class ReceiptBatchServiceImpl implements ReceiptBatchService {
         if (batchBanks.size() > 1)
             throw new ValidationException("receipt.differentBanks", String.join(", ", batchBanks));
 
+        // Las reemisiones de los reclamados entran en el lote sea cual sea su entidad
+        List<ReceiptDto> reissues = new ArrayList<>();
+        if (includeReclaimed) {
+            for (Receipt reclaimed : receiptDao.findReclaimedWithoutReissue())
+                reissues.add(invoiceService.generateReissue(reclaimed.id()));
+        }
+        if (ids.isEmpty() && reissues.isEmpty())
+            throw new ValidationException("receipt.noneSelected");
+        Map<Long, String> allBanks = banks;
+        if (!reissues.isEmpty()) {
+            reissues.forEach(reissue -> ids.add(reissue.id()));
+            Map<Long, String> reissueBanks =
+                    bankCodes(reissues.stream().map(ReceiptDto::clientId).collect(Collectors.toSet()));
+            allBanks = new HashMap<>(banks);
+            allBanks.putAll(reissueBanks);
+            if (batchBanks.isEmpty())
+                batchBanks.add(new TreeSet<>(reissueBanks.values()).first());
+        }
+
         long batchId = receiptDao.insertBatch(batchBanks.iterator().next());
         // Si otro lote se ha llevado alguno entretanto, no se asignan todos y se deshace el lote
         if (receiptDao.assignBatch(ids, batchId) != ids.size())
             throw new ValidationException("receipt.alreadyInBatch");
 
         List<ReceiptDto> batchReceipts = invoiceService.listByIds(ids);
-        Set<Long> clientIds = banks.keySet();
+        Set<Long> clientIds = allBanks.keySet();
         Map<Long, String> debtorNames = userDao.getByIds(clientIds).stream()
                 .collect(Collectors.toMap(UserDto::id, user -> user.name() + " " + user.surname()));
         Map<Long, String> ibans = clientDao.getIbans(clientIds);

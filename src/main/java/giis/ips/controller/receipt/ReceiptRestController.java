@@ -5,6 +5,7 @@ import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.model.invoice.BankResponseResult;
 import giis.ips.domain.model.invoice.IntakeFile;
+import giis.ips.domain.model.invoice.NotGeneratedReceiptDto;
 import giis.ips.domain.model.invoice.ReceiptBatchExport;
 import giis.ips.domain.model.invoice.ReceiptDto;
 import giis.ips.domain.model.invoice.SepaDocument;
@@ -31,6 +32,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
@@ -60,18 +62,28 @@ public class ReceiptRestController {
     @ResponseStatus(HttpStatus.CREATED)
     public MessageResponse generate(@RequestParam long clientId, Locale locale) throws ApplicationException {
         ReceiptDto receipt = invoiceService.generateReceipt(clientId);
-        String total = String.format(locale, "%,.2f €", receipt.total());
         return new MessageResponse(messageSource.getMessage("receipt.generated",
-                new Object[]{receipt.id(), receipt.lines().size(), total}, locale));
+                new Object[]{receipt.id(), receipt.lines().size(), money(receipt.total(), locale)}, locale));
     }
 
     /**
-     * Crea el lote con los recibos y devuelve en un ZIP la orden SEPA de cada uno.
+     * Reclama un recibo devuelto: pasa a reclamado y su reemisión con recargo queda pendiente de generar.
+     */
+    @PostMapping("/{receiptId}/reclaim")
+    public MessageResponse reclaim(@PathVariable long receiptId, Locale locale) throws ApplicationException {
+        NotGeneratedReceiptDto reissue = invoiceService.reclaimReceipt(receiptId);
+        return new MessageResponse(messageSource.getMessage("receipt.reclaimed",
+                new Object[]{receiptId, money(reissue.total(), locale), money(reissue.surcharge(), locale)}, locale));
+    }
+
+    /**
+     * Crea el lote con los recibos, y con la reemisión de los reclamados si se pide, y devuelve en un ZIP la orden
+     * SEPA de cada uno.
      */
     @PostMapping("/batches")
     public ResponseEntity<byte[]> createBatch(@RequestBody NewBatchRequest request)
             throws ApplicationException, IOException {
-        ReceiptBatchExport export = batchService.createBatch(request.receiptIds());
+        ReceiptBatchExport export = batchService.createBatch(request.receiptIds(), request.includeReclaimed());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .contentType(ZIP)
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
@@ -96,6 +108,10 @@ public class ReceiptRestController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
                 .body(file.content());
+    }
+
+    private static String money(BigDecimal amount, Locale locale) {
+        return String.format(locale, "%,.2f €", amount);
     }
 
     private static String fileName(MultipartFile file) {

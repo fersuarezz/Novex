@@ -33,6 +33,11 @@ public class JdbcInvoiceDao implements InvoiceDao {
     private static final String INSERT_INVOICE =
             "INSERT INTO invoice (issue_date, value_date, period, concept, amount, activeDays, client_id, event_id,"
                     + " receipt_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    private static final String COPY_TO_RECEIPT =
+            "INSERT INTO invoice (issue_date, value_date, period, concept, amount, activeDays, client_id, event_id,"
+                    + " receipt_id, attempt)"
+                    + " SELECT ?, value_date, period, concept, amount, activeDays, client_id, event_id, ?, attempt + 1"
+                    + " FROM invoice WHERE receipt_id = ? ORDER BY id";
     private static final String MARK_REJECTED =
             "UPDATE invoice SET rejected_intake_id = :intakeId WHERE receipt_id IN (:receiptIds)";
 
@@ -90,6 +95,11 @@ public class JdbcInvoiceDao implements InvoiceDao {
         }
         return namedJdbc.query(SELECT_INVOICES + " WHERE receipt_id IN (:receiptIds)" + ORDER_BY_ISSUE_DATE,
                 Map.of("receiptIds", receiptIds), MAPPER);
+    }
+
+    @Override
+    public int copyToReceipt(long fromReceiptId, long toReceiptId, LocalDate issueDate) {
+        return jdbc.update(COPY_TO_RECEIPT, issueDate, toReceiptId, fromReceiptId);
     }
 
     @Override

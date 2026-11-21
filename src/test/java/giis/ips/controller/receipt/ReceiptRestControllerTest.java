@@ -8,6 +8,8 @@ import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.invoice.BankResponseResult;
 import giis.ips.domain.model.invoice.IntakeFile;
 import giis.ips.domain.model.invoice.InvoiceDto;
+import giis.ips.domain.model.invoice.NewInvoiceDto;
+import giis.ips.domain.model.invoice.NotGeneratedReceiptDto;
 import giis.ips.domain.model.invoice.ReceiptBatchExport;
 import giis.ips.domain.model.invoice.ReceiptDto;
 import giis.ips.domain.model.invoice.ReceiptStatus;
@@ -44,6 +46,7 @@ import java.util.zip.ZipInputStream;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -91,7 +94,7 @@ class ReceiptRestControllerTest {
     @Test
     void generarDevuelveCreadoConElResumenDelRecibo() throws Exception {
         when(invoiceService.generateReceipt(3L)).thenReturn(new ReceiptDto(7L, 3L, HOY, HOY.withDayOfMonth(1), null,
-                ReceiptStatus.GENERATED, null, List.of(linea("30.00"), linea("1000.00"))));
+                ReceiptStatus.GENERATED, null, null, 0, null, List.of(linea("30.00"), linea("1000.00"))));
 
         mockMvc.perform(post("/api/receipts").param("clientId", "3").header("Accept-Language", "es"))
                 .andExpect(status().isCreated())
@@ -108,8 +111,38 @@ class ReceiptRestControllerTest {
     }
 
     @Test
+    void reclamarDevuelveElResumenDeLaReemisionPendienteDeGenerar() throws Exception {
+        when(invoiceService.reclaimReceipt(7L)).thenReturn(new NotGeneratedReceiptDto(3L, HOY, LocalDate.of(2026, 9, 1),
+                7L, 1, new BigDecimal("1.50"), List.of(nueva("30.00"))));
+
+        mockMvc.perform(post("/api/receipts/7/reclaim").header("Accept-Language", "es"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mensaje").value("Recibo nº 7 reclamado: su reemisión de 31,50 €, con un recargo"
+                        + " de 1,50 €, queda sin generar"));
+    }
+
+    @Test
+    void reclamarUnReciboQueNoEstaDevueltoDevuelveElError() throws Exception {
+        when(invoiceService.reclaimReceipt(7L)).thenThrow(new ValidationException("receipt.reclaim.notReturned", 7L));
+
+        mockMvc.perform(post("/api/receipts/7/reclaim").header("Accept-Language", "es"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail")
+                        .value("Solo se pueden reclamar los recibos devueltos, y el nº 7 no lo está"));
+    }
+
+    @Test
+    void reclamarUnReciboQueNoExisteDevuelveNoEncontrado() throws Exception {
+        when(invoiceService.reclaimReceipt(99L)).thenThrow(new NotFoundException("receipt.reissue.notFound", 99L));
+
+        mockMvc.perform(post("/api/receipts/99/reclaim").header("Accept-Language", "es"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("No existe el recibo nº 99"));
+    }
+
+    @Test
     void crearLoteConRecibosDeDistintosBancosDevuelveElError() throws Exception {
-        when(batchService.createBatch(List.of(7L, 8L)))
+        when(batchService.createBatch(List.of(7L, 8L), false))
                 .thenThrow(new ValidationException("receipt.differentBanks", "0049, 2100"));
 
         mockMvc.perform(post("/api/receipts/batches").header("Accept-Language", "es")
@@ -122,7 +155,7 @@ class ReceiptRestControllerTest {
 
     @Test
     void crearLoteSinRecibosDevuelveElError() throws Exception {
-        when(batchService.createBatch(List.of())).thenThrow(new ValidationException("receipt.noneSelected"));
+        when(batchService.createBatch(List.of(), false)).thenThrow(new ValidationException("receipt.noneSelected"));
 
         mockMvc.perform(post("/api/receipts/batches").header("Accept-Language", "es")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -132,8 +165,20 @@ class ReceiptRestControllerTest {
     }
 
     @Test
+    void crearLoteConLosReclamadosPasaLaCasillaAlServicio() throws Exception {
+        when(batchService.createBatch(List.of(), true)).thenReturn(new ReceiptBatchExport(4L, List.of(
+                new SepaDocument(12L, "lote-4-recibo-12.pdf", "pdf 12".getBytes()))));
+
+        mockMvc.perform(post("/api/receipts/batches")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"receiptIds\":[],\"includeReclaimed\":true}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string(ReceiptRestController.BATCH_HEADER, "4"));
+    }
+
+    @Test
     void crearLoteDevuelveUnZipConLaOrdenSepaDeCadaRecibo() throws Exception {
-        when(batchService.createBatch(List.of(7L, 8L, 7L))).thenReturn(new ReceiptBatchExport(3L, List.of(
+        when(batchService.createBatch(List.of(7L, 8L, 7L), false)).thenReturn(new ReceiptBatchExport(3L, List.of(
                 new SepaDocument(7L, "lote-3-recibo-7.pdf", "pdf 7".getBytes()),
                 new SepaDocument(8L, "lote-3-recibo-8.pdf", "pdf 8".getBytes()))));
 
@@ -165,9 +210,12 @@ class ReceiptRestControllerTest {
         mockMvc.perform(post("/api/receipts/batches").session(session)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"receiptIds\":[7]}"))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/receipts/7/reclaim").session(session))
+                .andExpect(status().isForbidden());
 
         verify(invoiceService, never()).generateReceipt(anyLong());
-        verify(batchService, never()).createBatch(anyList());
+        verify(invoiceService, never()).reclaimReceipt(anyLong());
+        verify(batchService, never()).createBatch(anyList(), anyBoolean());
     }
 
     @Test
@@ -236,6 +284,11 @@ class ReceiptRestControllerTest {
 
         verify(batchService, never()).registerResponse(any(), any());
         verify(batchService, never()).getResponseFile(anyLong());
+    }
+
+    private static NewInvoiceDto nueva(String importe) {
+        return new NewInvoiceDto(HOY, LocalDate.of(2026, 9, 1), YearMonth.of(2026, 9), "Natacion",
+                new BigDecimal(importe), Set.of(DayOfWeek.MONDAY), 3L, 1L);
     }
 
     private static InvoiceDto linea(String importe) {
