@@ -66,6 +66,25 @@ class SepaMandateRendererTest {
     }
 
     @Test
+    void toHtmlDeUnaReemisionIncluyeElRecargoEnElDesgloseYEnElTotal() {
+        ReceiptDto devuelto = orden("Carla Soto Mora", "Natacion - octubre 2026").receipt();
+        ReceiptDto reemision = new ReceiptDto(9L, devuelto.clientId(), LocalDate.of(2026, 11, 17),
+                devuelto.valueDate(), null, ReceiptStatus.GENERATED, null, devuelto.id(), 1,
+                new BigDecimal("51.50"), devuelto.lines());
+
+        String html = renderer.toHtml(new SepaMandate(4L, reemision, "Carla Soto Mora", "ES9121000418450200051332"));
+
+        assertTrue(html.contains("<tr><td>Recargo por devolución</td><td class=\"amount\">51,50 €</td></tr>"));
+        assertTrue(html.contains("<tr><td>Total</td><td class=\"amount\">1.081,50 €</td></tr>"));
+        assertTrue(html.contains("01/10/2026"), "Misma fecha de valor que el devuelto");
+    }
+
+    @Test
+    void toHtmlSinRecargoNoLoIncluye() {
+        assertFalse(renderer.toHtml(orden("Carla Soto Mora", "Natacion - octubre 2026")).contains("Recargo"));
+    }
+
+    @Test
     void toHtmlEscapaLosDatos() {
         String html = renderer.toHtml(orden("Ana <b>& Co</b>", "Curso <script>"));
 
@@ -82,7 +101,7 @@ class SepaMandateRendererTest {
                 new InvoiceDto(2L, LocalDate.of(2026, 10, 5), LocalDate.of(2026, 10, 1), YearMonth.of(2026, 10),
                         concepto, new BigDecimal("1000.00"), dias, 4L, 1L, 7L, null));
         ReceiptDto recibo = new ReceiptDto(7L, 4L, LocalDate.of(2026, 10, 5), LocalDate.of(2026, 10, 1), 3L,
-                ReceiptStatus.GENERATED, null, lineas);
+                ReceiptStatus.GENERATED, null, null, 0, null, lineas);
         return new SepaMandate(3L, recibo, deudor, "ES91 2100 0418 4502 0005 1332");
     }
 }

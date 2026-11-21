@@ -13,5 +13,7 @@ public enum ReceiptStatus {
     /** El banco respondió al lote y este recibo no aparece en la respuesta. */
     COLLECTED,
     /** Aparece en la respuesta del banco, con el motivo por el que no se pudo cobrar. */
-    RETURNED
+    RETURNED,
+    /** Devuelto que se ha reemitido con recargo en otro recibo, que es el que se cobra; conserva su motivo. */
+    RECLAIMED
 }

@@ -15,14 +15,25 @@
 --  * Recibos: los no generados se calculan a partir de las cuotas sin cobrar y
 --    no se guardan. Se guardan al generarlos (GENERATED, sin lote); al exportarlos
 --    en un lote pasan a ISSUED y despues, segun la respuesta del banco, a
---    COLLECTED o RETURNED. Solo los ISSUED, COLLECTED y RETURNED tienen lote;
+--    COLLECTED o RETURNED. Solo los ISSUED, COLLECTED, RETURNED y RECLAIMED tienen lote;
 --    MariaDB no permite un CHECK sobre `receipt_batch_id` por su clave foranea,
 --    asi que lo garantiza la aplicacion, igual que que todos los recibos de un
 --    lote sean de clientes de la entidad `receipt_batch.bank_code`. El banco
 --    responde una sola vez a cada lote (`intake`, con el fichero recibido):
 --    los recibos que aparecen en la respuesta pasan a RETURNED con su motivo
 --    y sus facturas apuntan al `intake` (`rejected_intake_id`); el resto, a
---    COLLECTED.
+--    COLLECTED. Un recibo RETURNED se puede reclamar una vez: pasa a RECLAIMED
+--    (conserva su motivo) y su reemision queda sin generar. Al generarla se
+--    guarda GENERATED, apuntando al reclamado (`reissue_of_id`), con un
+--    recargo (`surcharge`) y una copia de sus
+--    facturas con la misma fecha de valor, la fecha de emision del dia y un
+--    `attempt` mas, para que la cuota se pueda volver a cobrar sin duplicar
+--    un cobro en curso. `claim` cuenta las reclamaciones: 1 si reemite un
+--    recibo que no era una reemision y una mas que el que reemite si lo era.
+--    Solo las reemisiones tienen `reissue_of_id`, `surcharge` y `claim` > 0;
+--    por la clave foranea, tambien lo garantiza la aplicacion. Entre que se
+--    reclama y se genera, la reemision no se guarda: se calcula, como los
+--    recibos no generados.
 --  * Cursos (`event` de tipo COURSE): las plazas ocupadas (inscripciones
 --    ACTIVE) no pueden superar `event.capacity`, y esta no puede superar
 --    `facility.capacity`; lo garantiza la aplicacion. Varios cursos solo
@@ -407,17 +418,27 @@ CREATE TABLE receipt (
     created_at        TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP,
     client_id         BIGINT     NOT NULL,
     receipt_batch_id  BIGINT     NULL COMMENT 'Lote con el que se exporto; NULL mientras no se haya exportado',
-    status            ENUM('GENERATED', 'ISSUED', 'COLLECTED', 'RETURNED') NOT NULL
+    status            ENUM('GENERATED', 'ISSUED', 'COLLECTED', 'RETURNED', 'RECLAIMED') NOT NULL
                       DEFAULT 'GENERATED',
     return_reason     VARCHAR(255) NULL COMMENT 'Motivo por el que el banco no pudo cobrarlo',
+    reissue_of_id     BIGINT     NULL COMMENT 'Recibo devuelto que reemite; NULL si no es una reemision',
+    claim             TINYINT UNSIGNED NOT NULL DEFAULT 0
+                      COMMENT 'Reclamacion: 0 si no es una reemision, 1 la primera y una mas si reemite una reemision',
+    surcharge         DECIMAL(10, 2) NULL COMMENT 'Recargo por devolucion de la reemision; NULL si no es una reemision',
     PRIMARY KEY (id),
-    CONSTRAINT chk_receipt_return_reason CHECK ((status = 'RETURNED') = (return_reason IS NOT NULL)),
+    CONSTRAINT uq_receipt_reissue_of UNIQUE (reissue_of_id),
+    CONSTRAINT chk_receipt_return_reason
+        CHECK ((status IN ('RETURNED', 'RECLAIMED')) = (return_reason IS NOT NULL)),
+    CONSTRAINT chk_receipt_surcharge CHECK (surcharge >= 0),
     CONSTRAINT fk_receipt_client
         FOREIGN KEY (client_id) REFERENCES client (id)
             ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_receipt_receipt_batch
         FOREIGN KEY (receipt_batch_id) REFERENCES receipt_batch (id)
-            ON DELETE SET NULL ON UPDATE CASCADE
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_receipt_reissue_of
+        FOREIGN KEY (reissue_of_id) REFERENCES receipt (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE = InnoDB;
 
 CREATE TABLE intake (
@@ -447,8 +468,10 @@ CREATE TABLE invoice (
     event_id            BIGINT            NOT NULL,
     receipt_id          BIGINT            NOT NULL,
     rejected_intake_id  BIGINT            NULL COMMENT 'Intake que rechaza la factura',
+    attempt             TINYINT UNSIGNED  NOT NULL DEFAULT 1
+                        COMMENT 'Vez que se cobra la cuota: 1 al generarla y una mas en cada reemision',
     PRIMARY KEY (id),
-    CONSTRAINT uq_invoice_period UNIQUE (client_id, event_id, period),
+    CONSTRAINT uq_invoice_period UNIQUE (client_id, event_id, period, attempt),
     CONSTRAINT fk_invoice_client
         FOREIGN KEY (client_id) REFERENCES client (id)
             ON DELETE RESTRICT ON UPDATE CASCADE,

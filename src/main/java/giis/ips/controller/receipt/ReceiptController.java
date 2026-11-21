@@ -66,8 +66,12 @@ public class ReceiptController {
         model.addAttribute("pendingByBank", pending.stream()
                 .collect(Collectors.groupingBy(receipt -> bankCodes.get(receipt.clientId()), TreeMap::new,
                         Collectors.toList())));
+        model.addAttribute("returnedReceipts", invoiceService.listByStatus(ReceiptStatus.RETURNED));
+        model.addAttribute("pendingReissues", invoiceService.listPendingReissues());
         model.addAttribute("batches", batchService.listBatches());
         model.addAttribute("responseFormats", batchService.responseFormats());
+        model.addAttribute("returnSurchargePercent",
+                invoiceService.returnSurcharge().movePointRight(2).stripTrailingZeros().toPlainString());
         return VIEW_LIST;
     }
 }
