@@ -1,5 +1,6 @@
 <%@ tag pageEncoding="UTF-8" trimDirectiveWhitespaces="true" %>
 <%@ attribute name="chart" required="true" type="giis.ips.domain.model.dashboard.ChartDto" %>
+<%@ attribute name="scale" required="false" type="java.math.BigDecimal" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
@@ -13,7 +14,7 @@
 <c:set var="folded" value="${fn:length(points) > visible + 1}"/>
 <ul class="kpi-bars">
     <c:forEach var="point" items="${points}" end="${folded ? visible - 1 : fn:length(points)}">
-        <d:bar-row chart="${chart}" point="${point}"/>
+        <d:bar-row chart="${chart}" point="${point}" scale="${scale}"/>
     </c:forEach>
 </ul>
 <c:if test="${folded}">
@@ -25,7 +26,7 @@
         </summary>
         <ul class="kpi-bars">
             <c:forEach var="point" items="${points}" begin="${visible}">
-                <d:bar-row chart="${chart}" point="${point}"/>
+                <d:bar-row chart="${chart}" point="${point}" scale="${scale}"/>
             </c:forEach>
         </ul>
     </details>

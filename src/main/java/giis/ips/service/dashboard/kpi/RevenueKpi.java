@@ -22,13 +22,15 @@ import java.util.List;
 
 /**
  * Recaudación del club en el periodo: el total, lo que aportan bonos y cursos, y su evolución. Es la única tarjeta con
- * importes, para no repetirlos en las de bonos y cursos.
+ * importes, para no repetirlos en las de bonos y cursos. Los bonos cuentan el día de su compra, salvo en una
+ * instalación concreta, donde cuentan por uso (ver {@link PassStatsDao#usageIn}).
  */
 @Component
 @RequiredArgsConstructor
 public class RevenueKpi implements KpiProvider {
 
     private static final String PASSES = "dashboard.revenue.passes";
+    private static final String PASSES_BY_USE = "dashboard.revenue.passesByUse";
     private static final String COURSES = "dashboard.revenue.courses";
 
     private final PassStatsDao passStatsDao;
@@ -44,7 +46,11 @@ public class RevenueKpi implements KpiProvider {
     public KpiDto compute(DateRange range, DashboardFilter filter) {
         List<TimeSeriesChart.Series> series = new ArrayList<>();
         if (filter.includes(DashboardActivity.PASSES)) {
-            series.add(new TimeSeriesChart.Series(PASSES, null, ChartTone.PASSES, passStatsDao.revenueByDay(range, filter)));
+            // En una instalación concreta los bonos no se venden, se gastan: cuenta lo que valen los usos, el día de cada uso
+            series.add(filter.facilityId() == null
+                    ? new TimeSeriesChart.Series(PASSES, null, ChartTone.PASSES, passStatsDao.revenueByDay(range, filter))
+                    : new TimeSeriesChart.Series(PASSES_BY_USE, null, ChartTone.PASSES,
+                            passStatsDao.usageRevenueByDay(range, filter.facilityId())));
         }
         if (filter.includes(DashboardActivity.COURSES)) {
             series.add(new TimeSeriesChart.Series(COURSES, Paths.COURSES, ChartTone.COURSES,

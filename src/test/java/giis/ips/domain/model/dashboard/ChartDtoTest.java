@@ -106,4 +106,31 @@ class ChartDtoTest {
         assertEquals(100.0, porcentajes.barPercent(porcentajes.points().get(1)), 1e-9);
         assertEquals(25.0, cuentas.barPercent(cuentas.points().get(0)), 1e-9);
     }
+
+    @Test
+    void conUnaEscalaComunLasBarrasSeDibujanContraElMayorDeTodas() {
+        ChartDto chart = chart(2, 4);
+
+        assertEquals(50.0, chart.barPercentOn(chart.points().get(0), BigDecimal.valueOf(4)), 1e-9);
+        assertEquals(10.0, chart.barPercentOn(chart.points().get(0), BigDecimal.valueOf(20)), 1e-9);
+        assertEquals(100.0, chart.barPercentOn(chart.points().get(1), null), 1e-9);
+    }
+
+    @Test
+    void unPorcentajeNoCambiaDeEscala() {
+        ChartDto chart = new ChartDto(ChartType.BAR, KpiUnit.PERCENT, List.of(point(40)));
+
+        assertEquals(40.0, chart.barPercentOn(chart.points().get(0), BigDecimal.valueOf(1000)), 1e-9);
+    }
+
+    @Test
+    void lasColumnasTambienSeDibujanContraLaEscalaComun() {
+        DateRange dia = new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 1));
+        ChartColumnDto columna = new ChartColumnDto(dia, List.of(BigDecimal.valueOf(5)));
+        ChartDto chart = ChartDto.columns(KpiUnit.COUNT, List.of(point(5)), TimeBucket.DAY, List.of(columna));
+
+        assertEquals(BigDecimal.valueOf(5), chart.peak());
+        assertEquals(100.0, chart.percentOfColumnOn(columna, null), 1e-9);
+        assertEquals(25.0, chart.percentOfColumnOn(columna, BigDecimal.valueOf(20)), 1e-9);
+    }
 }
