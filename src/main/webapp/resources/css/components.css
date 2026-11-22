@@ -2466,6 +2466,139 @@ path.leaflet-interactive:focus {
     color: var(--color-danger);
 }
 
+.badge-RECLAIMED {
+    background: var(--color-gray-100);
+    color: var(--color-text-muted);
+}
+
+/* Generar recibos: cada parte del diálogo es un desplegable con su título y cuántos recibos tiene */
+.modal-section {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+}
+
+.modal-section + .modal-section {
+    margin-top: var(--space-4);
+}
+
+.modal-section > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    list-style: none;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.modal-section > summary::-webkit-details-marker {
+    display: none;
+}
+
+.modal-section > summary::before {
+    content: "\f054";
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    font-size: .75rem;
+    color: var(--color-text-muted);
+    transition: transform .15s ease;
+}
+
+.modal-section[open] > summary::before {
+    transform: rotate(90deg);
+}
+
+.modal-section[open] > summary {
+    border-bottom: 1px solid var(--color-border);
+}
+
+.modal-section > :not(summary) {
+    margin-left: var(--space-4);
+    margin-right: var(--space-4);
+}
+
+/* Las tablas ocupan todo el ancho (width: 100%), así que se le restan los márgenes para que no se salgan del recuadro */
+.modal-section > table {
+    width: calc(100% - 2 * var(--space-4));
+}
+
+.modal-section > :last-child {
+    margin-bottom: var(--space-4);
+}
+
+.modal-section__count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface-alt);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+/* Marcar todos y hacerlo con los marcados, encima de la tabla del desplegable */
+.modal-section__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+    margin-bottom: var(--space-2);
+}
+
+.modal-section__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+/* Qué ha pasado con las reemisiones generadas, que no tienen fila donde mostrarlo */
+.modal-section [data-bulk-msg]:not(:empty) {
+    display: grid;
+    gap: var(--space-1);
+    margin-bottom: var(--space-2);
+}
+
+.check-all {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-small);
+    cursor: pointer;
+}
+
+.data-table .col-check {
+    width: 2rem;
+}
+
+/* Reemisión de un recibo devuelto: etiqueta corta de reclamación, en su propia línea y debajo, como texto secundario,
+   el recibo que reemite */
+.claim-tag {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    width: fit-content;
+    margin-top: var(--space-1);
+    padding: 1px var(--space-2);
+    border: 1px solid var(--color-primary-tint-hover);
+    border-radius: var(--radius-pill);
+    background: var(--color-primary-tint);
+    color: var(--color-primary-strong);
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.claim-tag i {
+    font-size: .65rem;
+}
+
 /* Zona para elegir o soltar un fichero; el input nativo va dentro, oculto */
 .file-drop {
     display: flex;
