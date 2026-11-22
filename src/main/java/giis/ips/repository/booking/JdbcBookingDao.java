@@ -14,7 +14,9 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -51,7 +53,7 @@ public class JdbcBookingDao implements BookingDao {
                     + " WHERE p.client_id = ?";
     // Resto de miembros de cada grupo del socio: misma instalación, hora, estado y socio que reservó
     private static final String GROUP_MEMBERS =
-            "SELECT b.id, CONCAT(u.name, ' ', u.surname) AS member_name"
+            "SELECT b.id, CONCAT(u.name, ' ', u.surname) AS member_name, o.cancel_requested_at IS NOT NULL AS requested"
                     + " FROM booking b JOIN `pass` p ON p.id = b.pass_id"
                     + " JOIN booking o ON o.facility_id = b.facility_id AND o.reserved_at = b.reserved_at"
                     + " AND o.status = b.status AND o.booked_by = b.booked_by AND o.id <> b.id"
@@ -186,11 +188,16 @@ public class JdbcBookingDao implements BookingDao {
 
     @Override
     public List<ClientBookingDto> findByClient(long clientId) {
-        Map<Long, List<String>> members = jdbc.query(GROUP_MEMBERS,
-                        (rs, rowNum) -> Map.entry(rs.getLong("id"), rs.getString("member_name")), clientId)
-                .stream()
-                .collect(Collectors.groupingBy(Map.Entry::getKey,
-                        Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
+        // Por reserva: el resto del grupo y, de ellos, quiénes han pedido cancelar
+        Map<Long, List<String>> members = new HashMap<>();
+        Map<Long, List<String>> requesting = new HashMap<>();
+        jdbc.query(GROUP_MEMBERS, rs -> {
+            long id = rs.getLong("id");
+            String name = rs.getString("member_name");
+            members.computeIfAbsent(id, k -> new ArrayList<>()).add(name);
+            if (rs.getBoolean("requested"))
+                requesting.computeIfAbsent(id, k -> new ArrayList<>()).add(name);
+        }, clientId);
 
         return jdbc.query(SELECT_CLIENT_BOOKINGS + " ORDER BY b.reserved_at DESC, b.id DESC", (rs, rowNum) -> {
             long id = rs.getLong("id");
@@ -209,7 +216,8 @@ public class JdbcBookingDao implements BookingDao {
                     rs.getInt("duration_hours"),
                     rs.getBoolean("cancelled_by_client"),
                     rs.getBoolean("pass_refunded"),
-                    rs.getObject("cancel_requested_at", LocalDateTime.class));
+                    rs.getObject("cancel_requested_at", LocalDateTime.class),
+                    requesting.getOrDefault(id, List.of()));
         }, clientId);
     }
 

@@ -16,6 +16,7 @@ import java.util.List;
  * @param cancelledByClient si la canceló el propio socio
  * @param passRefunded      si al cancelarla se le devolvió el uso del bono
  * @param cancelRequestedAt cuándo pidió cancelarla, si su grupo no llegaba sin él al aforo mínimo y sigue activa
+ * @param cancelRequestedBy resto de miembros del grupo que han pedido cancelarla, para que lo vean los demás
  */
 public record ClientBookingDto(
         long id,
@@ -31,8 +32,18 @@ public record ClientBookingDto(
         int hours,
         boolean cancelledByClient,
         boolean passRefunded,
-        @Nullable LocalDateTime cancelRequestedAt
+        @Nullable LocalDateTime cancelRequestedAt,
+        List<String> cancelRequestedBy
 ) {
+    public ClientBookingDto(long id, long facilityId, String facilityName, BookType usage, LocalDateTime start,
+                            BookingStatus status, @Nullable LocalDateTime cancelledAt,
+                            @Nullable String cancelledByCourse, @Nullable String bookedBy, List<String> groupMembers,
+                            int hours, boolean cancelledByClient, boolean passRefunded,
+                            @Nullable LocalDateTime cancelRequestedAt) {
+        this(id, facilityId, facilityName, usage, start, status, cancelledAt, cancelledByCourse, bookedBy,
+                groupMembers, hours, cancelledByClient, passRefunded, cancelRequestedAt, List.of());
+    }
+
 
     public ClientBookingDto(long id, long facilityId, String facilityName, BookType usage, LocalDateTime start,
                             BookingStatus status, @Nullable LocalDateTime cancelledAt,

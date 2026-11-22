@@ -114,6 +114,13 @@
                                                 </c:if>
                                             </span>
                                         </c:if>
+                                        <%-- Compañeros que han pedido cancelar: si cancela él también, puede cancelarse la de todos --%>
+                                        <c:if test="${state != 'CANCELLED' and not empty b.cancelRequestedBy()}">
+                                            <c:set var="requesters"><c:forEach var="member" items="${b.cancelRequestedBy()}" varStatus="loop">${member}${loop.last ? '' : ', '}</c:forEach></c:set>
+                                            <span class="booking-ticket__requested">
+                                                <spring:message code="${b.cancelRequestedBy().size() == 1 ? 'booking.list.cancelRequestedBy.one' : 'booking.list.cancelRequestedBy.many'}" arguments="${requesters}" argumentSeparator=";"/>
+                                            </span>
+                                        </c:if>
                                     </span>
                                 </div>
 

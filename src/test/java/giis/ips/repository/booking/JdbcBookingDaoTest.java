@@ -261,6 +261,23 @@ class JdbcBookingDaoTest {
     }
 
     @Test
+    void elRestoDelGrupoVeQuienHaPedidoCancelar() {
+        jdbc.update("INSERT INTO `pass` (id, remaining_uses, price, bought_at, facility_type, client_id, payment_id) VALUES"
+                + " (30, 2, 10.00, '2026-11-01 10:00:00', 'PADEL', 20, 1), (31, 1, 10.00, '2026-11-01 10:00:00', 'PADEL', 22, 1)");
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 10, 0);
+        long deAlberto = dao.insert(30, 6, inicio, 1, 20);
+        long deHugo = dao.insert(31, 6, inicio, 1, 20);
+
+        dao.requestCancel(deHugo, LocalDateTime.of(2026, 11, 19, 8, 0));
+
+        ClientBookingDto vistaDeAlberto = dao.findByClient(20).stream().filter(b -> b.id() == deAlberto).findFirst().orElseThrow();
+        assertEquals(List.of("Hugo Pena Vidal"), vistaDeAlberto.cancelRequestedBy());
+        ClientBookingDto vistaDeHugo = dao.findByClient(22).stream().filter(b -> b.id() == deHugo).findFirst().orElseThrow();
+        assertEquals(List.of(), vistaDeHugo.cancelRequestedBy());
+        assertTrue(vistaDeHugo.isCancelRequested());
+    }
+
+    @Test
     void blockUntilGuardaHastaCuandoNoPuedeReservar() {
         assertTrue(dao.findBlockedUntil(21).isEmpty());
         LocalDateTime hasta = LocalDateTime.of(2026, 11, 16, 8, 0);

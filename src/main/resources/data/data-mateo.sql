@@ -1,0 +1,152 @@
+-- =====================================================================
+-- Datos de Mateo: cancelar reservas (HU 36863).
+-- Se cargan encima de data.sql (Herramientas de desarrollador -> Base de datos -> Datos del
+-- desarrollador: data-mateo.sql). El plan de pruebas está en la PR.
+--
+-- Pensado para el jueves 3 de diciembre de 2026 entre las 11:00 y las 13:00 (revisión del sprint):
+-- la aplicación tiene que arrancar con esa fecha y hora.
+--
+-- Todo cumple las reglas de reserva: franjas de 1 o 2 h en punto, de lunes a sábado de 8 a 22, reservadas
+-- como mucho 72 h antes, sin pasar de 2 h del mismo tipo de instalación cada 24 h, grupos entre el aforo
+-- mínimo y el máximo, sin cursos a esa hora y gastando un uso de un bono del socio (bonos de 5 usos, 10 €).
+-- Las cancelaciones se hicieron como tarde 1 h antes, con devolución si fue con 12 h o más, y las
+-- penalizaciones salen de 3 cancelaciones en 7 días (7 días desde la que la provoca).
+--
+-- Socios y para qué sirven (el jueves 3 entre las 11 y las 13):
+--   Laura (1)            vie 4 18:00 piscina (se devuelve el uso), jue 3 20:00 gimnasio (no se devuelve),
+--                        jue 3 12:00 y 13:00 piscina (una de las dos empieza en menos de 1 h)
+--   Ana (33)             jue 3 de 11:00 a 13:00 gimnasio: en curso
+--   Hugo Peña (3)        2 cancelaciones (mar 1 y mié 2; la del 23 nov ya no cuenta); con la del sáb 5 se le penaliza
+--   Claudia (4)          penalizada hasta el mar 8 a las 10:00 (3 cancelaciones el mar 1); vie 4 16:00 gimnasio
+--   Iván (5)             penalizado hasta el mar 1 a las 10:00 (ya acabó); vie 4 11:00 gimnasio
+--   Lucas (14), Paula Iglesias (15), Lucía Vega (16)
+--                        vie 4 19:00 Pista de Pádel 2, grupo de 3 (mínimo 2), lo reservó Lucas
+--   Mateo Rubio (17), Paula Núñez (18)
+--                        sáb 5 10:00 Pistas de Pádel, grupo de 2 (mínimo 2), lo reservó Mateo
+--   Alba (6), Mario (7)  jue 3 18:00 Pista de Pádel 3; Alba pidió cancelar el mié 2 a las 20:00 (22 h antes)
+--   Rosa (8), Claudia (4)
+--                        sáb 5 18:00 Pista de Tenis 1, lo reservó Rosa; Claudia está penalizada
+--   Daniel Soto (9), María (11)
+--                        vie 4 16:00 Pista de Tenis 2, lo reservó Daniel, que lleva 2 cancelaciones (mié 2)
+--   Daniel Ríos (19), Hugo Menéndez (12)
+--                        jue 3 de 11:00 a 13:00 Pista de Pádel 3; Daniel Ríos pidió cancelar y sigue en pie
+--   Alberto (10)         vie 4 10:00 piscina, cancelada el mié 2 por el curso nuevo "Cursillo de natación"
+--   Hugo Menéndez (12)   tiene bonos de piscina y tenis sin usar para reservar en la demo
+--   Carmen (13)          sin reservas
+-- =====================================================================
+
+-- Curso creado el miércoles 2 de diciembre que canceló la reserva de Alberto: viernes de 10 a 11 en la
+-- Piscina Municipal Centro (no coincide con Natación para adultos, que es de 8 a 9)
+INSERT INTO `event` (`id`, `name`, `type`, `start_date`, `end_date`, `start_time`, `duration_min`, `active_days`, `capacity`, `facility_id`, `instructor_id`) VALUES
+    (100, 'Cursillo de natación', 'COURSE', '2026-12-04', '2026-12-18', '10:00:00', 60, 4, 10, 1, 36);
+
+-- Un pago por bono (10 € el de 5 usos)
+INSERT INTO `payment` (`id`, `amount`, `created_at`) VALUES
+    (100, 10.00, '2026-11-20 10:00:00'), (101, 10.00, '2026-11-20 10:00:00'), (102, 10.00, '2026-11-20 10:00:00'),
+    (103, 10.00, '2026-11-20 10:00:00'), (104, 10.00, '2026-11-20 10:00:00'), (105, 10.00, '2026-11-20 10:00:00'),
+    (106, 10.00, '2026-11-20 10:00:00'), (107, 10.00, '2026-11-20 10:00:00'), (108, 10.00, '2026-11-20 10:00:00'),
+    (109, 10.00, '2026-11-20 10:00:00'), (110, 10.00, '2026-11-20 10:00:00'), (111, 10.00, '2026-11-20 10:00:00'),
+    (112, 10.00, '2026-11-20 10:00:00'), (113, 10.00, '2026-11-20 10:00:00'), (114, 10.00, '2026-11-20 10:00:00'),
+    (115, 10.00, '2026-11-20 10:00:00'), (116, 10.00, '2026-11-20 10:00:00'), (117, 10.00, '2026-11-20 10:00:00'),
+    (118, 10.00, '2026-11-20 10:00:00'), (119, 10.00, '2026-11-20 10:00:00'), (120, 10.00, '2026-11-20 10:00:00'),
+    (121, 10.00, '2026-11-20 10:00:00'), (122, 10.00, '2026-11-20 10:00:00'), (123, 10.00, '2026-11-20 10:00:00'),
+    (124, 10.00, '2026-11-20 10:00:00');
+
+-- Bonos de 5 usos. Usos que quedan = 5 - reservas activas - canceladas sin devolución
+INSERT INTO `pass` (`id`, `remaining_uses`, `price`, `bought_at`, `facility_type`, `client_id`, `payment_id`) VALUES
+    (100, 2, 10.00, '2026-11-20 10:00:00', 'POOL',    1, 100),  -- Laura: jue 12, jue 13, vie 18
+    (101, 4, 10.00, '2026-11-20 10:00:00', 'GYM',     1, 101),  -- Laura: jue 20
+    (102, 4, 10.00, '2026-11-20 10:00:00', 'GYM',    33, 102),  -- Ana: jue 11-13
+    (103, 4, 10.00, '2026-11-20 10:00:00', 'POOL',    3, 103),  -- Hugo Peña: sáb 10 (las 3 canceladas se devolvieron)
+    (104, 4, 10.00, '2026-11-20 10:00:00', 'GYM',     4, 104),  -- Claudia: vie 16
+    (105, 5, 10.00, '2026-11-20 10:00:00', 'POOL',    4, 105),  -- Claudia: sin usar (la cancelada se devolvió)
+    (106, 4, 10.00, '2026-11-20 10:00:00', 'TENNIS',  4, 106),  -- Claudia: sáb 18
+    (107, 4, 10.00, '2026-11-20 10:00:00', 'GYM',     5, 107),  -- Iván: vie 11
+    (108, 5, 10.00, '2026-11-20 10:00:00', 'POOL',    5, 108),  -- Iván: sin usar
+    (109, 4, 10.00, '2026-11-20 10:00:00', 'COURT',  14, 109),  -- Lucas
+    (110, 4, 10.00, '2026-11-20 10:00:00', 'COURT',  15, 110),  -- Paula Iglesias
+    (111, 4, 10.00, '2026-11-20 10:00:00', 'COURT',  16, 111),  -- Lucía Vega
+    (112, 4, 10.00, '2026-11-20 10:00:00', 'COURT',  17, 112),  -- Mateo Rubio
+    (113, 4, 10.00, '2026-11-20 10:00:00', 'COURT',  18, 113),  -- Paula Núñez
+    (114, 4, 10.00, '2026-11-20 10:00:00', 'COURT',   6, 114),  -- Alba
+    (115, 4, 10.00, '2026-11-20 10:00:00', 'COURT',   7, 115),  -- Mario
+    (116, 4, 10.00, '2026-11-20 10:00:00', 'TENNIS',  8, 116),  -- Rosa
+    (117, 4, 10.00, '2026-11-20 10:00:00', 'TENNIS',  9, 117),  -- Daniel Soto
+    (118, 5, 10.00, '2026-11-20 10:00:00', 'POOL',    9, 118),  -- Daniel Soto: las 2 canceladas se devolvieron
+    (119, 4, 10.00, '2026-11-20 10:00:00', 'TENNIS', 11, 119),  -- María
+    (120, 4, 10.00, '2026-11-20 10:00:00', 'COURT',  19, 120),  -- Daniel Ríos
+    (121, 4, 10.00, '2026-11-20 10:00:00', 'COURT',  12, 121),  -- Hugo Menéndez
+    (122, 5, 10.00, '2026-11-20 10:00:00', 'POOL',   12, 122),  -- Hugo Menéndez: para reservar en la demo
+    (123, 5, 10.00, '2026-11-20 10:00:00', 'TENNIS', 12, 123),  -- Hugo Menéndez: para reservar en la demo
+    (124, 5, 10.00, '2026-11-20 10:00:00', 'POOL',   10, 124);  -- Alberto: el curso le devolvió el uso
+
+-- ---------------------------------------------------------------------
+-- Reservas activas
+-- ---------------------------------------------------------------------
+INSERT INTO `booking` (`id`, `reserved_at`, `duration_hours`, `pass_id`, `facility_id`, `booked_by`) VALUES
+    -- Laura
+    (100, '2026-12-04 18:00:00', 1, 100, 2, 1),    -- vie 18:00 Piscina Cubierta Norte: más de 12 h
+    (101, '2026-12-03 20:00:00', 1, 101, 5, 1),    -- jue 20:00 Gimnasio: entre 1 y 12 h
+    (102, '2026-12-03 12:00:00', 1, 100, 3, 1),    -- jue 12:00 Piscina de Verano Sur
+    (103, '2026-12-03 13:00:00', 1, 100, 3, 1),    -- jue 13:00 Piscina de Verano Sur
+    -- Ana: en curso durante toda la revisión
+    (104, '2026-12-03 11:00:00', 2, 102, 5, 33),
+    -- Hugo Peña
+    (110, '2026-12-05 10:00:00', 1, 103, 1, 3),    -- sáb 10:00 Piscina Municipal Centro
+    -- Claudia
+    (120, '2026-12-04 16:00:00', 1, 104, 5, 4),    -- vie 16:00 Gimnasio
+    -- Iván
+    (130, '2026-12-04 11:00:00', 1, 107, 5, 5);    -- vie 11:00 Gimnasio
+
+-- Grupos (todos los miembros con la misma hora y el mismo socio que reservó)
+INSERT INTO `booking` (`id`, `reserved_at`, `duration_hours`, `pass_id`, `facility_id`, `booked_by`, `cancel_requested_at`) VALUES
+    -- Pista de Pádel 2, vie 19:00, grupo de 3
+    (140, '2026-12-04 19:00:00', 1, 109, 15, 14, NULL),
+    (141, '2026-12-04 19:00:00', 1, 110, 15, 14, NULL),
+    (142, '2026-12-04 19:00:00', 1, 111, 15, 14, NULL),
+    -- Pistas de Pádel, sáb 10:00, grupo de 2
+    (150, '2026-12-05 10:00:00', 1, 112, 6, 17, NULL),
+    (151, '2026-12-05 10:00:00', 1, 113, 6, 17, NULL),
+    -- Pista de Pádel 3, jue 18:00; Alba lo pidió con 22 h de antelación
+    (160, '2026-12-03 18:00:00', 1, 114, 9, 6, '2026-12-02 20:00:00'),
+    (161, '2026-12-03 18:00:00', 1, 115, 9, 6, NULL),
+    -- Pista de Tenis 1, sáb 18:00, con Claudia penalizada
+    (170, '2026-12-05 18:00:00', 1, 116, 10, 8, NULL),
+    (171, '2026-12-05 18:00:00', 1, 106, 10, 8, NULL),
+    -- Pista de Tenis 2, vie 16:00
+    (180, '2026-12-04 16:00:00', 1, 117, 11, 9, NULL),
+    (181, '2026-12-04 16:00:00', 1, 119, 11, 9, NULL),
+    -- Pista de Pádel 3, jue 11:00-13:00; Daniel Ríos pidió cancelar y sigue en pie (en curso)
+    (190, '2026-12-03 11:00:00', 2, 120, 9, 19, '2026-12-02 12:00:00'),
+    (191, '2026-12-03 11:00:00', 2, 121, 9, 19, NULL);
+
+-- ---------------------------------------------------------------------
+-- Reservas canceladas por el propio socio (todas con 12 h o más: se devolvió el uso)
+-- ---------------------------------------------------------------------
+INSERT INTO `booking` (`id`, `reserved_at`, `duration_hours`, `pass_id`, `facility_id`, `booked_by`,
+                       `status`, `cancelled_at`, `cancelled_by_client`, `pass_refunded`) VALUES
+    -- Hugo Peña: la del 23 nov ya no cuenta; las del mar 1 y mié 2, sí
+    (200, '2026-11-25 10:00:00', 1, 103, 1, 3, 'CANCELLED', '2026-11-23 10:00:00', TRUE, TRUE),
+    (201, '2026-12-03 10:00:00', 1, 103, 2, 3, 'CANCELLED', '2026-12-01 10:00:00', TRUE, TRUE),
+    (202, '2026-12-04 09:00:00', 1, 103, 3, 3, 'CANCELLED', '2026-12-02 18:00:00', TRUE, TRUE),
+    -- Claudia: 3 el mar 1 -> penalizada hasta el mar 8 a las 10:00
+    (210, '2026-12-03 09:00:00', 1, 104, 5, 4, 'CANCELLED', '2026-12-01 09:00:00', TRUE, TRUE),
+    (211, '2026-12-03 10:00:00', 1, 105, 1, 4, 'CANCELLED', '2026-12-01 09:30:00', TRUE, TRUE),
+    (212, '2026-12-04 09:00:00', 1, 104, 5, 4, 'CANCELLED', '2026-12-01 10:00:00', TRUE, TRUE),
+    -- Iván: 3 el mar 24 nov -> penalizado hasta el mar 1 a las 10:00
+    (220, '2026-11-25 10:00:00', 1, 107, 5, 5, 'CANCELLED', '2026-11-24 09:00:00', TRUE, TRUE),
+    (221, '2026-11-26 10:00:00', 1, 108, 1, 5, 'CANCELLED', '2026-11-24 09:30:00', TRUE, TRUE),
+    (222, '2026-11-27 09:00:00', 1, 107, 5, 5, 'CANCELLED', '2026-11-24 10:00:00', TRUE, TRUE),
+    -- Daniel Soto: 2 el mié 2
+    (230, '2026-12-04 10:00:00', 1, 118, 2, 9, 'CANCELLED', '2026-12-02 10:30:00', TRUE, TRUE),
+    (231, '2026-12-05 10:00:00', 1, 118, 3, 9, 'CANCELLED', '2026-12-02 11:00:00', TRUE, TRUE);
+
+UPDATE `client` SET `booking_blocked_until` = '2026-12-08 10:00:00' WHERE `id` = 4;
+UPDATE `client` SET `booking_blocked_until` = '2026-12-01 10:00:00' WHERE `id` = 5;
+
+-- ---------------------------------------------------------------------
+-- Alberto: reserva cancelada al crear el "Cursillo de natación" el mié 2 (no cuenta para la penalización)
+-- ---------------------------------------------------------------------
+INSERT INTO `booking` (`id`, `reserved_at`, `duration_hours`, `pass_id`, `facility_id`, `booked_by`,
+                       `status`, `cancelled_at`, `cancel_event_id`, `pass_refunded`) VALUES
+    (240, '2026-12-04 10:00:00', 1, 124, 1, 10, 'CANCELLED', '2026-12-02 09:00:00', 100, TRUE);

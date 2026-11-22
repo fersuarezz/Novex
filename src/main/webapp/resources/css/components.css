@@ -3828,19 +3828,23 @@ path.leaflet-interactive:focus {
 }
 
 .booking-ticket__body > span {
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 /* Por dentro: nombre (y estado si no es el normal), hora y tipo, y con quién */
 .booking-ticket__head {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-3);
     margin-bottom: var(--space-1);
 }
 
+/* El nombre necesita un mínimo de ancho; si no cabe junto al estado, el estado baja de línea */
 .booking-ticket__name {
+    flex: 1 1 8rem;
+    min-width: 0;
     color: var(--color-text);
     font-size: var(--font-size-base);
     font-weight: 600;
@@ -3860,6 +3864,13 @@ path.leaflet-interactive:focus {
 
 .booking-ticket__usage {
     color: var(--color-text-muted);
+}
+
+.booking-ticket__requested {
+    margin-top: var(--space-1);
+    color: var(--color-warning);
+    font-size: var(--font-size-label);
+    font-weight: 600;
 }
 
 .booking-ticket__group {
