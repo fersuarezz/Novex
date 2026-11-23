@@ -33,6 +33,9 @@ public class JdbcRepairOrderDao implements RepairOrderDao {
     private static final String CLOSE_ORDER =
             "UPDATE repair_order SET closed_at = ?, closed_by = ? WHERE id = ? AND" + UNFINISHED;
 
+    private static final String EXTEND_ORDER =
+            "UPDATE repair_order SET estimated_hours = ?, expected_end_at = ? WHERE id = ? AND" + UNFINISHED;
+
     private static final RowMapper<RepairOrderDto> MAPPER = (rs, rowNum) -> new RepairOrderDto(
             rs.getLong("id"),
             rs.getLong("ticket_id"),
@@ -80,6 +83,11 @@ public class JdbcRepairOrderDao implements RepairOrderDao {
         return new HashSet<>(jdbc.queryForList(
                 "SELECT DISTINCT ticket_id FROM repair_order WHERE starts_at <= ? AND" + UNFINISHED,
                 Long.class, now, now));
+    }
+
+    @Override
+    public int extend(long id, int estimatedHours, LocalDateTime expectedEndAt, LocalDateTime now) {
+        return jdbc.update(EXTEND_ORDER, estimatedHours, expectedEndAt, id, now);
     }
 
     @Override

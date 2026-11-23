@@ -150,6 +150,18 @@ public class TicketController {
         return "redirect:/tickets/" + id;
     }
 
+    @PostMapping("/{id}/repair/extend")
+    public String extendRepairOrder(@PathVariable long id, @RequestParam Integer estimatedHours,
+                                    RedirectAttributes redirectAttributes) throws ForbiddenException, NotFoundException {
+        try {
+            int cancelled = ticketService.extendRepairOrder(getEmployeeId(), id, estimatedHours);
+            redirectAttributes.addFlashAttribute("extendedCancelledBookings", cancelled);
+        } catch (ValidationException e) {
+            redirectAttributes.addFlashAttribute("errorKey", "error." + e.getKey());
+        }
+        return "redirect:/tickets/" + id;
+    }
+
     @PostMapping("/{id}/repair/close")
     public String closeRepairOrder(@PathVariable long id, RedirectAttributes redirectAttributes)
             throws ForbiddenException, NotFoundException {

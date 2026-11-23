@@ -31,6 +31,11 @@
         <t:alert tipo="ok" mensaje="${openedMsg}"/>
     </c:if>
 
+    <c:if test="${not empty extendedCancelledBookings}">
+        <spring:message code="repair.extended" arguments="${extendedCancelledBookings}" var="extendedMsg"/>
+        <t:alert tipo="ok" mensaje="${extendedMsg}"/>
+    </c:if>
+
     <%-- Orden en curso o programada: bloquea la instalación en su periodo y el estado de la incidencia --%>
     <c:if test="${not empty repairOrder}">
         <section class="card">
@@ -45,6 +50,14 @@
                 · <spring:message code="repair.expectedEnd"/> <t:datetime-label value="${repairOrder.expectedEndAt()}"/>
             </p>
             <p class="muted"><spring:message code="repair.locked"/></p>
+            <c:if test="${isAssignee}">
+                <form method="post" action="<c:url value='/tickets/${ticketId}/repair/extend'/>" class="actions actions--right">
+                    <label for="extendHours"><spring:message code="repair.extend.hours"/></label>
+                    <input type="number" id="extendHours" name="estimatedHours" min="${repairOrder.estimatedHours() + 1}"
+                           max="999" step="1" value="${repairOrder.estimatedHours() + 1}" required/>
+                    <button type="submit" class="btn"><spring:message code="repair.extend"/></button>
+                </form>
+            </c:if>
             <c:if test="${isAssignee or currentRoles.contains('ADMIN')}">
                 <form method="post" action="<c:url value='/tickets/${ticketId}/repair/close'/>" class="actions actions--right">
                     <button type="submit" class="btn btn-primary"><spring:message code="repair.close"/></button>

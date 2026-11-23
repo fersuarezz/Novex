@@ -22,6 +22,7 @@ import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.booking.BookingService;
 import giis.ips.service.facility.FacilityDao;
+import giis.ips.service.repair.RepairOrderDao;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.user.UserDao;
@@ -34,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +60,7 @@ public class CourseServiceImpl implements CourseService {
     private final ClientDao clientDao;
     private final WorkdayDao workdayDao;
     private final AbsenceRequestDao absenceRequestDao;
+    private final RepairOrderDao repairOrderDao;
     private final BookingService bookingService;
     private final CourseValidator validator;
     private final Clock clock;
@@ -79,6 +82,7 @@ public class CourseServiceImpl implements CourseService {
                 schedule, "course.instructorBusy");
         validateFacilityShare(facility, course,
                 courseDao.findByFacilityBetween(course.facilityId(), schedule.startDate(), schedule.endDate()));
+        validateNoRepairOrder(course.facilityId(), schedule);
 
         long courseId = courseDao.insert(course);
         // El curso tiene prioridad sobre las reservas que coinciden con sus sesiones
@@ -245,6 +249,18 @@ public class CourseServiceImpl implements CourseService {
     private void requireActiveClient(long clientId) throws NotFoundException {
         if (!clientDao.existsActive(clientId))
             throw new NotFoundException("user.notFound");
+    }
+
+    private void validateNoRepairOrder(long facilityId, CourseSchedule schedule) throws ValidationException {
+        boolean underRepair = repairOrderDao.findBlockingBetween(facilityId,
+                        schedule.startDate().atStartOfDay(), schedule.endDate().plusDays(1).atStartOfDay()).stream()
+                .anyMatch(order -> schedule.sessionDates().anyMatch(date -> {
+                    LocalDateTime sessionStart = date.atTime(schedule.startTime());
+                    LocalDateTime sessionEnd = sessionStart.plusMinutes(schedule.durationMin());
+                    return order.startsAt().isBefore(sessionEnd) && order.endsAt().isAfter(sessionStart);
+                }));
+        if (underRepair)
+            throw new ValidationException("course.underRepair");
     }
 
     private FacilityDto validateFacility(NewCourseDto course) throws ValidationException {

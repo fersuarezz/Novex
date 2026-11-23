@@ -106,6 +106,7 @@ public class TicketServiceImpl implements TicketService{
         } else {
             ticket = existingTicket.orElseThrow(() -> new IllegalArgumentException("Ticket recién comprobado que existe no encontrado"));
             ticketId = ticket.id();
+            ensureNoRepairOrder(ticketId);
             ticketEventDao.newReported(new NewReportedEventDto(ticketId, employeeId, ticket.status(), newTicket.description(), newTicket.poolMeasurementId()));
             logger.info("Ticket already reported today, added report to existing ticket with ID: {}", ticketId);
         }
@@ -383,14 +384,14 @@ public class TicketServiceImpl implements TicketService{
         if (ticket.status() == TicketStatus.CLOSED) {
             throw new ValidationException("ticket.alreadyClosed");
         }
+
+        repairOrderDao.lockFacility(ticket.facilityId());
         if (repairOrderDao.findUnfinishedByTicket(ticketId, now).isPresent()) {
             throw new ValidationException("repair.alreadyOpen");
         }
 
         LocalDateTime expectedEnd = clubHours.plusOpenTime(start, Duration.ofHours(estimatedHours));
 
-        // Nadie reserva mientras se abre la orden
-        repairOrderDao.lockFacility(ticket.facilityId());
         if (!repairOrderDao.findBlockingBetween(ticket.facilityId(), start, expectedEnd).isEmpty()) {
             throw new ValidationException("repair.facilityInRepair");
         }
@@ -402,6 +403,47 @@ public class TicketServiceImpl implements TicketService{
         int cancelled = bookingService.cancelBookingsForRepair(ticket.facilityId(), start, expectedEnd);
         logger.info("Repair order with ID: {} opened on ticket with ID: {}, from {} to {}",
                 orderId, ticketId, start, expectedEnd);
+        return cancelled;
+    }
+
+    @Override
+    public int extendRepairOrder(long employeeId, long ticketId, Integer estimatedHours)
+            throws ForbiddenException, NotFoundException, ValidationException {
+        logger.info("Employee with ID: {} extending repair order of ticket with ID: {} to {} hour(s)",
+                employeeId, ticketId, estimatedHours);
+
+        if (estimatedHours == null || estimatedHours < 1 || estimatedHours > MAX_REPAIR_HOURS) {
+            throw new ValidationException("repair.invalidHours");
+        }
+        if (!ticketDao.isAssignedTo(ticketId, employeeId)) {
+            throw new ForbiddenException("forbidden");
+        }
+
+        TicketDto ticket = ticketDao.fetchTicket(ticketId)
+                .orElseThrow(() -> new NotFoundException("notFound", ticketId));
+        repairOrderDao.lockFacility(ticket.facilityId());
+
+        LocalDateTime now = LocalDateTime.now(clock);
+        RepairOrderDto order = repairOrderDao.findUnfinishedByTicket(ticketId, now)
+                .orElseThrow(() -> new ValidationException("repair.notOpen"));
+        if (estimatedHours <= order.estimatedHours()) {
+            throw new ValidationException("repair.mustExtend");
+        }
+
+        LocalDateTime newEnd = clubHours.plusOpenTime(order.startsAt(), Duration.ofHours(estimatedHours));
+        boolean clashes = repairOrderDao.findBlockingBetween(ticket.facilityId(), order.expectedEndAt(), newEnd).stream()
+                .anyMatch(other -> other.id() != order.id());
+        if (clashes) {
+            throw new ValidationException("repair.facilityInRepair");
+        }
+
+        if (repairOrderDao.extend(order.id(), estimatedHours, newEnd, now) != 1) {
+            throw new ValidationException("repair.notOpen");
+        }
+
+        int cancelled = bookingService.cancelBookingsForRepair(ticket.facilityId(), order.expectedEndAt(), newEnd);
+        logger.info("Repair order with ID: {} of ticket with ID: {} extended from {} to {}",
+                order.id(), ticketId, order.expectedEndAt(), newEnd);
         return cancelled;
     }
 

@@ -38,6 +38,13 @@ public interface RepairOrderDao {
     Set<Long> findTicketIdsInRepair(LocalDateTime now);
 
     /**
+     * Cambia el tiempo estimado y el fin estimado si la orden aún no ha terminado en {@code now}.
+     *
+     * @return filas modificadas: 1 si se ha ampliado, 0 si no existe o ya había terminado
+     */
+    int extend(long id, int estimatedHours, LocalDateTime expectedEndAt, LocalDateTime now);
+
+    /**
      * Cierra la orden si aún no ha terminado.
      *
      * @return filas modificadas: 1 si se ha cerrado, 0 si no existe o ya había terminado

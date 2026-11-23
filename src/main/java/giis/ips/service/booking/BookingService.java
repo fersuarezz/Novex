@@ -84,7 +84,7 @@ public interface BookingService {
 
     /**
      * Cancela las reservas de la instalación que coinciden con {@code [from, to)}, incluidas las que ya están en
-     * curso, porque se abre una orden de reparación. De momento no se devuelve el uso de los bonos.
+     * curso, porque se abre una orden de reparación. Se devuelve el uso de los bonos.
      *
      * @return cuántas reservas se han cancelado
      */

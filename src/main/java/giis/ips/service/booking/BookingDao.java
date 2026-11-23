@@ -56,7 +56,7 @@ public interface BookingDao {
 
     /**
      * Cancela las reservas activas de la instalación que coinciden en algún momento con {@code [from, to)},
-     * incluidas las que ya están en curso. De momento no se devuelve el uso a los bonos.
+     * incluidas las que ya están en curso, y devuelve el uso a los bonos.
      *
      * @return reservas canceladas
      */
