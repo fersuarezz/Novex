@@ -16,11 +16,13 @@ import giis.ips.domain.model.booking.PartnerDto;
 import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.repair.RepairOrderDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.facility.FacilityDao;
+import giis.ips.service.repair.RepairOrderDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -88,11 +90,14 @@ class BookingServiceImplTest {
     @Mock
     private ClientDao clientDao;
 
+    @Mock
+    private RepairOrderDao repairOrderDao;
+
     private BookingServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new BookingServiceImpl(bookingDao, facilityDao, courseDao, clientDao,
+        service = new BookingServiceImpl(bookingDao, facilityDao, courseDao, clientDao, repairOrderDao,
                 new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ);
     }
 
@@ -682,6 +687,44 @@ class BookingServiceImplTest {
         // De 11:00 a 13:00 y de 12:00 a 14:00 coinciden con el curso; a las 21:00 no caben dos horas antes de las 22:00
         assertEquals(List.of(8, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20),
                 horas.stream().map(h -> h.start().getHour()).toList());
+    }
+
+    private static RepairOrderDto ordenDeReparacion(long facilityId, LocalDateTime inicio, LocalDateTime fin) {
+        return new RepairOrderDto(1L, 3L, facilityId, 9L, "Cambiar el cristal", 2, inicio.minusDays(1), inicio, fin,
+                null, null);
+    }
+
+    @Test
+    void noSePuedeReservarUnaFranjaConOrdenDeReparacion() {
+        stubInstalacion(GIMNASIO);
+        stubSocioActivo();
+        when(repairOrderDao.findBlockingBetween(GIMNASIO_ID, INICIO, INICIO.plusHours(1)))
+                .thenReturn(List.of(ordenDeReparacion(GIMNASIO_ID, INICIO.minusHours(1), INICIO.plusHours(2))));
+
+        assertError("booking.underRepair",
+                () -> service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
+        verifyNoInsert();
+    }
+
+    @Test
+    void noSeOfrecenHorasConOrdenDeReparacion() throws ApplicationException {
+        stubInstalacion(GIMNASIO);
+        when(courseDao.findByFacilityBetween(GIMNASIO_ID, MANANA, MANANA)).thenReturn(List.of());
+        when(bookingDao.findActiveByFacilityBetween(eq(GIMNASIO_ID), any(), any())).thenReturn(List.of());
+        when(repairOrderDao.findBlockingBetween(GIMNASIO_ID, MANANA.atStartOfDay(), MANANA.plusDays(1).atStartOfDay()))
+                .thenReturn(List.of(ordenDeReparacion(GIMNASIO_ID, MANANA.atTime(10, 0), MANANA.atTime(12, 0))));
+
+        List<Integer> horas = service.availableSlots(GIMNASIO_ID, MANANA, 1).stream()
+                .map(h -> h.start().getHour()).toList();
+
+        assertEquals(List.of(8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21), horas);
+    }
+
+    @Test
+    void cancelarPorReparacionDelegaEnElDao() {
+        when(bookingDao.cancelForRepair(GIMNASIO_ID, INICIO, INICIO.plusHours(3))).thenReturn(4);
+
+        assertEquals(4, service.cancelBookingsForRepair(GIMNASIO_ID, INICIO, INICIO.plusHours(3)));
     }
 
     @Test

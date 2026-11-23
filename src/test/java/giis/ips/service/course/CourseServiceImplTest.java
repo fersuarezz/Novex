@@ -21,12 +21,14 @@ import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
+import giis.ips.domain.model.repair.RepairOrderDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.booking.BookingService;
 import giis.ips.service.facility.FacilityDao;
+import giis.ips.service.repair.RepairOrderDao;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.user.UserDao;
@@ -109,6 +111,9 @@ class CourseServiceImplTest {
     private AbsenceRequestDao absenceRequestDao;
 
     @Mock
+    private RepairOrderDao repairOrderDao;
+
+    @Mock
     private BookingService bookingService;
 
     private CourseServiceImpl service;
@@ -117,7 +122,7 @@ class CourseServiceImplTest {
     void setUp() {
         CourseValidator validator = new CourseValidator(new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ);
         service = new CourseServiceImpl(courseDao, subscriptionDao, facilityDao, employeeDao, userDao, clientDao, workdayDao,
-                absenceRequestDao, bookingService, validator, RELOJ);
+                absenceRequestDao, repairOrderDao, bookingService, validator, RELOJ);
     }
 
     // --- Crear cursos ---
@@ -286,6 +291,41 @@ class CourseServiceImplTest {
 
         assertEquals("course.facilityBusy", e.getKey());
         assertEquals("Aquagym", e.getArgs()[0]);
+    }
+
+    private static RepairOrderDto ordenDeReparacion(LocalDateTime inicio, LocalDateTime fin) {
+        return new RepairOrderDto(1L, 3L, INSTALACION_ID, 9L, "Cambiar el cristal", 2, inicio.minusDays(1), inicio, fin,
+                null, null);
+    }
+
+    private void stubOrdenesEnLaInstalacion(RepairOrderDto... ordenes) {
+        stubInstalacionYEntrenador();
+        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
+        stubSinAusencias();
+        stubSinOtrosEventos();
+        when(repairOrderDao.findBlockingBetween(INSTALACION_ID, INICIO.atStartOfDay(), FIN.plusDays(1).atStartOfDay()))
+                .thenReturn(List.of(ordenes));
+    }
+
+    @Test
+    void noSeCreaUnCursoSiUnaSesionCoincideConUnaOrdenDeReparacion() {
+        stubOrdenesEnLaInstalacion(ordenDeReparacion(INICIO.plusDays(7).atTime(16, 0), INICIO.plusDays(7).atTime(18, 0)));
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.createCourse(cursoNuevo()));
+
+        assertEquals("course.underRepair", e.getKey());
+        verify(courseDao, never()).insert(any());
+    }
+
+    @Test
+    void seCreaElCursoSiLaOrdenDeReparacionCaeFueraDeSusSesiones() throws ApplicationException {
+        NewCourseDto curso = cursoNuevo();
+        stubOrdenesEnLaInstalacion(
+                ordenDeReparacion(INICIO.plusDays(1).atTime(16, 0), INICIO.plusDays(1).atTime(20, 0)),
+                ordenDeReparacion(INICIO.plusDays(7).atTime(18, 0), INICIO.plusDays(7).atTime(20, 0)));
+        when(courseDao.insert(curso)).thenReturn(7L);
+
+        assertEquals(7L, service.createCourse(curso).id());
     }
 
     @Test

@@ -117,6 +117,41 @@ class JdbcBookingDaoTest {
     }
 
     @Test
+    void cancelForRepairCancelaLasReservasQueCoincidenYDevuelveElBono() {
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 10, 12, 0);
+
+        assertEquals(1, dao.cancelForRepair(5, inicio, inicio.plusHours(1)));
+
+        assertTrue(dao.findActiveByFacilityBetween(5, inicio, inicio.plusHours(1)).isEmpty());
+        assertEquals(Map.of("GYM", 1), dao.countUnusedPasses(21));
+        ClientBookingDto cancelada = dao.findByClient(21).stream().filter(b -> b.id() == 4).findFirst().orElseThrow();
+        assertEquals(BookingStatus.CANCELLED, cancelada.status());
+        assertNull(cancelada.cancelledByCourse());
+        assertNotNull(cancelada.cancelledAt());
+    }
+
+    @Test
+    void cancelForRepairIncluyeLasReservasYaEnCurso() {
+        LocalDateTime medioDeLaReserva = LocalDateTime.of(2026, 11, 10, 12, 30);
+
+        assertEquals(1, dao.cancelForRepair(5, medioDeLaReserva, medioDeLaReserva.plusHours(1)));
+    }
+
+    @Test
+    void cancelForRepairNoTocaLasReservasQueSoloRozanElPeriodo() {
+        assertEquals(0, dao.cancelForRepair(5, LocalDateTime.of(2026, 11, 10, 13, 0), LocalDateTime.of(2026, 11, 10, 15, 0)));
+        assertEquals(0, dao.cancelForRepair(5, LocalDateTime.of(2026, 11, 10, 10, 0), LocalDateTime.of(2026, 11, 10, 12, 0)));
+        assertEquals(Map.of(), dao.countUnusedPasses(21));
+    }
+
+    @Test
+    void cancelForRepairNoTocaLasReservasDeOtraInstalacion() {
+        assertEquals(0, dao.cancelForRepair(1, LocalDateTime.of(2026, 11, 10, 12, 0), LocalDateTime.of(2026, 11, 10, 13, 0)));
+        assertEquals(1, dao.findActiveByFacilityBetween(5, LocalDateTime.of(2026, 11, 10, 12, 0),
+                LocalDateTime.of(2026, 11, 10, 13, 0)).size());
+    }
+
+    @Test
     void findByClientDevuelveLasReservasDeLaMasRecienteALaMasAntigua() {
         assertEquals(List.of(2L, 3L, 1L), dao.findByClient(20).stream().map(ClientBookingDto::id).toList());
         ClientBookingDto padel = dao.findByClient(20).get(1);
