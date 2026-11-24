@@ -3,6 +3,7 @@ package giis.ips.repository.dashboard;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.PassSalesDto;
+import giis.ips.domain.model.dashboard.PassUsageDto;
 import giis.ips.service.dashboard.PassStatsDao;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,7 +15,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** La fecha de una venta es la de su pago ({@code payment.created_at}). */
+/**
+ * La fecha de una venta es la de su pago ({@code payment.created_at}); la de un uso, la de su reserva
+ * ({@code booking.reserved_at}).
+ */
 @Repository
 @RequiredArgsConstructor
 public class JdbcPassStatsDao implements PassStatsDao {
@@ -43,6 +47,38 @@ public class JdbcPassStatsDao implements PassStatsDao {
                 rs -> {
                     byDay.put(rs.getObject("day", LocalDate.class), rs.getBigDecimal("revenue"));
                 }, shares.args());
+        return byDay;
+    }
+
+    /**
+     * Las reservas activas de una instalación en el rango con lo que vale cada una. Un bono tuvo tantos usos como
+     * reservas activas más los que le quedan: cada reserva gasta uno y cancelarla lo devuelve.
+     */
+    private static final String USES = " FROM booking b JOIN `pass` ps ON ps.id = b.pass_id"
+            + " JOIN payment pay ON pay.id = ps.payment_id"
+            + " JOIN (SELECT payment_id, SUM(price) AS total_price FROM `pass` GROUP BY payment_id) t ON t.payment_id = pay.id"
+            + " JOIN (SELECT pass_id, COUNT(*) AS active_uses FROM booking WHERE status = 'ACTIVE' GROUP BY pass_id) u"
+            + "   ON u.pass_id = ps.id"
+            + " WHERE b.facility_id = ? AND b.status = 'ACTIVE' AND b.reserved_at >= ? AND b.reserved_at < ?";
+    /** Importe pagado por el bono (parte del pago por su precio base) entre todos sus usos. */
+    private static final String USE_VALUE = "pay.amount * ps.price / NULLIF(t.total_price, 0) / (ps.remaining_uses + u.active_uses)";
+
+    @Override
+    public PassUsageDto usageIn(DateRange range, long facilityId) {
+        return jdbc.queryForObject("SELECT COUNT(*) AS uses, COUNT(DISTINCT b.pass_id) AS passes,"
+                        + " COALESCE(SUM(" + USE_VALUE + "), 0) AS revenue" + USES,
+                (rs, rowNum) -> new PassUsageDto(rs.getLong("uses"), rs.getLong("passes"), rs.getBigDecimal("revenue")),
+                facilityId, range.fromDateTime(), range.toExclusiveDateTime());
+    }
+
+    @Override
+    public Map<LocalDate, BigDecimal> usageRevenueByDay(DateRange range, long facilityId) {
+        Map<LocalDate, BigDecimal> byDay = new TreeMap<>();
+        jdbc.query("SELECT DATE(b.reserved_at) AS day, COALESCE(SUM(" + USE_VALUE + "), 0) AS revenue" + USES
+                        + " GROUP BY DATE(b.reserved_at)",
+                rs -> {
+                    byDay.put(rs.getObject("day", LocalDate.class), rs.getBigDecimal("revenue"));
+                }, facilityId, range.fromDateTime(), range.toExclusiveDateTime());
         return byDay;
     }
 

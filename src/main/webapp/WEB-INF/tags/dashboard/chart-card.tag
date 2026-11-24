@@ -15,21 +15,5 @@
         </c:if>
     </header>
 
-    <c:choose>
-        <c:when test="${chart.isEmpty()}">
-            <p class="kpi-card__empty">
-                <i class="fa-regular fa-chart-bar" aria-hidden="true"></i>
-                <spring:message code="dashboard.chart.empty"/>
-            </p>
-        </c:when>
-        <c:when test="${chart.type() == 'SEGMENTED'}">
-            <d:segmented chart="${chart}" label="${title}"/>
-        </c:when>
-        <c:when test="${chart.type() == 'COLUMNS'}">
-            <d:columns chart="${chart}" label="${title}"/>
-        </c:when>
-        <c:otherwise>
-            <d:bars chart="${chart}"/>
-        </c:otherwise>
-    </c:choose>
+    <d:chart chart="${chart}" label="${title}"/>
 </section>

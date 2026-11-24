@@ -104,8 +104,8 @@ class ReceiptBatchServiceImplTest {
 
     @Test
     void createBatchCreaElLoteDeLaEntidadYGeneraUnaOrdenSepaPorRecibo() throws ApplicationException {
-        pendientes(new Receipt(20L, CARLA, null, ReceiptStatus.GENERATED, null),
-                new Receipt(21L, DARIO, null, ReceiptStatus.GENERATED, null));
+        pendientes(new Receipt(20L, CARLA, null, ReceiptStatus.GENERATED, null, null, 0, null),
+                new Receipt(21L, DARIO, null, ReceiptStatus.GENERATED, null, null, 0, null));
         when(receiptDao.insertBatch("2100")).thenReturn(LOTE_ID);
         when(receiptDao.assignBatch(Set.of(20L, 21L), LOTE_ID)).thenReturn(2);
         when(invoiceService.listByIds(Set.of(20L, 21L)))
@@ -135,14 +135,73 @@ class ReceiptBatchServiceImplTest {
 
     @Test
     void createBatchNoAdmiteRecibosDeClientesDeDistintosBancos() {
-        pendientes(new Receipt(20L, CARLA, null, ReceiptStatus.GENERATED, null),
-                new Receipt(22L, ELISA, null, ReceiptStatus.GENERATED, null));
+        pendientes(new Receipt(20L, CARLA, null, ReceiptStatus.GENERATED, null, null, 0, null),
+                new Receipt(22L, ELISA, null, ReceiptStatus.GENERATED, null, null, 0, null));
 
         ValidationException error = assertThrows(ValidationException.class,
                 () -> service.createBatch(List.of(20L, 22L)));
 
         assertEquals("receipt.differentBanks", error.getKey());
         assertArrayEquals(new Object[]{"0049, 2100"}, error.getArgs());
+        verify(receiptDao, never()).insertBatch(anyString());
+    }
+
+    @Test
+    void createBatchConLosReclamadosGeneraSuReemisionYLaIncluyeAunqueSeaDeOtraEntidad() throws ApplicationException {
+        pendientes(new Receipt(20L, CARLA, null, ReceiptStatus.GENERATED, null, null, 0, null));
+        when(receiptDao.findReclaimedWithoutReissue())
+                .thenReturn(List.of(new Receipt(17L, ELISA, 1L, ReceiptStatus.RECLAIMED, "Sin fondos", null, 0, null)));
+        when(invoiceService.generateReissue(17L)).thenReturn(recibo(30L, ELISA, "30.00"));
+        when(clientDao.getIbans(Set.of(ELISA))).thenReturn(Map.of(ELISA, IBANS.get(ELISA)));
+        when(receiptDao.insertBatch("2100")).thenReturn(LOTE_ID);
+        when(receiptDao.assignBatch(Set.of(20L, 30L), LOTE_ID)).thenReturn(2);
+        when(invoiceService.listByIds(Set.of(20L, 30L)))
+                .thenReturn(List.of(recibo(20L, CARLA, "30.00"), recibo(30L, ELISA, "30.00")));
+        when(userDao.getByIds(Set.of(CARLA, ELISA))).thenReturn(List.of(
+                new UserDto(CARLA, "Carla", "Soto Mora", true), new UserDto(ELISA, "Elisa", "Gil", true)));
+        when(clientDao.getIbans(Set.of(CARLA, ELISA))).thenReturn(Map.of(CARLA, IBANS.get(CARLA),
+                ELISA, IBANS.get(ELISA)));
+        when(renderer.render(any())).thenReturn("pdf".getBytes());
+
+        ReceiptBatchExport exportacion = service.createBatch(List.of(20L), true);
+
+        assertEquals(List.of("lote-3-recibo-20.pdf", "lote-3-recibo-30.pdf"),
+                exportacion.documents().stream().map(SepaDocument::fileName).toList());
+        ArgumentCaptor<SepaMandate> ordenes = ArgumentCaptor.forClass(SepaMandate.class);
+        verify(renderer, times(2)).render(ordenes.capture());
+        SepaMandate reemision = ordenes.getAllValues().get(1);
+        assertEquals("Elisa Gil", reemision.debtorName());
+        assertEquals(IBANS.get(ELISA), reemision.iban());
+        verify(receiptDao).insertBatch("2100");
+    }
+
+    @Test
+    void createBatchSoloConLosReclamadosUsaLaEntidadDeSusReemisiones() throws ApplicationException {
+        when(receiptDao.findReclaimedWithoutReissue())
+                .thenReturn(List.of(new Receipt(17L, ELISA, 1L, ReceiptStatus.RECLAIMED, "Sin fondos", null, 0, null)));
+        when(invoiceService.generateReissue(17L)).thenReturn(recibo(30L, ELISA, "30.00"));
+        when(clientDao.getIbans(Set.of(ELISA))).thenReturn(Map.of(ELISA, IBANS.get(ELISA)));
+        when(receiptDao.insertBatch("0049")).thenReturn(LOTE_ID);
+        when(receiptDao.assignBatch(Set.of(30L), LOTE_ID)).thenReturn(1);
+        when(invoiceService.listByIds(Set.of(30L))).thenReturn(List.of(recibo(30L, ELISA, "30.00")));
+        when(userDao.getByIds(Set.of(ELISA)))
+                .thenReturn(List.of(new UserDto(ELISA, "Elisa", "Gil", true)));
+        when(renderer.render(any())).thenReturn("pdf".getBytes());
+
+        ReceiptBatchExport exportacion = service.createBatch(List.of(), true);
+
+        assertEquals(1, exportacion.documents().size());
+        verify(receiptDao).insertBatch("0049");
+    }
+
+    @Test
+    void createBatchConLaCasillaDeReclamadosPeroSinNingunoNiRecibosFalla() throws ApplicationException {
+        when(receiptDao.findReclaimedWithoutReissue()).thenReturn(List.of());
+
+        ValidationException error = assertThrows(ValidationException.class,
+                () -> service.createBatch(List.of(), true));
+
+        assertEquals("receipt.noneSelected", error.getKey());
         verify(receiptDao, never()).insertBatch(anyString());
     }
 
@@ -155,7 +214,7 @@ class ReceiptBatchServiceImplTest {
     @Test
     void createBatchFallaSiAlgunReciboNoExiste() {
         when(receiptDao.findByIds(Set.of(20L, 99L)))
-                .thenReturn(List.of(new Receipt(20L, CARLA, null, ReceiptStatus.GENERATED, null)));
+                .thenReturn(List.of(new Receipt(20L, CARLA, null, ReceiptStatus.GENERATED, null, null, 0, null)));
 
         assertThrows(NotFoundException.class, () -> service.createBatch(List.of(20L, 99L)));
         verify(receiptDao, never()).insertBatch(anyString());
@@ -164,11 +223,12 @@ class ReceiptBatchServiceImplTest {
     @Test
     void createBatchSoloAdmiteRecibosGeneradosSinLote() {
         for (Receipt otro : List.of(
-                new Receipt(21L, DARIO, 1L, ReceiptStatus.ISSUED, null),
-                new Receipt(21L, DARIO, 1L, ReceiptStatus.COLLECTED, null),
-                new Receipt(21L, DARIO, 1L, ReceiptStatus.RETURNED, "Sin fondos"))) {
+                new Receipt(21L, DARIO, 1L, ReceiptStatus.ISSUED, null, null, 0, null),
+                new Receipt(21L, DARIO, 1L, ReceiptStatus.COLLECTED, null, null, 0, null),
+                new Receipt(21L, DARIO, 1L, ReceiptStatus.RETURNED, "Sin fondos", null, 0, null))) {
             when(receiptDao.findByIds(Set.of(20L, 21L)))
-                    .thenReturn(List.of(new Receipt(20L, CARLA, null, ReceiptStatus.GENERATED, null), otro));
+                    .thenReturn(List.of(
+                            new Receipt(20L, CARLA, null, ReceiptStatus.GENERATED, null, null, 0, null), otro));
 
             ValidationException error = assertThrows(ValidationException.class,
                     () -> service.createBatch(List.of(20L, 21L)));
@@ -179,8 +239,8 @@ class ReceiptBatchServiceImplTest {
 
     @Test
     void createBatchFallaSiOtroLoteSeAdelanta() {
-        pendientes(new Receipt(20L, CARLA, null, ReceiptStatus.GENERATED, null),
-                new Receipt(21L, DARIO, null, ReceiptStatus.GENERATED, null));
+        pendientes(new Receipt(20L, CARLA, null, ReceiptStatus.GENERATED, null, null, 0, null),
+                new Receipt(21L, DARIO, null, ReceiptStatus.GENERATED, null, null, 0, null));
         when(receiptDao.insertBatch("2100")).thenReturn(LOTE_ID);
         when(receiptDao.assignBatch(Set.of(20L, 21L), LOTE_ID)).thenReturn(1);
 
@@ -377,6 +437,6 @@ class ReceiptBatchServiceImplTest {
                         "Natacion", new BigDecimal(importe), Set.of(DayOfWeek.MONDAY), cliente, 1L, id, null))
                 .toList();
         return new ReceiptDto(id, cliente, EMISION, EMISION.withDayOfMonth(1), LOTE_ID, ReceiptStatus.ISSUED,
-                null, lineas);
+                null, null, 0, null, lineas);
     }
 }

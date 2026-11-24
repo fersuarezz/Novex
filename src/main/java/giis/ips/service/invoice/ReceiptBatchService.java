@@ -28,7 +28,17 @@ public interface ReceiptBatchService {
      * Crea un lote con los recibos y lo exporta: genera la orden de domiciliación SEPA de cada recibo, que pasa a
      * {@code ISSUED}. Todos deben estar {@code GENERATED}, sin lote, y ser de clientes de la misma entidad bancaria.
      */
-    ReceiptBatchExport createBatch(List<Long> receiptIds) throws ApplicationException;
+    default ReceiptBatchExport createBatch(List<Long> receiptIds) throws ApplicationException {
+        return createBatch(receiptIds, false);
+    }
+
+    /**
+     * Igual que {@link #createBatch(List)}, y si {@code includeReclaimed} genera además la reemisión de cada recibo
+     * reclamado y la incluye en el lote. Las reemisiones pueden ser de clientes de cualquier entidad: su orden SEPA
+     * lleva los datos de su cliente. La entidad del lote es la de los demás recibos o, si solo hay reemisiones, la
+     * primera de las suyas.
+     */
+    ReceiptBatchExport createBatch(List<Long> receiptIds, boolean includeReclaimed) throws ApplicationException;
 
     /**
      * Registra el fichero con el que el banco responde a un lote: los recibos que aparecen en él pasan a
