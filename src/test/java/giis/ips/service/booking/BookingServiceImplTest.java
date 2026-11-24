@@ -24,6 +24,7 @@ import giis.ips.domain.model.facility.BookType;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.facility.FacilityDao;
+import giis.ips.service.rental.RentalDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -92,11 +93,14 @@ class BookingServiceImplTest {
     @Mock
     private ClientDao clientDao;
 
+    @Mock
+    private RentalDao rentalDao;
+
     private BookingServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new BookingServiceImpl(bookingDao, facilityDao, courseDao, clientDao,
+        service = new BookingServiceImpl(bookingDao, facilityDao, courseDao, clientDao, rentalDao,
                 new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ);
     }
 
@@ -284,6 +288,27 @@ class BookingServiceImplTest {
         service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of()));
 
         verify(bookingDao).insert(50L, GIMNASIO_ID, INICIO, 1, SOCIO_ID);
+    }
+
+    @Test
+    void noSePuedeReservarUnDiaQueLaInstalacionEstaAlquiladaAUnaEmpresa() {
+        stubInstalacion(GIMNASIO);
+        stubSocioActivo();
+        when(rentalDao.existsActiveOn(GIMNASIO_ID, MANANA)).thenReturn(true);
+
+        assertError("booking.rented",
+                () -> service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
+        verify(bookingDao).lockFacility(GIMNASIO_ID);
+        verifyNoInsert();
+    }
+
+    @Test
+    void unDiaAlquiladoAUnaEmpresaNoTieneHorasLibres() throws ApplicationException {
+        stubInstalacion(GIMNASIO);
+        when(rentalDao.existsActiveOn(GIMNASIO_ID, MANANA)).thenReturn(true);
+
+        assertEquals(List.of(), service.availableSlots(GIMNASIO_ID, MANANA, 1));
+        verifyNoInteractions(courseDao);
     }
 
     @Test

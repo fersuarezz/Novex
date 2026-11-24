@@ -3976,6 +3976,7 @@ path.leaflet-interactive:focus {
     /* Cada actividad con su color, filtre lo que se filtre */
     --chart-PASSES: var(--chart-series-0);
     --chart-COURSES: var(--chart-series-1);
+    --chart-RENTALS: var(--chart-series-2);
 
     /* Iconos de los KPI: colores del sistema, como los de Ajustes */
     --kpi-icon-REVENUE: #34c759;
@@ -5450,4 +5451,44 @@ button.tab:disabled {
 
 .compare-panel__hint:empty {
     display: none;
+}
+
+/* ===================================================================
+ * Empresa externa: alquileres de instalaciones y sus fianzas
+ * =================================================================== */
+.rental-table .badge + .cell-secondary {
+    margin-top: var(--space-1);
+}
+
+.rental-table .btn-sm {
+    margin-top: var(--space-1);
+}
+
+.form-card__help.is-error {
+    color: var(--color-danger);
+}
+
+.badge-deposit-WAITING,
+.badge-deposit-NONE {
+    background: var(--color-gray-100);
+    color: var(--color-text-muted);
+}
+
+.badge-deposit-PENDING {
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+
+.badge-deposit-RETURNED {
+    background: var(--color-success-bg);
+    color: var(--color-success);
+}
+
+.badge-deposit-DEDUCTED {
+    background: var(--color-danger-bg);
+    color: var(--color-danger);
+}
+
+.deposit-form .form-field {
+    margin-top: var(--space-3);
 }

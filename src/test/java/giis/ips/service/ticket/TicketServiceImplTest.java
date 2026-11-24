@@ -32,6 +32,7 @@ import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.pool.PoolMeasurementDao;
+import giis.ips.service.rental.RentalService;
 import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
@@ -80,6 +81,7 @@ public class TicketServiceImplTest {
     @Mock private PoolMeasurementDao poolDao;
     @Mock private WorkdayDao workdayDao;
     @Mock private AbsenceRequestDao absenceDao;
+    @Mock private RentalService rentalService;
     private TicketService service;
 
     private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", true);
@@ -98,7 +100,7 @@ public class TicketServiceImplTest {
 
     private TicketService servicioA(LocalDateTime ahora) {
         Clock clock = Clock.fixed(ahora.atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
-        return new TicketServiceImpl(ticketDao, ticketEventDao, userDao, employeeDao, facilityDao, poolDao, workdayDao, absenceDao, clock);
+        return new TicketServiceImpl(ticketDao, ticketEventDao, userDao, employeeDao, facilityDao, poolDao, workdayDao, absenceDao, rentalService, clock);
     }
 
     private static TicketDto ticket(long id, TicketStatus status) {
@@ -148,6 +150,26 @@ public class TicketServiceImplTest {
         verify(ticketDao).create(TicketType.INCIDENT, 5L);
         verify(ticketEventDao).newCreated(new NewCreatedEventDto(1L, 9L, "Desc", null));
         verify(ticketEventDao, never()).newReported(any());
+    }
+
+    @Test
+    void unaOrdenDeMantenimientoCancelaLosAlquileresDeLaInstalacion() throws Exception {
+        permiteCrearTicket();
+        trabajanTodosLosDias(empleado);
+
+        service.report(9L, new NewTicketDto(TicketType.MAINTENANCE, 5L, "Cambiar la red", null));
+
+        verify(rentalService).cancelForMaintenance(5L, 1L);
+    }
+
+    @Test
+    void unaIncidenciaNoCancelaAlquileres() throws Exception {
+        permiteCrearTicket();
+        trabajanTodosLosDias(empleado);
+
+        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
+
+        verifyNoInteractions(rentalService);
     }
 
     @Test

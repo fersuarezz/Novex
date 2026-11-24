@@ -27,6 +27,7 @@ import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.booking.BookingService;
 import giis.ips.service.facility.FacilityDao;
+import giis.ips.service.rental.RentalDao;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.user.UserDao;
@@ -111,13 +112,16 @@ class CourseServiceImplTest {
     @Mock
     private BookingService bookingService;
 
+    @Mock
+    private RentalDao rentalDao;
+
     private CourseServiceImpl service;
 
     @BeforeEach
     void setUp() {
         CourseValidator validator = new CourseValidator(new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ);
         service = new CourseServiceImpl(courseDao, subscriptionDao, facilityDao, employeeDao, userDao, clientDao, workdayDao,
-                absenceRequestDao, bookingService, validator, RELOJ);
+                absenceRequestDao, bookingService, rentalDao, validator, RELOJ);
     }
 
     // --- Crear cursos ---
@@ -147,6 +151,37 @@ class CourseServiceImplTest {
         when(bookingService.cancelForCourse(7L, INSTALACION_ID, curso.schedule())).thenReturn(canceladas);
 
         assertEquals(canceladas, service.createCourse(curso).cancelledBookings());
+    }
+
+    @Test
+    void noSeCreaUnCursoConSesionesEnUnDiaAlquiladoAUnaEmpresa() {
+        stubInstalacionYEntrenador();
+        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
+        stubSinAusencias();
+        stubSinOtrosEventos();
+        // El martes 3 no tiene sesión (lunes y miércoles); el miércoles 4 sí
+        LocalDate miercoles = INICIO.plusDays(2);
+        when(rentalDao.findActiveDatesBetween(INSTALACION_ID, INICIO, FIN))
+                .thenReturn(List.of(INICIO.plusDays(1), miercoles));
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.createCourse(cursoNuevo()));
+        assertEquals("course.facilityRented", e.getKey());
+        assertEquals(miercoles, e.getArgs()[0]);
+        verify(courseDao, never()).insert(any());
+        verifyNoInteractions(bookingService);
+    }
+
+    @Test
+    void unDiaAlquiladoSinSesionesNoImpideCrearElCurso() throws ApplicationException {
+        NewCourseDto curso = cursoNuevo();
+        stubInstalacionYEntrenador();
+        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
+        stubSinAusencias();
+        stubSinOtrosEventos();
+        when(rentalDao.findActiveDatesBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of(INICIO.plusDays(1)));
+        when(courseDao.insert(curso)).thenReturn(7L);
+
+        assertEquals(7L, service.createCourse(curso).id());
     }
 
     @Test

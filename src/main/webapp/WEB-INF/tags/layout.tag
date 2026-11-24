@@ -50,6 +50,7 @@
                 <t:sidebar-link href="/map" icon="fa-map-location-dot" labelKey="nav.home"/>
                 <c:if test="${isAdmin}">
                     <t:sidebar-link href="/dashboard" icon="fa-chart-pie" labelKey="nav.dashboard"/>
+                    <t:sidebar-link href="/rentals" icon="fa-building-user" labelKey="nav.rentals"/>
                 </c:if>
             </ul>
 
