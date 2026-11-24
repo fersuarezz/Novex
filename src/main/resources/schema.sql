@@ -152,6 +152,8 @@ CREATE TABLE client (
     birth_date  DATE         NOT NULL,
     iban        VARCHAR(34)  NOT NULL,
     family_id   BIGINT       NULL,
+    booking_blocked_until TIMESTAMP NULL DEFAULT NULL
+        COMMENT 'Hasta cuando no puede cancelar reservas por cancelar demasiadas veces; NULL = puede cancelar',
     PRIMARY KEY (id),
     CONSTRAINT fk_client_user
         FOREIGN KEY (id) REFERENCES `user` (id)
@@ -434,6 +436,10 @@ CREATE TABLE booking (
     status           ENUM('ACTIVE', 'CANCELLED') NOT NULL DEFAULT 'ACTIVE',
     cancelled_at     TIMESTAMP  NULL DEFAULT NULL,
     cancel_event_id  BIGINT     NULL COMMENT 'Curso que provoco la cancelacion',
+    cancelled_by_client BOOLEAN NOT NULL DEFAULT FALSE COMMENT 'Si la cancelo el propio socio; cuenta para la penalizacion',
+    pass_refunded    BOOLEAN    NOT NULL DEFAULT FALSE COMMENT 'Si al cancelarla se devolvio el uso del bono',
+    cancel_requested_at TIMESTAMP NULL DEFAULT NULL
+        COMMENT 'En grupo: el socio pidio cancelar, pero sin el el grupo no llega al aforo minimo. Sigue activa',
     PRIMARY KEY (id),
     CONSTRAINT fk_booking_pass
         FOREIGN KEY (pass_id) REFERENCES `pass` (id)

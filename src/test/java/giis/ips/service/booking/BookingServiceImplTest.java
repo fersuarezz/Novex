@@ -5,6 +5,9 @@ import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.BookingMembersException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.booking.ActiveBooking;
+import giis.ips.domain.model.booking.BookingCancellation;
+import giis.ips.domain.model.booking.CancellableBooking;
+import giis.ips.domain.model.booking.CancellationStatus;
 import giis.ips.domain.model.booking.ClientBookingDto;
 import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.booking.BookingFormData;
@@ -42,6 +45,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -895,7 +899,222 @@ class BookingServiceImplTest {
                 status == BookingStatus.CANCELLED ? AHORA : null, null, null, List.of(), 1);
     }
 
+    // --- Cancelar ---
+
+    private static final long RESERVA_ID = 70L;
+    private static final long TERCERO_ID = 22L;
+
+    @Test
+    void cancelarConMasDe12HorasDevuelveElUso() throws ApplicationException {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, INICIO, null));
+        stubInstalacion(GIMNASIO);
+
+        BookingCancellation result = service.cancel(SOCIO_ID, RESERVA_ID);
+
+        assertEquals(new BookingCancellation(BookingCancellation.Outcome.CANCELLED, true, null), result);
+        verify(bookingDao).lockFacility(GIMNASIO_ID);
+        verify(bookingDao).cancelByClient(RESERVA_ID, AHORA, true);
+    }
+
+    @Test
+    void cancelarConMenosDe12HorasNoDevuelveElUso() throws ApplicationException {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, AHORA.plusHours(11), null));
+        stubInstalacion(GIMNASIO);
+
+        assertFalse(service.cancel(SOCIO_ID, RESERVA_ID).refunded());
+        verify(bookingDao).cancelByClient(RESERVA_ID, AHORA, false);
+    }
+
+    @Test
+    void justo12HorasAntesTodaviaDevuelveElUso() throws ApplicationException {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, AHORA.plusHours(12), null));
+        stubInstalacion(GIMNASIO);
+
+        assertTrue(service.cancel(SOCIO_ID, RESERVA_ID).refunded());
+    }
+
+    @Test
+    void justoUnaHoraAntesTodaviaSePuedeCancelar() throws ApplicationException {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, AHORA.plusHours(1), null));
+        stubInstalacion(GIMNASIO);
+
+        service.cancel(SOCIO_ID, RESERVA_ID);
+        verify(bookingDao).cancelByClient(RESERVA_ID, AHORA, false);
+    }
+
+    @Test
+    void conMenosDeUnaHoraNoSePuedeCancelar() {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, AHORA.plusMinutes(59), null));
+
+        assertError("booking.cancel.tooLate", () -> service.cancel(SOCIO_ID, RESERVA_ID));
+        verify(bookingDao, never()).cancelByClient(anyLong(), any(), any(Boolean.class));
+    }
+
+    @Test
+    void noSePuedeCancelarLaReservaDeOtroSocio() {
+        stubCancelable(reserva(RESERVA_ID, COMPANERO_ID, GIMNASIO_ID, INICIO, null));
+
+        assertError("booking.cancel.notFound", () -> service.cancel(SOCIO_ID, RESERVA_ID));
+    }
+
+    @Test
+    void noSePuedeCancelarDosVeces() {
+        stubCancelable(new CancellableBooking(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, INICIO, 1, BookingStatus.CANCELLED,
+                SOCIO_ID, null));
+
+        assertError("booking.cancel.alreadyCancelled", () -> service.cancel(SOCIO_ID, RESERVA_ID));
+    }
+
+    @Test
+    void laTerceraCancelacionEnUnaSemanaPenalizaUnaSemana() throws ApplicationException {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, INICIO, null));
+        stubInstalacion(GIMNASIO);
+        when(bookingDao.countCancelledByClientSince(SOCIO_ID, AHORA.minusDays(7))).thenReturn(3);
+
+        BookingCancellation result = service.cancel(SOCIO_ID, RESERVA_ID);
+
+        assertEquals(AHORA.plusDays(7), result.blockedUntil());
+        verify(bookingDao).blockUntil(SOCIO_ID, AHORA.plusDays(7));
+    }
+
+    @Test
+    void dosCancelacionesNoPenalizan() throws ApplicationException {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, INICIO, null));
+        stubInstalacion(GIMNASIO);
+        when(bookingDao.countCancelledByClientSince(SOCIO_ID, AHORA.minusDays(7))).thenReturn(2);
+
+        assertNull(service.cancel(SOCIO_ID, RESERVA_ID).blockedUntil());
+        verify(bookingDao, never()).blockUntil(anyLong(), any());
+    }
+
+    @Test
+    void lasCancelacionesDeAntesDeAcabarLaPenalizacionNoCuentan() throws ApplicationException {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, INICIO, null));
+        stubInstalacion(GIMNASIO);
+        LocalDateTime finPenalizacion = AHORA.minusDays(2);
+        when(bookingDao.findBlockedUntil(SOCIO_ID)).thenReturn(Optional.of(finPenalizacion));
+        when(bookingDao.countCancelledByClientSince(SOCIO_ID, finPenalizacion)).thenReturn(1);
+
+        assertNull(service.cancel(SOCIO_ID, RESERVA_ID).blockedUntil());
+    }
+
+    @Test
+    void elSocioPenalizadoPuedeReservarPorSuCuenta() throws ApplicationException {
+        stubInstalacion(GIMNASIO);
+        stubSocioActivo();
+        stubSinCursos(GIMNASIO_ID);
+        stubReservasDeLaInstalacion(GIMNASIO_ID);
+        stubBono(SOCIO_ID, "GYM", 50L);
+        stubSinReservasCercanas(SOCIO_ID, "GYM");
+        when(bookingDao.insert(50L, GIMNASIO_ID, INICIO, 1, SOCIO_ID)).thenReturn(9L);
+
+        assertEquals(9L, service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
+        verify(bookingDao, never()).findBlockedUntil(SOCIO_ID);
+    }
+
+    @Test
+    void elSocioPenalizadoNoPuedeCancelar() {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, INICIO, null));
+        when(bookingDao.findBlockedUntil(SOCIO_ID)).thenReturn(Optional.of(AHORA.plusDays(3)));
+
+        ValidationException e = assertError("booking.cancel.blocked", () -> service.cancel(SOCIO_ID, RESERVA_ID));
+        assertEquals(List.of("05-11-2026 10:00"), List.of(e.getArgs()));
+        verify(bookingDao, never()).cancelByClient(anyLong(), any(), any(Boolean.class));
+        verify(bookingDao, never()).requestCancel(anyLong(), any());
+    }
+
+    @Test
+    void cuandoAcabaLaPenalizacionVuelveAPoderCancelar() throws ApplicationException {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, INICIO, null));
+        stubInstalacion(GIMNASIO);
+        when(bookingDao.findBlockedUntil(SOCIO_ID)).thenReturn(Optional.of(AHORA));
+
+        assertEquals(BookingCancellation.Outcome.CANCELLED, service.cancel(SOCIO_ID, RESERVA_ID).outcome());
+        verify(bookingDao).cancelByClient(RESERVA_ID, AHORA, true);
+    }
+
+    // --- Cancelar en grupo (pádel: aforo mínimo 2) ---
+
+    @Test
+    void enGrupoSiElRestoLlegaAlAforoMinimoSeCancelaSoloLaSuya() throws ApplicationException {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, PADEL_ID, INICIO, null));
+        stubInstalacion(PADEL);
+        stubGrupo(reserva(RESERVA_ID, SOCIO_ID, PADEL_ID, INICIO, null),
+                reserva(71L, COMPANERO_ID, PADEL_ID, INICIO, null),
+                reserva(72L, TERCERO_ID, PADEL_ID, INICIO, null));
+
+        assertEquals(BookingCancellation.Outcome.CANCELLED, service.cancel(SOCIO_ID, RESERVA_ID).outcome());
+        verify(bookingDao).cancelByClient(RESERVA_ID, AHORA, true);
+        verify(bookingDao, never()).cancelByClient(eq(71L), any(), any(Boolean.class));
+    }
+
+    @Test
+    void enGrupoSiElRestoNoLlegaAlAforoMinimoQuedaComoSolicitud() throws ApplicationException {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, PADEL_ID, INICIO, null));
+        stubInstalacion(PADEL);
+        stubGrupo(reserva(RESERVA_ID, SOCIO_ID, PADEL_ID, INICIO, null),
+                reserva(71L, COMPANERO_ID, PADEL_ID, INICIO, null));
+
+        BookingCancellation result = service.cancel(SOCIO_ID, RESERVA_ID);
+
+        assertEquals(BookingCancellation.Outcome.REQUESTED, result.outcome());
+        verify(bookingDao).requestCancel(RESERVA_ID, AHORA);
+        verify(bookingDao, never()).cancelByClient(anyLong(), any(), any(Boolean.class));
+    }
+
+    @Test
+    void laSolicitudDeCancelacionTambienCuentaParaLaPenalizacion() throws ApplicationException {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, PADEL_ID, INICIO, null));
+        stubInstalacion(PADEL);
+        stubGrupo(reserva(RESERVA_ID, SOCIO_ID, PADEL_ID, INICIO, null),
+                reserva(71L, COMPANERO_ID, PADEL_ID, INICIO, null));
+        when(bookingDao.countCancelledByClientSince(SOCIO_ID, AHORA.minusDays(7))).thenReturn(3);
+
+        BookingCancellation result = service.cancel(SOCIO_ID, RESERVA_ID);
+
+        assertEquals(BookingCancellation.Outcome.REQUESTED, result.outcome());
+        assertEquals(AHORA.plusDays(7), result.blockedUntil());
+        verify(bookingDao).blockUntil(SOCIO_ID, AHORA.plusDays(7));
+    }
+
+    @Test
+    void noSePuedePedirDosVecesLaCancelacion() {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, PADEL_ID, INICIO, AHORA.minusHours(1)));
+
+        assertError("booking.cancel.alreadyRequested", () -> service.cancel(SOCIO_ID, RESERVA_ID));
+    }
+
+    @Test
+    void cuandoCancelaElUltimoDelGrupoSeCancelaLaDeTodos() throws ApplicationException {
+        // El compañero lo pidió con más de 12 horas; el socio cancela con menos
+        LocalDateTime inicio = AHORA.plusHours(5);
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, PADEL_ID, inicio, null));
+        stubInstalacion(PADEL);
+        stubGrupo(reserva(RESERVA_ID, SOCIO_ID, PADEL_ID, inicio, null),
+                reserva(71L, COMPANERO_ID, PADEL_ID, inicio, inicio.minusHours(20)));
+
+        BookingCancellation result = service.cancel(SOCIO_ID, RESERVA_ID);
+
+        assertEquals(new BookingCancellation(BookingCancellation.Outcome.GROUP_CANCELLED, false, null), result);
+        verify(bookingDao).cancelByClient(RESERVA_ID, AHORA, false);
+        verify(bookingDao).cancelByClient(71L, AHORA, true);
+        verify(bookingDao).countCancelledByClientSince(eq(COMPANERO_ID), any());
+    }
+
     // --- Utilidades ---
+
+    private void stubCancelable(CancellableBooking booking) {
+        when(bookingDao.findCancellable(booking.id())).thenReturn(Optional.of(booking));
+    }
+
+    private void stubGrupo(CancellableBooking... miembros) {
+        when(bookingDao.findActiveGroup(PADEL_ID, miembros[0].start(), SOCIO_ID)).thenReturn(List.of(miembros));
+    }
+
+    private static CancellableBooking reserva(long id, long clientId, long facilityId, LocalDateTime inicio,
+                                              LocalDateTime pedida) {
+        return new CancellableBooking(id, clientId, facilityId, inicio, 1, BookingStatus.ACTIVE, SOCIO_ID, pedida);
+    }
 
     private void stubInstalacion(FacilityDto facility) {
         when(facilityDao.getById(facility.id())).thenReturn(Optional.of(facility));

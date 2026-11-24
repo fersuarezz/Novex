@@ -2,7 +2,9 @@ package giis.ips.service.booking;
 
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.model.booking.AvailableSlotDto;
+import giis.ips.domain.model.booking.BookingCancellation;
 import giis.ips.domain.model.booking.BookingFormData;
+import giis.ips.domain.model.booking.CancellationStatus;
 import giis.ips.domain.model.booking.CancelledBookingDto;
 import giis.ips.domain.model.booking.ClientBookingDto;
 import giis.ips.domain.model.booking.NewBookingDto;
@@ -89,4 +91,25 @@ public interface BookingService {
      * @return cuántas reservas se han cancelado
      */
     int cancelBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
+
+    /**
+     * El socio cancela una reserva suya, como tarde 1 hora antes de que empiece. Si cancela con al menos 12 horas de
+     * antelación se le devuelve el uso del bono.
+     * <p>
+     * En las de uso colectivo, si sin él el resto del grupo no llega al aforo mínimo, la reserva no se cancela: queda
+     * como solicitud de cancelación hasta que cancelen todos los demás, y entonces se cancela la de todo el grupo.
+     * Al que la pidió se le devuelve el uso según la antelación con la que la pidió.
+     * <p>
+     * Si con esta cancelación el socio suma 3 en los últimos 7 días, no puede cancelar durante 7 días (sí reservar).
+     * Las solicitudes de cancelación en grupo cuentan desde que se piden, aunque la reserva siga en pie.
+     *
+     * @throws ApplicationException si la reserva no es suya, ya está cancelada o pedida, falta menos de 1 hora o el
+     *                              socio está penalizado
+     */
+    BookingCancellation cancel(long clientId, long bookingId) throws ApplicationException;
+
+    /**
+     * Cancelaciones del socio que cuentan para la penalización y, si está penalizado, hasta cuándo.
+     */
+    CancellationStatus cancellationStatus(long clientId);
 }

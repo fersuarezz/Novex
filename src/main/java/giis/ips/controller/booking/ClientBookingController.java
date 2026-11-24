@@ -2,6 +2,7 @@ package giis.ips.controller.booking;
 
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.BookingMembersException;
+import giis.ips.domain.model.booking.BookingCancellation;
 import giis.ips.domain.model.booking.BookingFormData;
 import giis.ips.domain.model.booking.NewBookingDto;
 import giis.ips.domain.model.user.Role;
@@ -13,6 +14,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -26,8 +28,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Reservas del socio en dos vistas: la lista de instalaciones que se pueden reservar con sus reservas, y el formulario
- * para reservar una de ellas. En las instalaciones de uso colectivo el resto del grupo se añade por DNI, para no
+ * Reservas del socio en dos vistas: sus reservas, que puede cancelar, con las instalaciones que se pueden reservar, y
+ * el formulario para reservar una de ellas. En las instalaciones de uso colectivo el resto del grupo se añade por DNI, para no
  * mostrar la lista de socios.
  */
 @Controller
@@ -53,12 +55,14 @@ public class ClientBookingController {
     }
 
     /**
-     * Instalaciones que se pueden reservar y reservas del socio.
+     * Reservas del socio e instalaciones que se pueden reservar.
      */
     @GetMapping
     public String list(Model model) {
         long clientId = currentClientId();
-        model.addAttribute("form", bookingService.formData(clientId, null, null, null));
+        BookingFormData form = bookingService.formData(clientId, null, null, null);
+        model.addAttribute("form", form);
+        model.addAttribute("cancellations", form.cancellations());
         model.addAttribute("upcoming", bookingService.listMine(clientId));
         model.addAttribute("now", LocalDateTime.now(clock));
         return LIST_VIEW;
@@ -97,6 +101,24 @@ public class ClientBookingController {
         }
         redirectAttributes.addFlashAttribute("mensajeOk", messageSource.getMessage(
                 booking.partnerNifs().isEmpty() ? "booking.created" : "booking.created.group", null, locale));
+        return REDIRECT_LIST;
+    }
+
+    /**
+     * El socio cancela una reserva suya. Se vuelve a la lista con lo que ha pasado: cancelada (con o sin devolución
+     * del uso), pedida porque el grupo no llega sin él al aforo mínimo o cancelada la de todo el grupo.
+     */
+    @PostMapping("/{id}/cancel")
+    public String cancel(@PathVariable long id, RedirectAttributes redirectAttributes, Locale locale) {
+        try {
+            BookingCancellation result = bookingService.cancel(currentClientId(), id);
+            String code = "booking.cancel.done." + result.outcome() + (result.refunded() ? ".refund" : ".noRefund");
+            redirectAttributes.addFlashAttribute("mensajeOk", messageSource.getMessage(code, null, locale));
+            // Si le ha penalizado, la lista lo muestra en su propio panel
+        } catch (ApplicationException e) {
+            redirectAttributes.addFlashAttribute("mensajeError",
+                    messageSource.getMessage("error." + e.getKey(), e.getArgs(), locale));
+        }
         return REDIRECT_LIST;
     }
 
