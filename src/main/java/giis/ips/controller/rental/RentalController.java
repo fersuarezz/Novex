@@ -3,9 +3,7 @@ package giis.ips.controller.rental;
 import giis.ips.config.ClubHours;
 import giis.ips.controller.DateFormats;
 import giis.ips.domain.exception.ApplicationException;
-import giis.ips.domain.model.rental.NewRentalDto;
 import giis.ips.domain.model.rental.RentalDto;
-import giis.ips.domain.model.rental.RentalQuoteDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.RequiresRole;
 import giis.ips.service.rental.RentalService;
@@ -74,17 +72,16 @@ public class RentalController {
             model.addAttribute("error", messageSource.getMessage("rental.form.invalid", null, locale));
             return showForm(model, form);
         }
-        NewRentalDto rental = form.toNewRental();
-        RentalQuoteDto paid;
+        RentalDto created;
         try {
-            paid = rentalService.rent(rental);
+            created = rentalService.rent(form.toNewRental());
         } catch (ApplicationException e) {
             model.addAttribute("error", errorMessage(e, locale));
             return showForm(model, form);
         }
         redirectAttributes.addFlashAttribute("mensajeOk", messageSource.getMessage("rental.created",
-                new Object[]{rental.companyName().strip(), DateFormats.date(rental.date(), locale),
-                        money(paid.total(), locale)}, locale));
+                new Object[]{created.companyName(), DateFormats.date(created.date(), locale),
+                        money(created.total(), locale)}, locale));
         return REDIRECT_LIST;
     }
 
@@ -111,6 +108,7 @@ public class RentalController {
     private String showForm(Model model, RentalForm form) {
         model.addAttribute("rental", form);
         model.addAttribute("facilities", rentalService.listRentableFacilities());
+        model.addAttribute("companies", rentalService.listCompanies());
         model.addAttribute("firstDate", rentalService.firstRentableDate());
         model.addAttribute("openingHours", clubHours);
         return VIEW_FORM;

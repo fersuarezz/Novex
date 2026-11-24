@@ -2,6 +2,7 @@ package giis.ips.service.rental;
 
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.rental.CompanyDto;
 import giis.ips.domain.model.rental.NewRentalDto;
 import giis.ips.domain.model.rental.RentalDto;
 import giis.ips.domain.model.rental.RentalQuoteDto;
@@ -21,6 +22,11 @@ public interface RentalService {
     List<FacilityDto> listRentableFacilities();
 
     /**
+     * Empresas que ya han alquilado alguna vez, para elegirlas sin volver a escribir sus datos.
+     */
+    List<CompanyDto> listCompanies();
+
+    /**
      * Primer día que se puede alquilar: mañana.
      */
     LocalDate firstRentableDate();
@@ -31,12 +37,13 @@ public interface RentalService {
     RentalQuoteDto quote(long facilityId, LocalDate date) throws ApplicationException;
 
     /**
-     * Alquila la instalación: cancela las reservas de socios de ese día, sin devolverles el uso del bono, y registra
-     * el pago del alquiler, la indemnización y la fianza.
+     * Alquila la instalación para una empresa habitual o una nueva, que queda guardada: cancela las reservas de socios
+     * de ese día devolviéndoles el uso del bono, y registra el pago del alquiler, de esas reservas a precio de uso
+     * individual y de la fianza.
      *
-     * @return lo que se ha cobrado, con las reservas canceladas en {@link RentalQuoteDto#affectedBookings()}
+     * @return el alquiler creado
      */
-    RentalQuoteDto rent(NewRentalDto rental) throws ApplicationException;
+    RentalDto rent(NewRentalDto rental) throws ApplicationException;
 
     List<RentalDto> listRentals();
 

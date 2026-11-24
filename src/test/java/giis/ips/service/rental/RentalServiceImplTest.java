@@ -11,6 +11,7 @@ import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
+import giis.ips.domain.model.rental.CompanyDto;
 import giis.ips.domain.model.rental.NewRentalDto;
 import giis.ips.domain.model.rental.RentalDto;
 import giis.ips.domain.model.rental.RentalQuoteDto;
@@ -44,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -65,6 +67,7 @@ class RentalServiceImplTest {
     private static final long RECEPCION_ID = 7L;
     private static final long PAGO_ID = 40L;
     private static final long ALQUILER_ID = 50L;
+    private static final long EMPRESA_ID = 30L;
 
     private static final FacilityDto PADEL = new FacilityDto(PADEL_ID, "Pistas de Pádel",
             new FacilityTypeDto("COURT", BookType.COLLECTIVE), 4, null, 2);
@@ -72,10 +75,13 @@ class RentalServiceImplTest {
             new FacilityTypeDto("NON_BOOKABLE", BookType.NONE), 10, null);
 
     private static final RentalFees TARIFAS = new RentalFees(new BigDecimal("480.00"), new BigDecimal("500.00"),
-            new BigDecimal("2.00"));
+            new BigDecimal("3.00"));
 
     @Mock
     private RentalDao rentalDao;
+
+    @Mock
+    private CompanyDao companyDao;
 
     @Mock
     private BookingDao bookingDao;
@@ -96,7 +102,7 @@ class RentalServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new RentalServiceImpl(rentalDao, bookingDao, courseDao, ticketDao, facilityDao, paymentDao, TARIFAS,
+        service = new RentalServiceImpl(rentalDao, companyDao, bookingDao, courseDao, ticketDao, facilityDao, paymentDao, TARIFAS,
                 new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ);
     }
 
@@ -122,14 +128,14 @@ class RentalServiceImplTest {
 
         RentalQuoteDto presupuesto = service.quote(PADEL_ID, MANANA);
 
-        assertEquals(new RentalQuoteDto(new BigDecimal("480.00"), 0, new BigDecimal("2.00"), new BigDecimal("0.00"),
+        assertEquals(new RentalQuoteDto(new BigDecimal("480.00"), 0, new BigDecimal("3.00"), new BigDecimal("0.00"),
                 new BigDecimal("500.00")), presupuesto);
         assertEquals(new BigDecimal("480.00"), presupuesto.rentalTotal());
         assertEquals(new BigDecimal("980.00"), presupuesto.total());
     }
 
     @Test
-    void cadaReservaDeSocioDeEseDiaSumaLaIndemnizacionDeUnUso() throws ApplicationException {
+    void cadaReservaDeSocioDeEseDiaSePagaAPrecioDeUsoIndividual() throws ApplicationException {
         // Un grupo de 3 a las 10 y otro de 2 a las 18: cada socio tiene su reserva y gastó su uso
         stubDiaLibre(PADEL, MANANA, reserva(1, "Lucas", MANANA.atTime(10, 0)), reserva(2, "Paula", MANANA.atTime(10, 0)),
                 reserva(3, "Lucía", MANANA.atTime(10, 0)), reserva(4, "Mateo", MANANA.atTime(18, 0)),
@@ -138,9 +144,9 @@ class RentalServiceImplTest {
         RentalQuoteDto presupuesto = service.quote(PADEL_ID, MANANA);
 
         assertEquals(5, presupuesto.affectedBookings());
-        assertEquals(new BigDecimal("10.00"), presupuesto.compensation());
-        assertEquals(new BigDecimal("490.00"), presupuesto.rentalTotal());
-        assertEquals(new BigDecimal("990.00"), presupuesto.total());
+        assertEquals(new BigDecimal("15.00"), presupuesto.usesCharge());
+        assertEquals(new BigDecimal("495.00"), presupuesto.rentalTotal());
+        assertEquals(new BigDecimal("995.00"), presupuesto.total());
     }
 
     @Test
@@ -242,21 +248,24 @@ class RentalServiceImplTest {
     void alquilarCancelaLasReservasDeEseDiaYRegistraElPago() throws ApplicationException {
         stubDiaLibre(PADEL, MANANA, reserva(1, "Lucas Fernández", MANANA.atTime(10, 0)),
                 reserva(2, "Paula Iglesias", MANANA.atTime(10, 0)));
-        when(paymentDao.addPayment(new BigDecimal("984.00"))).thenReturn(PAGO_ID);
-        NewRentalDto guardado = new NewRentalDto(PADEL_ID, MANANA, "Deportes Norte S.L.", "info@norte.es", "B12345678");
-        RentalQuoteDto presupuesto = new RentalQuoteDto(new BigDecimal("480.00"), 2, new BigDecimal("2.00"),
-                new BigDecimal("4.00"), new BigDecimal("500.00"));
-        when(rentalDao.insert(guardado, presupuesto, PAGO_ID)).thenReturn(ALQUILER_ID);
+        when(companyDao.insert("Deportes Norte S.L.", "info@norte.es", "B12345678")).thenReturn(EMPRESA_ID);
+        when(paymentDao.addPayment(new BigDecimal("986.00"))).thenReturn(PAGO_ID);
+        RentalQuoteDto presupuesto = new RentalQuoteDto(new BigDecimal("480.00"), 2, new BigDecimal("3.00"),
+                new BigDecimal("6.00"), new BigDecimal("500.00"));
+        when(rentalDao.insert(PADEL_ID, MANANA, EMPRESA_ID, presupuesto, PAGO_ID)).thenReturn(ALQUILER_ID);
+        RentalDto creado = alquiler(MANANA, null);
+        when(rentalDao.findById(ALQUILER_ID)).thenReturn(Optional.of(creado));
 
-        RentalQuoteDto pagado = service.rent(
-                new NewRentalDto(PADEL_ID, MANANA, "  Deportes Norte S.L. ", " info@norte.es", "B12345678 "));
+        RentalDto resultado = service.rent(NewRentalDto.forNewCompany(PADEL_ID, MANANA, "  Deportes Norte S.L. ",
+                " info@norte.es", "B12345678 "));
 
-        assertEquals(presupuesto, pagado);
+        assertEquals(creado, resultado);
         // Se bloquea la instalación antes de comprobar el día, y las reservas se cancelan con el alquiler ya guardado
-        InOrder orden = inOrder(bookingDao, rentalDao);
+        InOrder orden = inOrder(bookingDao, rentalDao, companyDao);
         orden.verify(bookingDao).lockFacility(PADEL_ID);
         orden.verify(rentalDao).existsActiveOn(PADEL_ID, MANANA);
-        orden.verify(rentalDao).insert(guardado, presupuesto, PAGO_ID);
+        orden.verify(companyDao).insert("Deportes Norte S.L.", "info@norte.es", "B12345678");
+        orden.verify(rentalDao).insert(PADEL_ID, MANANA, EMPRESA_ID, presupuesto, PAGO_ID);
         orden.verify(bookingDao).cancelByRental(List.of(1L, 2L), ALQUILER_ID);
     }
 
@@ -264,29 +273,63 @@ class RentalServiceImplTest {
     void sinReservasNoSeCancelaNinguna() throws ApplicationException {
         stubDiaLibre(PADEL, MANANA);
         when(paymentDao.addPayment(new BigDecimal("980.00"))).thenReturn(PAGO_ID);
-        when(rentalDao.insert(any(), any(), anyLong())).thenReturn(ALQUILER_ID);
+        when(rentalDao.insert(anyLong(), any(), anyLong(), any(), anyLong())).thenReturn(ALQUILER_ID);
+        when(rentalDao.findById(ALQUILER_ID)).thenReturn(Optional.of(alquiler(MANANA, null)));
 
-        RentalQuoteDto pagado = service.rent(empresa(MANANA));
+        service.rent(empresa(MANANA));
 
-        assertEquals(0, pagado.affectedBookings());
         verify(bookingDao).cancelByRental(List.of(), ALQUILER_ID);
     }
 
     @Test
-    void hayQueIndicarLosDatosDeLaEmpresa() {
-        assertError("rental.companyNameRequired",
-                () -> service.rent(new NewRentalDto(PADEL_ID, MANANA, " ", "info@norte.es", "B12345678")));
-        assertError("rental.companyEmailRequired",
-                () -> service.rent(new NewRentalDto(PADEL_ID, MANANA, "Norte", null, "B12345678")));
-        assertError("rental.companyCifRequired",
-                () -> service.rent(new NewRentalDto(PADEL_ID, MANANA, "Norte", "info@norte.es", "")));
+    void conUnaEmpresaHabitualNoSeDaDeAltaOtra() throws ApplicationException {
+        when(companyDao.findById(EMPRESA_ID)).thenReturn(Optional.of(
+                new CompanyDto(EMPRESA_ID, "Deportes Norte S.L.", "info@norte.es", "B12345678")));
+        stubDiaLibre(PADEL, MANANA);
+        when(paymentDao.addPayment(new BigDecimal("980.00"))).thenReturn(PAGO_ID);
+        when(rentalDao.insert(eq(PADEL_ID), eq(MANANA), eq(EMPRESA_ID), any(), eq(PAGO_ID))).thenReturn(ALQUILER_ID);
+        when(rentalDao.findById(ALQUILER_ID)).thenReturn(Optional.of(alquiler(MANANA, null)));
+
+        service.rent(NewRentalDto.forCompany(PADEL_ID, MANANA, EMPRESA_ID));
+
+        verify(companyDao, never()).existsByCif(any());
+        verify(companyDao, never()).insert(any(), any(), any());
+    }
+
+    @Test
+    void noSeAlquilaParaUnaEmpresaHabitualQueNoExiste() {
+        when(companyDao.findById(EMPRESA_ID)).thenReturn(Optional.empty());
+
+        assertError("rental.companyNotFound", () -> service.rent(NewRentalDto.forCompany(PADEL_ID, MANANA, EMPRESA_ID)));
         verifyNoInteractions(rentalDao, paymentDao);
     }
 
     @Test
+    void unaEmpresaNuevaNoPuedeTenerElCifDeUnaHabitual() {
+        when(companyDao.existsByCif("B12345678")).thenReturn(true);
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.rent(empresa(MANANA)));
+        assertEquals("rental.companyCifExists", e.getKey());
+        assertArrayEquals(new Object[]{"B12345678"}, e.getArgs());
+        verify(companyDao, never()).insert(any(), any(), any());
+        verifyNoInteractions(rentalDao, paymentDao);
+    }
+
+    @Test
+    void hayQueIndicarLosDatosDeLaEmpresaNueva() {
+        assertError("rental.companyNameRequired",
+                () -> service.rent(NewRentalDto.forNewCompany(PADEL_ID, MANANA, " ", "info@norte.es", "B12345678")));
+        assertError("rental.companyEmailRequired",
+                () -> service.rent(NewRentalDto.forNewCompany(PADEL_ID, MANANA, "Norte", null, "B12345678")));
+        assertError("rental.companyCifRequired",
+                () -> service.rent(NewRentalDto.forNewCompany(PADEL_ID, MANANA, "Norte", "info@norte.es", "")));
+        verifyNoInteractions(rentalDao, paymentDao, companyDao);
+    }
+
+    @Test
     void losDatosDeLaEmpresaNoPuedenPasarDeLoQueCabeEnLaBaseDeDatos() {
-        assertError("rental.fieldTooLong",
-                () -> service.rent(new NewRentalDto(PADEL_ID, MANANA, "Norte", "info@norte.es", "B".repeat(17))));
+        assertError("rental.fieldTooLong", () -> service.rent(
+                NewRentalDto.forNewCompany(PADEL_ID, MANANA, "Norte", "info@norte.es", "B".repeat(17))));
     }
 
     @Test
@@ -296,8 +339,17 @@ class RentalServiceImplTest {
 
         assertError("rental.alreadyRented", () -> service.rent(empresa(MANANA)));
         verifyNoInteractions(paymentDao);
-        verify(rentalDao, never()).insert(any(), any(), anyLong());
+        verify(companyDao, never()).insert(any(), any(), any());
+        verify(rentalDao, never()).insert(anyLong(), any(), anyLong(), any(), anyLong());
         verify(bookingDao, never()).cancelByRental(any(), anyLong());
+    }
+
+    @Test
+    void lasEmpresasHabitualesSonLasGuardadas() {
+        List<CompanyDto> empresas = List.of(new CompanyDto(EMPRESA_ID, "Deportes Norte S.L.", "info@norte.es", "B12345678"));
+        when(companyDao.findAll()).thenReturn(empresas);
+
+        assertEquals(empresas, service.listCompanies());
     }
 
     // --- Fianza ---
@@ -415,7 +467,7 @@ class RentalServiceImplTest {
     }
 
     private static NewRentalDto empresa(LocalDate date) {
-        return new NewRentalDto(PADEL_ID, date, "Deportes Norte S.L.", "info@norte.es", "B12345678");
+        return NewRentalDto.forNewCompany(PADEL_ID, date, "Deportes Norte S.L.", "info@norte.es", "B12345678");
     }
 
     private static RentalDto alquiler(LocalDate date, BigDecimal deduction) {

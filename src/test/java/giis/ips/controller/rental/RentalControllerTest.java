@@ -8,7 +8,6 @@ import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.rental.NewRentalDto;
 import giis.ips.domain.model.rental.RentalDto;
-import giis.ips.domain.model.rental.RentalQuoteDto;
 import giis.ips.domain.model.rental.RentalStatus;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
@@ -52,10 +51,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RentalControllerTest {
 
     private static final LocalDate DIA = LocalDate.of(2026, 12, 1);
-    private static final NewRentalDto ALQUILER = new NewRentalDto(6L, DIA, "Deportes Norte S.L.", "info@norte.es",
-            "B12345678");
-    private static final RentalQuoteDto PRESUPUESTO = new RentalQuoteDto(new BigDecimal("480.00"), 1,
-            new BigDecimal("2.00"), new BigDecimal("2.00"), new BigDecimal("500.00"));
+    private static final NewRentalDto ALQUILER = NewRentalDto.forNewCompany(6L, DIA, "Deportes Norte S.L.",
+            "info@norte.es", "B12345678");
 
     @Autowired
     private MockMvc mockMvc;
@@ -102,7 +99,7 @@ class RentalControllerTest {
         mockMvc.perform(get("/rentals/new"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("rentals/new"))
-                .andExpect(model().attributeExists("rental", "facilities", "openingHours"))
+                .andExpect(model().attributeExists("rental", "facilities", "companies", "openingHours"))
                 .andExpect(model().attribute("firstDate", DIA));
     }
 
@@ -125,12 +122,32 @@ class RentalControllerTest {
 
     @Test
     void alAlquilarVuelveAlListadoConElAviso() throws Exception {
-        when(rentalService.rent(ALQUILER)).thenReturn(PRESUPUESTO);
+        when(rentalService.rent(ALQUILER)).thenReturn(creado());
 
         mockMvc.perform(alquilerValido().locale(Locale.forLanguageTag("es")))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/rentals"))
-                .andExpect(flash().attribute("mensajeOk", "Alquilado a Deportes Norte S.L. el 1 dic 2026. Pagado: 982,00 €."));
+                .andExpect(flash().attribute("mensajeOk", "Alquilado a Deportes Norte S.L. el 1 dic 2026. Pagado: 983,00 €."));
+    }
+
+    @Test
+    void conUnaEmpresaHabitualNoHaceFaltaEscribirSusDatos() throws Exception {
+        when(rentalService.rent(NewRentalDto.forCompany(6L, DIA, 4L))).thenReturn(creado());
+
+        mockMvc.perform(post("/rentals").param("facilityId", "6").param("date", DIA.toString())
+                        .param("companyId", "4").locale(Locale.forLanguageTag("es")))
+                .andExpect(redirectedUrl("/rentals"))
+                .andExpect(flash().attribute("mensajeOk", "Alquilado a Deportes Norte S.L. el 1 dic 2026. Pagado: 983,00 €."));
+    }
+
+    @Test
+    void sinElegirEmpresaHabitualSeDaDeAltaUnaNueva() throws Exception {
+        when(rentalService.rent(ALQUILER)).thenReturn(creado());
+
+        mockMvc.perform(alquilerValido().param("companyId", ""))
+                .andExpect(redirectedUrl("/rentals"));
+
+        verify(rentalService).rent(ALQUILER);
     }
 
     @Test
@@ -190,6 +207,13 @@ class RentalControllerTest {
                 .param("companyName", "Deportes Norte S.L.")
                 .param("companyEmail", "info@norte.es")
                 .param("companyCif", "B12345678");
+    }
+
+    /** Alquiler recién creado con una reserva de socio cancelada: 480 + 3 + 500. */
+    private static RentalDto creado() {
+        return new RentalDto(9L, DIA, 6L, "Pistas de Pádel", "Deportes Norte S.L.", "info@norte.es", "B12345678",
+                new BigDecimal("480.00"), new BigDecimal("3.00"), new BigDecimal("500.00"), null, null,
+                RentalStatus.ACTIVE, null, null, LocalDateTime.of(2026, 11, 23, 10, 0));
     }
 
     private static RentalDto revisado(BigDecimal deduction) {

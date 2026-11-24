@@ -42,15 +42,15 @@ public class RentalRestController {
     public record QuoteResponse(
             BigDecimal price,
             int affectedBookings,
-            BigDecimal compensationPerUse,
-            BigDecimal compensation,
+            BigDecimal usePrice,
+            BigDecimal usesCharge,
             BigDecimal deposit,
             BigDecimal rentalTotal,
             BigDecimal total
     ) {
         static QuoteResponse of(RentalQuoteDto quote) {
-            return new QuoteResponse(quote.price(), quote.affectedBookings(), quote.compensationPerUse(),
-                    quote.compensation(), quote.deposit(), quote.rentalTotal(), quote.total());
+            return new QuoteResponse(quote.price(), quote.affectedBookings(), quote.usePrice(),
+                    quote.usesCharge(), quote.deposit(), quote.rentalTotal(), quote.total());
         }
     }
 }

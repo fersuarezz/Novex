@@ -53,7 +53,7 @@ class RentalDtoTest {
     }
 
     @Test
-    void elTotalPagadoEsAlquilerIndemnizacionYFianza() {
+    void elTotalPagadoEsAlquilerReservasCanceladasYFianza() {
         assertEquals(new BigDecimal("986.00"), alquiler(null, RentalStatus.ACTIVE).total());
     }
 

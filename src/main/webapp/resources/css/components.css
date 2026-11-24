@@ -5464,6 +5464,17 @@ button.tab:disabled {
     margin-top: var(--space-1);
 }
 
+.rental-new-company {
+    min-width: 0;
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.rental-new-company[hidden] {
+    display: none;
+}
+
 .form-card__help.is-error {
     color: var(--color-danger);
 }

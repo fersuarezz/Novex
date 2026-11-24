@@ -19,20 +19,25 @@ INSERT INTO client (id, birth_date, iban, family_id) VALUES
 INSERT INTO payment (id, amount, created_at) VALUES
     (1,  20.00, '2026-11-01 10:00:00'),
     (2, 980.00, '2026-11-10 09:00:00'),
-    (3, 984.00, '2026-11-20 12:00:00'),
+    (3, 986.00, '2026-11-20 12:00:00'),
     (4, 980.00, '2026-11-21 12:00:00');
 
 INSERT INTO `pass` (id, remaining_uses, price, bought_at, facility_type, client_id, payment_id) VALUES
     (1, 3, 10.00, '2026-11-01 10:00:00', 'COURT', 20, 1),
     (2, 3, 10.00, '2026-11-01 10:00:00', 'COURT', 21, 1);
 
--- 1: pádel el sábado 21 (ya pasó), fianza sin revisar; 2: pádel el martes 1 de diciembre;
+INSERT INTO company (id, name, email, cif) VALUES
+    (1, 'Deportes Norte S.L.', 'info@norte.es', 'B12345678'),
+    (2, 'Eventos Sur S.A.',    'hola@sur.es',   'A87654321'),
+    (3, 'Gimnasios Este',      'este@este.es',  'B11111111');
+
+-- 1: pádel el sábado 21 (ya pasó), fianza sin revisar; 2: pádel el martes 1 de diciembre, con 2 reservas canceladas;
 -- 3: gimnasio el miércoles 25, cancelado por la orden de mantenimiento 1
-INSERT INTO facility_rental (id, rental_date, facility_id, company_name, company_email, company_cif,
-                             price, compensation, deposit, status, cancelled_at, cancel_ticket_id, payment_id, created_at) VALUES
-    (1, '2026-11-21', 6, 'Deportes Norte S.L.', 'info@norte.es', 'B12345678', 480.00, 0.00, 500.00, 'ACTIVE', NULL, NULL, 2, '2026-11-10 09:00:00'),
-    (2, '2026-12-01', 6, 'Eventos Sur S.A.',    'hola@sur.es',   'A87654321', 480.00, 4.00, 500.00, 'ACTIVE', NULL, NULL, 3, '2026-11-20 12:00:00'),
-    (3, '2026-11-25', 5, 'Gimnasios Este',      'este@este.es',  'B11111111', 480.00, 0.00, 500.00, 'CANCELLED', '2026-11-22 09:00:00', 1, 4, '2026-11-21 12:00:00');
+INSERT INTO facility_rental (id, rental_date, facility_id, company_id,
+                             price, uses_charge, deposit, status, cancelled_at, cancel_ticket_id, payment_id, created_at) VALUES
+    (1, '2026-11-21', 6, 1, 480.00, 0.00, 500.00, 'ACTIVE', NULL, NULL, 2, '2026-11-10 09:00:00'),
+    (2, '2026-12-01', 6, 2, 480.00, 6.00, 500.00, 'ACTIVE', NULL, NULL, 3, '2026-11-20 12:00:00'),
+    (3, '2026-11-25', 5, 3, 480.00, 0.00, 500.00, 'CANCELLED', '2026-11-22 09:00:00', 1, 4, '2026-11-21 12:00:00');
 
 -- Orden de mantenimiento cerrada en el pádel y abierta en el gimnasio
 INSERT INTO ticket (id, type, status, opened_on, facility_id) VALUES

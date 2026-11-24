@@ -10,10 +10,12 @@
     Modelo esperado:
       rental        RentalForm           datos del formulario (vacíos al abrirlo, rellenos al volver con error)
       facilities    List<FacilityDto>    instalaciones que se pueden alquilar (las reservables)
+      companies     List<CompanyDto>     empresas habituales (que ya han alquilado), para elegirlas sin escribir sus datos
       firstDate     LocalDate            primer día que se puede alquilar (mañana)
       openingHours  ClubHours            horario del club, para la ayuda del formulario
       error         String               por qué no se ha podido alquilar, si lo hay
-      (rentals/form.js consulta GET /api/rentals/quote según se elige instalación y día)
+      (rentals/form.js consulta GET /api/rentals/quote según se elige instalación y día, y oculta los datos de
+       empresa nueva al elegir una habitual)
 
     Peticiones:
       POST /rentals   alquilar
@@ -63,7 +65,25 @@
                 <i class="fa-solid fa-building-user" aria-hidden="true"></i>
                 <spring:message code="rental.form.company"/>
             </h2>
-            <div class="form-grid">
+            <c:if test="${not empty companies}">
+                <div class="form-grid">
+                    <label class="form-field form-field--full">
+                        <spring:message code="rental.company"/>
+                        <select name="companyId" id="rental-company">
+                            <option value="" ${rental.isNewCompany() ? 'selected' : ''}>
+                                <spring:message code="rental.form.newCompany"/>
+                            </option>
+                            <c:forEach var="co" items="${companies}">
+                                <option value="${co.id()}" ${rental.companyId() == co.id() ? 'selected' : ''}>
+                                    <c:out value="${co.name()} (${co.cif()})"/>
+                                </option>
+                            </c:forEach>
+                        </select>
+                    </label>
+                </div>
+            </c:if>
+            <%-- Deshabilitado no se valida ni se envía: con una empresa habitual sus datos sobran --%>
+            <fieldset class="form-grid rental-new-company" id="rental-new-company" ${rental.isNewCompany() ? '' : 'disabled hidden'}>
                 <label class="form-field form-field--full">
                     <spring:message code="rental.companyName"/>
                     <input type="text" name="companyName" maxlength="150" required autocomplete="organization"
@@ -79,7 +99,7 @@
                     <input type="text" name="companyCif" maxlength="16" required autocomplete="off"
                            value="<c:out value='${rental.companyCif()}'/>">
                 </label>
-            </div>
+            </fieldset>
         </section>
 
         <section class="form-card" aria-labelledby="rental-price-title">
@@ -95,8 +115,8 @@
             <dl class="price-summary" id="rental-quote" hidden>
                 <dt><spring:message code="rental.price"/></dt>
                 <dd data-price></dd>
-                <dt data-compensation-label data-template="<spring:message code='rental.compensationDetail' htmlEscape='true'/>"></dt>
-                <dd data-compensation></dd>
+                <dt data-uses-label data-template="<spring:message code='rental.usesChargeDetail' htmlEscape='true'/>"></dt>
+                <dd data-uses-charge></dd>
                 <dt><spring:message code="rental.deposit"/></dt>
                 <dd data-deposit></dd>
                 <dt class="price-summary__total"><spring:message code="rental.total"/></dt>

@@ -62,16 +62,17 @@ class RentalRestControllerTest {
     @Test
     void elPresupuestoLlevaElDesgloseYLosTotales() throws Exception {
         when(rentalService.quote(6L, DIA)).thenReturn(new RentalQuoteDto(new BigDecimal("480.00"), 3,
-                new BigDecimal("2.00"), new BigDecimal("6.00"), new BigDecimal("500.00")));
+                new BigDecimal("3.00"), new BigDecimal("9.00"), new BigDecimal("500.00")));
 
         mockMvc.perform(get("/api/rentals/quote").param("facilityId", "6").param("date", "2026-12-01"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.price").value(480.00))
                 .andExpect(jsonPath("$.affectedBookings").value(3))
-                .andExpect(jsonPath("$.compensation").value(6.00))
+                .andExpect(jsonPath("$.usePrice").value(3.00))
+                .andExpect(jsonPath("$.usesCharge").value(9.00))
                 .andExpect(jsonPath("$.deposit").value(500.00))
-                .andExpect(jsonPath("$.rentalTotal").value(486.00))
-                .andExpect(jsonPath("$.total").value(986.00));
+                .andExpect(jsonPath("$.rentalTotal").value(489.00))
+                .andExpect(jsonPath("$.total").value(989.00));
     }
 
     @Test

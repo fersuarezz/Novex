@@ -60,10 +60,10 @@
                                 <td class="col-price">
                                     <span class="cell-primary"><t:money value="${r.total()}"/></span>
                                     <c:set var="price"><t:money value="${r.price()}"/></c:set>
-                                    <c:set var="compensation"><t:money value="${r.compensation()}"/></c:set>
+                                    <c:set var="usesCharge"><t:money value="${r.usesCharge()}"/></c:set>
                                     <c:set var="depositAmount"><t:money value="${r.deposit()}"/></c:set>
                                     <span class="cell-secondary">
-                                        <spring:message code="rental.paidDetail" arguments="${price};${compensation};${depositAmount}" argumentSeparator=";"/>
+                                        <spring:message code="rental.paidDetail" arguments="${price};${usesCharge};${depositAmount}" argumentSeparator=";"/>
                                     </span>
                                 </td>
                                 <td>

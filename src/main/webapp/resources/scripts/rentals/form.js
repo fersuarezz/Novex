@@ -1,4 +1,5 @@
-// Alquiler a una empresa: según se eligen instalación y día, el servidor dice si se puede y cuánto cuesta
+// Alquiler a una empresa: según se eligen instalación y día, el servidor dice si se puede y cuánto cuesta.
+// Con una empresa habitual no hace falta escribir sus datos: se ocultan los de empresa nueva.
 document.addEventListener('DOMContentLoaded', function () {
     const formulario = document.querySelector('.rental-form');
     const instalacion = document.getElementById('rental-facility');
@@ -6,12 +7,23 @@ document.addEventListener('DOMContentLoaded', function () {
     const ayuda = document.getElementById('rental-quote-help');
     const resumen = document.getElementById('rental-quote');
     const enviar = document.getElementById('rental-submit');
+    const empresa = document.getElementById('rental-company');
+    const empresaNueva = document.getElementById('rental-new-company');
+    if (empresa && empresaNueva) {
+        const alternarEmpresaNueva = function () {
+            const nueva = empresa.value === '';
+            empresaNueva.disabled = !nueva;
+            empresaNueva.hidden = !nueva;
+        };
+        empresa.addEventListener('change', alternarEmpresaNueva);
+        alternarEmpresaNueva();
+    }
     if (!formulario || !instalacion || !dia || !ayuda || !resumen || !enviar) {
         return;
     }
     const textoInicial = ayuda.textContent.trim();
     const plantillas = ayuda.dataset;
-    const etiquetaIndemnizacion = resumen.querySelector('[data-compensation-label]');
+    const etiquetaReservas = resumen.querySelector('[data-uses-label]');
     const euros = new Intl.NumberFormat(document.documentElement.lang || 'es', {style: 'currency', currency: 'EUR'});
     let consulta = 0;
 
@@ -34,11 +46,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function pintar(datos) {
         poner('[data-price]', datos.price);
-        poner('[data-compensation]', datos.compensation);
+        poner('[data-uses-charge]', datos.usesCharge);
         poner('[data-deposit]', datos.deposit);
         poner('[data-total]', datos.total);
-        etiquetaIndemnizacion.textContent = rellenar(etiquetaIndemnizacion.dataset.template,
-            [datos.affectedBookings, euros.format(datos.compensationPerUse)]);
+        etiquetaReservas.textContent = rellenar(etiquetaReservas.dataset.template,
+            [datos.affectedBookings, euros.format(datos.usePrice)]);
         ayuda.textContent = datos.affectedBookings > 0
             ? rellenar(plantillas.templateAffected, [datos.affectedBookings])
             : plantillas.templateNone;

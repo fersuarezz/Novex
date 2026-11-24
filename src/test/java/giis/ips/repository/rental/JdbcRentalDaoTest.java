@@ -3,16 +3,12 @@ package giis.ips.repository.rental;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.booking.ClientBookingDto;
-import giis.ips.domain.model.rental.NewRentalDto;
 import giis.ips.domain.model.rental.RentalDto;
 import giis.ips.domain.model.rental.RentalQuoteDto;
 import giis.ips.domain.model.rental.RentalStatus;
-import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.repository.booking.JdbcBookingDao;
-import giis.ips.repository.ticket.JdbcTicketDao;
 import giis.ips.service.booking.BookingDao;
 import giis.ips.service.rental.RentalDao;
-import giis.ips.service.ticket.TicketDao;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -35,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @JdbcTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({JdbcRentalDao.class, JdbcBookingDao.class, JdbcTicketDao.class, MariaDbTestConfig.class})
+@Import({JdbcRentalDao.class, JdbcBookingDao.class, MariaDbTestConfig.class})
 @Sql(scripts = {"/schema.sql", "/sql/rentals-test-data.sql"})
 class JdbcRentalDaoTest {
 
@@ -43,7 +39,8 @@ class JdbcRentalDaoTest {
     private static final LocalDate JUEVES_26 = LocalDate.of(2026, 11, 26);
     private static final LocalDate MARTES_1 = LocalDate.of(2026, 12, 1);
     private static final RentalQuoteDto PRESUPUESTO = new RentalQuoteDto(new BigDecimal("480.00"), 2,
-            new BigDecimal("2.00"), new BigDecimal("4.00"), new BigDecimal("500.00"));
+            new BigDecimal("3.00"), new BigDecimal("6.00"), new BigDecimal("500.00"));
+    private static final long GIMNASIOS_ESTE = 3;
 
     @Autowired
     private RentalDao dao;
@@ -52,23 +49,20 @@ class JdbcRentalDaoTest {
     private BookingDao bookingDao;
 
     @Autowired
-    private TicketDao ticketDao;
-
-    @Autowired
     private JdbcTemplate jdbc;
 
     @Test
     void insertGuardaElAlquilerActivoConSusImportesYSinRevisarLaFianza() {
-        long id = dao.insert(new NewRentalDto(6, JUEVES_26, "Club Oeste", "oeste@oeste.es", "G22222222"), PRESUPUESTO, 1);
+        long id = dao.insert(6, JUEVES_26, GIMNASIOS_ESTE, PRESUPUESTO, 1);
 
         RentalDto alquiler = dao.findById(id).orElseThrow();
         assertEquals(JUEVES_26, alquiler.date());
         assertEquals("Pistas de Padel", alquiler.facilityName());
-        assertEquals("Club Oeste", alquiler.companyName());
-        assertEquals("oeste@oeste.es", alquiler.companyEmail());
-        assertEquals("G22222222", alquiler.companyCif());
+        assertEquals("Gimnasios Este", alquiler.companyName());
+        assertEquals("este@este.es", alquiler.companyEmail());
+        assertEquals("B11111111", alquiler.companyCif());
         assertEquals(new BigDecimal("480.00"), alquiler.price());
-        assertEquals(new BigDecimal("4.00"), alquiler.compensation());
+        assertEquals(new BigDecimal("6.00"), alquiler.usesCharge());
         assertEquals(new BigDecimal("500.00"), alquiler.deposit());
         assertEquals(RentalStatus.ACTIVE, alquiler.status());
         assertNull(alquiler.depositDeduction());
@@ -78,7 +72,7 @@ class JdbcRentalDaoTest {
     @Test
     void noPuedeHaberDosAlquileresActivosElMismoDiaEnLaMismaInstalacion() {
         assertThrows(DataIntegrityViolationException.class, () ->
-                dao.insert(new NewRentalDto(6, MARTES_1, "Club Oeste", "oeste@oeste.es", "G22222222"), PRESUPUESTO, 1));
+                dao.insert(6, MARTES_1, GIMNASIOS_ESTE, PRESUPUESTO, 1));
     }
 
     @Test
@@ -86,7 +80,7 @@ class JdbcRentalDaoTest {
         LocalDate miercoles25 = LocalDate.of(2026, 11, 25);
         assertFalse(dao.existsActiveOn(5, miercoles25));
 
-        dao.insert(new NewRentalDto(5, miercoles25, "Club Oeste", "oeste@oeste.es", "G22222222"), PRESUPUESTO, 1);
+        dao.insert(5, miercoles25, GIMNASIOS_ESTE, PRESUPUESTO, 1);
 
         assertTrue(dao.existsActiveOn(5, miercoles25));
     }
@@ -146,23 +140,17 @@ class JdbcRentalDaoTest {
     }
 
     @Test
-    void cancelByRentalCancelaLasReservasSinDevolverElUso() {
+    void cancelByRentalCancelaLasReservasYDevuelveElUso() {
         bookingDao.cancelByRental(List.of(1L, 2L), 2);
 
-        assertEquals(3, jdbc.queryForObject("SELECT remaining_uses FROM `pass` WHERE id = 1", Integer.class));
+        assertEquals(4, jdbc.queryForObject("SELECT remaining_uses FROM `pass` WHERE id = 1", Integer.class));
+        assertEquals(4, jdbc.queryForObject("SELECT remaining_uses FROM `pass` WHERE id = 2", Integer.class));
         ClientBookingDto reserva = bookingDao.findByClient(20).get(0);
         assertEquals(BookingStatus.CANCELLED, reserva.status());
         assertTrue(reserva.cancelledByRental());
         assertFalse(reserva.cancelledByClient());
-        assertFalse(reserva.passRefunded());
+        assertTrue(reserva.passRefunded());
         assertNull(reserva.cancelledByCourse());
         assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM booking WHERE cancel_rental_id = 2", Integer.class));
-    }
-
-    @Test
-    void hasOpenSoloCuentaLasDelTipoSinCerrar() {
-        assertTrue(ticketDao.hasOpen(TicketType.MAINTENANCE, 5));
-        assertFalse(ticketDao.hasOpen(TicketType.MAINTENANCE, 6));
-        assertTrue(ticketDao.hasOpen(TicketType.INCIDENT, 6));
     }
 }

@@ -33,10 +33,11 @@ class JdbcRentalStatsDaoTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void cuentaElPrecioElDiaDelPagoAunqueSeCancelaraYNoLaIndemnizacionNiLaFianza() {
+    void cuentaElPrecioYLasReservasCanceladasElDiaDelPagoAunqueSeCancelaraYNoLaFianza() {
+        // El del día 20 canceló 2 reservas: 480 + 2 × 3
         assertEquals(Map.of(
                         LocalDate.of(2026, 11, 10), new BigDecimal("480.00"),
-                        LocalDate.of(2026, 11, 20), new BigDecimal("480.00"),
+                        LocalDate.of(2026, 11, 20), new BigDecimal("486.00"),
                         LocalDate.of(2026, 11, 21), new BigDecimal("480.00")),
                 dao.revenueByDay(NOVIEMBRE, DashboardFilter.NONE));
     }
@@ -46,7 +47,7 @@ class JdbcRentalStatsDaoTest {
         jdbc.update("UPDATE facility_rental SET deposit_deduction = 120.50, deposit_resolved_at = '2026-11-20 18:00:00'"
                 + " WHERE id = 1");
 
-        assertEquals(new BigDecimal("600.50"), dao.revenueByDay(NOVIEMBRE, DashboardFilter.NONE)
+        assertEquals(new BigDecimal("606.50"), dao.revenueByDay(NOVIEMBRE, DashboardFilter.NONE)
                 .get(LocalDate.of(2026, 11, 20)));
     }
 
