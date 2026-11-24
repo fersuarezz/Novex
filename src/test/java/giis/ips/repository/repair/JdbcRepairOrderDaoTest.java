@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -61,6 +62,31 @@ class JdbcRepairOrderDaoTest {
 
         assertTrue(dao.findUnfinishedByTicket(1, INICIO.minusHours(1)).isPresent());
         assertTrue(dao.findUnfinishedByTicket(1, FIN.minusMinutes(1)).isPresent());
+    }
+
+    @Test
+    void unaOrdenProgramadaNoEstaEnReparacionHastaQueEmpieza() {
+        ordenEnLaPiscina();
+
+        assertFalse(dao.isInRepair(1, INICIO.minusMinutes(1)));
+        assertTrue(dao.isInRepair(1, INICIO));
+        assertTrue(dao.isInRepair(1, FIN.minusMinutes(1)));
+        assertFalse(dao.isInRepair(1, FIN));
+    }
+
+    @Test
+    void unaOrdenCerradaAntesDeTiempoDejaDeEstarEnReparacion() {
+        long id = ordenEnLaPiscina();
+        dao.close(id, 5, INICIO.plusHours(1));
+
+        assertFalse(dao.isInRepair(1, INICIO.plusHours(2)));
+    }
+
+    @Test
+    void soloEstaEnReparacionLaIncidenciaDeLaOrden() {
+        ordenEnLaPiscina();
+
+        assertFalse(dao.isInRepair(2, INICIO));
     }
 
     @Test

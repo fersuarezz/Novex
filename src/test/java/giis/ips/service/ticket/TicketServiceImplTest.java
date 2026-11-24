@@ -33,6 +33,7 @@ import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.booking.BookingService;
+import giis.ips.service.course.CourseService;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.repair.RepairOrderDao;
 import giis.ips.service.pool.PoolMeasurementDao;
@@ -86,6 +87,7 @@ public class TicketServiceImplTest {
     @Mock private AbsenceRequestDao absenceDao;
     @Mock private RepairOrderDao repairOrderDao;
     @Mock private BookingService bookingService;
+    @Mock private CourseService courseService;
     private TicketService service;
 
     private final UserDto empleado = new UserDto(2, "Carlos", "Martínez Ruiz", true);
@@ -105,7 +107,7 @@ public class TicketServiceImplTest {
     private TicketService servicioA(LocalDateTime ahora) {
         Clock clock = Clock.fixed(ahora.atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
         return new TicketServiceImpl(ticketDao, ticketEventDao, userDao, employeeDao, facilityDao, poolDao, workdayDao, absenceDao,
-                repairOrderDao, bookingService, new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), clock);
+                repairOrderDao, bookingService, courseService, new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), clock);
     }
 
     private static TicketDto ticket(long id, TicketStatus status) {
@@ -863,6 +865,28 @@ public class TicketServiceImplTest {
     }
 
     @Test
+    void adminCerrarCierraLaOrdenDeReparacionProgramada() throws Exception {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+        ordenProgramada();
+
+        service.adminChangeStatus(1L, 3L, TicketStatus.CLOSED);
+
+        verify(repairOrderDao).close(7L, 1L, LUNES_10H);
+    }
+
+    @Test
+    void adminCambiarAUnEstadoAbiertoNoCierraLaOrdenDeReparacion() throws Exception {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+        ordenProgramada();
+
+        service.adminChangeStatus(1L, 3L, TicketStatus.PENDING_RESPONSE);
+
+        verify(repairOrderDao, never()).close(anyLong(), anyLong(), any());
+    }
+
+    @Test
     void cambiarAlMismoEstadoFalla() {
         esAdmin(1L);
         existeTicket(TicketStatus.ASSIGNED, 20L);
@@ -1174,6 +1198,36 @@ public class TicketServiceImplTest {
         verifyNoInteractions(ticketEventDao);
     }
 
+    @Test
+    void cerrarCierraLaOrdenDeReparacionProgramada() throws Exception {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+        ordenProgramada();
+
+        service.close(9L, 3L, "Arreglado");
+
+        verify(repairOrderDao).close(7L, 9L, LUNES_10H);
+    }
+
+    @Test
+    void cerrarSinOrdenDeReparacionNoCierraNinguna() throws Exception {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+
+        service.close(9L, 3L, "Arreglado");
+
+        verify(repairOrderDao, never()).close(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void cerrarConLaIncidenciaEnReparacionFallaYNoCierraLaOrden() {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+        incidenciaEnReparacion();
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.close(9L, 3L, "Arreglado"));
+
+        assertEquals("ticket.inRepair", e.getKey());
+        verify(repairOrderDao, never()).close(anyLong(), anyLong(), any());
+    }
+
     // ---------- Solicitar información ----------
 
     @ParameterizedTest
@@ -1257,19 +1311,30 @@ public class TicketServiceImplTest {
                 .thenReturn(Optional.of(orden(7L, 4, LUNES_10H, FIN_ORDEN)));
     }
 
+    private void ordenProgramada() {
+        lenient().when(repairOrderDao.findUnfinishedByTicket(3L, LUNES_10H))
+                .thenReturn(Optional.of(orden(7L, 4, LUNES_10H.plusDays(1), FIN_ORDEN.plusDays(1))));
+    }
+
+    private void incidenciaEnReparacion() {
+        lenient().when(repairOrderDao.isInRepair(3L, LUNES_10H)).thenReturn(true);
+    }
+
     @Test
-    void abrirOrdenBloqueaLaInstalacionYCancelaReservas() throws Exception {
+    void abrirOrdenBloqueaLaInstalacionYCancelaReservasYSesionesDeCursos() throws Exception {
         asignadoA(9L, TicketStatus.ASSIGNED);
         when(repairOrderDao.insert(3L, 5L, 9L, "Cambiar el cristal", 4, LUNES_10H, LUNES_10H, FIN_ORDEN)).thenReturn(7L);
         when(bookingService.cancelBookingsForRepair(5L, LUNES_10H, FIN_ORDEN)).thenReturn(2);
+        when(courseService.countSessionsAffectedByRepair(5L, LUNES_10H, FIN_ORDEN)).thenReturn(1);
 
         int canceladas = service.openRepairOrder(9L, 3L, LUNES_10H, 4, "Cambiar el cristal");
 
-        assertEquals(2, canceladas);
-        InOrder orden = inOrder(repairOrderDao, bookingService);
+        assertEquals(3, canceladas);
+        InOrder orden = inOrder(repairOrderDao, bookingService, courseService);
         orden.verify(repairOrderDao).lockFacility(5L);
         orden.verify(repairOrderDao).insert(3L, 5L, 9L, "Cambiar el cristal", 4, LUNES_10H, LUNES_10H, FIN_ORDEN);
         orden.verify(bookingService).cancelBookingsForRepair(5L, LUNES_10H, FIN_ORDEN);
+        orden.verify(courseService).countSessionsAffectedByRepair(5L, LUNES_10H, FIN_ORDEN);
         verify(ticketDao, never()).changeStatus(anyLong(), any());
     }
 
@@ -1382,7 +1447,7 @@ public class TicketServiceImplTest {
 
         assertEquals("repair.facilityInRepair", e.getKey());
         verify(repairOrderDao, never()).insert(anyLong(), anyLong(), anyLong(), any(), anyInt(), any(), any(), any());
-        verifyNoInteractions(bookingService);
+        verifyNoInteractions(bookingService, courseService);
     }
 
     @Test
@@ -1392,10 +1457,12 @@ public class TicketServiceImplTest {
         LocalDateTime nuevoFin = LUNES_10H.plusHours(6);
         when(repairOrderDao.extend(7L, 6, nuevoFin, LUNES_10H)).thenReturn(1);
         when(bookingService.cancelBookingsForRepair(5L, FIN_ORDEN, nuevoFin)).thenReturn(3);
+        when(courseService.countSessionsAffectedByRepair(5L, LUNES_10H, nuevoFin)).thenReturn(4);
+        when(courseService.countSessionsAffectedByRepair(5L, LUNES_10H, FIN_ORDEN)).thenReturn(2);
 
         int canceladas = service.extendRepairOrder(9L, 3L, 6);
 
-        assertEquals(3, canceladas);
+        assertEquals(5, canceladas);
         verify(repairOrderDao).lockFacility(5L);
         verify(repairOrderDao).extend(7L, 6, nuevoFin, LUNES_10H);
     }
@@ -1467,7 +1534,7 @@ public class TicketServiceImplTest {
 
         assertEquals("repair.facilityInRepair", e.getKey());
         verify(repairOrderDao, never()).extend(anyLong(), anyInt(), any(), any());
-        verifyNoInteractions(bookingService);
+        verifyNoInteractions(bookingService, courseService);
     }
 
     @Test
@@ -1514,9 +1581,9 @@ public class TicketServiceImplTest {
     }
 
     @Test
-    void comentarConUnaOrdenSinTerminarFalla() {
+    void comentarConUnaOrdenEnCursoFalla() {
         ticketVisible(TicketStatus.ASSIGNED);
-        ordenEnCurso();
+        incidenciaEnReparacion();
 
         ValidationException e = assertThrows(ValidationException.class, () -> service.comment(9L, 3L, "Hola"));
 
@@ -1525,9 +1592,20 @@ public class TicketServiceImplTest {
     }
 
     @Test
-    void cerrarIncidenciaConUnaOrdenSinTerminarFalla() {
+    void comentarConUnaOrdenProgramadaSeHaceConNormalidad() throws Exception {
+        ticketVisible(TicketStatus.ASSIGNED);
+        reportadoPor(9L);
+        when(repairOrderDao.isInRepair(3L, LUNES_10H)).thenReturn(false);
+
+        service.comment(9L, 3L, "Hola");
+
+        verify(ticketEventDao).newCommented(argThat(e -> e.ticketId() == 3L && "Hola".equals(e.comment())));
+    }
+
+    @Test
+    void cerrarIncidenciaConUnaOrdenEnCursoFalla() {
         asignadoA(9L, TicketStatus.ASSIGNED);
-        ordenEnCurso();
+        incidenciaEnReparacion();
 
         ValidationException e = assertThrows(ValidationException.class, () -> service.close(9L, 3L, "Arreglado"));
 
@@ -1536,10 +1614,10 @@ public class TicketServiceImplTest {
     }
 
     @Test
-    void reportarSobreUnaIncidenciaConOrdenSinTerminarFalla() {
+    void reportarSobreUnaIncidenciaConOrdenEnCursoFalla() {
         when(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 5L))
                 .thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
-        ordenEnCurso();
+        incidenciaEnReparacion();
 
         ValidationException e = assertThrows(ValidationException.class,
                 () -> service.report(10L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null)));

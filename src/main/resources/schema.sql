@@ -51,8 +51,12 @@
 --    `estimated_hours` de tiempo habil (solo cuenta el horario del club). Al
 --    llegar a `expected_end_at` termina sola; cerrarla a mano antes
 --    (`closed_at`) la termina en ese momento. Al abrirla se cancelan las
---    reservas de ese periodo y no se puede reservar en el. Mientras este en
---    curso la incidencia se muestra "En reparacion" sin cambiar `ticket.status`.
+--    reservas de ese periodo y no se puede reservar en el. Las sesiones de
+--    cursos que coinciden con una orden se consideran canceladas mientras la
+--    orden bloquee la instalacion: se calcula, no se guarda, asi que si la
+--    orden se cierra antes esas sesiones vuelven a contar. Mientras este en
+--    curso (desde `starts_at`) la incidencia se muestra "En reparacion" sin
+--    cambiar `ticket.status` y no admite ningun cambio.
 --    Que no se solapen dos ordenes de una instalacion ni haya mas de una sin
 --    terminar por incidencia lo garantiza la aplicacion.
 --  * Un entrenador (`employee.is_instructor`) no puede pertenecer a un

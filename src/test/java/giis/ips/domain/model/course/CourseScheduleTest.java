@@ -1,9 +1,11 @@
 package giis.ips.domain.model.course;
 
+import giis.ips.domain.model.repair.RepairOrderDto;
 import org.junit.jupiter.api.Test;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.EnumSet;
 import java.util.List;
@@ -100,6 +102,41 @@ class CourseScheduleTest {
         CourseSchedule b = horario(LocalDate.of(2026, 11, 3), LocalDate.of(2026, 12, 1), 17, 0, 60, MONDAY);
 
         assertFalse(a.overlaps(b));
+    }
+
+    @Test
+    void lasSesionesEntreDosInstantesSonLasQueCoincidenEnAlgunMomento() {
+        CourseSchedule horario = horario(LUNES_2_NOV, LocalDate.of(2026, 11, 13), 17, 0, 60, MONDAY, WEDNESDAY);
+
+        assertEquals(List.of(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 4)),
+                horario.sessionDatesBetween(LUNES_2_NOV.atTime(17, 59), LocalDate.of(2026, 11, 4).atTime(17, 1)).toList());
+    }
+
+    @Test
+    void unaSesionQueEmpiezaAlTerminarElPeriodoOTerminaAlEmpezarNoCoincide() {
+        CourseSchedule horario = horario(LUNES_2_NOV, LUNES_2_NOV, 17, 0, 60, MONDAY);
+
+        assertEquals(List.of(), horario.sessionDatesBetween(LUNES_2_NOV.atTime(16, 0), LUNES_2_NOV.atTime(17, 0)).toList());
+        assertEquals(List.of(), horario.sessionDatesBetween(LUNES_2_NOV.atTime(18, 0), LUNES_2_NOV.atTime(19, 0)).toList());
+    }
+
+    @Test
+    void lasSesionesCanceladasSonLasQueCoincidenConAlgunaOrdenHastaSuFinReal() {
+        CourseSchedule horario = horario(LUNES_2_NOV, LocalDate.of(2026, 11, 13), 17, 0, 60, MONDAY, WEDNESDAY, FRIDAY);
+        RepairOrderDto enCurso = orden(LUNES_2_NOV.atTime(16, 0), LocalDate.of(2026, 11, 4).atTime(17, 30), null);
+        RepairOrderDto cerradaAntes = orden(LocalDate.of(2026, 11, 6).atTime(10, 0),
+                LocalDate.of(2026, 11, 9).atTime(10, 0), LocalDate.of(2026, 11, 6).atTime(12, 0));
+
+        assertEquals(Set.of(LUNES_2_NOV, LocalDate.of(2026, 11, 4)), horario.cancelledBy(List.of(enCurso, cerradaAntes)));
+    }
+
+    @Test
+    void sinOrdenesNoHaySesionesCanceladas() {
+        assertEquals(Set.of(), horario(LUNES_2_NOV, LUNES_2_NOV.plusDays(30), 17, 0, 60, MONDAY).cancelledBy(List.of()));
+    }
+
+    private static RepairOrderDto orden(LocalDateTime inicio, LocalDateTime fin, LocalDateTime cierre) {
+        return new RepairOrderDto(1L, 3L, 1L, 9L, "Cambiar el cristal", 2, inicio.minusDays(1), inicio, fin, cierre, null);
     }
 
     private static CourseSchedule horario(LocalDate inicio, LocalDate fin, int hora, int minuto, int duracion,

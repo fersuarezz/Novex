@@ -33,6 +33,11 @@ public interface RepairOrderDao {
     List<RepairOrderDto> findBlockingBetween(long facilityId, LocalDateTime from, LocalDateTime to);
 
     /**
+     * Indica si la incidencia tiene una orden en curso en {@code now}: ya ha empezado y aún no ha terminado.
+     */
+    boolean isInRepair(long ticketId, LocalDateTime now);
+
+    /**
      * Incidencias con una orden en curso en {@code now}.
      */
     Set<Long> findTicketIdsInRepair(LocalDateTime now);

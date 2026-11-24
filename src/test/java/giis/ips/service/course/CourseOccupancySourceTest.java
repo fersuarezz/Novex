@@ -15,6 +15,8 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -51,6 +53,19 @@ class CourseOccupancySourceTest {
         assertEquals(LocalTime.of(12, 0), first.end());
         assertEquals(12, first.seats());
         assertEquals(LocalDate.of(2026, 11, 4), slots.get(1).date());
+    }
+
+    @Test
+    void noGeneraFranjaParaLasSesionesCanceladas() {
+        when(courseService.listCoursesByFacility(4)).thenReturn(List.of(course("Natación",
+                LocalDate.of(2026, 10, 1), LocalDate.of(2026, 12, 31), DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)));
+        when(courseService.listCancelledSessions(4, LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8)))
+                .thenReturn(Map.of(1L, Set.of(LocalDate.of(2026, 11, 2))));
+
+        List<TimelineSlot> slots = source.slots(4, LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8), false);
+
+        assertEquals(1, slots.size());
+        assertEquals(LocalDate.of(2026, 11, 4), slots.get(0).date());
     }
 
     @Test

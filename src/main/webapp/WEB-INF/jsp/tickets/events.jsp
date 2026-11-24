@@ -71,7 +71,7 @@
             <form method="post" action="<c:url value='/tickets/${ticketId}/admin/reassign'/>">
                 <label for="assigneeId"><spring:message code="ticket.admin.assignee"/></label>
                 <select id="assigneeId" name="assigneeId" onchange="this.form.submit()"
-                        ${ticketStatus == 'CLOSED' or not empty repairOrder ? 'disabled' : ''}>
+                        ${ticketStatus == 'CLOSED' or inRepair ? 'disabled' : ''}>
                     <option value="" ${empty assigneeId ? 'selected' : ''}><spring:message code="ticket.admin.unassigned"/></option>
                     <c:forEach var="emp" items="${employees}">
                         <option value="${emp.id()}" ${emp.id() == assigneeId ? 'selected' : ''}>
@@ -84,7 +84,7 @@
             <form method="post" action="<c:url value='/tickets/${ticketId}/admin/status'/>">
                 <label for="status"><spring:message code="ticket.admin.status"/></label>
                 <select id="status" name="status" onchange="this.form.submit()"
-                        ${ticketStatus == 'CLOSED' or not empty repairOrder ? 'disabled' : ''}>
+                        ${ticketStatus == 'CLOSED' or inRepair ? 'disabled' : ''}>
                     <%-- "En reparación" se muestra pero no se puede elegir: lo marca la orden --%>
                     <c:if test="${inRepair}">
                         <option selected><spring:message code="ticket.status.IN_REPAIR"/></option>
@@ -203,8 +203,8 @@
         </c:otherwise>
     </c:choose>
 
-    <%-- Una incidencia cerrada o con una orden de reparación no admite comentarios ni cambios de estado --%>
-    <c:if test="${ticketStatus != 'CLOSED' and empty repairOrder}">
+    <%-- Una incidencia cerrada o con una orden de reparación en curso no admite comentarios ni cambios de estado --%>
+    <c:if test="${ticketStatus != 'CLOSED' and not inRepair}">
     <h2><spring:message code="ticket.comment.titulo"/></h2>
 
     <spring:hasBindErrors name="dto">

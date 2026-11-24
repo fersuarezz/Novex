@@ -17,6 +17,7 @@ import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.booking.BookingService;
+import giis.ips.service.course.CourseService;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.repair.RepairOrderDao;
 import giis.ips.service.pool.PoolMeasurementDao;
@@ -69,6 +70,7 @@ public class TicketServiceImpl implements TicketService{
     private final AbsenceRequestDao absenceDao;
     private final RepairOrderDao repairOrderDao;
     private final BookingService bookingService;
+    private final CourseService courseService;
     private final ClubHours clubHours;
     private final Clock clock;
 
@@ -253,6 +255,8 @@ public class TicketServiceImpl implements TicketService{
             throw new NotFoundException("notFound", ticketId);
         }
 
+        closeUnfinishedRepairOrder(ticketId, employeeId);
+
         ticketEventDao.newCommented(new NewCommentedEventDto(ticketId, employeeId, previous, previous, comment));
         ticketEventDao.newClosed(new NewClosedEventDto(ticketId, employeeId, previous));
         logger.info("Ticket with ID: {} closed, status changed from {} to {}", ticketId, previous, TicketStatus.CLOSED);
@@ -347,6 +351,7 @@ public class TicketServiceImpl implements TicketService{
         }
 
         if (newStatus == TicketStatus.CLOSED) {
+            closeUnfinishedRepairOrder(ticketId, adminId);
             ticketEventDao.newClosed(new NewClosedEventDto(ticketId, adminId, ticket.status()));
         } else {
             ticketEventDao.newStatusChanged(new NewStatusChangedEventDto(ticketId, adminId, ticket.status(), newStatus));
@@ -400,7 +405,8 @@ public class TicketServiceImpl implements TicketService{
         long orderId = repairOrderDao.insert(ticketId, ticket.facilityId(), employeeId, actions, estimatedHours,
                 now, start, expectedEnd);
 
-        int cancelled = bookingService.cancelBookingsForRepair(ticket.facilityId(), start, expectedEnd);
+        int cancelled = bookingService.cancelBookingsForRepair(ticket.facilityId(), start, expectedEnd)
+                + courseService.countSessionsAffectedByRepair(ticket.facilityId(), start, expectedEnd);
         logger.info("Repair order with ID: {} opened on ticket with ID: {}, from {} to {}",
                 orderId, ticketId, start, expectedEnd);
         return cancelled;
@@ -441,7 +447,9 @@ public class TicketServiceImpl implements TicketService{
             throw new ValidationException("repair.notOpen");
         }
 
-        int cancelled = bookingService.cancelBookingsForRepair(ticket.facilityId(), order.expectedEndAt(), newEnd);
+        int cancelled = bookingService.cancelBookingsForRepair(ticket.facilityId(), order.expectedEndAt(), newEnd)
+                + courseService.countSessionsAffectedByRepair(ticket.facilityId(), order.startsAt(), newEnd)
+                - courseService.countSessionsAffectedByRepair(ticket.facilityId(), order.startsAt(), order.expectedEndAt());
         logger.info("Repair order with ID: {} of ticket with ID: {} extended from {} to {}",
                 order.id(), ticketId, order.expectedEndAt(), newEnd);
         return cancelled;
@@ -477,8 +485,14 @@ public class TicketServiceImpl implements TicketService{
         return repairOrderDao.findTicketIdsInRepair(LocalDateTime.now(clock));
     }
 
+    private void closeUnfinishedRepairOrder(long ticketId, long closedBy) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        repairOrderDao.findUnfinishedByTicket(ticketId, now)
+                .ifPresent(order -> repairOrderDao.close(order.id(), closedBy, now));
+    }
+
     private void ensureNoRepairOrder(long ticketId) throws ValidationException {
-        if (repairOrderDao.findUnfinishedByTicket(ticketId, LocalDateTime.now(clock)).isPresent()) {
+        if (repairOrderDao.isInRepair(ticketId, LocalDateTime.now(clock))) {
             throw new ValidationException("ticket.inRepair");
         }
     }

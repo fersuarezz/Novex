@@ -14,8 +14,10 @@ import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
+import giis.ips.domain.model.repair.RepairOrderDto;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.employee.EmployeeDao;
+import giis.ips.service.repair.RepairOrderDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.util.CoverageCalculator;
 import org.junit.jupiter.api.BeforeEach;
@@ -86,11 +88,14 @@ class AbsenceRequestServiceImplTest {
     @Mock
     private CourseDao courseDao;
 
+    @Mock
+    private RepairOrderDao repairOrderDao;
+
     private AbsenceRequestServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new AbsenceRequestServiceImpl(employeeDao, workdayDao, absenceRequestDao, courseDao,
+        service = new AbsenceRequestServiceImpl(employeeDao, workdayDao, absenceRequestDao, courseDao, repairOrderDao,
                 new CoverageCalculator(LocalTime.of(7, 0), LocalTime.of(22, 0), 8, 4), HOY);
     }
 
@@ -276,6 +281,21 @@ class AbsenceRequestServiceImplTest {
                 .thenReturn(List.of(cursoDeCarlos(LUNES.minusWeeks(2), LUNES.plusWeeks(6), DayOfWeek.WEDNESDAY)));
 
         assertRechazada("absencerequest.instructorHasCourse", dto, 5);
+    }
+
+    @Test
+    void unCursoConLaSesionCanceladaNoImpideLaAusencia() throws ApplicationException {
+        NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
+        stubCarlos(CARLOS_SIN_EQUIPO, LUNES, VIERNES);
+        stubSaldoYSolapamiento(AbsenceType.VACATION, 0, false, LUNES, VIERNES);
+        when(courseDao.findByInstructorBetween(CARLOS_ID, LUNES, VIERNES))
+                .thenReturn(List.of(cursoDeCarlos(LUNES.minusWeeks(2), LUNES.plusWeeks(6), DayOfWeek.WEDNESDAY)));
+        when(repairOrderDao.findBlockingBetween(1L, LUNES.atStartOfDay(), VIERNES.plusDays(1).atStartOfDay()))
+                .thenReturn(List.of(new RepairOrderDto(1L, 3L, 1L, 9L, "Cambiar el cristal", 2,
+                        LUNES.atStartOfDay(), LUNES.plusDays(2).atTime(16, 0), LUNES.plusDays(2).atTime(18, 0),
+                        null, null)));
+
+        assertEquals(AbsenceStatus.PENDING, service.createAbsenceRequest(dto).status());
     }
 
     @Test

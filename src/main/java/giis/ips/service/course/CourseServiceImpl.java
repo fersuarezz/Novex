@@ -17,6 +17,7 @@ import giis.ips.domain.model.course.SeatAvailability;
 import giis.ips.domain.model.course.SubscriptionStatus;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.repair.RepairOrderDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.absence.AbsenceRequestDao;
@@ -38,6 +39,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -99,12 +101,13 @@ public class CourseServiceImpl implements CourseService {
         if (schedule.days().isEmpty())
             throw new ValidationException("course.invalidDays");
 
-        List<Course> overlapping = overlapping(
-                courseDao.findByFacilityBetween(facilityId, schedule.startDate(), schedule.endDate()), schedule);
+        List<Course> existing = courseDao.findByFacilityBetween(facilityId, schedule.startDate(), schedule.endDate());
+        Map<Long, Set<LocalDate>> cancelled = cancelledSessionsOf(existing, schedule);
+        List<Course> overlapping = overlapping(existing, schedule, cancelled);
         int available = facility.capacity();
         if (!overlapping.isEmpty()) {
             available = facility.type().allowsConcurrentCourses()
-                    ? facility.capacity() - seatLoads(schedule, overlapping).stream().mapToInt(SeatLoad::seats).max().orElse(0)
+                    ? facility.capacity() - seatLoads(schedule, overlapping, cancelled).stream().mapToInt(SeatLoad::seats).max().orElse(0)
                     : 0;
         }
         return new SeatAvailability(facility.capacity(), Math.max(available, 0),
@@ -188,6 +191,33 @@ public class CourseServiceImpl implements CourseService {
         return subscriptions.stream()
                 .map(subscription -> toClientCourse(subscription, courses, positions))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public int countSessionsAffectedByRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        return courseDao.findByFacilityBetween(facilityId, from.toLocalDate(), to.toLocalDate()).stream()
+                .mapToInt(course -> (int) course.schedule().sessionDatesBetween(from, to).count())
+                .sum();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, Set<LocalDate>> listCancelledSessions(long facilityId, LocalDate from, LocalDate to) {
+        List<RepairOrderDto> orders = repairOrderDao.findBlockingBetween(facilityId,
+                from.atStartOfDay(), to.plusDays(1).atStartOfDay());
+        if (orders.isEmpty())
+            return Map.of();
+
+        Map<Long, Set<LocalDate>> cancelled = new HashMap<>();
+        for (Course course : courseDao.findByFacilityBetween(facilityId, from, to)) {
+            Set<LocalDate> dates = course.schedule().cancelledBy(orders).stream()
+                    .filter(date -> !date.isBefore(from) && !date.isAfter(to))
+                    .collect(Collectors.toSet());
+            if (!dates.isEmpty())
+                cancelled.put(course.id(), dates);
+        }
+        return cancelled;
     }
 
     private static ClientCourseDto toClientCourse(CourseSubscriptionDto subscription, Map<Long, CourseDto> courses,
@@ -278,22 +308,38 @@ public class CourseServiceImpl implements CourseService {
      */
     private void validateFacilityShare(FacilityDto facility, NewCourseDto course, List<Course> existing)
             throws ValidationException {
-        List<Course> overlapping = overlapping(existing, course.schedule());
+        Map<Long, Set<LocalDate>> cancelled = cancelledSessionsOf(existing, course.schedule());
+        List<Course> overlapping = overlapping(existing, course.schedule(), cancelled);
         if (overlapping.isEmpty())
             return;
         if (!facility.type().allowsConcurrentCourses())
             throw new ValidationException("course.facilityBusy", overlapping.get(0).name());
 
-        for (SeatLoad load : seatLoads(course.schedule(), overlapping)) {
+        for (SeatLoad load : seatLoads(course.schedule(), overlapping, cancelled)) {
             if (course.capacity() + load.seats() > facility.capacity())
                 throw new ValidationException("course.facilityCapacityExceeded", load.date(), load.time(),
                         facility.capacity());
         }
     }
 
-    private static List<Course> overlapping(List<Course> existing, CourseSchedule schedule) {
+    private Map<Long, Set<LocalDate>> cancelledSessionsOf(List<Course> courses, CourseSchedule schedule) {
+        Map<Long, List<RepairOrderDto>> ordersByFacility = new HashMap<>();
+        Map<Long, Set<LocalDate>> cancelled = new HashMap<>();
+        for (Course course : courses) {
+            List<RepairOrderDto> orders = ordersByFacility.computeIfAbsent(course.facilityId(),
+                    facilityId -> repairOrderDao.findBlockingBetween(facilityId,
+                            schedule.startDate().atStartOfDay(), schedule.endDate().plusDays(1).atStartOfDay()));
+            Set<LocalDate> dates = course.schedule().cancelledBy(orders);
+            if (!dates.isEmpty())
+                cancelled.put(course.id(), dates);
+        }
+        return cancelled;
+    }
+
+    private static List<Course> overlapping(List<Course> existing, CourseSchedule schedule,
+                                            Map<Long, Set<LocalDate>> cancelled) {
         return existing.stream()
-                .filter(other -> other.schedule().overlaps(schedule))
+                .filter(other -> other.schedule().overlaps(schedule, cancelled.getOrDefault(other.id(), Set.of())))
                 .toList();
     }
 
@@ -301,11 +347,13 @@ public class CourseServiceImpl implements CourseService {
      * Plazas que ocupan los otros cursos en cada instante en que puede alcanzarse un máximo durante las sesiones
      * del horario. La ocupación solo sube cuando empieza una sesión, así que basta mirar esos instantes.
      */
-    private static List<SeatLoad> seatLoads(CourseSchedule schedule, List<Course> overlapping) {
+    private static List<SeatLoad> seatLoads(CourseSchedule schedule, List<Course> overlapping,
+                                            Map<Long, Set<LocalDate>> cancelled) {
         List<SeatLoad> loads = new ArrayList<>();
         for (LocalDate date : schedule.sessionDates().toList()) {
             List<Course> sameDay = overlapping.stream()
-                    .filter(other -> other.schedule().occursOn(date))
+                    .filter(other -> other.schedule().occursOn(date)
+                            && !cancelled.getOrDefault(other.id(), Set.of()).contains(date))
                     .toList();
             Stream.concat(Stream.of(schedule.startTime()),
                             sameDay.stream().map(other -> other.schedule().startTime()))
@@ -350,8 +398,8 @@ public class CourseServiceImpl implements CourseService {
 
     private void validateNoOverlap(List<Course> existing, CourseSchedule schedule, String errorKey)
             throws ValidationException {
-        Course conflicting = existing.stream()
-                .filter(other -> other.schedule().overlaps(schedule))
+        Map<Long, Set<LocalDate>> cancelled = cancelledSessionsOf(existing, schedule);
+        Course conflicting = overlapping(existing, schedule, cancelled).stream()
                 .findFirst()
                 .orElse(null);
         if (conflicting != null)

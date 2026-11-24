@@ -86,6 +86,14 @@ public class JdbcRepairOrderDao implements RepairOrderDao {
     }
 
     @Override
+    public boolean isInRepair(long ticketId, LocalDateTime now) {
+        Integer orders = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM repair_order WHERE ticket_id = ? AND starts_at <= ? AND" + UNFINISHED,
+                Integer.class, ticketId, now, now);
+        return orders != null && orders > 0;
+    }
+
+    @Override
     public int extend(long id, int estimatedHours, LocalDateTime expectedEndAt, LocalDateTime now) {
         return jdbc.update(EXTEND_ORDER, estimatedHours, expectedEndAt, id, now);
     }

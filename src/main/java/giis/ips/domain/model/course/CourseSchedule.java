@@ -1,9 +1,14 @@
 package giis.ips.domain.model.course;
 
+import giis.ips.domain.model.repair.RepairOrderDto;
+
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Collection;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -31,6 +36,26 @@ public record CourseSchedule(
     }
 
     /**
+     * Fechas de las sesiones que coinciden en algún momento con {@code [from, to)}.
+     */
+    public Stream<LocalDate> sessionDatesBetween(LocalDateTime from, LocalDateTime to) {
+        return sessionDates().filter(date -> {
+            LocalDateTime sessionStart = date.atTime(startTime);
+            return sessionStart.isBefore(to) && sessionStart.plusMinutes(durationMin).isAfter(from);
+        });
+    }
+
+    /**
+     * Fechas de las sesiones canceladas porque coinciden con alguna de las órdenes de reparación, mientras
+     * bloquean la instalación.
+     */
+    public Set<LocalDate> cancelledBy(Collection<RepairOrderDto> orders) {
+        return orders.stream()
+                .flatMap(order -> sessionDatesBetween(order.startsAt(), order.endsAt()))
+                .collect(Collectors.toSet());
+    }
+
+    /**
      * Indica si hay sesión ese día.
      */
     public boolean occursOn(LocalDate date) {
@@ -49,12 +74,21 @@ public record CourseSchedule(
      * horarias de ese día se solapan.
      */
     public boolean overlaps(CourseSchedule other) {
+        return overlaps(other, Set.of());
+    }
+
+    /**
+     * Igual que {@link #overlaps(CourseSchedule)}, sin contar las fechas en que el otro horario tiene la sesión
+     * cancelada.
+     */
+    public boolean overlaps(CourseSchedule other, Set<LocalDate> otherCancelled) {
         boolean timesOverlap = startTime.isBefore(other.endTime()) && other.startTime.isBefore(endTime());
         if (!timesOverlap) return false;
 
         LocalDate from = startDate.isAfter(other.startDate) ? startDate : other.startDate;
         LocalDate to = endDate.isBefore(other.endDate) ? endDate : other.endDate;
         return !from.isAfter(to) && from.datesUntil(to.plusDays(1))
-                .anyMatch(date -> days.contains(date.getDayOfWeek()) && other.days.contains(date.getDayOfWeek()));
+                .anyMatch(date -> days.contains(date.getDayOfWeek()) && other.days.contains(date.getDayOfWeek())
+                        && !otherCancelled.contains(date));
     }
 }

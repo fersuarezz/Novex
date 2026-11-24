@@ -77,9 +77,12 @@ public class BookingServiceImpl implements BookingService {
             throw new ValidationException("booking.clientNotFound");
 
         bookingDao.lockFacility(facility.id());
-        if (!repairOrderDao.findBlockingBetween(facility.id(), slot.start(), slot.end()).isEmpty())
+        LocalDate day = slot.start().toLocalDate();
+        List<RepairOrderDto> repairs = repairOrderDao.findBlockingBetween(facility.id(),
+                day.atStartOfDay(), day.plusDays(1).atStartOfDay());
+        if (repairs.stream().anyMatch(repair -> blocks(repair, slot)))
             throw new ValidationException("booking.underRepair");
-        Optional<Course> course = clashingCourse(facility.id(), slot);
+        Optional<Course> course = clashingCourse(facility.id(), slot, repairs);
         if (course.isPresent())
             throw new ValidationException("booking.courseClash", course.get().name());
         if (freePlaces(facility, overlappingBookings(facility.id(), slot), slot) == 0)
@@ -274,9 +277,9 @@ public class BookingServiceImpl implements BookingService {
         LocalDateTime latestStart = now.plus(BookingSlot.MAX_AHEAD);
         if (!clubHours.isOpenOn(date.getDayOfWeek()) || date.isBefore(now.toLocalDate()))
             return List.of();
-        List<Course> courses = coursesOn(facility.id(), date);
         List<RepairOrderDto> repairs = repairOrderDao.findBlockingBetween(facility.id(),
                 date.atStartOfDay(), date.plusDays(1).atStartOfDay());
+        List<Course> courses = coursesOn(facility.id(), date, repairs);
         List<ActiveBooking> bookings = bookingDao.findActiveByFacilityBetween(facility.id(),
                 date.atStartOfDay().minus(BookingSlot.MAX_DURATION), date.plusDays(1).atStartOfDay());
 
@@ -285,7 +288,7 @@ public class BookingServiceImpl implements BookingService {
             BookingSlot slot = new BookingSlot(date.atTime(time), hours);
             if (!slot.start().isAfter(now) || slot.start().isAfter(latestStart)
                     || courses.stream().anyMatch(c -> clashes(c, slot))
-                    || repairs.stream().anyMatch(r -> r.startsAt().isBefore(slot.end()) && r.endsAt().isAfter(slot.start())))
+                    || repairs.stream().anyMatch(repair -> blocks(repair, slot)))
                 continue;
             int free = freePlaces(facility, bookings, slot);
             if (free > 0)
@@ -416,15 +419,20 @@ public class BookingServiceImpl implements BookingService {
         return (int) slot.hourStarts().stream().filter(h -> !h.isBefore(from) && h.isBefore(to)).count();
     }
 
-    private Optional<Course> clashingCourse(long facilityId, BookingSlot slot) {
-        return coursesOn(facilityId, slot.start().toLocalDate()).stream()
+    private static boolean blocks(RepairOrderDto repair, BookingSlot slot) {
+        return repair.startsAt().isBefore(slot.end()) && repair.endsAt().isAfter(slot.start());
+    }
+
+    private Optional<Course> clashingCourse(long facilityId, BookingSlot slot, List<RepairOrderDto> repairs) {
+        return coursesOn(facilityId, slot.start().toLocalDate(), repairs).stream()
                 .filter(course -> clashes(course, slot))
                 .findFirst();
     }
 
-    private List<Course> coursesOn(long facilityId, LocalDate date) {
+    private List<Course> coursesOn(long facilityId, LocalDate date, List<RepairOrderDto> repairs) {
         return courseDao.findByFacilityBetween(facilityId, date, date).stream()
                 .filter(course -> course.schedule().occursOn(date))
+                .filter(course -> !course.schedule().cancelledBy(repairs).contains(date))
                 .toList();
     }
 
