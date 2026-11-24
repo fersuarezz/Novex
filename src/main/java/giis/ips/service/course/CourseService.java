@@ -2,6 +2,7 @@ package giis.ips.service.course;
 
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.model.course.ClientCourseDto;
+import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseDto;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.course.CreatedCourse;
@@ -12,6 +13,7 @@ import giis.ips.domain.model.employee.EmployeeDto;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -76,4 +78,8 @@ public interface CourseService {
      * {@code [from, to]}, por identificador de curso.
      */
     Map<Long, Set<LocalDate>> listCancelledSessions(long facilityId, LocalDate from, LocalDate to);
+
+    Map<Long, Set<LocalDate>> listCancelledSessions(Collection<Course> courses, LocalDate from, LocalDate to);
+
+    int countSessionsAffectedByExtension(long facilityId, LocalDateTime oldEnd, LocalDateTime newEnd);
 }

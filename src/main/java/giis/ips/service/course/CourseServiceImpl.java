@@ -39,11 +39,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.LongFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -196,22 +199,48 @@ public class CourseServiceImpl implements CourseService {
     @Override
     @Transactional(readOnly = true)
     public int countSessionsAffectedByRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        return countSessions(facilityId, from, to, schedule -> schedule.sessionDatesBetween(from, to));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public int countSessionsAffectedByExtension(long facilityId, LocalDateTime oldEnd, LocalDateTime newEnd) {
+        return countSessions(facilityId, oldEnd, newEnd, schedule -> schedule.sessionDatesStartingBetween(oldEnd, newEnd));
+    }
+
+    private int countSessions(long facilityId, LocalDateTime from, LocalDateTime to,
+                              Function<CourseSchedule, Stream<LocalDate>> sessions) {
         return courseDao.findByFacilityBetween(facilityId, from.toLocalDate(), to.toLocalDate()).stream()
-                .mapToInt(course -> (int) course.schedule().sessionDatesBetween(from, to).count())
+                .mapToInt(course -> (int) sessions.apply(course.schedule()).count())
                 .sum();
     }
 
     @Override
     @Transactional(readOnly = true)
     public Map<Long, Set<LocalDate>> listCancelledSessions(long facilityId, LocalDate from, LocalDate to) {
-        List<RepairOrderDto> orders = repairOrderDao.findBlockingBetween(facilityId,
-                from.atStartOfDay(), to.plusDays(1).atStartOfDay());
+        List<RepairOrderDto> orders = blockingOrders(facilityId, from, to);
         if (orders.isEmpty())
             return Map.of();
+        return cancelledSessions(courseDao.findByFacilityBetween(facilityId, from, to), from, to, id -> orders);
+    }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, Set<LocalDate>> listCancelledSessions(Collection<Course> courses, LocalDate from, LocalDate to) {
+        Map<Long, List<RepairOrderDto>> ordersByFacility = new HashMap<>();
+        return cancelledSessions(courses, from, to, facilityId -> ordersByFacility.computeIfAbsent(facilityId,
+                id -> blockingOrders(id, from, to)));
+    }
+
+    private List<RepairOrderDto> blockingOrders(long facilityId, LocalDate from, LocalDate to) {
+        return repairOrderDao.findBlockingBetween(facilityId, from.atStartOfDay(), to.plusDays(1).atStartOfDay());
+    }
+
+    private static Map<Long, Set<LocalDate>> cancelledSessions(Collection<Course> courses, LocalDate from, LocalDate to,
+                                                               LongFunction<List<RepairOrderDto>> ordersOf) {
         Map<Long, Set<LocalDate>> cancelled = new HashMap<>();
-        for (Course course : courseDao.findByFacilityBetween(facilityId, from, to)) {
-            Set<LocalDate> dates = course.schedule().cancelledBy(orders).stream()
+        for (Course course : courses) {
+            Set<LocalDate> dates = course.schedule().cancelledBy(ordersOf.apply(course.facilityId())).stream()
                     .filter(date -> !date.isBefore(from) && !date.isAfter(to))
                     .collect(Collectors.toSet());
             if (!dates.isEmpty())
@@ -282,14 +311,9 @@ public class CourseServiceImpl implements CourseService {
     }
 
     private void validateNoRepairOrder(long facilityId, CourseSchedule schedule) throws ValidationException {
-        boolean underRepair = repairOrderDao.findBlockingBetween(facilityId,
-                        schedule.startDate().atStartOfDay(), schedule.endDate().plusDays(1).atStartOfDay()).stream()
-                .anyMatch(order -> schedule.sessionDates().anyMatch(date -> {
-                    LocalDateTime sessionStart = date.atTime(schedule.startTime());
-                    LocalDateTime sessionEnd = sessionStart.plusMinutes(schedule.durationMin());
-                    return order.startsAt().isBefore(sessionEnd) && order.endsAt().isAfter(sessionStart);
-                }));
-        if (underRepair)
+        List<RepairOrderDto> orders = repairOrderDao.findBlockingBetween(facilityId,
+                schedule.startDate().atStartOfDay(), schedule.endDate().plusDays(1).atStartOfDay());
+        if (!schedule.cancelledBy(orders).isEmpty())
             throw new ValidationException("course.underRepair");
     }
 
@@ -323,23 +347,18 @@ public class CourseServiceImpl implements CourseService {
     }
 
     private Map<Long, Set<LocalDate>> cancelledSessionsOf(List<Course> courses, CourseSchedule schedule) {
-        Map<Long, List<RepairOrderDto>> ordersByFacility = new HashMap<>();
-        Map<Long, Set<LocalDate>> cancelled = new HashMap<>();
-        for (Course course : courses) {
-            List<RepairOrderDto> orders = ordersByFacility.computeIfAbsent(course.facilityId(),
-                    facilityId -> repairOrderDao.findBlockingBetween(facilityId,
-                            schedule.startDate().atStartOfDay(), schedule.endDate().plusDays(1).atStartOfDay()));
-            Set<LocalDate> dates = course.schedule().cancelledBy(orders);
-            if (!dates.isEmpty())
-                cancelled.put(course.id(), dates);
-        }
-        return cancelled;
+        return listCancelledSessions(courses, schedule.startDate(), schedule.endDate());
+    }
+
+    private static boolean isCancelled(Map<Long, Set<LocalDate>> cancelled, Course course, LocalDate date) {
+        return cancelled.getOrDefault(course.id(), Set.of()).contains(date);
     }
 
     private static List<Course> overlapping(List<Course> existing, CourseSchedule schedule,
                                             Map<Long, Set<LocalDate>> cancelled) {
         return existing.stream()
-                .filter(other -> other.schedule().overlaps(schedule, cancelled.getOrDefault(other.id(), Set.of())))
+                .filter(other -> other.schedule().sharedDates(schedule)
+                        .anyMatch(date -> !isCancelled(cancelled, other, date)))
                 .toList();
     }
 
@@ -352,8 +371,7 @@ public class CourseServiceImpl implements CourseService {
         List<SeatLoad> loads = new ArrayList<>();
         for (LocalDate date : schedule.sessionDates().toList()) {
             List<Course> sameDay = overlapping.stream()
-                    .filter(other -> other.schedule().occursOn(date)
-                            && !cancelled.getOrDefault(other.id(), Set.of()).contains(date))
+                    .filter(other -> other.schedule().occursOn(date) && !isCancelled(cancelled, other, date))
                     .toList();
             Stream.concat(Stream.of(schedule.startTime()),
                             sameDay.stream().map(other -> other.schedule().startTime()))

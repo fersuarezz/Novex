@@ -4,10 +4,10 @@ import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.model.absence.*;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.workday.WorkdayDto;
-import giis.ips.domain.model.repair.RepairOrderDto;
+import giis.ips.domain.model.course.Course;
 import giis.ips.service.course.CourseDao;
+import giis.ips.service.course.CourseService;
 import giis.ips.service.employee.EmployeeDao;
-import giis.ips.service.repair.RepairOrderDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.util.CoverageCalculator;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -37,7 +36,7 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
     private final WorkdayDao workdayDao;
     private final AbsenceRequestDao absenceRequestDao;
     private final CourseDao courseDao;
-    private final RepairOrderDao repairOrderDao;
+    private final CourseService courseService;
     private final CoverageCalculator coverageCalculator;
     private final Clock clock;
 
@@ -167,15 +166,11 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
      * Indica si el empleado imparte alguna sesión de un curso entre las dos fechas (ambas incluidas).
      */
     private boolean teachesBetween(long userId, LocalDate start, LocalDate end) {
-        Map<Long, List<RepairOrderDto>> repairsByFacility = new HashMap<>();
-        return courseDao.findByInstructorBetween(userId, start, end).stream().anyMatch(course -> {
-            List<RepairOrderDto> repairs = repairsByFacility.computeIfAbsent(course.facilityId(),
-                    facilityId -> repairOrderDao.findBlockingBetween(facilityId,
-                            start.atStartOfDay(), end.plusDays(1).atStartOfDay()));
-            Set<LocalDate> cancelled = course.schedule().cancelledBy(repairs);
-            return course.schedule().sessionDates()
-                    .anyMatch(date -> !date.isBefore(start) && !date.isAfter(end) && !cancelled.contains(date));
-        });
+        List<Course> courses = courseDao.findByInstructorBetween(userId, start, end);
+        Map<Long, Set<LocalDate>> cancelled = courseService.listCancelledSessions(courses, start, end);
+        return courses.stream().anyMatch(course -> course.schedule().sessionDates()
+                .anyMatch(date -> !date.isBefore(start) && !date.isAfter(end)
+                        && !cancelled.getOrDefault(course.id(), Set.of()).contains(date)));
     }
 
     private boolean isCovered(AbsenceRequestDto request) throws ApplicationException {

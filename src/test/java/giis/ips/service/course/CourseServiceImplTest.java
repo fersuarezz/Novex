@@ -432,6 +432,16 @@ class CourseServiceImplTest {
     }
 
     @Test
+    void alAmpliarUnaOrdenSoloSeCuentanLasSesionesQueEmpiezanEnElTramoNuevo() {
+        LocalDateTime finAnterior = INICIO.atTime(17, 30);
+        LocalDateTime nuevoFin = INICIO.plusDays(2).atTime(17, 30);
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, INICIO.plusDays(2)))
+                .thenReturn(List.of(curso(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES)));
+
+        assertEquals(1, service.countSessionsAffectedByExtension(INSTALACION_ID, finAnterior, nuevoFin));
+    }
+
+    @Test
     void siNingunaSesionCoincideNoSeCancelaNada() {
         LocalDateTime desde = INICIO.plusDays(1).atTime(10, 0);
         LocalDateTime hasta = INICIO.plusDays(1).atTime(20, 0);

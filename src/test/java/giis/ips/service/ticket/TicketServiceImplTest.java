@@ -1457,8 +1457,7 @@ public class TicketServiceImplTest {
         LocalDateTime nuevoFin = LUNES_10H.plusHours(6);
         when(repairOrderDao.extend(7L, 6, nuevoFin, LUNES_10H)).thenReturn(1);
         when(bookingService.cancelBookingsForRepair(5L, FIN_ORDEN, nuevoFin)).thenReturn(3);
-        when(courseService.countSessionsAffectedByRepair(5L, LUNES_10H, nuevoFin)).thenReturn(4);
-        when(courseService.countSessionsAffectedByRepair(5L, LUNES_10H, FIN_ORDEN)).thenReturn(2);
+        when(courseService.countSessionsAffectedByExtension(5L, FIN_ORDEN, nuevoFin)).thenReturn(2);
 
         int canceladas = service.extendRepairOrder(9L, 3L, 6);
 

@@ -39,10 +39,26 @@ public record CourseSchedule(
      * Fechas de las sesiones que coinciden en algún momento con {@code [from, to)}.
      */
     public Stream<LocalDate> sessionDatesBetween(LocalDateTime from, LocalDateTime to) {
-        return sessionDates().filter(date -> {
-            LocalDateTime sessionStart = date.atTime(startTime);
-            return sessionStart.isBefore(to) && sessionStart.plusMinutes(durationMin).isAfter(from);
-        });
+        LocalDate first = startDate.isAfter(from.toLocalDate()) ? startDate : from.toLocalDate();
+        LocalDate last = endDate.isBefore(to.toLocalDate()) ? endDate : to.toLocalDate();
+        if (last.isBefore(first)) return Stream.empty();
+        return first.datesUntil(last.plusDays(1))
+                .filter(date -> days.contains(date.getDayOfWeek()))
+                .filter(date -> sessionOverlaps(date, from, to));
+    }
+
+    public Stream<LocalDate> sessionDatesStartingBetween(LocalDateTime from, LocalDateTime to) {
+        return sessionDatesBetween(from, to).filter(date -> !date.atTime(startTime).isBefore(from));
+    }
+
+    public boolean isCancelledOn(LocalDate date, Collection<RepairOrderDto> orders) {
+        return occursOn(date) && orders.stream()
+                .anyMatch(order -> sessionOverlaps(date, order.startsAt(), order.endsAt()));
+    }
+
+    private boolean sessionOverlaps(LocalDate date, LocalDateTime from, LocalDateTime to) {
+        LocalDateTime sessionStart = date.atTime(startTime);
+        return sessionStart.isBefore(to) && sessionStart.plusMinutes(durationMin).isAfter(from);
     }
 
     /**
@@ -74,21 +90,16 @@ public record CourseSchedule(
      * horarias de ese día se solapan.
      */
     public boolean overlaps(CourseSchedule other) {
-        return overlaps(other, Set.of());
+        return sharedDates(other).findAny().isPresent();
     }
 
-    /**
-     * Igual que {@link #overlaps(CourseSchedule)}, sin contar las fechas en que el otro horario tiene la sesión
-     * cancelada.
-     */
-    public boolean overlaps(CourseSchedule other, Set<LocalDate> otherCancelled) {
+    public Stream<LocalDate> sharedDates(CourseSchedule other) {
         boolean timesOverlap = startTime.isBefore(other.endTime()) && other.startTime.isBefore(endTime());
-        if (!timesOverlap) return false;
-
         LocalDate from = startDate.isAfter(other.startDate) ? startDate : other.startDate;
         LocalDate to = endDate.isBefore(other.endDate) ? endDate : other.endDate;
-        return !from.isAfter(to) && from.datesUntil(to.plusDays(1))
-                .anyMatch(date -> days.contains(date.getDayOfWeek()) && other.days.contains(date.getDayOfWeek())
-                        && !otherCancelled.contains(date));
+        if (!timesOverlap || from.isAfter(to)) return Stream.empty();
+
+        return from.datesUntil(to.plusDays(1))
+                .filter(date -> days.contains(date.getDayOfWeek()) && other.days.contains(date.getDayOfWeek()));
     }
 }

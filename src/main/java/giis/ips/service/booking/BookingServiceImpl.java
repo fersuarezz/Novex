@@ -432,7 +432,7 @@ public class BookingServiceImpl implements BookingService {
     private List<Course> coursesOn(long facilityId, LocalDate date, List<RepairOrderDto> repairs) {
         return courseDao.findByFacilityBetween(facilityId, date, date).stream()
                 .filter(course -> course.schedule().occursOn(date))
-                .filter(course -> !course.schedule().cancelledBy(repairs).contains(date))
+                .filter(course -> !course.schedule().isCancelledOn(date, repairs))
                 .toList();
     }
 

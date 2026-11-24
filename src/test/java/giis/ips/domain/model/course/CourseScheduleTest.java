@@ -121,6 +121,33 @@ class CourseScheduleTest {
     }
 
     @Test
+    void lasSesionesQueEmpiezanEntreDosInstantesExcluyenLaQueYaEstabaEnMarcha() {
+        CourseSchedule horario = horario(LUNES_2_NOV, LocalDate.of(2026, 11, 13), 17, 0, 60, MONDAY, WEDNESDAY);
+
+        assertEquals(List.of(LocalDate.of(2026, 11, 4)), horario
+                .sessionDatesStartingBetween(LUNES_2_NOV.atTime(17, 30), LocalDate.of(2026, 11, 4).atTime(17, 30)).toList());
+    }
+
+    @Test
+    void unaSesionEstaCanceladaSoloEnLaFechaEnQueCoincideConUnaOrden() {
+        CourseSchedule horario = horario(LUNES_2_NOV, LocalDate.of(2026, 11, 13), 17, 0, 60, MONDAY, WEDNESDAY);
+        RepairOrderDto orden = orden(LUNES_2_NOV.atTime(16, 0), LUNES_2_NOV.atTime(17, 30), null);
+
+        assertTrue(horario.isCancelledOn(LUNES_2_NOV, List.of(orden)));
+        assertFalse(horario.isCancelledOn(LocalDate.of(2026, 11, 4), List.of(orden)));
+        assertFalse(horario.isCancelledOn(LocalDate.of(2026, 11, 3), List.of(orden)));
+        assertFalse(horario.isCancelledOn(LUNES_2_NOV, List.of()));
+    }
+
+    @Test
+    void lasFechasCompartidasSonLasQueTienenSesionEnLosDosConLasHorasCruzadas() {
+        CourseSchedule a = horario(LUNES_2_NOV, LocalDate.of(2026, 11, 13), 17, 0, 60, MONDAY, WEDNESDAY);
+        CourseSchedule b = horario(LocalDate.of(2026, 11, 4), LocalDate.of(2026, 11, 30), 17, 30, 60, WEDNESDAY, FRIDAY);
+
+        assertEquals(List.of(LocalDate.of(2026, 11, 4), LocalDate.of(2026, 11, 11)), a.sharedDates(b).toList());
+    }
+
+    @Test
     void lasSesionesCanceladasSonLasQueCoincidenConAlgunaOrdenHastaSuFinReal() {
         CourseSchedule horario = horario(LUNES_2_NOV, LocalDate.of(2026, 11, 13), 17, 0, 60, MONDAY, WEDNESDAY, FRIDAY);
         RepairOrderDto enCurso = orden(LUNES_2_NOV.atTime(16, 0), LocalDate.of(2026, 11, 4).atTime(17, 30), null);

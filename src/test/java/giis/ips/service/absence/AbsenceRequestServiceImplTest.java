@@ -14,10 +14,9 @@ import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
-import giis.ips.domain.model.repair.RepairOrderDto;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.employee.EmployeeDao;
-import giis.ips.service.repair.RepairOrderDao;
+import giis.ips.service.course.CourseService;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.util.CoverageCalculator;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +32,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -89,13 +89,13 @@ class AbsenceRequestServiceImplTest {
     private CourseDao courseDao;
 
     @Mock
-    private RepairOrderDao repairOrderDao;
+    private CourseService courseService;
 
     private AbsenceRequestServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new AbsenceRequestServiceImpl(employeeDao, workdayDao, absenceRequestDao, courseDao, repairOrderDao,
+        service = new AbsenceRequestServiceImpl(employeeDao, workdayDao, absenceRequestDao, courseDao, courseService,
                 new CoverageCalculator(LocalTime.of(7, 0), LocalTime.of(22, 0), 8, 4), HOY);
     }
 
@@ -288,12 +288,10 @@ class AbsenceRequestServiceImplTest {
         NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
         stubCarlos(CARLOS_SIN_EQUIPO, LUNES, VIERNES);
         stubSaldoYSolapamiento(AbsenceType.VACATION, 0, false, LUNES, VIERNES);
-        when(courseDao.findByInstructorBetween(CARLOS_ID, LUNES, VIERNES))
-                .thenReturn(List.of(cursoDeCarlos(LUNES.minusWeeks(2), LUNES.plusWeeks(6), DayOfWeek.WEDNESDAY)));
-        when(repairOrderDao.findBlockingBetween(1L, LUNES.atStartOfDay(), VIERNES.plusDays(1).atStartOfDay()))
-                .thenReturn(List.of(new RepairOrderDto(1L, 3L, 1L, 9L, "Cambiar el cristal", 2,
-                        LUNES.atStartOfDay(), LUNES.plusDays(2).atTime(16, 0), LUNES.plusDays(2).atTime(18, 0),
-                        null, null)));
+        List<Course> cursos = List.of(cursoDeCarlos(LUNES.minusWeeks(2), LUNES.plusWeeks(6), DayOfWeek.WEDNESDAY));
+        when(courseDao.findByInstructorBetween(CARLOS_ID, LUNES, VIERNES)).thenReturn(cursos);
+        when(courseService.listCancelledSessions(cursos, LUNES, VIERNES))
+                .thenReturn(Map.of(5L, Set.of(LUNES.plusDays(2))));
 
         assertEquals(AbsenceStatus.PENDING, service.createAbsenceRequest(dto).status());
     }

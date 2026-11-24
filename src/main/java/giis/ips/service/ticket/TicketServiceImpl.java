@@ -448,8 +448,7 @@ public class TicketServiceImpl implements TicketService{
         }
 
         int cancelled = bookingService.cancelBookingsForRepair(ticket.facilityId(), order.expectedEndAt(), newEnd)
-                + courseService.countSessionsAffectedByRepair(ticket.facilityId(), order.startsAt(), newEnd)
-                - courseService.countSessionsAffectedByRepair(ticket.facilityId(), order.startsAt(), order.expectedEndAt());
+                + courseService.countSessionsAffectedByExtension(ticket.facilityId(), order.expectedEndAt(), newEnd);
         logger.info("Repair order with ID: {} of ticket with ID: {} extended from {} to {}",
                 order.id(), ticketId, order.expectedEndAt(), newEnd);
         return cancelled;
