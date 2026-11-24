@@ -56,6 +56,17 @@
 --    curso, las reservas que coinciden con sus sesiones se cancelan
 --    (`cancel_event_id`) y se devuelve el uso al bono. Todo ello lo garantiza
 --    la aplicacion.
+--  * Baja de un socio (derecho de supresion): la fila de `client` se conserva
+--    porque los recibos, facturas y bonos la referencian, pero se vacian sus
+--    datos personales y se marca `deleted_at`; deja de ser socio aunque la fila
+--    siga. Si solo era socio, su `user` se anonimiza y se desactiva; si ademas
+--    es empleado o administrador, su `user` no se toca. Para que sus recibos
+--    sigan siendo documentos validos, antes de anonimizarlo se copian su nombre
+--    y NIF a `receipt.payer_name` y `receipt.payer_nif`, solo en los recibos que
+--    aun no han cumplido el plazo de conservacion (`retention.invoices-years`);
+--    una tarea diaria los borra al cumplirse. El IBAN no se conserva. Para que un socio se
+--    pueda dar de baja no debe tener recibos pendientes ni reservas por venir.
+--    Todo ello lo garantiza la aplicacion.
 --  * Un entrenador (`employee.is_instructor`) no puede pertenecer a un
 --    equipo; MariaDB no permite un CHECK sobre `team_id` por su clave
 --    foranea, asi que lo garantiza la aplicacion.
@@ -134,9 +145,15 @@ CREATE TABLE admin (
 
 CREATE TABLE client (
     id          BIGINT       NOT NULL,
-    birth_date  DATE         NOT NULL,
-    iban        VARCHAR(34)  NOT NULL,
+    birth_date  DATE         NULL COMMENT 'NULL solo si el socio se dio de baja',
+    iban        VARCHAR(34)  NULL COMMENT 'NULL solo si el socio se dio de baja',
     family_id   BIGINT       NULL,
+    password_hash      VARCHAR(255) NULL COMMENT 'Contrasena del socio (PBKDF2); NULL si no se registro en la aplicacion',
+    terms_accepted_at  TIMESTAMP    NULL DEFAULT NULL COMMENT 'Cuando acepto los terminos y condiciones al registrarse',
+    accepts_communications BOOLEAN NOT NULL DEFAULT FALSE
+        COMMENT 'Consentimiento opcional para comunicaciones del club; el socio lo puede retirar cuando quiera (oposicion)',
+    deleted_at         TIMESTAMP    NULL DEFAULT NULL
+        COMMENT 'Cuando se dio de baja: la fila se conserva por sus recibos, sin datos personales y sin ser ya socio',
     booking_blocked_until TIMESTAMP NULL DEFAULT NULL
         COMMENT 'Hasta cuando no puede cancelar reservas por cancelar demasiadas veces; NULL = puede cancelar',
     PRIMARY KEY (id),
@@ -431,6 +448,9 @@ CREATE TABLE receipt (
     claim             TINYINT UNSIGNED NOT NULL DEFAULT 0
                       COMMENT 'Reclamacion: 0 si no es una reemision, 1 la primera y una mas si reemite una reemision',
     surcharge         DECIMAL(10, 2) NULL COMMENT 'Recargo por devolucion de la reemision; NULL si no es una reemision',
+    payer_name        VARCHAR(255) NULL
+                      COMMENT 'Nombre del pagador al darse de baja el socio: es lo unico que identifica el recibo conservado',
+    payer_nif         VARCHAR(16)  NULL COMMENT 'NIF del pagador al darse de baja el socio',
     PRIMARY KEY (id),
     CONSTRAINT uq_receipt_reissue_of UNIQUE (reissue_of_id),
     CONSTRAINT chk_receipt_return_reason

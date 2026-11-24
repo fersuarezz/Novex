@@ -37,6 +37,29 @@ class MessagesTest {
         assertNotNull(keys(fichero)); // keys() lanza IOException si el fichero no existe
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "es", "en" })
+    void elPlazoDeConservacionSeMuestraComoArgumento(String idioma) {
+        org.springframework.context.support.ResourceBundleMessageSource messages =
+                new org.springframework.context.support.ResourceBundleMessageSource();
+        messages.setBasename("messages");
+        messages.setDefaultEncoding("UTF-8");
+        messages.setFallbackToSystemLocale(false);
+        java.util.Locale locale = java.util.Locale.forLanguageTag(idioma);
+
+        for (String key : new String[] { "account.terms.s7.p2", "account.delete.help" }) {
+            String text = messages.getMessage(key, new Object[] { 9 }, locale);
+            assertTrue(text.contains("9 "), key + " no muestra el plazo: " + text);
+            assertTrue(!text.contains("{0}") && !text.contains("6 "), key + " tiene el plazo sin sustituir: " + text);
+        }
+        // Todos los textos de los términos pasan por MessageFormat: un apóstrofo sin duplicar desaparecería
+        String text = messages.getMessage("account.terms.s5.p2", new Object[] { 9 }, locale);
+        assertTrue(!text.contains("''"), text);
+        if (idioma.equals("en")) {
+            assertTrue(text.contains("club's"), text);
+        }
+    }
+
     private static Set<String> keys(String fichero) throws IOException {
         try (InputStream in = MessagesTest.class.getClassLoader().getResourceAsStream(fichero)) {
             if (in == null)

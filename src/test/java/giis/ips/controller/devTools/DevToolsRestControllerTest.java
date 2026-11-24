@@ -9,7 +9,10 @@ import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.NewFacilityDto;
+import giis.ips.security.LoginMode;
 import giis.ips.security.ProfileSession;
+import giis.ips.security.LoginInterceptor;
+import giis.ips.security.LoginSettings;
 import giis.ips.security.RoleInterceptor;
 import giis.ips.service.devTools.DevToolsService;
 import giis.ips.service.facility.FacilityService;
@@ -31,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = {DevToolsRestController.class, ProfileController.class})
-@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class, RestExceptionHandler.class})
+@Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class, RestExceptionHandler.class})
 class DevToolsRestControllerTest {
 
     @Autowired
@@ -136,5 +139,42 @@ class DevToolsRestControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(facilityService);
+    }
+
+    @Autowired
+    private LoginSettings loginSettings;
+
+    @Test
+    void cambiaElModoDeInicioDeSesion() throws Exception {
+        try {
+            mockMvc.perform(post("/api/dev-tools/login-mode").param("mode", "LOGIN").header("Accept-Language", "es"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.mensaje").value("Hay que iniciar sesión con correo y contraseña"));
+            org.junit.jupiter.api.Assertions.assertEquals(LoginMode.LOGIN, loginSettings.getMode());
+
+            mockMvc.perform(post("/api/dev-tools/login-mode").param("mode", "DROPDOWN").header("Accept-Language", "es"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.mensaje").value("Se cambia de usuario con el desplegable"));
+            org.junit.jupiter.api.Assertions.assertEquals(LoginMode.DROPDOWN, loginSettings.getMode());
+        } finally {
+            loginSettings.setMode(LoginMode.DROPDOWN);
+        }
+    }
+
+    @Test
+    void unModoDesconocidoEsUnaPeticionIncorrecta() throws Exception {
+        mockMvc.perform(post("/api/dev-tools/login-mode").param("mode", "OTRO"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void lasHerramientasDeDesarrolloSePuedenUsarConElInicioDeSesionExigido() throws Exception {
+        loginSettings.setMode(LoginMode.LOGIN);
+        try {
+            mockMvc.perform(post("/api/dev-tools/login-mode").param("mode", "DROPDOWN"))
+                    .andExpect(status().isOk());
+        } finally {
+            loginSettings.setMode(LoginMode.DROPDOWN);
+        }
     }
 }

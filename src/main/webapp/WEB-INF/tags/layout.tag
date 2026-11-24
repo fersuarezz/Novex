@@ -2,6 +2,8 @@
 
 <%@ attribute name="titleKey" required="true" %>
 <%@ attribute name="wide" required="false" type="java.lang.Boolean" %>
+<%-- Sin menú lateral: para las páginas de quien aún no ha iniciado sesión --%>
+<%@ attribute name="bare" required="false" type="java.lang.Boolean" %>
 
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
@@ -31,6 +33,7 @@
     </script>
 </head>
 <body>
+    <c:if test="${not bare}">
     <aside class="sidebar" id="sidebar">
         <div class="sidebar__top">
             <button type="button" class="btn-icon" id="sidebar-toggle"
@@ -50,6 +53,9 @@
                 <t:sidebar-link href="/map" icon="fa-map-location-dot" labelKey="nav.home"/>
                 <c:if test="${isAdmin}">
                     <t:sidebar-link href="/dashboard" icon="fa-chart-pie" labelKey="nav.dashboard"/>
+                </c:if>
+                <c:if test="${isClient}">
+                    <t:sidebar-link href="/my-profile" icon="fa-user" labelKey="nav.myProfile"/>
                 </c:if>
             </ul>
 
@@ -103,22 +109,36 @@
             </t:sidebar-group>
         </nav>
 
-        <form method="post" action="<c:url value='/profile/change'/>" class="profile-selector sidebar__profile">
-            <select id="profile-select" name="userId" aria-label="<spring:message code='profile.selector.label'/>" onchange="this.form.submit()">
-                <c:forEach var="p" items="${activeProfiles}">
-                    <option value="${p.id()}" ${p.id() == currentProfile.id() ? 'selected' : ''}>
-                        <c:out value="${p.name()} ${p.surname()}"/>
-                        <c:if test="${not empty profileRoles[p.id()]}">
-                            (<c:forEach var="r" items="${profileRoles[p.id()]}" varStatus="s"><spring:message code="role.${r}"/>${s.last ? '' : ', '}</c:forEach>)
-                        </c:if>
-                    </option>
-                </c:forEach>
-            </select>
-            <noscript>
-                <button type="submit"><spring:message code="profile.selector.submit"/></button>
-            </noscript>
-        </form>
+        <c:choose>
+            <c:when test="${loginRequired}">
+                <%-- Con el inicio de sesión exigido no se cambia de usuario: se muestra quién ha entrado y se sale --%>
+                <form method="post" action="<c:url value='/logout'/>" class="sidebar__profile sidebar__session">
+                    <span class="sidebar__user"><i class="fa-solid fa-circle-user" aria-hidden="true"></i>
+                        <c:out value="${currentProfile.name()} ${currentProfile.surname()}"/></span>
+                    <button type="submit" class="btn btn-sm"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+                        <spring:message code="account.logout"/></button>
+                </form>
+            </c:when>
+            <c:otherwise>
+            <form method="post" action="<c:url value='/profile/change'/>" class="profile-selector sidebar__profile">
+                <select id="profile-select" name="userId" aria-label="<spring:message code='profile.selector.label'/>" onchange="this.form.submit()">
+                    <c:forEach var="p" items="${activeProfiles}">
+                        <option value="${p.id()}" ${p.id() == currentProfile.id() ? 'selected' : ''}>
+                            <c:out value="${p.name()} ${p.surname()}"/>
+                            <c:if test="${not empty profileRoles[p.id()]}">
+                                (<c:forEach var="r" items="${profileRoles[p.id()]}" varStatus="s"><spring:message code="role.${r}"/>${s.last ? '' : ', '}</c:forEach>)
+                            </c:if>
+                        </option>
+                    </c:forEach>
+                </select>
+                <noscript>
+                    <button type="submit"><spring:message code="profile.selector.submit"/></button>
+                </noscript>
+            </form>
+            </c:otherwise>
+        </c:choose>
     </aside>
+    </c:if>
 
     <div class="app-body">
         <main class="container${wide ? ' container--wide' : ''}">
@@ -128,7 +148,9 @@
             <div class="container">IPS2026-PL41</div>
         </footer>
     </div>
+    <c:if test="${not bare}">
     <script src="<c:url value='/resources/scripts/sidebar.js'/>"></script>
+    </c:if>
     <script src="<c:url value='/resources/scripts/toast.js'/>"></script>
 </body>
 </html>
