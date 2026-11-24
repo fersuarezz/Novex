@@ -5490,14 +5490,9 @@ button.tab:disabled {
     color: var(--color-warning);
 }
 
-.badge-deposit-RETURNED {
+.badge-deposit-RESOLVED {
     background: var(--color-success-bg);
     color: var(--color-success);
-}
-
-.badge-deposit-DEDUCTED {
-    background: var(--color-danger-bg);
-    color: var(--color-danger);
 }
 
 .deposit-form .form-field {

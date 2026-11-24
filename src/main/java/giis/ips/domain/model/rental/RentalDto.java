@@ -50,7 +50,7 @@ public record RentalDto(
         if (status == RentalStatus.CANCELLED)
             return DepositStatus.NONE;
         if (depositDeduction != null)
-            return depositDeduction.signum() == 0 ? DepositStatus.RETURNED : DepositStatus.DEDUCTED;
+            return DepositStatus.RESOLVED;
         return hasEnded(today) ? DepositStatus.PENDING : DepositStatus.WAITING;
     }
 

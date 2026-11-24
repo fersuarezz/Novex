@@ -31,7 +31,7 @@ class RentalDtoTest {
     void sinDescuentoLaFianzaSeDevuelveEntera() {
         RentalDto alquiler = alquiler(new BigDecimal("0.00"), RentalStatus.ACTIVE);
 
-        assertEquals(DepositStatus.RETURNED, alquiler.depositStatus(DIA.plusDays(1)));
+        assertEquals(DepositStatus.RESOLVED, alquiler.depositStatus(DIA.plusDays(1)));
         assertEquals(new BigDecimal("500.00"), alquiler.depositReturned());
         assertFalse(alquiler.canResolveDeposit(DIA.plusDays(1)));
     }
@@ -40,8 +40,9 @@ class RentalDtoTest {
     void conDescuentoSeDevuelveElResto() {
         RentalDto alquiler = alquiler(new BigDecimal("150.00"), RentalStatus.ACTIVE);
 
-        assertEquals(DepositStatus.DEDUCTED, alquiler.depositStatus(DIA.plusDays(1)));
+        assertEquals(DepositStatus.RESOLVED, alquiler.depositStatus(DIA.plusDays(1)));
         assertEquals(new BigDecimal("350.00"), alquiler.depositReturned());
+        assertFalse(alquiler.canResolveDeposit(DIA.plusDays(1)));
     }
 
     @Test

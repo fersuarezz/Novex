@@ -26,6 +26,7 @@ import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.facility.FacilityDao;
+import giis.ips.service.rental.RentalDao;
 import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -64,6 +65,7 @@ public class BookingServiceImpl implements BookingService {
     private final FacilityDao facilityDao;
     private final CourseDao courseDao;
     private final ClientDao clientDao;
+    private final RentalDao rentalDao;
     private final ClubHours clubHours;
     private final Clock clock;
 
@@ -79,6 +81,8 @@ public class BookingServiceImpl implements BookingService {
             throw new ValidationException("booking.clientNotFound");
 
         bookingDao.lockFacility(facility.id());
+        if (rentalDao.existsActiveOn(facility.id(), slot.start().toLocalDate()))
+            throw new ValidationException("booking.rented");
         Optional<Course> course = clashingCourse(facility.id(), slot);
         if (course.isPresent())
             throw new ValidationException("booking.courseClash", course.get().name());
@@ -373,12 +377,13 @@ public class BookingServiceImpl implements BookingService {
 
     /**
      * Horas del día a las que empieza una franja libre de esa duración: dentro del horario del club y del plazo de
-     * 72 horas, sin curso y con sitio en todas sus horas.
+     * 72 horas, sin curso, sin que la instalación esté alquilada a una empresa ese día y con sitio en todas sus horas.
      */
     private List<AvailableSlotDto> availableSlots(FacilityDto facility, LocalDate date, int hours) {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime latestStart = now.plus(BookingSlot.MAX_AHEAD);
-        if (!clubHours.isOpenOn(date.getDayOfWeek()) || date.isBefore(now.toLocalDate()))
+        if (!clubHours.isOpenOn(date.getDayOfWeek()) || date.isBefore(now.toLocalDate())
+                || rentalDao.existsActiveOn(facility.id(), date))
             return List.of();
 
         List<Course> courses = coursesOn(facility.id(), date);

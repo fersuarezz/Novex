@@ -10,12 +10,14 @@ import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketFilter;
 import giis.ips.domain.model.ticket.TicketStatus;
+import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.ticket.event.*;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.pool.PoolMeasurementDao;
+import giis.ips.service.rental.RentalService;
 import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
@@ -60,6 +62,7 @@ public class TicketServiceImpl implements TicketService{
     private final PoolMeasurementDao poolDao;
     private final WorkdayDao workdayDao;
     private final AbsenceRequestDao absenceDao;
+    private final RentalService rentalService;
     private final Clock clock;
 
     @Override
@@ -98,6 +101,11 @@ public class TicketServiceImpl implements TicketService{
             ticketId = ticket.id();
             ticketEventDao.newReported(new NewReportedEventDto(ticketId, employeeId, ticket.status(), newTicket.description(), newTicket.poolMeasurementId()));
             logger.info("Ticket already reported today, added report to existing ticket with ID: {}", ticketId);
+        }
+
+        // Con una orden de mantenimiento abierta no se puede alquilar la instalación a una empresa
+        if (newTicket.type() == TicketType.MAINTENANCE) {
+            rentalService.cancelForMaintenance(newTicket.facilityId(), ticketId);
         }
 
         if (ticket.assigneeId() == null) {

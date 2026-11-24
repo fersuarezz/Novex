@@ -75,7 +75,7 @@
                                 <td>
                                     <span class="badge badge-deposit-${deposit}"><spring:message code="rental.deposit.${deposit}"/></span>
                                     <c:choose>
-                                        <c:when test="${deposit == 'RETURNED' or deposit == 'DEDUCTED'}">
+                                        <c:when test="${deposit == 'RESOLVED'}">
                                             <c:set var="returned"><t:money value="${r.depositReturned()}"/></c:set>
                                             <c:set var="deducted"><t:money value="${r.depositDeduction()}"/></c:set>
                                             <span class="cell-secondary">

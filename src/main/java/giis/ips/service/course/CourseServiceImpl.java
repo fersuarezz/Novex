@@ -24,6 +24,7 @@ import giis.ips.service.booking.BookingService;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.employee.EmployeeDao;
+import giis.ips.service.rental.RentalDao;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +40,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -59,6 +61,7 @@ public class CourseServiceImpl implements CourseService {
     private final WorkdayDao workdayDao;
     private final AbsenceRequestDao absenceRequestDao;
     private final BookingService bookingService;
+    private final RentalDao rentalDao;
     private final CourseValidator validator;
     private final Clock clock;
 
@@ -79,6 +82,7 @@ public class CourseServiceImpl implements CourseService {
                 schedule, "course.instructorBusy");
         validateFacilityShare(facility, course,
                 courseDao.findByFacilityBetween(course.facilityId(), schedule.startDate(), schedule.endDate()));
+        validateNotRented(facility, schedule);
 
         long courseId = courseDao.insert(course);
         // El curso tiene prioridad sobre las reservas que coinciden con sus sesiones
@@ -273,6 +277,18 @@ public class CourseServiceImpl implements CourseService {
                 throw new ValidationException("course.facilityCapacityExceeded", load.date(), load.time(),
                         facility.capacity());
         }
+    }
+
+    /**
+     * Ninguna sesión puede caer en un día en que la instalación está alquilada a una empresa.
+     */
+    private void validateNotRented(FacilityDto facility, CourseSchedule schedule) throws ValidationException {
+        Optional<LocalDate> rented = rentalDao.findActiveDatesBetween(facility.id(), schedule.startDate(),
+                        schedule.endDate()).stream()
+                .filter(schedule::occursOn)
+                .findFirst();
+        if (rented.isPresent())
+            throw new ValidationException("course.facilityRented", rented.get());
     }
 
     private static List<Course> overlapping(List<Course> existing, CourseSchedule schedule) {
