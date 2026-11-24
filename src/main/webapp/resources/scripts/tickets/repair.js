@@ -25,6 +25,15 @@ async function consultarCancelaciones(formulario) {
 }
 
 document.addEventListener('submit', async function (event) {
+    const cierre = event.target.closest('[data-repair-close-form]');
+    if (cierre) {
+        event.preventDefault();
+        if (await confirmar(cierre.dataset.confirm)) {
+            cierre.submit();
+        }
+        return;
+    }
+
     const formulario = event.target.closest('[data-repair-form]');
     if (!formulario) {
         return;

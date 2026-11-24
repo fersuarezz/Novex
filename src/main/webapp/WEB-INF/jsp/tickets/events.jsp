@@ -52,7 +52,9 @@
             </c:if>
         </section>
         <c:if test="${canCloseRepair}">
-            <form id="repair-close-form" method="post" action="<c:url value='/tickets/${ticketId}/repair/close'/>"></form>
+            <spring:message code="repair.close.confirm" var="closeConfirm" htmlEscape="true"/>
+            <form id="repair-close-form" method="post" action="<c:url value='/tickets/${ticketId}/repair/close'/>"
+                  data-repair-close-form data-confirm="${closeConfirm}"></form>
         </c:if>
     </c:if>
 
@@ -285,6 +287,9 @@
             </c:otherwise>
         </c:choose>
 
+    </c:if>
+
+    <c:if test="${(isAssignee and ticketStatus != 'CLOSED') or (not empty repairOrder and canCloseRepair)}">
         <t:modal id="confirm-modal" titleKey="modal.confirm.title">
             <jsp:attribute name="actions">
                 <button type="submit" class="btn" value="cancel" autofocus><spring:message code="common.cancel"/></button>
