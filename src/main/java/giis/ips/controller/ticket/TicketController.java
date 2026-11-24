@@ -13,6 +13,7 @@ import giis.ips.domain.model.ticket.TicketStatus;
 import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.controller.ticket.dto.NewCommentDto;
 import giis.ips.controller.ticket.dto.NewRepairOrderDto;
+import giis.ips.controller.ticket.dto.RepairPreviewDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RequiresRole;
@@ -22,6 +23,7 @@ import giis.ips.service.ticket.TicketService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
@@ -142,20 +144,45 @@ public class TicketController {
     public String openRepairOrder(@PathVariable long id, @ModelAttribute NewRepairOrderDto dto,
                                   RedirectAttributes redirectAttributes) throws ForbiddenException, NotFoundException {
         try {
-            int cancelled = ticketService.openRepairOrder(getEmployeeId(), id, dto.startsAt(), dto.estimatedHours(), dto.actions());
-            redirectAttributes.addFlashAttribute("cancelledBookings", cancelled);
+            ticketService.openRepairOrder(getEmployeeId(), id, dto.startsAt(), dto.estimatedHours(), dto.actions());
         } catch (ValidationException e) {
             redirectAttributes.addFlashAttribute("errorKey", "error." + e.getKey());
         }
         return "redirect:/tickets/" + id;
     }
 
+    @PostMapping("/{id}/repair/preview")
+    @ResponseBody
+    public ResponseEntity<RepairPreviewDto> previewOpenRepairOrder(@PathVariable long id,
+                                                                   @ModelAttribute NewRepairOrderDto dto)
+            throws ForbiddenException, NotFoundException {
+        try {
+            int cancelled = ticketService.previewOpenRepairOrder(getEmployeeId(), id, dto.startsAt(),
+                    dto.estimatedHours(), dto.actions());
+            return ResponseEntity.ok(new RepairPreviewDto(cancelled));
+        } catch (ValidationException e) {
+            return ResponseEntity.unprocessableEntity().build();
+        }
+    }
+
+    @PostMapping("/{id}/repair/extend/preview")
+    @ResponseBody
+    public ResponseEntity<RepairPreviewDto> previewExtendRepairOrder(@PathVariable long id,
+                                                                     @RequestParam Integer estimatedHours)
+            throws ForbiddenException, NotFoundException {
+        try {
+            int cancelled = ticketService.previewExtendRepairOrder(getEmployeeId(), id, estimatedHours);
+            return ResponseEntity.ok(new RepairPreviewDto(cancelled));
+        } catch (ValidationException e) {
+            return ResponseEntity.unprocessableEntity().build();
+        }
+    }
+
     @PostMapping("/{id}/repair/extend")
     public String extendRepairOrder(@PathVariable long id, @RequestParam Integer estimatedHours,
                                     RedirectAttributes redirectAttributes) throws ForbiddenException, NotFoundException {
         try {
-            int cancelled = ticketService.extendRepairOrder(getEmployeeId(), id, estimatedHours);
-            redirectAttributes.addFlashAttribute("extendedCancelledBookings", cancelled);
+            ticketService.extendRepairOrder(getEmployeeId(), id, estimatedHours);
         } catch (ValidationException e) {
             redirectAttributes.addFlashAttribute("errorKey", "error." + e.getKey());
         }

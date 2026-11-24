@@ -63,6 +63,8 @@ public interface BookingDao {
      */
     int cancelForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
 
+    int countForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
+
     /**
      * Reservas del cliente, activas y canceladas, de la más reciente a la más antigua.
      */

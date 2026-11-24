@@ -26,44 +26,34 @@
         <spring:message code="${errorKey}" var="errorMsg"/>
         <t:alert tipo="error" mensaje="${errorMsg}"/>
     </c:if>
-    <c:if test="${not empty cancelledBookings}">
-        <spring:message code="repair.opened" arguments="${cancelledBookings}" var="openedMsg"/>
-        <t:alert tipo="ok" mensaje="${openedMsg}"/>
-    </c:if>
-
-    <c:if test="${not empty extendedCancelledBookings}">
-        <spring:message code="repair.extended" arguments="${extendedCancelledBookings}" var="extendedMsg"/>
-        <t:alert tipo="ok" mensaje="${extendedMsg}"/>
-    </c:if>
 
     <%-- Orden en curso o programada: bloquea la instalación en su periodo y el estado de la incidencia --%>
     <c:if test="${not empty repairOrder}">
-        <section class="card">
-            <h2>
-                <spring:message code="repair.titulo"/>
+        <c:set var="canCloseRepair" value="${isAssignee or currentRoles.contains('ADMIN')}"/>
+        <section class="card detail-card repair-panel">
+            <header class="card-header">
+                <h2 class="card-title"><spring:message code="repair.titulo"/></h2>
                 <span class="chip chip--warning"><spring:message code="repair.state.${inRepair ? 'IN_PROGRESS' : 'SCHEDULED'}"/></span>
-            </h2>
-            <p><strong><spring:message code="repair.actions"/>:</strong> <c:out value="${repairOrder.actions()}"/></p>
-            <p>
-                <strong><spring:message code="repair.estimatedHours"/>:</strong> ${repairOrder.estimatedHours()}
-                · <spring:message code="repair.startsAt"/> <t:datetime-label value="${repairOrder.startsAt()}"/>
-                · <spring:message code="repair.expectedEnd"/> <t:datetime-label value="${repairOrder.expectedEndAt()}"/>
-            </p>
-            <p class="muted"><spring:message code="repair.locked"/></p>
-            <c:if test="${isAssignee}">
-                <form method="post" action="<c:url value='/tickets/${ticketId}/repair/extend'/>" class="actions actions--right">
-                    <label for="extendHours"><spring:message code="repair.extend.hours"/></label>
-                    <input type="number" id="extendHours" name="estimatedHours" min="${repairOrder.estimatedHours() + 1}"
-                           max="999" step="1" value="${repairOrder.estimatedHours() + 1}" required/>
-                    <button type="submit" class="btn"><spring:message code="repair.extend"/></button>
-                </form>
-            </c:if>
-            <c:if test="${isAssignee or currentRoles.contains('ADMIN')}">
-                <form method="post" action="<c:url value='/tickets/${ticketId}/repair/close'/>" class="actions actions--right">
-                    <button type="submit" class="btn btn-primary"><spring:message code="repair.close"/></button>
-                </form>
+            </header>
+            <dl class="detail-list">
+                <dt><spring:message code="repair.actions"/></dt>
+                <dd><c:out value="${repairOrder.actions()}"/></dd>
+
+                <dt><spring:message code="repair.startsAt"/></dt>
+                <dd><t:datetime-label value="${repairOrder.startsAt()}"/></dd>
+
+                <dt><spring:message code="repair.expectedEnd"/></dt>
+                <dd><t:datetime-label value="${repairOrder.expectedEndAt()}"/></dd>
+            </dl>
+            <c:if test="${inRepair}">
+                <div class="actions">
+                    <t:repair-actions hasOrder="true" canManage="${isAssignee}" canClose="${canCloseRepair}"/>
+                </div>
             </c:if>
         </section>
+        <c:if test="${canCloseRepair}">
+            <form id="repair-close-form" method="post" action="<c:url value='/tickets/${ticketId}/repair/close'/>"></form>
+        </c:if>
     </c:if>
 
     <c:if test="${currentRoles.contains('ADMIN')}">
@@ -219,51 +209,93 @@
             <label for="comment"><spring:message code="ticket.comment"/></label>
             <textarea id="comment" name="comment" rows="3" required><c:out value="${dto.comment()}"/></textarea>
         </div>
-        <div class="actions actions--right">
-            <%-- Solo el asignado puede cerrar, pedir información o abrir una orden --%>
-            <c:if test="${isAssignee}">
-                <%-- Si ya se está esperando respuesta, no tiene sentido volver a pedirla --%>
-                <c:if test="${ticketStatus != 'PENDING_RESPONSE'}">
-                    <button type="submit" class="btn" formaction="<c:url value='/tickets/${ticketId}/request-info'/>">
-                        <spring:message code="ticket.comment.requestInfo"/>
+        <div class="actions actions--between">
+            <div class="actions__group">
+                <t:repair-actions hasOrder="${not empty repairOrder}" canManage="${isAssignee}"
+                                  canClose="${isAssignee or currentRoles.contains('ADMIN')}"/>
+            </div>
+            <div class="actions__group">
+                <%-- Solo el asignado puede cerrar o pedir información, y solo si no hay orden de reparación --%>
+                <c:if test="${isAssignee and empty repairOrder}">
+                    <%-- Si ya se está esperando respuesta, no tiene sentido volver a pedirla --%>
+                    <c:if test="${ticketStatus != 'PENDING_RESPONSE'}">
+                        <button type="submit" class="btn" formaction="<c:url value='/tickets/${ticketId}/request-info'/>">
+                            <spring:message code="ticket.comment.requestInfo"/>
+                        </button>
+                    </c:if>
+                    <button type="submit" class="btn" formaction="<c:url value='/tickets/${ticketId}/close'/>">
+                        <spring:message code="ticket.comment.close"/>
                     </button>
                 </c:if>
-                <button type="submit" class="btn" formaction="<c:url value='/tickets/${ticketId}/close'/>">
-                    <spring:message code="ticket.comment.close"/>
-                </button>
-                <%-- Abre el popup; no envía el comentario --%>
-                <button type="button" class="btn" data-modal-open="repair-modal">
-                    <spring:message code="repair.open"/>
-                </button>
-            </c:if>
-            <button type="submit" class="btn btn-primary"><spring:message code="ticket.comment.submit"/></button>
+                <button type="submit" class="btn btn-primary"><spring:message code="ticket.comment.submit"/></button>
+            </div>
         </div>
     </form>
 
-    <c:if test="${isAssignee}">
-        <t:modal id="repair-modal" titleKey="repair.new.titulo">
-            <form method="post" action="<c:url value='/tickets/${ticketId}/repair'/>">
-                <p class="muted"><spring:message code="repair.new.help"/></p>
-                <div class="form-field">
-                    <label for="startsAt"><spring:message code="repair.startsAt"/></label>
-                    <input type="datetime-local" id="startsAt" name="startsAt"
-                           value="${repairDefaultStart}" min="${repairDefaultStart}" required/>
-                </div>
-                <div class="form-field">
-                    <label for="estimatedHours"><spring:message code="repair.estimatedHours"/></label>
-                    <input type="number" id="estimatedHours" name="estimatedHours" min="1" max="999" step="1" required/>
-                </div>
-                <div class="form-field">
-                    <label for="actions"><spring:message code="repair.actions"/></label>
-                    <textarea id="actions" name="actions" rows="4" required></textarea>
-                </div>
-                <div class="actions actions--between">
-                    <button type="button" class="btn" data-modal-close><spring:message code="common.cancel"/></button>
-                    <button type="submit" class="btn btn-primary"><spring:message code="repair.new.submit"/></button>
-                </div>
-            </form>
-        </t:modal>
-        <script src="<c:url value='/resources/scripts/modal.js'/>"></script>
     </c:if>
+
+    <c:if test="${isAssignee and ticketStatus != 'CLOSED'}">
+        <spring:message code="repair.confirm.one" var="confirmOne" htmlEscape="true"/>
+        <spring:message code="repair.confirm.many" var="confirmMany" htmlEscape="true"/>
+        <spring:message code="error.repair.actionsRequired" var="actionsRequired" htmlEscape="true"/>
+        <c:choose>
+            <c:when test="${empty repairOrder}">
+                <t:modal id="repair-modal" titleKey="repair.new.titulo">
+                    <form method="post" action="<c:url value='/tickets/${ticketId}/repair'/>"
+                          data-repair-form data-preview-url="<c:url value='/tickets/${ticketId}/repair/preview'/>"
+                          data-confirm-one="${confirmOne}" data-confirm-many="${confirmMany}">
+                        <p class="muted"><spring:message code="repair.new.help"/></p>
+                        <div class="form-field">
+                            <label for="startsAt"><spring:message code="repair.startsAt"/></label>
+                            <input type="datetime-local" id="startsAt" name="startsAt"
+                                   value="${repairDefaultStart}" min="${repairDefaultStart}" required/>
+                        </div>
+                        <div class="form-field">
+                            <label for="estimatedHours"><spring:message code="repair.estimatedHours"/></label>
+                            <input type="number" id="estimatedHours" name="estimatedHours" min="1" max="999" step="1" required/>
+                        </div>
+                        <div class="form-field">
+                            <label for="actions"><spring:message code="repair.actions"/></label>
+                            <textarea id="actions" name="actions" rows="4" required
+                                      data-required-text="${actionsRequired}"></textarea>
+                        </div>
+                        <div class="actions actions--between">
+                            <button type="button" class="btn" data-modal-close><spring:message code="common.cancel"/></button>
+                            <button type="submit" class="btn btn-primary"><spring:message code="repair.new.submit"/></button>
+                        </div>
+                    </form>
+                </t:modal>
+            </c:when>
+            <c:otherwise>
+                <t:modal id="repair-extend-modal" titleKey="repair.extend">
+                    <form method="post" action="<c:url value='/tickets/${ticketId}/repair/extend'/>"
+                          data-repair-form data-preview-url="<c:url value='/tickets/${ticketId}/repair/extend/preview'/>"
+                          data-confirm-one="${confirmOne}" data-confirm-many="${confirmMany}">
+                        <div class="form-field">
+                            <label for="extendHours"><spring:message code="repair.extend.hours"/></label>
+                            <input type="number" id="extendHours" name="estimatedHours" min="${repairOrder.estimatedHours() + 1}"
+                                   max="999" step="1" value="${repairOrder.estimatedHours() + 1}" required/>
+                        </div>
+                        <div class="actions actions--between">
+                            <button type="button" class="btn" data-modal-close><spring:message code="common.cancel"/></button>
+                            <button type="submit" class="btn btn-primary"><spring:message code="repair.extend.submit"/></button>
+                        </div>
+                    </form>
+                </t:modal>
+            </c:otherwise>
+        </c:choose>
+
+        <t:modal id="confirm-modal" titleKey="modal.confirm.title">
+            <jsp:attribute name="actions">
+                <button type="submit" class="btn" value="cancel" autofocus><spring:message code="common.cancel"/></button>
+                <button type="submit" class="btn btn-primary" value="accept"><spring:message code="common.confirm"/></button>
+            </jsp:attribute>
+            <jsp:body>
+                <p data-modal-message></p>
+            </jsp:body>
+        </t:modal>
+
+        <script src="<c:url value='/resources/scripts/modal.js'/>"></script>
+        <script src="<c:url value='/resources/scripts/tickets/repair.js'/>"></script>
     </c:if>
 </t:layout>

@@ -184,6 +184,12 @@
     justify-content: flex-end;
 }
 
+.actions__group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
 .form-field {
     display: block;
     margin-bottom: var(--space-4);
@@ -989,6 +995,11 @@ fieldset li:has(> input[type="checkbox"]) {
 
 .detail-list dd {
     margin: 0;
+}
+
+.repair-panel {
+    max-width: none;
+    margin-bottom: var(--space-6);
 }
 
 .employee-list {

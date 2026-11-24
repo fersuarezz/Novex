@@ -764,6 +764,14 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void contarPorReparacionDelegaEnElDaoSinCancelarNada() {
+        when(bookingDao.countForRepair(GIMNASIO_ID, INICIO, INICIO.plusHours(3))).thenReturn(4);
+
+        assertEquals(4, service.countBookingsForRepair(GIMNASIO_ID, INICIO, INICIO.plusHours(3)));
+        verify(bookingDao, never()).cancelForRepair(anyLong(), any(), any());
+    }
+
+    @Test
     void noSeOfrecenHorasMasAllaDe72Horas() throws ApplicationException {
         stubInstalacion(GIMNASIO);
         LocalDate jueves = AHORA.toLocalDate().plusDays(3);

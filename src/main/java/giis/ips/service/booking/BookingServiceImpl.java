@@ -269,6 +269,12 @@ public class BookingServiceImpl implements BookingService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public int countBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        return bookingDao.countForRepair(facilityId, from, to);
+    }
+
+    @Override
     public int cancelBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
         int cancelled = bookingDao.cancelForRepair(facilityId, from, to);
         logger.info("Repair order cancelled {} booking(s) in facility {} between {} and {}",

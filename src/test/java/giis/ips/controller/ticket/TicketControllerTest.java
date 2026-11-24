@@ -47,6 +47,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -373,7 +374,7 @@ class TicketControllerTest {
     // --- Órdenes de reparación ---
 
     @Test
-    void abrirOrdenVuelveAlDetalleConLasReservasCanceladas() throws Exception {
+    void abrirOrdenVuelveAlDetalleSinMensaje() throws Exception {
         LocalDateTime inicio = LocalDateTime.of(2026, 11, 10, 10, 0);
         when(ticketService.openRepairOrder(1L, 3L, inicio, 4, "Cambiar el cristal")).thenReturn(2);
 
@@ -382,7 +383,7 @@ class TicketControllerTest {
                         .param("estimatedHours", "4")
                         .param("actions", "Cambiar el cristal"))
                 .andExpect(redirectedUrl("/tickets/3"))
-                .andExpect(flash().attribute("cancelledBookings", 2));
+                .andExpect(flash().attributeCount(0));
     }
 
     @Test
@@ -399,12 +400,54 @@ class TicketControllerTest {
     }
 
     @Test
-    void ampliarOrdenVuelveAlDetalleConLasReservasCanceladas() throws Exception {
+    void ampliarOrdenVuelveAlDetalleSinMensaje() throws Exception {
         when(ticketService.extendRepairOrder(1L, 3L, 6)).thenReturn(3);
 
         mockMvc.perform(post("/tickets/3/repair/extend").param("estimatedHours", "6"))
                 .andExpect(redirectedUrl("/tickets/3"))
-                .andExpect(flash().attribute("extendedCancelledBookings", 3));
+                .andExpect(flash().attributeCount(0));
+    }
+
+    @Test
+    void previsualizarAbrirOrdenDevuelveCuantasSeCancelan() throws Exception {
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 10, 10, 0);
+        when(ticketService.previewOpenRepairOrder(1L, 3L, inicio, 4, "Cambiar el cristal")).thenReturn(5);
+
+        mockMvc.perform(post("/tickets/3/repair/preview")
+                        .param("startsAt", "2026-11-10T10:00")
+                        .param("estimatedHours", "4")
+                        .param("actions", "Cambiar el cristal"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelled").value(5));
+    }
+
+    @Test
+    void previsualizarAbrirOrdenConErrorDeNegocioDa422() throws Exception {
+        when(ticketService.previewOpenRepairOrder(anyLong(), anyLong(), any(), any(), any()))
+                .thenThrow(new ValidationException("repair.alreadyOpen"));
+
+        mockMvc.perform(post("/tickets/3/repair/preview")
+                        .param("startsAt", "2026-11-10T10:00")
+                        .param("estimatedHours", "4")
+                        .param("actions", "Cambiar el cristal"))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void previsualizarAmpliarOrdenDevuelveCuantasSeCancelan() throws Exception {
+        when(ticketService.previewExtendRepairOrder(1L, 3L, 6)).thenReturn(2);
+
+        mockMvc.perform(post("/tickets/3/repair/extend/preview").param("estimatedHours", "6"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelled").value(2));
+    }
+
+    @Test
+    void previsualizarAmpliarOrdenConErrorDeNegocioDa422() throws Exception {
+        when(ticketService.previewExtendRepairOrder(1L, 3L, 2)).thenThrow(new ValidationException("repair.mustExtend"));
+
+        mockMvc.perform(post("/tickets/3/repair/extend/preview").param("estimatedHours", "2"))
+                .andExpect(status().isUnprocessableEntity());
     }
 
     @Test

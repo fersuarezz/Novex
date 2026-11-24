@@ -366,6 +366,32 @@ public class TicketServiceImpl implements TicketService{
                 employeeId, ticketId, startsAt, estimatedHours);
 
         LocalDateTime now = LocalDateTime.now(clock);
+        OpeningPlan plan = planOpening(employeeId, ticketId, startsAt, estimatedHours, actions, now);
+
+        // La incidencia no cambia de estado
+        long orderId = repairOrderDao.insert(ticketId, plan.ticket().facilityId(), employeeId, actions, estimatedHours,
+                now, plan.start(), plan.end());
+
+        int cancelled = bookingService.cancelBookingsForRepair(plan.ticket().facilityId(), plan.start(), plan.end())
+                + courseService.countSessionsAffectedByRepair(plan.ticket().facilityId(), plan.start(), plan.end());
+        logger.info("Repair order with ID: {} opened on ticket with ID: {}, from {} to {}",
+                orderId, ticketId, plan.start(), plan.end());
+        return cancelled;
+    }
+
+    @Override
+    public int previewOpenRepairOrder(long employeeId, long ticketId, LocalDateTime startsAt, Integer estimatedHours,
+                                      String actions)
+            throws ForbiddenException, NotFoundException, ValidationException {
+        OpeningPlan plan = planOpening(employeeId, ticketId, startsAt, estimatedHours, actions,
+                LocalDateTime.now(clock));
+        return bookingService.countBookingsForRepair(plan.ticket().facilityId(), plan.start(), plan.end())
+                + courseService.countSessionsAffectedByRepair(plan.ticket().facilityId(), plan.start(), plan.end());
+    }
+
+    private OpeningPlan planOpening(long employeeId, long ticketId, LocalDateTime startsAt, Integer estimatedHours,
+                                    String actions, LocalDateTime now)
+            throws ForbiddenException, NotFoundException, ValidationException {
         if (startsAt == null) {
             throw new ValidationException("repair.startRequired");
         }
@@ -400,16 +426,10 @@ public class TicketServiceImpl implements TicketService{
         if (!repairOrderDao.findBlockingBetween(ticket.facilityId(), start, expectedEnd).isEmpty()) {
             throw new ValidationException("repair.facilityInRepair");
         }
+        return new OpeningPlan(ticket, start, expectedEnd);
+    }
 
-        // La incidencia no cambia de estado
-        long orderId = repairOrderDao.insert(ticketId, ticket.facilityId(), employeeId, actions, estimatedHours,
-                now, start, expectedEnd);
-
-        int cancelled = bookingService.cancelBookingsForRepair(ticket.facilityId(), start, expectedEnd)
-                + courseService.countSessionsAffectedByRepair(ticket.facilityId(), start, expectedEnd);
-        logger.info("Repair order with ID: {} opened on ticket with ID: {}, from {} to {}",
-                orderId, ticketId, start, expectedEnd);
-        return cancelled;
+    private record OpeningPlan(TicketDto ticket, LocalDateTime start, LocalDateTime end) {
     }
 
     @Override
@@ -418,6 +438,33 @@ public class TicketServiceImpl implements TicketService{
         logger.info("Employee with ID: {} extending repair order of ticket with ID: {} to {} hour(s)",
                 employeeId, ticketId, estimatedHours);
 
+        LocalDateTime now = LocalDateTime.now(clock);
+        ExtensionPlan plan = planExtension(employeeId, ticketId, estimatedHours, now);
+        RepairOrderDto order = plan.order();
+        long facilityId = plan.ticket().facilityId();
+
+        if (repairOrderDao.extend(order.id(), estimatedHours, plan.newEnd(), now) != 1) {
+            throw new ValidationException("repair.notOpen");
+        }
+
+        int cancelled = bookingService.cancelBookingsForRepair(facilityId, order.expectedEndAt(), plan.newEnd())
+                + courseService.countSessionsAffectedByExtension(facilityId, order.expectedEndAt(), plan.newEnd());
+        logger.info("Repair order with ID: {} of ticket with ID: {} extended from {} to {}",
+                order.id(), ticketId, order.expectedEndAt(), plan.newEnd());
+        return cancelled;
+    }
+
+    @Override
+    public int previewExtendRepairOrder(long employeeId, long ticketId, Integer estimatedHours)
+            throws ForbiddenException, NotFoundException, ValidationException {
+        ExtensionPlan plan = planExtension(employeeId, ticketId, estimatedHours, LocalDateTime.now(clock));
+        long facilityId = plan.ticket().facilityId();
+        return bookingService.countBookingsForRepair(facilityId, plan.order().expectedEndAt(), plan.newEnd())
+                + courseService.countSessionsAffectedByExtension(facilityId, plan.order().expectedEndAt(), plan.newEnd());
+    }
+
+    private ExtensionPlan planExtension(long employeeId, long ticketId, Integer estimatedHours, LocalDateTime now)
+            throws ForbiddenException, NotFoundException, ValidationException {
         if (estimatedHours == null || estimatedHours < 1 || estimatedHours > MAX_REPAIR_HOURS) {
             throw new ValidationException("repair.invalidHours");
         }
@@ -429,7 +476,6 @@ public class TicketServiceImpl implements TicketService{
                 .orElseThrow(() -> new NotFoundException("notFound", ticketId));
         repairOrderDao.lockFacility(ticket.facilityId());
 
-        LocalDateTime now = LocalDateTime.now(clock);
         RepairOrderDto order = repairOrderDao.findUnfinishedByTicket(ticketId, now)
                 .orElseThrow(() -> new ValidationException("repair.notOpen"));
         if (estimatedHours <= order.estimatedHours()) {
@@ -442,16 +488,10 @@ public class TicketServiceImpl implements TicketService{
         if (clashes) {
             throw new ValidationException("repair.facilityInRepair");
         }
+        return new ExtensionPlan(ticket, order, newEnd);
+    }
 
-        if (repairOrderDao.extend(order.id(), estimatedHours, newEnd, now) != 1) {
-            throw new ValidationException("repair.notOpen");
-        }
-
-        int cancelled = bookingService.cancelBookingsForRepair(ticket.facilityId(), order.expectedEndAt(), newEnd)
-                + courseService.countSessionsAffectedByExtension(ticket.facilityId(), order.expectedEndAt(), newEnd);
-        logger.info("Repair order with ID: {} of ticket with ID: {} extended from {} to {}",
-                order.id(), ticketId, order.expectedEndAt(), newEnd);
-        return cancelled;
+    private record ExtensionPlan(TicketDto ticket, RepairOrderDto order, LocalDateTime newEnd) {
     }
 
     @Override

@@ -1339,6 +1339,30 @@ public class TicketServiceImplTest {
     }
 
     @Test
+    void previsualizarAbrirOrdenCuentaReservasYSesionesSinCrearNada() throws Exception {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+        when(bookingService.countBookingsForRepair(5L, LUNES_10H, FIN_ORDEN)).thenReturn(2);
+        when(courseService.countSessionsAffectedByRepair(5L, LUNES_10H, FIN_ORDEN)).thenReturn(1);
+
+        int afectadas = service.previewOpenRepairOrder(9L, 3L, LUNES_10H, 4, "Cambiar el cristal");
+
+        assertEquals(3, afectadas);
+        verify(repairOrderDao, never()).insert(anyLong(), anyLong(), anyLong(), any(), anyInt(), any(), any(), any());
+        verify(bookingService, never()).cancelBookingsForRepair(anyLong(), any(), any());
+    }
+
+    @Test
+    void previsualizarAbrirOrdenValidaIgualQueAbrirla() {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.previewOpenRepairOrder(9L, 3L, LUNES_10H, 4, " "));
+
+        assertEquals("repair.actionsRequired", e.getKey());
+        verifyNoInteractions(bookingService, courseService);
+    }
+
+    @Test
     void abrirOrdenCuentaSoloElHorarioDelClub() throws Exception {
         asignadoA(9L, TicketStatus.ASSIGNED);
         LocalDateTime inicio = LocalDateTime.of(2026, 10, 12, 20, 0);
@@ -1464,6 +1488,21 @@ public class TicketServiceImplTest {
         assertEquals(5, canceladas);
         verify(repairOrderDao).lockFacility(5L);
         verify(repairOrderDao).extend(7L, 6, nuevoFin, LUNES_10H);
+    }
+
+    @Test
+    void previsualizarAmpliarOrdenCuentaElTramoNuevoSinAmpliar() throws Exception {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+        ordenEnCurso();
+        LocalDateTime nuevoFin = LUNES_10H.plusHours(6);
+        when(bookingService.countBookingsForRepair(5L, FIN_ORDEN, nuevoFin)).thenReturn(3);
+        when(courseService.countSessionsAffectedByExtension(5L, FIN_ORDEN, nuevoFin)).thenReturn(2);
+
+        int afectadas = service.previewExtendRepairOrder(9L, 3L, 6);
+
+        assertEquals(5, afectadas);
+        verify(repairOrderDao, never()).extend(anyLong(), anyInt(), any(), any());
+        verify(bookingService, never()).cancelBookingsForRepair(anyLong(), any(), any());
     }
 
     @Test

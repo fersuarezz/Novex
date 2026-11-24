@@ -41,6 +41,10 @@ public interface TicketService {
 
     int extendRepairOrder(long employeeId, long ticketId, Integer estimatedHours) throws ForbiddenException, NotFoundException, ValidationException;
 
+    int previewOpenRepairOrder(long employeeId, long ticketId, LocalDateTime startsAt, Integer estimatedHours, String actions) throws ForbiddenException, NotFoundException, ValidationException;
+
+    int previewExtendRepairOrder(long employeeId, long ticketId, Integer estimatedHours) throws ForbiddenException, NotFoundException, ValidationException;
+
     /**
      * El asignado o un administrador cierra antes de tiempo la orden en curso o programada y la instalación se
      * desbloquea.

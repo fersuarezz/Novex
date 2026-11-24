@@ -92,6 +92,8 @@ public interface BookingService {
      */
     int cancelBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
 
+    int countBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
+
     /**
      * El socio cancela una reserva suya, como tarde 1 hora antes de que empiece. Si cancela con al menos 12 horas de
      * antelación se le devuelve el uso del bono.

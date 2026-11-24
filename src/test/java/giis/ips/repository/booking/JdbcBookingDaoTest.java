@@ -132,6 +132,17 @@ class JdbcBookingDaoTest {
     }
 
     @Test
+    void countForRepairCuentaLasReservasQueCoincidenSinCancelarlas() {
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 10, 12, 0);
+
+        assertEquals(1, dao.countForRepair(5, inicio, inicio.plusHours(1)));
+        assertEquals(0, dao.countForRepair(5, LocalDateTime.of(2026, 11, 10, 13, 0), LocalDateTime.of(2026, 11, 10, 15, 0)));
+
+        assertEquals(1, dao.findActiveByFacilityBetween(5, inicio, inicio.plusHours(1)).size());
+        assertEquals(Map.of(), dao.countUnusedPasses(21));
+    }
+
+    @Test
     void cancelForRepairIncluyeLasReservasYaEnCurso() {
         LocalDateTime medioDeLaReserva = LocalDateTime.of(2026, 11, 10, 12, 30);
 

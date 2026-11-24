@@ -195,6 +195,11 @@ public class JdbcBookingDao implements BookingDao {
     }
 
     @Override
+    public int countForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        return jdbc.queryForList(SELECT_BOOKING_IDS_FOR_REPAIR, Long.class, facilityId, to, from).size();
+    }
+
+    @Override
     public int cancelForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
         List<Long> ids = jdbc.queryForList(SELECT_BOOKING_IDS_FOR_REPAIR, Long.class, facilityId, to, from);
         if (ids.isEmpty())
