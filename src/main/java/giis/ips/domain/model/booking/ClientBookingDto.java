@@ -12,6 +12,7 @@ import java.util.List;
  *
  * @param bookedBy          quién hizo la reserva, si fue otro miembro del grupo
  * @param groupMembers      resto de miembros del grupo; vacío en las individuales
+ * @param clubReason        motivo por el que la canceló el club, o null si no fue el club
  * @param cancelledByCourse curso que provocó la cancelación, si se canceló por uno
  * @param hours             horas que dura (1 o 2)
  * @param cancelledByClient si la canceló el propio socio
@@ -36,7 +37,8 @@ public record ClientBookingDto(
         boolean passRefunded,
         @Nullable LocalDateTime cancelRequestedAt,
         List<String> cancelRequestedBy,
-        int groupMinCapacity
+        int groupMinCapacity,
+        @Nullable CancellationReason clubReason
 ) {
     public ClientBookingDto(long id, long facilityId, String facilityName, BookType usage, LocalDateTime start,
                             BookingStatus status, @Nullable LocalDateTime cancelledAt,
@@ -45,7 +47,18 @@ public record ClientBookingDto(
                             @Nullable LocalDateTime cancelRequestedAt) {
         this(id, facilityId, facilityName, usage, start, status, cancelledAt, cancelledByCourse, bookedBy,
                 groupMembers, hours, cancelledByClient, passRefunded, cancelRequestedAt, List.of(),
-                FacilityDto.DEFAULT_MIN_CAPACITY);
+                FacilityDto.DEFAULT_MIN_CAPACITY, cancelledByCourse == null ? null : CancellationReason.COURSE);
+    }
+
+    public ClientBookingDto(long id, long facilityId, String facilityName, BookType usage, LocalDateTime start,
+                            BookingStatus status, @Nullable LocalDateTime cancelledAt,
+                            @Nullable String cancelledByCourse, @Nullable String bookedBy, List<String> groupMembers,
+                            int hours, boolean cancelledByClient, boolean passRefunded,
+                            @Nullable LocalDateTime cancelRequestedAt, List<String> cancelRequestedBy,
+                            int groupMinCapacity) {
+        this(id, facilityId, facilityName, usage, start, status, cancelledAt, cancelledByCourse, bookedBy,
+                groupMembers, hours, cancelledByClient, passRefunded, cancelRequestedAt, cancelRequestedBy,
+                groupMinCapacity, cancelledByCourse == null ? null : CancellationReason.COURSE);
     }
 
     /**

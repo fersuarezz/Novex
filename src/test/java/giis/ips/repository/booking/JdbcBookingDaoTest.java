@@ -4,6 +4,7 @@ import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.booking.CancellableBooking;
+import giis.ips.domain.model.booking.CancellationReason;
 import giis.ips.domain.model.booking.ClientBookingDto;
 import giis.ips.service.booking.BookingDao;
 import org.junit.jupiter.api.Test;
@@ -88,7 +89,7 @@ class JdbcBookingDaoTest {
     }
 
     @Test
-    void cancelByCourseDevuelveUnUsoPorCadaReservaDelMismoBono() {
+    void cancelByCourseDevuelveYCompensaConUnUsoExtraPorCadaReservaDelMismoBono() {
         jdbc.update("UPDATE `pass` SET remaining_uses = 2 WHERE id = 5");
         LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 10, 0);
         long primera = dao.insert(5, 5, inicio, 1, 22);
@@ -97,7 +98,24 @@ class JdbcBookingDaoTest {
 
         dao.cancelByCourse(List.of(primera, segunda), 1);
 
+        // Por cada reserva, el uso devuelto más uno extra
+        assertEquals(Map.of("GYM", 4), dao.countUnusedPasses(22));
+    }
+
+    @Test
+    void cancelByClubGuardaElMotivoYCompensaConUnUsoExtra() {
+        jdbc.update("UPDATE `pass` SET remaining_uses = 1 WHERE id = 5");
+        long reserva = dao.insert(5, 5, LocalDateTime.of(2026, 11, 20, 10, 0), 1, 22);
+        assertEquals(Map.of(), dao.countUnusedPasses(22));
+
+        dao.cancelByClub(List.of(reserva), CancellationReason.REPAIR);
+
         assertEquals(Map.of("GYM", 2), dao.countUnusedPasses(22));
+        ClientBookingDto cancelada = dao.findByClient(22).stream().filter(b -> b.id() == reserva).findFirst().orElseThrow();
+        assertEquals(BookingStatus.CANCELLED, cancelada.status());
+        assertEquals(CancellationReason.REPAIR, cancelada.clubReason());
+        assertTrue(cancelada.passRefunded() || !cancelada.cancelledByClient());
+        assertFalse(cancelada.cancelledByClient());
     }
 
     @Test

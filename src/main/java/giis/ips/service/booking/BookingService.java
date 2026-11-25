@@ -6,6 +6,7 @@ import giis.ips.domain.model.booking.BookingCancellation;
 import giis.ips.domain.model.booking.BookingFormData;
 import giis.ips.domain.model.booking.CancellationStatus;
 import giis.ips.domain.model.booking.CancelledBookingDto;
+import giis.ips.domain.model.booking.CancellationReason;
 import giis.ips.domain.model.booking.ClientBookingDto;
 import giis.ips.domain.model.booking.NewBookingDto;
 import giis.ips.domain.model.booking.PartnerDto;
@@ -13,6 +14,7 @@ import giis.ips.domain.model.course.CourseSchedule;
 import jakarta.annotation.Nullable;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface BookingService {
@@ -82,6 +84,16 @@ public interface BookingService {
      * @return reservas canceladas, para avisar a quien crea el curso
      */
     List<CancelledBookingDto> cancelForCourse(long courseId, long facilityId, CourseSchedule schedule);
+
+    /**
+     * El club cancela las reservas futuras de la instalación que se solapan con {@code [from, to)} por un motivo
+     * que no es un curso (reparación, alquiler a terceros). Compensa igual que el curso: devuelve el uso del bono y
+     * suma un uso extra, y no cuenta para la penalización del socio.
+     *
+     * @return reservas canceladas, para avisar a quien lo hace
+     */
+    List<CancelledBookingDto> cancelByClub(long facilityId, LocalDateTime from, LocalDateTime to,
+                                           CancellationReason reason);
 
     /**
      * El socio cancela una reserva suya, como tarde 1 hora antes de que empiece. Si cancela con al menos 12 horas de

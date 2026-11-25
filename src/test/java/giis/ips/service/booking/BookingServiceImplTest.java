@@ -13,6 +13,7 @@ import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.booking.BookingFormData;
 import giis.ips.domain.model.booking.AvailableSlotDto;
 import giis.ips.domain.model.booking.CancelledBookingDto;
+import giis.ips.domain.model.booking.CancellationReason;
 import giis.ips.domain.model.booking.MemberProblem;
 import giis.ips.domain.model.booking.NewBookingDto;
 import giis.ips.domain.model.booking.PartnerDto;
@@ -560,6 +561,28 @@ class BookingServiceImplTest {
 
         assertEquals(2, service.cancelForCourse(CURSO_ID, GIMNASIO_ID, horario).size());
         verify(bookingDao).cancelByCourse(List.of(1L, 2L), CURSO_ID);
+    }
+
+    @Test
+    void elClubCancelaPorUnMotivoQueNoEsUnCursoLasReservasQueSeSolapan() {
+        ActiveBooking coincide = new ActiveBooking(1L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, MANANA.atTime(18, 0));
+        ActiveBooking otraHora = new ActiveBooking(2L, COMPANERO_ID, "Socio " + COMPANERO_ID, GIMNASIO_ID, MANANA.atTime(20, 0));
+        when(bookingDao.findActiveByFacilityBetween(eq(GIMNASIO_ID), any(), any()))
+                .thenReturn(List.of(coincide, otraHora));
+        stubInstalacion(GIMNASIO);
+
+        List<CancelledBookingDto> canceladas = service.cancelByClub(GIMNASIO_ID, MANANA.atTime(17, 30),
+                MANANA.atTime(19, 0), CancellationReason.REPAIR);
+
+        assertEquals(List.of(new CancelledBookingDto("Socio " + SOCIO_ID, "Gimnasio", MANANA.atTime(18, 0))), canceladas);
+        verify(bookingDao).lockFacility(GIMNASIO_ID);
+        verify(bookingDao).cancelByClub(List.of(1L), CancellationReason.REPAIR);
+    }
+
+    @Test
+    void unCursoNoSeCancelaPorElMetodoGenericoDelClub() {
+        assertThrows(IllegalArgumentException.class, () -> service.cancelByClub(GIMNASIO_ID,
+                MANANA.atTime(17, 0), MANANA.atTime(19, 0), CancellationReason.COURSE));
     }
 
     @Test
