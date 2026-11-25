@@ -40,7 +40,7 @@ public class JdbcUsageStatsDao implements UsageStatsDao {
     @Override
     public long countActiveMembers() {
         Long count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM client c JOIN `user` u ON u.id = c.id WHERE u.active = TRUE", Long.class);
+                "SELECT COUNT(*) FROM client c JOIN `user` u ON u.id = c.id WHERE u.active = TRUE AND c.deleted_at IS NULL", Long.class);
         return Objects.requireNonNull(count);
     }
 }

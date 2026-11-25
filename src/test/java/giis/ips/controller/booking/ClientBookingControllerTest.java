@@ -17,6 +17,8 @@ import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
+import giis.ips.security.LoginInterceptor;
+import giis.ips.security.LoginSettings;
 import giis.ips.security.RoleInterceptor;
 import giis.ips.service.booking.BookingService;
 import giis.ips.service.user.UserService;
@@ -51,7 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(controllers = {ClientBookingController.class, ProfileController.class})
-@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class, ClockConfig.class})
+@Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class, ClockConfig.class})
 class ClientBookingControllerTest {
 
     private static final long CLIENT_ID = 3L;

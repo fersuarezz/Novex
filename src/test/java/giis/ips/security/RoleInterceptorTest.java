@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = ProfileController.class)
-@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class,
+@Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class,
         RoleInterceptorTest.ProtectedController.class})
 class RoleInterceptorTest {
 
