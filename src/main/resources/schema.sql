@@ -67,7 +67,12 @@
 --    orden bloquee la instalacion: se calcula, no se guarda, asi que si la
 --    orden se cierra antes esas sesiones vuelven a contar. Mientras este en
 --    curso (desde `starts_at`) la incidencia se muestra "En reparacion" sin
---    cambiar `ticket.status` y no admite ningun cambio.
+--    cambiar `ticket.status`. Mientras este en curso o programada la
+--    incidencia no admite ningun cambio. Abrirla, ampliarla y cerrarla a mano
+--    se registra en `ticket_event` (REPAIR_OPENED, REPAIR_EXTENDED,
+--    REPAIR_CLOSED) con el periodo (`repair_starts_at`, `repair_ends_at`) y
+--    las horas (`repair_hours`) de ese momento; su inicio y su fin sin
+--    cerrarla a mano no se guardan, se calculan de `repair_order`.
 --    Que no se solapen dos ordenes de una instalacion ni haya mas de una sin
 --    terminar por incidencia lo garantiza la aplicacion.
 --  * Un entrenador (`employee.is_instructor`) no puede pertenecer a un
@@ -217,7 +222,8 @@ CREATE TABLE ticket (
 
 CREATE TABLE ticket_event (
                               id                    BIGINT     NOT NULL AUTO_INCREMENT,
-                              type                  ENUM('CREATED', 'STATUS_CHANGED', 'ASSIGNED', 'COMMENTED', 'REPORTED', 'CLOSED') NOT NULL,
+                              type                  ENUM('CREATED', 'STATUS_CHANGED', 'ASSIGNED', 'COMMENTED', 'REPORTED', 'CLOSED',
+                                                         'REPAIR_OPENED', 'REPAIR_EXTENDED', 'REPAIR_CLOSED') NOT NULL,
                               from_status           ENUM('OPEN', 'ASSIGNED', 'PENDING_RESPONSE', 'CLOSED') NULL,
                               to_status             ENUM('OPEN', 'ASSIGNED', 'PENDING_RESPONSE', 'CLOSED') NULL,
                               comment               TEXT       NULL,
@@ -227,6 +233,9 @@ CREATE TABLE ticket_event (
                               previous_assignee_id  BIGINT     NULL,
                               new_assignee_id       BIGINT     NULL,
                               pool_measurement_id   BIGINT     NULL,
+                              repair_starts_at      DATETIME   NULL,
+                              repair_ends_at        DATETIME   NULL,
+                              repair_hours          INTEGER    NULL,
                               PRIMARY KEY (id),
                               CONSTRAINT uq_ticket_event_measurement UNIQUE (pool_measurement_id),
                               CONSTRAINT fk_ticket_event_ticket
