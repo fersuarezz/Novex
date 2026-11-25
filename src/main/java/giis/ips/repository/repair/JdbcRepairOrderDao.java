@@ -72,6 +72,11 @@ public class JdbcRepairOrderDao implements RepairOrderDao {
     }
 
     @Override
+    public List<RepairOrderDto> findByTicket(long ticketId) {
+        return jdbc.query(SELECT_ORDERS + " WHERE ticket_id = ? ORDER BY starts_at, id", MAPPER, ticketId);
+    }
+
+    @Override
     public List<RepairOrderDto> findBlockingBetween(long facilityId, LocalDateTime from, LocalDateTime to) {
         return jdbc.query(SELECT_ORDERS + " WHERE facility_id = ? AND starts_at < ? AND" + ENDS_AT + " > ?"
                         + " ORDER BY starts_at, id",
@@ -83,14 +88,6 @@ public class JdbcRepairOrderDao implements RepairOrderDao {
         return new HashSet<>(jdbc.queryForList(
                 "SELECT DISTINCT ticket_id FROM repair_order WHERE starts_at <= ? AND" + UNFINISHED,
                 Long.class, now, now));
-    }
-
-    @Override
-    public boolean isInRepair(long ticketId, LocalDateTime now) {
-        Integer orders = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM repair_order WHERE ticket_id = ? AND starts_at <= ? AND" + UNFINISHED,
-                Integer.class, ticketId, now, now);
-        return orders != null && orders > 0;
     }
 
     @Override

@@ -68,10 +68,10 @@ class JdbcRepairOrderDaoTest {
     void unaOrdenProgramadaNoEstaEnReparacionHastaQueEmpieza() {
         ordenEnLaPiscina();
 
-        assertFalse(dao.isInRepair(1, INICIO.minusMinutes(1)));
-        assertTrue(dao.isInRepair(1, INICIO));
-        assertTrue(dao.isInRepair(1, FIN.minusMinutes(1)));
-        assertFalse(dao.isInRepair(1, FIN));
+        assertFalse(dao.findTicketIdsInRepair(INICIO.minusMinutes(1)).contains(1L));
+        assertTrue(dao.findTicketIdsInRepair(INICIO).contains(1L));
+        assertTrue(dao.findTicketIdsInRepair(FIN.minusMinutes(1)).contains(1L));
+        assertFalse(dao.findTicketIdsInRepair(FIN).contains(1L));
     }
 
     @Test
@@ -79,14 +79,27 @@ class JdbcRepairOrderDaoTest {
         long id = ordenEnLaPiscina();
         dao.close(id, 5, INICIO.plusHours(1));
 
-        assertFalse(dao.isInRepair(1, INICIO.plusHours(2)));
+        assertFalse(dao.findTicketIdsInRepair(INICIO.plusHours(2)).contains(1L));
     }
 
     @Test
     void soloEstaEnReparacionLaIncidenciaDeLaOrden() {
         ordenEnLaPiscina();
 
-        assertFalse(dao.isInRepair(2, INICIO));
+        assertFalse(dao.findTicketIdsInRepair(INICIO).contains(2L));
+    }
+
+    @Test
+    void findByTicketDevuelveTodasLasOrdenesDeLaIncidenciaOrdenadasPorInicio() {
+        long segunda = dao.insert(1, 1, 5, "Repasar juntas", 2, ABIERTA, FIN.plusDays(1), FIN.plusDays(1).plusHours(2));
+        long primera = ordenEnLaPiscina();
+        dao.close(primera, 5, INICIO.plusHours(1));
+
+        List<RepairOrderDto> ordenes = dao.findByTicket(1);
+
+        assertEquals(List.of(primera, segunda), ordenes.stream().map(RepairOrderDto::id).toList());
+        assertEquals(INICIO.plusHours(1), ordenes.get(0).closedAt());
+        assertTrue(dao.findByTicket(2).isEmpty());
     }
 
     @Test

@@ -13,5 +13,8 @@ record TicketEventEntity(
         Long actorId,
         Long previousAssigneeId,
         Long newAssigneeId,
-        Long poolMeasurementId
+        Long poolMeasurementId,
+        LocalDateTime repairStartsAt,
+        LocalDateTime repairEndsAt,
+        Integer repairHours
 ) {}

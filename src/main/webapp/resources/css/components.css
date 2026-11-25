@@ -1777,6 +1777,15 @@ html:has(dialog[open]) {
     color: var(--color-white);
 }
 
+.timeline-icon--REPAIR_OPENED,
+.timeline-icon--REPAIR_EXTENDED,
+.timeline-icon--REPAIR_STARTED,
+.timeline-icon--REPAIR_FINISHED,
+.timeline-icon--REPAIR_CLOSED {
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+
 .timeline-card {
     flex: 1;
     min-width: 0;

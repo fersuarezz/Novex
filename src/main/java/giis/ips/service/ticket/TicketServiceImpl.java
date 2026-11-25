@@ -40,6 +40,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -186,7 +187,7 @@ public class TicketServiceImpl implements TicketService{
     public TicketDetailDto getEventsFromTicket(long employeeId, long ticketId) throws NotFoundException {
         logger.info("Employee with ID: {} fetching detail of ticket with ID: {}", employeeId, ticketId);
         TicketDto ticket = getVisibleTicket(employeeId, ticketId); // Asegurar que existe y employee tiene permisos
-        List<TicketEventDto> events = ticketEventDao.getLinkedTo(ticketId);
+        List<TicketEventDto> events = withRepairMilestones(ticketEventDao.getLinkedTo(ticketId), ticketId);
 
         String facilityName = facilityDao.getById(ticket.facilityId())
                 .map(FacilityDto::name)
@@ -254,8 +255,6 @@ public class TicketServiceImpl implements TicketService{
         if (ticketDao.changeStatus(ticketId, TicketStatus.CLOSED) == 0) {
             throw new NotFoundException("notFound", ticketId);
         }
-
-        closeUnfinishedRepairOrder(ticketId, employeeId);
 
         ticketEventDao.newCommented(new NewCommentedEventDto(ticketId, employeeId, previous, previous, comment));
         ticketEventDao.newClosed(new NewClosedEventDto(ticketId, employeeId, previous));
@@ -351,7 +350,6 @@ public class TicketServiceImpl implements TicketService{
         }
 
         if (newStatus == TicketStatus.CLOSED) {
-            closeUnfinishedRepairOrder(ticketId, adminId);
             ticketEventDao.newClosed(new NewClosedEventDto(ticketId, adminId, ticket.status()));
         } else {
             ticketEventDao.newStatusChanged(new NewStatusChangedEventDto(ticketId, adminId, ticket.status(), newStatus));
@@ -371,6 +369,8 @@ public class TicketServiceImpl implements TicketService{
         // La incidencia no cambia de estado
         long orderId = repairOrderDao.insert(ticketId, plan.ticket().facilityId(), employeeId, actions, estimatedHours,
                 now, plan.start(), plan.end());
+        ticketEventDao.newRepairOpened(new NewRepairOpenedEventDto(ticketId, employeeId, plan.ticket().status(),
+                actions, plan.start(), plan.end(), estimatedHours));
 
         int cancelled = bookingService.cancelBookingsForRepair(plan.ticket().facilityId(), plan.start(), plan.end())
                 + courseService.countSessionsAffectedByRepair(plan.ticket().facilityId(), plan.start(), plan.end());
@@ -446,6 +446,8 @@ public class TicketServiceImpl implements TicketService{
         if (repairOrderDao.extend(order.id(), estimatedHours, plan.newEnd(), now) != 1) {
             throw new ValidationException("repair.notOpen");
         }
+        ticketEventDao.newRepairExtended(new NewRepairExtendedEventDto(ticketId, employeeId, plan.ticket().status(),
+                order.startsAt(), plan.newEnd(), estimatedHours));
 
         int cancelled = bookingService.cancelBookingsForRepair(facilityId, order.expectedEndAt(), plan.newEnd())
                 + courseService.countSessionsAffectedByExtension(facilityId, order.expectedEndAt(), plan.newEnd());
@@ -502,6 +504,8 @@ public class TicketServiceImpl implements TicketService{
         if (!ticketDao.isAssignedTo(ticketId, employeeId) && !userDao.isAdmin(employeeId)) {
             throw new ForbiddenException("forbidden");
         }
+        TicketDto ticket = ticketDao.fetchTicket(ticketId)
+                .orElseThrow(() -> new NotFoundException("notFound", ticketId));
         LocalDateTime now = LocalDateTime.now(clock);
         RepairOrderDto order = repairOrderDao.findUnfinishedByTicket(ticketId, now)
                 .orElseThrow(() -> new ValidationException("repair.notOpen"));
@@ -509,6 +513,8 @@ public class TicketServiceImpl implements TicketService{
         if (repairOrderDao.close(order.id(), employeeId, now) != 1) {
             throw new ValidationException("repair.notOpen");
         }
+        ticketEventDao.newRepairClosed(new NewRepairClosedEventDto(ticketId, employeeId, ticket.status(),
+                order.startsAt(), now));
         logger.info("Repair order with ID: {} of ticket with ID: {} closed", order.id(), ticketId);
     }
 
@@ -524,16 +530,41 @@ public class TicketServiceImpl implements TicketService{
         return repairOrderDao.findTicketIdsInRepair(LocalDateTime.now(clock));
     }
 
-    private void closeUnfinishedRepairOrder(long ticketId, long closedBy) {
-        LocalDateTime now = LocalDateTime.now(clock);
-        repairOrderDao.findUnfinishedByTicket(ticketId, now)
-                .ifPresent(order -> repairOrderDao.close(order.id(), closedBy, now));
-    }
-
+    /**
+     * Una orden en curso o programada bloquea cualquier cambio en la incidencia.
+     */
     private void ensureNoRepairOrder(long ticketId) throws ValidationException {
-        if (repairOrderDao.isInRepair(ticketId, LocalDateTime.now(clock))) {
+        if (repairOrderDao.findUnfinishedByTicket(ticketId, LocalDateTime.now(clock)).isPresent()) {
             throw new ValidationException("ticket.inRepair");
         }
+    }
+
+    /**
+     * Añade a los eventos guardados el inicio y el fin de cada orden de reparación que ya han llegado, que no se
+     * guardan porque ocurren solos con el paso del tiempo. El fin solo se añade si no se cerró a mano antes, ya que
+     * entonces el cierre está guardado como evento.
+     */
+    private List<TicketEventDto> withRepairMilestones(List<TicketEventDto> stored, long ticketId) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<TicketEventDto> events = new ArrayList<>(stored);
+        for (RepairOrderDto order : repairOrderDao.findByTicket(ticketId)) {
+            boolean closedEarly = order.closedAt() != null && order.closedAt().isBefore(order.expectedEndAt());
+            boolean closedBeforeStart = closedEarly && !order.closedAt().isAfter(order.startsAt());
+            if (!order.startsAt().isAfter(now) && !closedBeforeStart) {
+                events.add(milestone(TicketEventType.REPAIR_STARTED, order, order.startsAt()));
+            }
+            if (!closedEarly && !order.expectedEndAt().isAfter(now)) {
+                events.add(milestone(TicketEventType.REPAIR_FINISHED, order, order.expectedEndAt()));
+            }
+        }
+        // Orden estable: a igual fecha, los guardados (p. ej. la apertura) van antes que los calculados
+        events.sort(Comparator.comparing(TicketEventDto::createdAt));
+        return events;
+    }
+
+    private static TicketEventDto milestone(TicketEventType type, RepairOrderDto order, LocalDateTime at) {
+        return new TicketEventDto(0, type, null, null, null, at, order.ticketId(), null, null, null, null,
+                order.startsAt(), order.expectedEndAt(), order.estimatedHours());
     }
 
 

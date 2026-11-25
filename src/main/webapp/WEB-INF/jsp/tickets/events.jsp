@@ -27,7 +27,7 @@
         <t:alert tipo="error" mensaje="${errorMsg}"/>
     </c:if>
 
-    <%-- Orden en curso o programada: bloquea la instalación en su periodo y el estado de la incidencia --%>
+    <%-- Orden en curso o programada: bloquea la instalación en su periodo y cualquier cambio en la incidencia --%>
     <c:if test="${not empty repairOrder}">
         <c:set var="canCloseRepair" value="${isAssignee or currentRoles.contains('ADMIN')}"/>
         <section class="card detail-card repair-panel">
@@ -45,11 +45,9 @@
                 <dt><spring:message code="repair.expectedEnd"/></dt>
                 <dd><t:datetime-label value="${repairOrder.expectedEndAt()}"/></dd>
             </dl>
-            <c:if test="${inRepair}">
-                <div class="actions">
-                    <t:repair-actions hasOrder="true" canManage="${isAssignee}" canClose="${canCloseRepair}"/>
-                </div>
-            </c:if>
+            <div class="actions">
+                <t:repair-actions hasOrder="true" canManage="${isAssignee}" canClose="${canCloseRepair}"/>
+            </div>
         </section>
         <c:if test="${canCloseRepair}">
             <spring:message code="repair.close.confirm" var="closeConfirm" htmlEscape="true"/>
@@ -63,7 +61,7 @@
             <form method="post" action="<c:url value='/tickets/${ticketId}/admin/reassign'/>">
                 <label for="assigneeId"><spring:message code="ticket.admin.assignee"/></label>
                 <select id="assigneeId" name="assigneeId" onchange="this.form.submit()"
-                        ${ticketStatus == 'CLOSED' or inRepair ? 'disabled' : ''}>
+                        ${ticketStatus == 'CLOSED' or not empty repairOrder ? 'disabled' : ''}>
                     <option value="" ${empty assigneeId ? 'selected' : ''}><spring:message code="ticket.admin.unassigned"/></option>
                     <c:forEach var="emp" items="${employees}">
                         <option value="${emp.id()}" ${emp.id() == assigneeId ? 'selected' : ''}>
@@ -76,7 +74,7 @@
             <form method="post" action="<c:url value='/tickets/${ticketId}/admin/status'/>">
                 <label for="status"><spring:message code="ticket.admin.status"/></label>
                 <select id="status" name="status" onchange="this.form.submit()"
-                        ${ticketStatus == 'CLOSED' or inRepair ? 'disabled' : ''}>
+                        ${ticketStatus == 'CLOSED' or not empty repairOrder ? 'disabled' : ''}>
                     <%-- "En reparación" se muestra pero no se puede elegir: lo marca la orden --%>
                     <c:if test="${inRepair}">
                         <option selected><spring:message code="ticket.status.IN_REPAIR"/></option>
@@ -109,6 +107,55 @@
                     </c:choose>
 
                     <c:choose>
+                        <%-- Apertura de una orden de reparación: tarjeta con las acciones y el periodo --%>
+                        <c:when test="${e.type() == 'REPAIR_OPENED'}">
+                            <li class="timeline-item">
+                                <span class="timeline-icon timeline-icon--${e.type()}" aria-hidden="true">
+                                    <i class="fa-solid fa-screwdriver-wrench"></i>
+                                </span>
+                                <article class="timeline-card">
+                                    <header class="timeline-card-header">
+                                        <strong><c:out value="${actorName}"/></strong>
+                                        <spring:message code="ticket.event.action.${e.type()}"/>
+                                        <span class="muted">· <t:datetime-label value="${e.createdAt()}"/></span>
+                                    </header>
+                                    <div class="timeline-card-body">
+                                        <p class="timeline-comment"><c:out value="${e.comment()}"/></p>
+                                        <p class="timeline-meta">
+                                            <spring:message code="repair.startsAt"/>: <t:datetime-label value="${e.repairStartsAt()}"/>
+                                            · <spring:message code="repair.expectedEnd"/>: <t:datetime-label value="${e.repairEndsAt()}"/>
+                                            · <spring:message code="ticket.event.repairHours" arguments="${e.repairHours()}"/>
+                                        </p>
+                                    </div>
+                                </article>
+                            </li>
+                        </c:when>
+
+                        <%-- Resto de eventos de la orden de reparación: línea compacta --%>
+                        <c:when test="${e.type() == 'REPAIR_EXTENDED' or e.type() == 'REPAIR_CLOSED'
+                                        or e.type() == 'REPAIR_STARTED' or e.type() == 'REPAIR_FINISHED'}">
+                            <li class="timeline-item timeline-item--compact">
+                                <span class="timeline-icon timeline-icon--${e.type()}" aria-hidden="true">
+                                    <c:choose>
+                                        <c:when test="${e.type() == 'REPAIR_EXTENDED'}"><i class="fa-solid fa-clock-rotate-left"></i></c:when>
+                                        <c:when test="${e.type() == 'REPAIR_STARTED'}"><i class="fa-solid fa-play"></i></c:when>
+                                        <c:otherwise><i class="fa-solid fa-flag-checkered"></i></c:otherwise>
+                                    </c:choose>
+                                </span>
+                                <p class="timeline-text">
+                                    <strong><c:out value="${actorName}"/></strong>
+                                    <spring:message code="ticket.event.action.${e.type()}"/>
+                                    <c:if test="${e.type() == 'REPAIR_EXTENDED'}">
+                                        <span class="muted">
+                                            (<spring:message code="ticket.event.repairHours" arguments="${e.repairHours()}"/>,
+                                            <spring:message code="repair.expectedEnd"/>: <t:datetime-label value="${e.repairEndsAt()}"/>)
+                                        </span>
+                                    </c:if>
+                                    <span class="muted">· <t:datetime-label value="${e.createdAt()}"/></span>
+                                </p>
+                            </li>
+                        </c:when>
+
                         <%-- Eventos con texto: tarjeta tipo comentario --%>
                         <c:when test="${e.type() == 'CREATED' or e.type() == 'REPORTED' or e.type() == 'COMMENTED'}">
                             <li class="timeline-item">
@@ -195,8 +242,8 @@
         </c:otherwise>
     </c:choose>
 
-    <%-- Una incidencia cerrada o con una orden de reparación en curso no admite comentarios ni cambios de estado --%>
-    <c:if test="${ticketStatus != 'CLOSED' and not inRepair}">
+    <%-- Una incidencia cerrada o con una orden de reparación en curso o programada no admite comentarios ni cambios de estado --%>
+    <c:if test="${ticketStatus != 'CLOSED' and empty repairOrder}">
     <h2><spring:message code="ticket.comment.titulo"/></h2>
 
     <spring:hasBindErrors name="dto">
@@ -213,12 +260,11 @@
         </div>
         <div class="actions actions--between">
             <div class="actions__group">
-                <t:repair-actions hasOrder="${not empty repairOrder}" canManage="${isAssignee}"
-                                  canClose="${isAssignee or currentRoles.contains('ADMIN')}"/>
+                <t:repair-actions hasOrder="false" canManage="${isAssignee}" canClose="false"/>
             </div>
             <div class="actions__group">
-                <%-- Solo el asignado puede cerrar o pedir información, y solo si no hay orden de reparación --%>
-                <c:if test="${isAssignee and empty repairOrder}">
+                <%-- Solo el asignado puede cerrar o pedir información --%>
+                <c:if test="${isAssignee}">
                     <%-- Si ya se está esperando respuesta, no tiene sentido volver a pedirla --%>
                     <c:if test="${ticketStatus != 'PENDING_RESPONSE'}">
                         <button type="submit" class="btn" formaction="<c:url value='/tickets/${ticketId}/request-info'/>">

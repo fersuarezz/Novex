@@ -28,14 +28,14 @@ public interface RepairOrderDao {
     Optional<RepairOrderDto> findUnfinishedByTicket(long ticketId, LocalDateTime now);
 
     /**
+     * Todas las órdenes de la incidencia, ordenadas por inicio.
+     */
+    List<RepairOrderDto> findByTicket(long ticketId);
+
+    /**
      * Órdenes de la instalación que la bloquean en algún momento de {@code [from, to)}, ordenadas por inicio.
      */
     List<RepairOrderDto> findBlockingBetween(long facilityId, LocalDateTime from, LocalDateTime to);
-
-    /**
-     * Indica si la incidencia tiene una orden en curso en {@code now}: ya ha empezado y aún no ha terminado.
-     */
-    boolean isInRepair(long ticketId, LocalDateTime now);
 
     /**
      * Incidencias con una orden en curso en {@code now}.
