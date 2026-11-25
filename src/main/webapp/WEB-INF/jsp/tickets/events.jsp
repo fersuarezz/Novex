@@ -29,7 +29,7 @@
 
     <%-- Orden en curso o programada: bloquea la instalación en su periodo y cualquier cambio en la incidencia --%>
     <c:if test="${not empty repairOrder}">
-        <c:set var="canCloseRepair" value="${isAssignee or currentRoles.contains('ADMIN')}"/>
+        <c:set var="canCloseRepair" value="${isAssignee}"/>
         <section class="card detail-card repair-panel">
             <header class="card-header">
                 <h2 class="card-title"><spring:message code="repair.titulo"/></h2>

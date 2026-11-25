@@ -501,7 +501,8 @@ public class TicketServiceImpl implements TicketService{
             throws ForbiddenException, NotFoundException, ValidationException {
         logger.info("Employee with ID: {} closing repair order of ticket with ID: {}", employeeId, ticketId);
 
-        if (!ticketDao.isAssignedTo(ticketId, employeeId) && !userDao.isAdmin(employeeId)) {
+        // Solo el asignado, aunque sea administrador: otro administrador no puede cerrarla
+        if (!ticketDao.isAssignedTo(ticketId, employeeId)) {
             throw new ForbiddenException("forbidden");
         }
         TicketDto ticket = ticketDao.fetchTicket(ticketId)

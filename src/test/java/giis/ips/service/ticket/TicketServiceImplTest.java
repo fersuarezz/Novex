@@ -1645,10 +1645,22 @@ public class TicketServiceImplTest {
     }
 
     @Test
-    void unAdminPuedeCerrarLaOrdenAunqueNoSeaElAsignado() throws Exception {
+    void unAdminQueNoEsElAsignadoNoPuedeCerrarLaOrden() {
         when(ticketDao.isAssignedTo(3L, 1L)).thenReturn(false);
-        when(userDao.isAdmin(1L)).thenReturn(true);
+        esAdmin(1L);
         existeTicket(TicketStatus.ASSIGNED, 9L);
+        ordenEnCurso();
+
+        assertThrows(ForbiddenException.class, () -> service.closeRepairOrder(1L, 3L));
+
+        verify(repairOrderDao, never()).close(anyLong(), anyLong(), any());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @Test
+    void unAdminAsignadoPuedeCerrarLaOrden() throws Exception {
+        esAdmin(1L);
+        asignadoA(1L, TicketStatus.ASSIGNED);
         ordenEnCurso();
         when(repairOrderDao.close(7L, 1L, LUNES_10H)).thenReturn(1);
 
@@ -1658,9 +1670,8 @@ public class TicketServiceImplTest {
     }
 
     @Test
-    void cerrarOrdenSinSerAsignadoNiAdminDaForbidden() {
+    void cerrarOrdenSinSerAsignadoDaForbidden() {
         when(ticketDao.isAssignedTo(3L, 9L)).thenReturn(false);
-        when(userDao.isAdmin(9L)).thenReturn(false);
 
         assertThrows(ForbiddenException.class, () -> service.closeRepairOrder(9L, 3L));
 
