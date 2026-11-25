@@ -4,6 +4,9 @@ import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.absence.AbsenceRequestDto;
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.ticket.NewTicketDto;
 import giis.ips.domain.model.ticket.TicketDetailDto;
@@ -14,6 +17,7 @@ import giis.ips.domain.model.ticket.event.*;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.service.absence.AbsenceRequestDao;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.pool.PoolMeasurementDao;
 import giis.ips.service.employee.EmployeeDao;
@@ -61,6 +65,7 @@ public class TicketServiceImpl implements TicketService{
     private final WorkdayDao workdayDao;
     private final AbsenceRequestDao absenceDao;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     @Override
     @Retryable(includes = DuplicateKeyException.class, maxRetries = 1)
@@ -92,12 +97,16 @@ public class TicketServiceImpl implements TicketService{
             ticketEventDao.newCreated(new NewCreatedEventDto(ticketId, employeeId, newTicket.description(), newTicket.poolMeasurementId()));
             ticket = ticketDao.fetchTicket(ticketId).orElseThrow(() -> new IllegalStateException("Ticket " + ticketId + " recién creado no encontrado"));
             logger.info("Created new ticket with ID: {}", ticketId);
+            auditLog.record(AuditActor.user(employeeId), AuditAction.TICKET_REPORTED, ticketId,
+                    reportDetails(newTicket, false));
 
         } else {
             ticket = existingTicket.orElseThrow(() -> new IllegalArgumentException("Ticket recién comprobado que existe no encontrado"));
             ticketId = ticket.id();
             ticketEventDao.newReported(new NewReportedEventDto(ticketId, employeeId, ticket.status(), newTicket.description(), newTicket.poolMeasurementId()));
             logger.info("Ticket already reported today, added report to existing ticket with ID: {}", ticketId);
+            auditLog.record(AuditActor.user(employeeId), AuditAction.TICKET_REPORTED, ticketId,
+                    reportDetails(newTicket, true));
         }
 
         if (ticket.assigneeId() == null) {
@@ -111,6 +120,8 @@ public class TicketServiceImpl implements TicketService{
             }
             ticketEventDao.newAssigned(new NewAssignedEventDto(ticketId, null, ticket.status(), null, assigneeId));
             logger.info("Assigned ticket with ID: {} to employee with ID: {}", ticketId, assigneeId);
+            auditLog.record(AuditActor.SYSTEM, AuditAction.TICKET_ASSIGNED, ticketId,
+                    assignmentDetails(null, assigneeId));
         }
         return ticketId;
     }
@@ -131,6 +142,8 @@ public class TicketServiceImpl implements TicketService{
             }
             ticketEventDao.newAssigned(new NewAssignedEventDto(ticket.id(), null, ticket.status(), employeeId, newAssigneeId));
             logger.info("Reassigned ticket with ID: {} from employee {} to employee {}", ticket.id(), employeeId, newAssigneeId);
+            auditLog.record(AuditActor.SYSTEM, AuditAction.TICKET_ASSIGNED, ticket.id(),
+                    assignmentDetails(employeeId, newAssigneeId));
         }
     }
 
@@ -208,6 +221,10 @@ public class TicketServiceImpl implements TicketService{
         }
 
         ticketEventDao.newCommented(new NewCommentedEventDto(ticketId, employeeId, dto.status(), dto.status(), comment));
+        auditLog.record(AuditActor.user(employeeId), AuditAction.TICKET_COMMENTED, ticketId, AuditDetails.of(
+                "comment", comment,
+                "fromStatus", answersInfoRequest ? dto.status() : null,
+                "toStatus", answersInfoRequest ? TicketStatus.ASSIGNED : null));
 
         if (answersInfoRequest) {
             ticketEventDao.newInfoAnswered(new NewInfoAnsweredEventDto(ticketId, null, dto.status()));
@@ -242,6 +259,10 @@ public class TicketServiceImpl implements TicketService{
         ticketEventDao.newCommented(new NewCommentedEventDto(ticketId, employeeId, previous, previous, comment));
         ticketEventDao.newClosed(new NewClosedEventDto(ticketId, employeeId, previous));
         logger.info("Ticket with ID: {} closed, status changed from {} to {}", ticketId, previous, TicketStatus.CLOSED);
+        auditLog.record(AuditActor.user(employeeId), AuditAction.TICKET_CLOSED, ticketId, AuditDetails.of(
+                "comment", comment,
+                "fromStatus", previous,
+                "toStatus", TicketStatus.CLOSED));
     }
 
     @Override
@@ -270,6 +291,10 @@ public class TicketServiceImpl implements TicketService{
         }
 
         ticketEventDao.newCommented(new NewCommentedEventDto(ticketId, employeeId, previous, previous, comment));
+        auditLog.record(AuditActor.user(employeeId), AuditAction.TICKET_INFO_REQUESTED, ticketId, AuditDetails.of(
+                "comment", comment,
+                "fromStatus", changesStatus ? previous : null,
+                "toStatus", changesStatus ? TicketStatus.PENDING_RESPONSE : null));
 
         if (changesStatus) {
             ticketEventDao.newInfoRequested(new NewInfoRequestedEventDto(ticketId, employeeId, previous));
@@ -309,6 +334,8 @@ public class TicketServiceImpl implements TicketService{
             ticketEventDao.newAssigned(new NewAssignedEventDto(ticketId, adminId, ticket.status(), ticket.assigneeId(), newAssigneeId));
         }
         logger.info("Ticket with ID: {} reassigned from employee {} to employee {}", ticketId, ticket.assigneeId(), newAssigneeId);
+        auditLog.record(AuditActor.user(adminId), AuditAction.TICKET_REASSIGNED, ticketId,
+                assignmentDetails(ticket.assigneeId(), newAssigneeId));
     }
 
     @Override
@@ -335,6 +362,32 @@ public class TicketServiceImpl implements TicketService{
             ticketEventDao.newStatusChanged(new NewStatusChangedEventDto(ticketId, adminId, ticket.status(), newStatus));
         }
         logger.info("Ticket with ID: {} status changed manually from {} to {}", ticketId, ticket.status(), newStatus);
+        auditLog.record(AuditActor.user(adminId),
+                newStatus == TicketStatus.CLOSED ? AuditAction.TICKET_CLOSED : AuditAction.TICKET_STATUS_CHANGED,
+                ticketId, AuditDetails.of("fromStatus", ticket.status(), "toStatus", newStatus));
+    }
+
+    private AuditDetails reportDetails(NewTicketDto newTicket, boolean addedToExisting) {
+        return AuditDetails.of(
+                "type", newTicket.type(),
+                "facility", facilityDao.getById(newTicket.facilityId()).map(FacilityDto::name).orElse(null),
+                "description", newTicket.description(),
+                "poolMeasurementId", newTicket.poolMeasurementId(),
+                "addedToExisting", addedToExisting);
+    }
+
+    /** Quién la tenía y quién la tiene ahora, con sus nombres; un nulo es «sin asignar». */
+    private AuditDetails assignmentDetails(Long previousAssigneeId, Long newAssigneeId) {
+        return AuditDetails.of(
+                "previousAssignee", fullName(previousAssigneeId),
+                "previousAssigneeId", previousAssigneeId,
+                "newAssignee", fullName(newAssigneeId),
+                "newAssigneeId", newAssigneeId);
+    }
+
+    private String fullName(Long userId) {
+        return userId == null ? null
+                : userDao.getById(userId).map(user -> user.name() + " " + user.surname()).orElse(null);
     }
 
     private TicketDto getTicketAsAdmin(long adminId, long ticketId) throws ForbiddenException, NotFoundException {

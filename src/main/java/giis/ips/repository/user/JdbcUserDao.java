@@ -33,7 +33,8 @@ public class JdbcUserDao implements UserDao {
     private static final String SELECT_ROLES =
             "SELECT 'ADMIN' FROM admin WHERE id = ?"
                     + " UNION ALL SELECT 'EMPLOYEE' FROM employee WHERE id = ?"
-                    + " UNION ALL SELECT 'CLIENT' FROM client WHERE id = ?";
+                    + " UNION ALL SELECT 'CLIENT' FROM client WHERE id = ?"
+                    + " UNION ALL SELECT 'AUDITOR' FROM auditor WHERE id = ?";
     private static final String EXISTS_USER =
             "SELECT EXISTS(SELECT 1 FROM `user` WHERE %s = ?)";
     private static final String IS_ACTIVE_ADMIN =
@@ -139,7 +140,7 @@ public class JdbcUserDao implements UserDao {
 
     @Override
     public Set<Role> getRoles(long userId) {
-        return jdbc.queryForList(SELECT_ROLES, String.class, userId, userId, userId)
+        return jdbc.queryForList(SELECT_ROLES, String.class, userId, userId, userId, userId)
                 .stream()
                 .map(Role::valueOf)
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(Role.class)));

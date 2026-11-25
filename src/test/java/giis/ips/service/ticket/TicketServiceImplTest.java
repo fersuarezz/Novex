@@ -1,5 +1,6 @@
 package giis.ips.service.ticket;
 
+import giis.ips.service.audit.AuditLog;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
@@ -72,6 +73,9 @@ import static org.mockito.Mockito.*;
 public class TicketServiceImplTest {
     private static final FacilityTypeDto POOL = new FacilityTypeDto("POOL", BookType.INDIVIDUAL);
 
+    @Mock
+    private AuditLog auditLog;
+
     @Mock private TicketDao ticketDao;
     @Mock private TicketEventDao ticketEventDao;
     @Mock private UserDao userDao;
@@ -98,7 +102,7 @@ public class TicketServiceImplTest {
 
     private TicketService servicioA(LocalDateTime ahora) {
         Clock clock = Clock.fixed(ahora.atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
-        return new TicketServiceImpl(ticketDao, ticketEventDao, userDao, employeeDao, facilityDao, poolDao, workdayDao, absenceDao, clock);
+        return new TicketServiceImpl(ticketDao, ticketEventDao, userDao, employeeDao, facilityDao, poolDao, workdayDao, absenceDao, clock, auditLog);
     }
 
     private static TicketDto ticket(long id, TicketStatus status) {

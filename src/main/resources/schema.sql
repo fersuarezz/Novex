@@ -48,10 +48,18 @@
 --  * Un entrenador (`employee.is_instructor`) no puede pertenecer a un
 --    equipo; MariaDB no permite un CHECK sobre `team_id` por su clave
 --    foranea, asi que lo garantiza la aplicacion.
+--  * Auditores (`auditor`): otro rol de la jerarquia de User. Solo leen el
+--    registro de auditoria y sus resumenes.
+--  * Registro de auditoria (`audit_log`): una fila por cada accion que cambia
+--    datos, con quien la hizo tal como era en ese momento (nombre y roles se
+--    copian, por si luego cambian). `actor_id` NULL es el sistema (acciones
+--    automaticas). Es inmutable: los disparadores impiden modificar o borrar
+--    filas, solo se pueden insertar.
 -- =====================================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS audit_log;
 DROP TABLE IF EXISTS intake;
 DROP TABLE IF EXISTS invoice;
 DROP TABLE IF EXISTS receipt;
@@ -69,6 +77,7 @@ DROP TABLE IF EXISTS ticket;
 DROP TABLE IF EXISTS facility;
 DROP TABLE IF EXISTS facility_type;
 DROP TABLE IF EXISTS client;
+DROP TABLE IF EXISTS auditor;
 DROP TABLE IF EXISTS admin;
 DROP TABLE IF EXISTS employee;
 DROP TABLE IF EXISTS `user`;
@@ -117,6 +126,14 @@ CREATE TABLE admin (
     id  BIGINT  NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT fk_admin_user
+        FOREIGN KEY (id) REFERENCES `user` (id)
+            ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE auditor (
+    id  BIGINT  NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_auditor_user
         FOREIGN KEY (id) REFERENCES `user` (id)
             ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE = InnoDB;
@@ -463,5 +480,35 @@ CREATE TABLE invoice (
             ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT chk_invoice_active_days CHECK (activeDays <= 127)
 ) ENGINE = InnoDB;
+
+CREATE TABLE audit_log (
+    id           BIGINT        NOT NULL AUTO_INCREMENT,
+    occurred_at  DATETIME      NOT NULL,
+    actor_id     BIGINT        NULL COMMENT 'Usuario que hizo la accion; NULL = sistema',
+    actor_name   VARCHAR(255)  NULL COMMENT 'Nombre y apellidos del usuario al hacerla; NULL = sistema',
+    actor_roles  VARCHAR(100)  NOT NULL COMMENT 'Roles del usuario al hacerla, separados por comas, o SYSTEM',
+    module       ENUM('ECONOMIC', 'BOOKINGS', 'COURSES', 'INCIDENTS', 'FACILITIES', 'STAFF', 'AUDIT') NOT NULL,
+    action       VARCHAR(50)   NOT NULL,
+    entity_type  VARCHAR(50)   NOT NULL,
+    entity_id    BIGINT        NULL COMMENT 'NULL si la entidad no tiene id numerico (p. ej. un tipo de instalacion)',
+    details      JSON          NULL COMMENT 'Datos de la accion: {clave: valor}',
+    PRIMARY KEY (id),
+    -- RESTRICT tambien al actualizar: el registro no cambia nunca (y MariaDB no admite el CHECK con CASCADE)
+    CONSTRAINT fk_audit_log_actor
+        FOREIGN KEY (actor_id) REFERENCES `user` (id)
+            ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT chk_audit_log_system
+        CHECK ((actor_id IS NULL) = (actor_roles = 'SYSTEM')),
+    INDEX idx_audit_log_occurred (occurred_at, id),
+    INDEX idx_audit_log_actor (actor_id, occurred_at),
+    INDEX idx_audit_log_module (module, occurred_at)
+) ENGINE = InnoDB;
+
+-- Cada disparador es una sola sentencia (sin BEGIN ... END) porque los scripts se ejecutan separando por ";"
+CREATE TRIGGER trg_audit_log_no_update BEFORE UPDATE ON audit_log FOR EACH ROW
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El registro de auditoria no se puede modificar';
+
+CREATE TRIGGER trg_audit_log_no_delete BEFORE DELETE ON audit_log FOR EACH ROW
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El registro de auditoria no se puede borrar';
 
 SET FOREIGN_KEY_CHECKS = 1;

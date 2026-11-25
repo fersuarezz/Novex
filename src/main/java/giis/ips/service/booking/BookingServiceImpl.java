@@ -4,6 +4,9 @@ import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.BookingMembersException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
 import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.AvailableSlotDto;
 import giis.ips.domain.model.booking.BookingDay;
@@ -19,6 +22,7 @@ import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.facility.FacilityDao;
@@ -61,6 +65,7 @@ public class BookingServiceImpl implements BookingService {
     private final ClientDao clientDao;
     private final ClubHours clubHours;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     @Override
     public long book(long clientId, NewBookingDto booking) throws ApplicationException {
@@ -86,22 +91,34 @@ public class BookingServiceImpl implements BookingService {
         List<MemberProblem> problems = new ArrayList<>();
         Optional<Long> ownPass = validateMember(clientId, null, facility, slot, problems);
         Map<Long, Long> partnerPasses = new LinkedHashMap<>();
+        List<PartnerDto> partners = new ArrayList<>();
         for (PartnerDto partner : findPartners(booking.partnerNifs())) {
             if (!partner.isKnown() || partner.id() == clientId) {
                 problems.add(new MemberProblem(partner.nif(), "notFound", List.of()));
                 continue;
             }
             validateMember(partner.id(), partner.nif(), facility, slot, problems)
-                    .ifPresent(pass -> partnerPasses.put(partner.id(), pass));
+                    .ifPresent(pass -> {
+                        partnerPasses.put(partner.id(), pass);
+                        partners.add(partner);
+                    });
         }
         if (!problems.isEmpty())
             throw new BookingMembersException(problems);
 
         long ownBookingId = bookingDao.insert(ownPass.orElseThrow(), facility.id(), slot.start(), slot.hours(), clientId);
-        partnerPasses.values().forEach(pass ->
-                bookingDao.insert(pass, facility.id(), slot.start(), slot.hours(), clientId));
+        List<Long> partnerBookingIds = partnerPasses.values().stream()
+                .map(pass -> bookingDao.insert(pass, facility.id(), slot.start(), slot.hours(), clientId))
+                .toList();
         logger.info("Client {} booked facility {} at {} for {} member(s)",
                 clientId, facility.id(), slot.start(), 1 + partnerPasses.size());
+        auditLog.record(AuditActor.user(clientId), AuditAction.BOOKING_CREATED, ownBookingId, AuditDetails.of(
+                "facility", facility.name(),
+                "start", slot.start(),
+                "hours", slot.hours(),
+                "partners", partners.isEmpty() ? null : partners.stream().map(PartnerDto::name).toList(),
+                "partnerNifs", partners.isEmpty() ? null : partners.stream().map(PartnerDto::nif).toList(),
+                "partnerBookingIds", partnerBookingIds.isEmpty() ? null : partnerBookingIds));
         return ownBookingId;
     }
 
@@ -247,6 +264,15 @@ public class BookingServiceImpl implements BookingService {
         bookingDao.cancelByCourse(clashing.stream().map(ActiveBooking::id).toList(), courseId);
         logger.info("Course {} cancelled {} booking(s) in facility {}", courseId, clashing.size(), facilityId);
         String facilityName = facilityDao.getById(facilityId).map(FacilityDto::name).orElse("");
+        clashing.forEach(b -> auditLog.record(AuditActor.SYSTEM, AuditAction.BOOKING_CANCELLED_BY_COURSE, b.id(),
+                AuditDetails.of(
+                        "courseId", courseId,
+                        "clientId", b.clientId(),
+                        "client", b.clientName(),
+                        "facility", facilityName,
+                        "start", b.start(),
+                        "hours", b.hours(),
+                        "usesReturned", 1)));
         return clashing.stream()
                 .map(b -> new CancelledBookingDto(b.clientName(), facilityName, b.start(), b.hours()))
                 .toList();

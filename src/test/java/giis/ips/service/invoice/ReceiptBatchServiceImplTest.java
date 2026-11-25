@@ -1,5 +1,6 @@
 package giis.ips.service.invoice;
 
+import giis.ips.service.audit.AuditLog;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
@@ -80,6 +81,9 @@ class ReceiptBatchServiceImplTest {
     private static final long INTAKE_ID = 9L;
 
     @Mock
+    private AuditLog auditLog;
+
+    @Mock
     private ReceiptDao receiptDao;
     @Mock
     private InvoiceService invoiceService;
@@ -99,7 +103,7 @@ class ReceiptBatchServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new ReceiptBatchServiceImpl(receiptDao, invoiceDao, invoiceService, clientDao, userDao, renderer,
-                responseReader, RELOJ);
+                responseReader, RELOJ, auditLog);
     }
 
     @Test

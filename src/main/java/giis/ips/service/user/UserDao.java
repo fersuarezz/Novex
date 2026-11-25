@@ -29,7 +29,7 @@ public interface UserDao {
     boolean isAdmin(long userId);
 
     /**
-     * Los roles del usuario: uno por cada tabla (admin, employee, client) en la que aparece. Vacío si no está en ninguna.
+     * Los roles del usuario: uno por cada tabla (admin, employee, client, auditor) en la que aparece. Vacío si no está en ninguna.
      */
     Set<Role> getRoles(long userId);
 

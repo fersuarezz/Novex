@@ -15,6 +15,7 @@
 -- Usuarios (DNI)
 --   Laura 12345678Z: administradora y socia. Es el perfil por defecto.
 --   Beatriz 23232323T: solo administradora (no es socia ni empleada).
+--   Auditores externos: Elisa 45454545J y Rubén 46464646T (solo ven Auditoría).
 --   Socios: Hugo 91919191T, Claudia 92929292G, Iván 93939393M, Alba 94949494F, Rosa 96969696V,
 --           Sergio 77777777B (de baja), y los del mapa: Alberto 70707070R, María 80808080M,
 --           Hugo Menéndez 90909090N, Carmen 12121212C, Lucas 13131313D, Paula Iglesias 14141414E.
@@ -168,13 +169,19 @@ INSERT INTO `user` (`id`, `nif`, `name`, `surname`, `email`, `active`) VALUES (1
 (34,'70707070Z','Álvaro','Serrano Blanco','alvaro.serrano@ipsclub.es',1),
 (35,'80808080S','Marina','Cortés Ibáñez','marina.cortes@ipsclub.es',1),
 (36,'81818181T','Tomás','Herrero Gil','tomas.herrero@ipsclub.es',1),
-(37,'23232323T','Beatriz','Llano Coto','beatriz.llano@example.com',1);
+(37,'23232323T','Beatriz','Llano Coto','beatriz.llano@example.com',1),
+(38,'45454545J','Elisa','Navarro Quintana','elisa.navarro@auditoresnorte.es',1),
+(39,'46464646T','Rubén','Castaño Mier','ruben.castano@auditoresnorte.es',1);
 
 -- ---------------------------------------------------------------------
 -- Administradora
 -- ---------------------------------------------------------------------
 INSERT INTO `admin` (`id`) VALUES (1),
 (37);
+
+-- Auditores externos: solo ven el registro de auditoría y sus resúmenes
+INSERT INTO `auditor` (`id`) VALUES (38),
+(39);
 
 -- ---------------------------------------------------------------------
 -- Familias

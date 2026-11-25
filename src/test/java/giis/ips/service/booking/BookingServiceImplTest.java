@@ -1,5 +1,9 @@
 package giis.ips.service.booking;
 
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.BookingMembersException;
@@ -51,6 +55,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -77,6 +82,9 @@ class BookingServiceImplTest {
     private static final PartnerDto COMPANERO = new PartnerDto(COMPANERO_ID, COMPANERO_NIF, "Beatriz León");
 
     @Mock
+    private AuditLog auditLog;
+
+    @Mock
     private BookingDao bookingDao;
 
     @Mock
@@ -93,7 +101,7 @@ class BookingServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new BookingServiceImpl(bookingDao, facilityDao, courseDao, clientDao,
-                new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ);
+                new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ, auditLog);
     }
 
     // --- Reserva individual ---
@@ -110,6 +118,8 @@ class BookingServiceImplTest {
 
         assertEquals(9L, service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
         verify(bookingDao).lockFacility(GIMNASIO_ID);
+        verify(auditLog).record(AuditActor.user(SOCIO_ID), AuditAction.BOOKING_CREATED, 9L,
+                AuditDetails.of("facility", "Gimnasio", "start", INICIO, "hours", 1));
     }
 
     @Test
@@ -354,6 +364,13 @@ class BookingServiceImplTest {
         when(bookingDao.insert(51L, PADEL_ID, INICIO, 1, SOCIO_ID)).thenReturn(10L);
 
         assertEquals(9L, service.book(SOCIO_ID, new NewBookingDto(PADEL_ID, INICIO, List.of(COMPANERO_NIF))));
+        verify(auditLog).record(AuditActor.user(SOCIO_ID), AuditAction.BOOKING_CREATED, 9L, AuditDetails.of(
+                "facility", "Pádel",
+                "start", INICIO,
+                "hours", 1,
+                "partners", List.of("Beatriz León"),
+                "partnerNifs", List.of(COMPANERO_NIF),
+                "partnerBookingIds", List.of(10L)));
     }
 
     @Test
@@ -541,6 +558,16 @@ class BookingServiceImplTest {
 
         verify(bookingDao).lockFacility(GIMNASIO_ID);
         verify(bookingDao).cancelByCourse(List.of(1L), CURSO_ID);
+        // Queda constancia, a nombre del sistema, de cada reserva cancelada y del uso que se le devuelve al socio
+        verify(auditLog).record(AuditActor.SYSTEM, AuditAction.BOOKING_CANCELLED_BY_COURSE, 1L, AuditDetails.of(
+                "courseId", CURSO_ID,
+                "clientId", SOCIO_ID,
+                "client", "Socio " + SOCIO_ID,
+                "facility", "Gimnasio",
+                "start", MANANA.atTime(18, 0),
+                "hours", 1,
+                "usesReturned", 1));
+        verifyNoMoreInteractions(auditLog);
     }
 
     @Test
@@ -567,6 +594,7 @@ class BookingServiceImplTest {
 
         assertEquals(List.of(), service.cancelForCourse(CURSO_ID, GIMNASIO_ID, horario));
         verify(bookingDao, never()).cancelByCourse(anyCollection(), anyLong());
+        verifyNoInteractions(auditLog);
     }
 
     // --- Grupo ---

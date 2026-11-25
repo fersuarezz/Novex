@@ -1,5 +1,6 @@
 package giis.ips.service.invoice;
 
+import giis.ips.service.audit.AuditLog;
 import giis.ips.config.InvoiceFees;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
@@ -68,6 +69,9 @@ class InvoiceServiceImplTest {
             LocalDate.of(2026, 12, 18));
     private static final Course PADEL = curso(PADEL_ID, "Padel", LocalDate.of(2026, 9, 1),
             LocalDate.of(2027, 1, 29));
+
+    @Mock
+    private AuditLog auditLog;
 
     @Mock
     private InvoiceDao invoiceDao;
@@ -241,7 +245,7 @@ class InvoiceServiceImplTest {
     private InvoiceServiceImpl servicio(LocalDate hoy) {
         Clock reloj = Clock.fixed(hoy.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
         return new InvoiceServiceImpl(invoiceDao, receiptDao, courseDao, subscriptionDao, clientDao,
-                new InvoiceFees(CUOTA), reloj);
+                new InvoiceFees(CUOTA), reloj, auditLog);
     }
 
     private void clienteActivo() {

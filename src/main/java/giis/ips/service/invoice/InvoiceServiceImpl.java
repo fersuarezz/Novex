@@ -1,5 +1,9 @@
 package giis.ips.service.invoice;
 
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.config.InvoiceFees;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
@@ -56,6 +60,7 @@ public class InvoiceServiceImpl implements InvoiceService {
     private final ClientDao clientDao;
     private final InvoiceFees fees;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     @Override
     @Transactional(readOnly = true)
@@ -142,8 +147,15 @@ public class InvoiceServiceImpl implements InvoiceService {
                         line.period(), line.concept(), line.amount(), line.activeDays(), clientId, line.eventId(),
                         receiptId, null))
                 .toList();
-        return new ReceiptDto(receiptId, clientId, calculated.issueDate(), calculated.valueDate(), null,
+        ReceiptDto receipt = new ReceiptDto(receiptId, clientId, calculated.issueDate(), calculated.valueDate(), null,
                 ReceiptStatus.GENERATED, null, invoices);
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.RECEIPT_GENERATED, receiptId, AuditDetails.of(
+                "clientId", clientId,
+                "invoiceIds", invoices.stream().map(InvoiceDto::id).toList(),
+                "concepts", invoices.stream().map(InvoiceDto::concept).toList(),
+                "valueDate", calculated.valueDate(),
+                "total", receipt.total()));
+        return receipt;
     }
 
     private NotGeneratedReceiptDto calculateReceipt(long clientId) {

@@ -1,5 +1,6 @@
 package giis.ips.service.pass;
 
+import giis.ips.service.audit.AuditLog;
 import giis.ips.config.PassTypes;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.ForbiddenException;
@@ -59,6 +60,9 @@ class PassServiceImplTest {
             new PassTypeDto(10, new BigDecimal("18.00"))));
 
     @Mock
+    private AuditLog auditLog;
+
+    @Mock
     private PassDao passDao;
 
     @Mock
@@ -74,7 +78,7 @@ class PassServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new PassServiceImpl(passDao, clientDao, paymentDao, facilityDao, TIPOS);
+        service = new PassServiceImpl(passDao, clientDao, paymentDao, facilityDao, TIPOS, auditLog);
     }
 
     // --- Consultar el precio ---
@@ -213,7 +217,7 @@ class PassServiceImplTest {
     void elTotalSeRedondeaADosDecimales() throws ApplicationException {
         stubCliente(conEdad(16), false);
         service = new PassServiceImpl(passDao, clientDao, paymentDao, facilityDao,
-                new PassTypes(List.of(new PassTypeDto(5, new BigDecimal("10.01")))));
+                new PassTypes(List.of(new PassTypeDto(5, new BigDecimal("10.01")))), auditLog);
 
         PassPurchaseDto compra = service.consultPrice(CLIENTE_ID, List.of(PISCINA_5));
 

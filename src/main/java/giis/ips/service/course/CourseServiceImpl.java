@@ -19,7 +19,11 @@ import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
 import giis.ips.service.absence.AbsenceRequestDao;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.service.booking.BookingService;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.client.ClientDao;
@@ -61,6 +65,7 @@ public class CourseServiceImpl implements CourseService {
     private final BookingService bookingService;
     private final CourseValidator validator;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     @Override
     public CreatedCourse createCourse(NewCourseDto course) throws ApplicationException {
@@ -81,6 +86,16 @@ public class CourseServiceImpl implements CourseService {
                 courseDao.findByFacilityBetween(course.facilityId(), schedule.startDate(), schedule.endDate()));
 
         long courseId = courseDao.insert(course);
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.COURSE_CREATED, courseId, AuditDetails.of(
+                "name", course.name(),
+                "facility", facility.name(),
+                "instructor", instructor.name() + " " + instructor.surname(),
+                "startDate", course.startDate(),
+                "endDate", course.endDate(),
+                "startTime", course.startTime(),
+                "durationMin", course.durationMin(),
+                "days", course.days().stream().sorted().toList(),
+                "capacity", course.capacity()));
         // El curso tiene prioridad sobre las reservas que coinciden con sus sesiones
         return new CreatedCourse(courseId, bookingService.cancelForCourse(courseId, course.facilityId(), schedule));
     }
@@ -153,8 +168,12 @@ public class CourseServiceImpl implements CourseService {
         SubscriptionStatus status = enrollment.enrolled() < course.capacity() && enrollment.waiting() == 0
                 ? SubscriptionStatus.ACTIVE
                 : SubscriptionStatus.WAITLIST;
-        subscriptionDao.insert(courseId, clientId, status);
+        long subscriptionId = subscriptionDao.insert(courseId, clientId, status);
         logger.info("Client {} enrolled in course {} with status {}", clientId, courseId, status);
+        auditLog.record(AuditActor.user(clientId), AuditAction.COURSE_ENROLLED, courseId, AuditDetails.of(
+                "course", course.name(),
+                "subscriptionId", subscriptionId,
+                "status", status));
         return status;
     }
 
@@ -162,11 +181,15 @@ public class CourseServiceImpl implements CourseService {
     public void unsubscribe(long courseId, long clientId) throws ApplicationException {
         logger.info("Client {} unsubscribing from course {}", clientId, courseId);
 
-        lockCourse(courseId);
+        Course course = lockCourse(courseId);
         CourseSubscriptionDto subscription = subscriptionDao.findCurrent(courseId, clientId)
                 .orElseThrow(() -> new ValidationException("course.notSubscribed"));
         if (!subscriptionDao.cancel(subscription.id()))
             throw new ValidationException("course.notSubscribed");
+        auditLog.record(AuditActor.user(clientId), AuditAction.COURSE_UNSUBSCRIBED, courseId, AuditDetails.of(
+                "course", course.name(),
+                "subscriptionId", subscription.id(),
+                "previousStatus", subscription.status()));
 
         if (subscription.status() == SubscriptionStatus.ACTIVE)
             promoteNextWaiting(courseId);
@@ -234,6 +257,9 @@ public class CourseServiceImpl implements CourseService {
             if (!subscriptionDao.activate(next.id()))
                 throw new IllegalStateException("No se pudo activar la inscripción " + next.id());
             logger.info("Client {} promoted from the waiting list of course {}", next.clientId(), courseId);
+            auditLog.record(AuditActor.SYSTEM, AuditAction.COURSE_WAITLIST_PROMOTED, courseId, AuditDetails.of(
+                    "subscriptionId", next.id(),
+                    "clientId", next.clientId()));
         });
     }
 
