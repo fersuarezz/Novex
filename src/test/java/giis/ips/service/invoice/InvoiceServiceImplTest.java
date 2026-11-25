@@ -11,6 +11,7 @@ import giis.ips.domain.model.course.SubscriptionStatus;
 import giis.ips.domain.model.invoice.InvoiceDto;
 import giis.ips.domain.model.invoice.NewInvoiceDto;
 import giis.ips.domain.model.invoice.NotGeneratedReceiptDto;
+import giis.ips.domain.model.invoice.PayerDto;
 import giis.ips.domain.model.invoice.Receipt;
 import giis.ips.domain.model.invoice.ReceiptDto;
 import giis.ips.domain.model.invoice.ReceiptStatus;
@@ -615,5 +616,15 @@ class InvoiceServiceImplTest {
         when(clientDao.findAll()).thenReturn(clientes);
 
         assertEquals(clientes, servicio(LocalDate.of(2026, 10, 25)).listClients());
+    }
+
+    @Test
+    void listClientsMuestraConElNombreConservadoALosSociosDadosDeBaja() {
+        UserDto activo = new UserDto(CLIENTE_ID, "Carla", "Soto Mora", true);
+        when(clientDao.findAll()).thenReturn(List.of(activo, new UserDto(11L, "Socio", "dado de baja", false)));
+        when(receiptDao.findPayers(List.of(11L))).thenReturn(Map.of(11L, new PayerDto("Dario Lara", "44444444A")));
+
+        assertEquals(List.of(activo, new UserDto(11L, "Dario Lara", "", false)),
+                servicio(LocalDate.of(2026, 10, 25)).listClients());
     }
 }

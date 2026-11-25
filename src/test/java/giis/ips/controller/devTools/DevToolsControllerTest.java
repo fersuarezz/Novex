@@ -8,6 +8,8 @@ import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
+import giis.ips.security.LoginInterceptor;
+import giis.ips.security.LoginSettings;
 import giis.ips.security.RoleInterceptor;
 import giis.ips.service.devTools.DevToolsService;
 import giis.ips.service.facility.FacilityService;
@@ -31,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(controllers = {DevToolsController.class, ProfileController.class})
-@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class, ClockConfig.class})
+@Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class, ClockConfig.class})
 class DevToolsControllerTest {
 
     @Autowired
@@ -68,7 +70,9 @@ class DevToolsControllerTest {
         mockMvc.perform(get("/dev-tools/database"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("devtools/database"))
-                .andExpect(model().attribute("dataSets", List.of("diego", "maria")));
+                .andExpect(model().attribute("dataSets", List.of("diego", "maria")))
+                .andExpect(model().attribute("loginMode", giis.ips.security.LoginMode.DROPDOWN))
+                .andExpect(model().attribute("loginModes", giis.ips.security.LoginMode.values()));
     }
 
     @Test

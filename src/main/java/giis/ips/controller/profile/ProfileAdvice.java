@@ -2,6 +2,7 @@ package giis.ips.controller.profile;
 
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
+import giis.ips.security.LoginSettings;
 import giis.ips.security.ProfileSession;
 import giis.ips.service.user.UserService;
 import org.springframework.stereotype.Controller;
@@ -18,10 +19,20 @@ public class ProfileAdvice {
 
     private final UserService userService;
     private final ProfileSession profileSession;
+    private final LoginSettings loginSettings;
 
-    public ProfileAdvice(UserService userService, ProfileSession profileSession) {
+    public ProfileAdvice(UserService userService, ProfileSession profileSession, LoginSettings loginSettings) {
         this.userService = userService;
         this.profileSession = profileSession;
+        this.loginSettings = loginSettings;
+    }
+
+    /**
+     * Si se exige iniciar sesión: el menú muestra al usuario y "Salir" en vez del desplegable de perfiles.
+     */
+    @ModelAttribute("loginRequired")
+    public boolean loginRequired() {
+        return loginSettings.isLoginRequired();
     }
 
     @ModelAttribute("activeProfiles")

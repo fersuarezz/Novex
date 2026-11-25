@@ -14,6 +14,8 @@ import giis.ips.domain.model.facility.timeline.FacilityTimeline;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
+import giis.ips.security.LoginInterceptor;
+import giis.ips.security.LoginSettings;
 import giis.ips.security.RoleInterceptor;
 import giis.ips.service.course.CourseService;
 import giis.ips.service.facility.FacilityService;
@@ -56,7 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(controllers = {FacilityController.class, ProfileController.class})
-@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class, FacilityControllerTest.FixedClock.class})
+@Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class, FacilityControllerTest.FixedClock.class})
 class FacilityControllerTest {
 
     /** «Hoy» es el miércoles 18 de noviembre de 2026, para que la semana actual no dependa del día en que se ejecuta. */
