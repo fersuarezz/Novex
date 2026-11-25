@@ -13,6 +13,7 @@ import giis.ips.domain.model.invoice.NotGeneratedReceiptDto;
 import giis.ips.domain.model.invoice.Receipt;
 import giis.ips.domain.model.invoice.ReceiptDto;
 import giis.ips.domain.model.invoice.ReceiptStatus;
+import giis.ips.domain.model.invoice.PayerDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.course.CourseDao;
@@ -98,7 +99,15 @@ public class InvoiceServiceImpl implements InvoiceService {
     @Override
     @Transactional(readOnly = true)
     public List<UserDto> listClients() {
-        return clientDao.findAll();
+        List<UserDto> clients = clientDao.findAll();
+        // Los socios dados de baja ya no tienen nombre: sus recibos conservan el que tenían al darse de baja
+        Map<Long, PayerDto> payers = receiptDao.findPayers(clients.stream()
+                .filter(client -> !client.active()).map(UserDto::id).toList());
+        return clients.stream()
+                .map(client -> payers.containsKey(client.id())
+                        ? new UserDto(client.id(), payers.get(client.id()).name(), "", false)
+                        : client)
+                .toList();
     }
 
     @Override

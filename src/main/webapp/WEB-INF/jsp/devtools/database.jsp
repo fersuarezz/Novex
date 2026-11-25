@@ -11,6 +11,7 @@
       POST /api/dev-tools/reset   reiniciar la base de datos en blanco
       POST /api/dev-tools/load    cargar los datos iniciales; con dataSet, también los de ese desarrollador
                                   (src/main/resources/data/data-{dataSet}.sql)
+      POST /api/dev-tools/login-mode   cómo se entra: con el desplegable de usuarios o con inicio de sesión normal
 --%>
 <t:layout titleKey="devtools.database.title">
     <div class="page-header">
@@ -51,6 +52,31 @@
                 </c:if>
                 <div class="actions actions--right">
                     <button type="submit" class="btn btn-primary"><spring:message code="devtools.load"/></button>
+                </div>
+            </form>
+        </section>
+
+        <section class="form-card" aria-labelledby="login-mode-title">
+            <h2 id="login-mode-title" class="form-card__title">
+                <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
+                <spring:message code="devtools.loginMode.title"/>
+            </h2>
+            <p class="form-card__help"><spring:message code="devtools.loginMode.help"/></p>
+            <form class="api-form" method="post" action="<c:url value='/api/dev-tools/login-mode'/>">
+                <label class="form-field">
+                    <spring:message code="devtools.loginMode.label"/>
+                    <select name="mode">
+                        <c:forEach var="m" items="${loginModes}">
+                            <option value="${m}" ${m == loginMode ? 'selected' : ''}>
+                                <spring:message code="devtools.loginMode.${m}"/>
+                            </option>
+                        </c:forEach>
+                    </select>
+                </label>
+                <div class="actions actions--right">
+                    <a class="btn" href="<c:url value='/register'/>"><spring:message code="account.register.cta"/></a>
+                    <a class="btn" href="<c:url value='/login'/>"><spring:message code="account.login.title"/></a>
+                    <button type="submit" class="btn btn-primary"><spring:message code="devtools.loginMode.apply"/></button>
                 </div>
             </form>
         </section>

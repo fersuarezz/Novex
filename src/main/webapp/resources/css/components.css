@@ -5451,3 +5451,75 @@ button.tab:disabled {
 .compare-panel__hint:empty {
     display: none;
 }
+
+/* ---------- Cuenta del socio: entrar, registrarse y menú de sesión ---------- */
+
+.auth-card {
+    max-width: 26rem;
+    margin: var(--space-8) auto;
+}
+
+.auth-card--wide {
+    max-width: 44rem;
+}
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.auth-card__footer {
+    margin: var(--space-4) 0 0;
+    text-align: center;
+}
+
+.link-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-primary);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.terms-content {
+    font-size: var(--font-size-small);
+}
+
+.terms-content__intro {
+    margin: 0 0 var(--space-4);
+    color: var(--color-text-muted);
+}
+
+.terms-content__section {
+    margin-bottom: var(--space-4);
+}
+
+.terms-content__section h3 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--font-size-body);
+}
+
+.terms-content__section p {
+    margin: 0 0 var(--space-2);
+}
+
+.sidebar__session {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.sidebar__user {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-small);
+    overflow-wrap: anywhere;
+}
+
+.sidebar-collapsed .sidebar__session {
+    display: none;
+}

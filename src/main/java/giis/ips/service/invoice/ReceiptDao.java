@@ -2,14 +2,17 @@ package giis.ips.service.invoice;
 
 import giis.ips.domain.model.invoice.Intake;
 import giis.ips.domain.model.invoice.IntakeFile;
+import giis.ips.domain.model.invoice.PayerDto;
 import giis.ips.domain.model.invoice.Receipt;
 import giis.ips.domain.model.invoice.ReceiptBatch;
 import giis.ips.domain.model.invoice.ReceiptStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface ReceiptDao {
@@ -73,4 +76,23 @@ public interface ReceiptDao {
      * Si ya se ha generado la reemisión del recibo.
      */
     boolean existsReissueOf(long receiptId);
+
+    /**
+     * Guarda en los recibos del cliente creados desde {@code issuedAfter} el nombre y NIF del pagador, para que sigan
+     * identificados cuando se borren sus datos personales. Los más antiguos ya no hay obligación de conservarlos.
+     */
+    void keepPayer(long clientId, PayerDto payer, LocalDateTime issuedAfter);
+
+    /**
+     * Borra el nombre y NIF del pagador de los recibos creados hasta {@code issuedUntil}, cuyo plazo de conservación
+     * ya ha terminado.
+     *
+     * @return cuántos recibos se han borrado
+     */
+    int purgePayers(LocalDateTime issuedUntil);
+
+    /**
+     * El pagador conservado de cada cliente, por identificador. Los que no se han dado de baja no aparecen.
+     */
+    Map<Long, PayerDto> findPayers(Collection<Long> clientIds);
 }
