@@ -77,6 +77,10 @@ public class JdbcBookingDao implements BookingDao {
     private static final String CANCEL_BOOKINGS_BY_CLUB =
             "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP,"
                     + " b.cancel_reason = :reason, b.pass_refunded = TRUE WHERE b.id IN (:ids) AND" + ACTIVE;
+    // Las que coinciden en algún momento con [desde, hasta), incluidas las que ya están en curso
+    private static final String SELECT_BOOKING_IDS_FOR_REPAIR =
+            "SELECT b.id FROM booking b WHERE b.facility_id = ? AND" + ACTIVE + " AND b.reserved_at < ?"
+                    + " AND b.reserved_at + INTERVAL b.duration_hours HOUR > ?";
 
     // Cancelación por el propio socio
     private static final String SELECT_CANCELLABLE =
@@ -212,6 +216,18 @@ public class JdbcBookingDao implements BookingDao {
         Map<String, Object> params = Map.of("ids", active, "reason", reason.name());
         namedJdbc.update(CANCEL_BOOKINGS_BY_CLUB, params);
         namedJdbc.update(RETURN_USES, params);
+    }
+
+    @Override
+    public int countForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        return jdbc.queryForList(SELECT_BOOKING_IDS_FOR_REPAIR, Long.class, facilityId, to, from).size();
+    }
+
+    @Override
+    public int cancelForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        List<Long> ids = jdbc.queryForList(SELECT_BOOKING_IDS_FOR_REPAIR, Long.class, facilityId, to, from);
+        cancelByClub(ids, CancellationReason.REPAIR);
+        return ids.size();
     }
 
     @Override

@@ -63,6 +63,17 @@ public interface BookingDao {
     void cancelByClub(Collection<Long> bookingIds, CancellationReason reason);
 
     /**
+     * Cancela las reservas activas de la instalación que coinciden en algún momento con {@code [from, to)},
+     * incluidas las que ya están en curso, y compensa a cada bono: devuelve el uso que
+     * gastó y suma un uso extra.
+     *
+     * @return reservas canceladas
+     */
+    int cancelForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
+
+    int countForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
+
+    /**
      * Reservas del cliente, activas y canceladas, de la más reciente a la más antigua.
      */
     List<ClientBookingDto> findByClient(long clientId);

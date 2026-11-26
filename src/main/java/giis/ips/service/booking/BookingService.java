@@ -96,6 +96,17 @@ public interface BookingService {
                                            CancellationReason reason);
 
     /**
+     * Cancela las reservas de la instalación que coinciden con {@code [from, to)}, incluidas las que ya están en
+     * curso, porque se abre una orden de reparación. Se devuelve el uso de los bonos y se suma un uso extra
+     * de compensación.
+     *
+     * @return cuántas reservas se han cancelado
+     */
+    int cancelBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
+
+    int countBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
+
+    /**
      * El socio cancela una reserva suya, como tarde 1 hora antes de que empiece. Si cancela con al menos 12 horas de
      * antelación se le devuelve el uso del bono.
      * <p>
