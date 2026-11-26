@@ -21,12 +21,14 @@ import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
+import giis.ips.domain.model.repair.RepairOrderDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.absence.AbsenceRequestDao;
 import giis.ips.service.booking.BookingService;
 import giis.ips.service.facility.FacilityDao;
+import giis.ips.service.repair.RepairOrderDao;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.user.UserDao;
@@ -109,6 +111,9 @@ class CourseServiceImplTest {
     private AbsenceRequestDao absenceRequestDao;
 
     @Mock
+    private RepairOrderDao repairOrderDao;
+
+    @Mock
     private BookingService bookingService;
 
     private CourseServiceImpl service;
@@ -117,7 +122,7 @@ class CourseServiceImplTest {
     void setUp() {
         CourseValidator validator = new CourseValidator(new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ);
         service = new CourseServiceImpl(courseDao, subscriptionDao, facilityDao, employeeDao, userDao, clientDao, workdayDao,
-                absenceRequestDao, bookingService, validator, RELOJ);
+                absenceRequestDao, repairOrderDao, bookingService, validator, RELOJ);
     }
 
     // --- Crear cursos ---
@@ -286,6 +291,200 @@ class CourseServiceImplTest {
 
         assertEquals("course.facilityBusy", e.getKey());
         assertEquals("Aquagym", e.getArgs()[0]);
+    }
+
+    private static Course cursoDeUnDia(long id, String nombre, LocalDate dia, LocalTime hora, int duracion) {
+        return new Course(id, nombre, new CourseSchedule(dia, dia, hora, duracion, EnumSet.of(dia.getDayOfWeek())), 10,
+                INSTALACION_ID, ENTRENADOR_ID);
+    }
+
+    private void stubOrdenesDelPeriodo(RepairOrderDto... ordenes) {
+        when(repairOrderDao.findBlockingBetween(INSTALACION_ID, INICIO.atStartOfDay(), FIN.plusDays(1).atStartOfDay()))
+                .thenReturn(List.of(ordenes));
+    }
+
+    @Test
+    void lasSesionesCanceladasDelEntrenadorNoLeImpidenImpartirOtroCurso() throws ApplicationException {
+        NewCourseDto curso = cursoNuevo();
+        LocalDate miercoles = INICIO.plusDays(2);
+        Course yoga = cursoDeUnDia(1L, "Yoga", miercoles, LocalTime.of(17, 30), 60);
+        stubInstalacionYEntrenador();
+        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
+        stubSinAusencias();
+        when(courseDao.findByInstructorBetween(ENTRENADOR_ID, INICIO, FIN)).thenReturn(List.of(yoga));
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of());
+        stubOrdenesDelPeriodo(ordenDeReparacion(miercoles.atTime(18, 0), miercoles.atTime(18, 30)));
+        when(courseDao.insert(curso)).thenReturn(7L);
+
+        assertEquals(7L, service.createCourse(curso).id());
+    }
+
+    @Test
+    void siSoloSeCancelaAlgunaSesionDelEntrenadorSigueOcupado() {
+        LocalDate miercoles = INICIO.plusDays(2);
+        Course yoga = curso(1L, "Yoga", LocalTime.of(17, 30), 60, EnumSet.of(DayOfWeek.WEDNESDAY));
+        stubInstalacionYEntrenador();
+        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
+        stubSinAusencias();
+        when(courseDao.findByInstructorBetween(ENTRENADOR_ID, INICIO, FIN)).thenReturn(List.of(yoga));
+        stubOrdenesDelPeriodo(ordenDeReparacion(miercoles.atTime(18, 0), miercoles.atTime(18, 30)));
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.createCourse(cursoNuevo()));
+
+        assertEquals("course.instructorBusy", e.getKey());
+    }
+
+    @Test
+    void lasSesionesCanceladasDeLaInstalacionNoLeImpidenAcogerOtroCurso() throws ApplicationException {
+        NewCourseDto curso = cursoNuevo();
+        Course aquagym = cursoDeUnDia(1L, "Aquagym", INICIO, LocalTime.of(16, 30), 60);
+        stubInstalacionYEntrenador();
+        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
+        stubSinAusencias();
+        when(courseDao.findByInstructorBetween(ENTRENADOR_ID, INICIO, FIN)).thenReturn(List.of());
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of(aquagym));
+        stubOrdenesDelPeriodo(ordenDeReparacion(INICIO.atTime(16, 0), INICIO.atTime(17, 0)));
+        when(courseDao.insert(curso)).thenReturn(7L);
+
+        assertEquals(7L, service.createCourse(curso).id());
+    }
+
+    @Test
+    void siLaOrdenYaNoBloqueaLaSesionLaInstalacionSigueOcupada() {
+        Course aquagym = cursoDeUnDia(1L, "Aquagym", INICIO, LocalTime.of(16, 30), 60);
+        stubInstalacionYEntrenador();
+        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
+        stubSinAusencias();
+        when(courseDao.findByInstructorBetween(ENTRENADOR_ID, INICIO, FIN)).thenReturn(List.of());
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of(aquagym));
+        stubOrdenesDelPeriodo(ordenDeReparacion(INICIO.atTime(15, 0), INICIO.atTime(16, 0)));
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.createCourse(cursoNuevo()));
+
+        assertEquals("course.facilityBusy", e.getKey());
+    }
+
+    @Test
+    void lasPlazasLibresNoCuentanLasSesionesCanceladas() throws ApplicationException {
+        Course aquagym = cursoDeUnDia(1L, "Aquagym", INICIO, LocalTime.of(16, 30), 60);
+        when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.of(PISCINA_COMPARTIDA));
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of(aquagym));
+        stubOrdenesDelPeriodo(ordenDeReparacion(INICIO.atTime(16, 0), INICIO.atTime(17, 0)));
+
+        SeatAvailability plazas = service.availableSeats(INSTALACION_ID, horarioNuevo());
+
+        assertEquals(new SeatAvailability(40, 40, List.of()), plazas);
+    }
+
+    private static RepairOrderDto ordenDeReparacion(LocalDateTime inicio, LocalDateTime fin) {
+        return new RepairOrderDto(1L, 3L, INSTALACION_ID, 9L, "Cambiar el cristal", 2, inicio.minusDays(1), inicio, fin,
+                null, null);
+    }
+
+    private void stubOrdenesEnLaInstalacion(RepairOrderDto... ordenes) {
+        stubInstalacionYEntrenador();
+        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
+        stubSinAusencias();
+        stubSinOtrosEventos();
+        when(repairOrderDao.findBlockingBetween(INSTALACION_ID, INICIO.atStartOfDay(), FIN.plusDays(1).atStartOfDay()))
+                .thenReturn(List.of(ordenes));
+    }
+
+    @Test
+    void noSeCreaUnCursoSiUnaSesionCoincideConUnaOrdenDeReparacion() {
+        stubOrdenesEnLaInstalacion(ordenDeReparacion(INICIO.plusDays(7).atTime(16, 0), INICIO.plusDays(7).atTime(18, 0)));
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.createCourse(cursoNuevo()));
+
+        assertEquals("course.underRepair", e.getKey());
+        verify(courseDao, never()).insert(any());
+    }
+
+    @Test
+    void seCreaElCursoSiLaOrdenDeReparacionCaeFueraDeSusSesiones() throws ApplicationException {
+        NewCourseDto curso = cursoNuevo();
+        stubOrdenesEnLaInstalacion(
+                ordenDeReparacion(INICIO.plusDays(1).atTime(16, 0), INICIO.plusDays(1).atTime(20, 0)),
+                ordenDeReparacion(INICIO.plusDays(7).atTime(18, 0), INICIO.plusDays(7).atTime(20, 0)));
+        when(courseDao.insert(curso)).thenReturn(7L);
+
+        assertEquals(7L, service.createCourse(curso).id());
+    }
+
+    @Test
+    void unaOrdenDeReparacionAfectaSoloALasSesionesQueCoinciden() {
+        LocalDateTime desde = INICIO.atTime(16, 0);
+        LocalDateTime hasta = INICIO.plusDays(2).atTime(17, 30);
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, INICIO.plusDays(2)))
+                .thenReturn(List.of(curso(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES)));
+
+        assertEquals(2, service.countSessionsAffectedByRepair(INSTALACION_ID, desde, hasta));
+    }
+
+    @Test
+    void unaSesionQueEmpiezaJustoAlTerminarLaOrdenNoSeCancela() {
+        LocalDateTime desde = INICIO.atTime(16, 0);
+        LocalDateTime hasta = INICIO.plusDays(2).atTime(17, 0);
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, INICIO.plusDays(2)))
+                .thenReturn(List.of(curso(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES)));
+
+        assertEquals(1, service.countSessionsAffectedByRepair(INSTALACION_ID, desde, hasta));
+    }
+
+    @Test
+    void alAmpliarUnaOrdenSoloSeCuentanLasSesionesQueEmpiezanEnElTramoNuevo() {
+        LocalDateTime finAnterior = INICIO.atTime(17, 30);
+        LocalDateTime nuevoFin = INICIO.plusDays(2).atTime(17, 30);
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, INICIO.plusDays(2)))
+                .thenReturn(List.of(curso(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES)));
+
+        assertEquals(1, service.countSessionsAffectedByExtension(INSTALACION_ID, finAnterior, nuevoFin));
+    }
+
+    @Test
+    void siNingunaSesionCoincideNoSeCancelaNada() {
+        LocalDateTime desde = INICIO.plusDays(1).atTime(10, 0);
+        LocalDateTime hasta = INICIO.plusDays(1).atTime(20, 0);
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO.plusDays(1), INICIO.plusDays(1)))
+                .thenReturn(List.of(curso(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES)));
+
+        assertEquals(0, service.countSessionsAffectedByRepair(INSTALACION_ID, desde, hasta));
+    }
+
+    @Test
+    void lasSesionesCanceladasSonLasQueCoincidenConUnaOrdenQueBloquea() {
+        Course aquagym = curso(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES);
+        LocalDate domingo = INICIO.plusDays(6);
+        when(repairOrderDao.findBlockingBetween(INSTALACION_ID, INICIO.atStartOfDay(), domingo.plusDays(1).atStartOfDay()))
+                .thenReturn(List.of(ordenDeReparacion(INICIO.atTime(16, 0), INICIO.plusDays(2).atTime(17, 30))));
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, domingo)).thenReturn(List.of(aquagym));
+
+        assertEquals(Map.of(1L, Set.of(INICIO, INICIO.plusDays(2))),
+                service.listCancelledSessions(INSTALACION_ID, INICIO, domingo));
+    }
+
+    @Test
+    void siLaOrdenSeCerroAntesDeLaSesionEstaYaNoEstaCancelada() {
+        Course aquagym = curso(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES);
+        LocalDate domingo = INICIO.plusDays(6);
+        RepairOrderDto cerrada = new RepairOrderDto(1L, 3L, INSTALACION_ID, 9L, "Cambiar el cristal", 48,
+                INICIO.minusDays(1).atStartOfDay(), INICIO.atTime(16, 0), INICIO.plusDays(3).atTime(16, 0),
+                INICIO.plusDays(1).atTime(9, 0), 9L);
+        when(repairOrderDao.findBlockingBetween(INSTALACION_ID, INICIO.atStartOfDay(), domingo.plusDays(1).atStartOfDay()))
+                .thenReturn(List.of(cerrada));
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, domingo)).thenReturn(List.of(aquagym));
+
+        assertEquals(Map.of(1L, Set.of(INICIO)), service.listCancelledSessions(INSTALACION_ID, INICIO, domingo));
+    }
+
+    @Test
+    void sinOrdenesNoHaySesionesCanceladas() {
+        LocalDate domingo = INICIO.plusDays(6);
+        when(repairOrderDao.findBlockingBetween(INSTALACION_ID, INICIO.atStartOfDay(), domingo.plusDays(1).atStartOfDay()))
+                .thenReturn(List.of());
+
+        assertEquals(Map.of(), service.listCancelledSessions(INSTALACION_ID, INICIO, domingo));
+        verifyNoInteractions(courseDao);
     }
 
     @Test

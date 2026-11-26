@@ -92,7 +92,11 @@
                     </thead>
                     <tbody>
                         <c:forEach var="ticket" items="${tickets}">
+                            <%-- "En reparación" no se guarda: es tener una orden en curso --%>
+                            <c:set var="inRepair" value="${ticketsInRepair.contains(ticket.id())}"/>
+                            <c:set var="statusKey" value="${inRepair ? 'IN_REPAIR' : ticket.status()}"/>
                             <c:choose>
+                                <c:when test="${inRepair}"><c:set var="statusChip" value="chip--warning"/></c:when>
                                 <c:when test="${ticket.status() == 'ASSIGNED'}"><c:set var="statusChip" value="chip--primary"/></c:when>
                                 <c:when test="${ticket.status() == 'PENDING_RESPONSE'}"><c:set var="statusChip" value="chip--warning"/></c:when>
                                 <c:otherwise><c:set var="statusChip" value=""/></c:otherwise>
@@ -104,7 +108,7 @@
                                 <td><spring:message code="ticket.type.${ticket.type()}"/></td>
                                 <td>
                                     <span class="chip ${statusChip}">
-                                        <spring:message code="ticket.status.${ticket.status()}"/>
+                                        <spring:message code="ticket.status.${statusKey}"/>
                                     </span>
                                 </td>
                                 <td><c:out value="${facilityNames[ticket.facilityId()]}" default="#${ticket.facilityId()}"/></td>
