@@ -119,6 +119,42 @@ class JdbcBookingDaoTest {
     }
 
     @Test
+    void cancelByClubCompensaACadaMiembroDeUnaReservaColectivaEnSuPropioBono() {
+        // Alberto (20) y Beatriz (21) reservan juntos el pádel (6); cada uno gasta el único uso de su bono
+        jdbc.update("UPDATE `pass` SET remaining_uses = 1 WHERE id IN (3, 7)");
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 18, 0);
+        long deAlberto = dao.insert(3, 6, inicio, 1, 20);
+        long deBeatriz = dao.insert(7, 6, inicio, 1, 20);
+        assertEquals(Map.of(), dao.countUnusedPasses(20));
+        assertEquals(Map.of(), dao.countUnusedPasses(21));
+
+        dao.cancelByClub(List.of(deAlberto, deBeatriz), CancellationReason.THIRD_PARTY_RENTAL);
+
+        assertEquals(Map.of("PADEL", 2), dao.countUnusedPasses(20));
+        assertEquals(Map.of("PADEL", 2), dao.countUnusedPasses(21));
+        for (long cliente : new long[]{20, 21}) {
+            List<ClientBookingDto> canceladas = dao.findByClient(cliente).stream()
+                    .filter(b -> b.start().equals(inicio)).toList();
+            assertEquals(1, canceladas.size());
+            assertEquals(BookingStatus.CANCELLED, canceladas.get(0).status());
+            assertEquals(CancellationReason.THIRD_PARTY_RENTAL, canceladas.get(0).clubReason());
+            assertFalse(canceladas.get(0).cancelledByClient());
+        }
+    }
+
+    @Test
+    void cancelByClubNoCompensaDosVecesUnaReservaYaCancelada() {
+        jdbc.update("UPDATE `pass` SET remaining_uses = 1 WHERE id = 5");
+        long reserva = dao.insert(5, 5, LocalDateTime.of(2026, 11, 20, 10, 0), 1, 22);
+
+        dao.cancelByClub(List.of(reserva), CancellationReason.REPAIR);
+        dao.cancelByClub(List.of(reserva), CancellationReason.REPAIR);
+        dao.cancelByCourse(List.of(reserva), 1);
+
+        assertEquals(Map.of("GYM", 2), dao.countUnusedPasses(22));
+    }
+
+    @Test
     void cancelByCourseCancelaGuardaElCursoYDevuelveElBono() {
         dao.cancelByCourse(List.of(1L), 1);
 

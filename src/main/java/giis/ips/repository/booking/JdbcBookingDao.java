@@ -188,18 +188,28 @@ public class JdbcBookingDao implements BookingDao {
 
     @Override
     public void cancelByCourse(Collection<Long> bookingIds, long courseId) {
-        if (bookingIds.isEmpty())
+        List<Long> active = onlyActive(bookingIds);
+        if (active.isEmpty())
             return;
-        Map<String, Object> params = Map.of("ids", bookingIds, "course", courseId);
+        Map<String, Object> params = Map.of("ids", active, "course", courseId);
         namedJdbc.update(CANCEL_BOOKINGS, params);
         namedJdbc.update(RETURN_USES, params);
     }
 
+    // Solo se compensa lo que esta llamada cancela: una reserva ya cancelada no se compensa otra vez
+    private List<Long> onlyActive(Collection<Long> bookingIds) {
+        if (bookingIds.isEmpty())
+            return List.of();
+        return namedJdbc.queryForList("SELECT b.id FROM booking b WHERE b.id IN (:ids) AND" + ACTIVE,
+                Map.of("ids", bookingIds), Long.class);
+    }
+
     @Override
     public void cancelByClub(Collection<Long> bookingIds, CancellationReason reason) {
-        if (bookingIds.isEmpty())
+        List<Long> active = onlyActive(bookingIds);
+        if (active.isEmpty())
             return;
-        Map<String, Object> params = Map.of("ids", bookingIds, "reason", reason.name());
+        Map<String, Object> params = Map.of("ids", active, "reason", reason.name());
         namedJdbc.update(CANCEL_BOOKINGS_BY_CLUB, params);
         namedJdbc.update(RETURN_USES, params);
     }
