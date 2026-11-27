@@ -202,13 +202,14 @@ public class ClientServiceImpl implements ClientService {
             courseService.unsubscribe(course.course().id(), clientId);
 
         Set<Role> roles = userDao.getRoles(clientId);
-        boolean onlyMember = !roles.contains(Role.ADMIN) && !roles.contains(Role.EMPLOYEE);
+        boolean onlyMember = !roles.contains(Role.ADMIN) && !roles.contains(Role.EMPLOYEE)
+                && !roles.contains(Role.AUDITOR);
         // Antes de borrar nada: así queda con el rol de socio y con el nombre que tenía, que es con el que se
         // reconoce en los textos anteriores del registro para mostrar al auditor su seudónimo
         auditLog.record(AuditActor.user(clientId), AuditAction.CLIENT_ACCOUNT_DELETED, clientId,
                 AuditDetails.of("anonymized", onlyMember));
         clientDao.markDeleted(clientId);
-        // Si es personal, su usuario sigue siéndolo. Si solo era socio se anonimiza, y sus recibos conservan
+        // Si es personal o auditor, su usuario sigue siéndolo. Si solo era socio se anonimiza, y sus recibos conservan
         // únicamente su nombre y NIF para seguir siendo documentos válidos (el IBAN no se conserva)
         if (onlyMember) {
             receiptDao.keepPayer(clientId, new PayerDto(profile.name() + " " + profile.surname(), profile.nif()),

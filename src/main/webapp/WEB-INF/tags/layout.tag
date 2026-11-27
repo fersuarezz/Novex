@@ -99,6 +99,7 @@
                         <t:sidebar-link href="/employees" icon="fa-user-tie" labelKey="nav.employees"/>
                         <t:sidebar-link href="/availability/facilities" icon="fa-calendar-check" labelKey="nav.availability"/>
                         <t:sidebar-link href="/absencerequest/pending" icon="fa-inbox" labelKey="nav.absenceAdmin"/>
+                        <t:sidebar-link href="/auditors" icon="fa-user-shield" labelKey="nav.auditors"/>
                     </c:if>
                     <c:if test="${isEmployee}">
                         <t:sidebar-link href="/absencerequest" icon="fa-umbrella-beach" labelKey="nav.absenceRequest"/>

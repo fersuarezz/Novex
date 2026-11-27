@@ -430,6 +430,20 @@ class ClientServiceImplTest {
     }
 
     @Test
+    void siTambienEsAuditorSuUsuarioNoSeAnonimiza() throws ApplicationException {
+        when(clientDao.findProfile(CLIENT_ID)).thenReturn(Optional.of(profile()));
+        noPendingReceipts();
+        when(bookingService.listMine(CLIENT_ID)).thenReturn(List.of());
+        when(courseService.listMine(CLIENT_ID)).thenReturn(List.of());
+        when(userDao.getRoles(CLIENT_ID)).thenReturn(Set.of(Role.CLIENT, Role.AUDITOR));
+
+        service.deleteAccount(CLIENT_ID);
+
+        verify(clientDao).markDeleted(CLIENT_ID);
+        verify(userDao, never()).anonymize(anyLong());
+    }
+
+    @Test
     void alDarseDeBajaSaleDeSusCursos() throws ApplicationException {
         CourseDto course = mock(CourseDto.class);
         when(course.id()).thenReturn(40L);

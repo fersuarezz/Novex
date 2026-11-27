@@ -13,7 +13,7 @@ INSERT INTO `user` (id, nif, name, surname, email, active) VALUES
     (6, '55555555K', 'Elisa', 'Rey Sanz', 'elisa@example.com', TRUE);
 
 INSERT INTO admin (id) VALUES (1);
-INSERT INTO auditor (id) VALUES (6);
+INSERT INTO auditor (id, expires_on) VALUES (6, '2099-12-31');
 
 INSERT INTO audit_log (id, occurred_at, actor_id, actor_name, actor_roles, module, action, entity_type, entity_id, details) VALUES
     (1, '2026-11-02 09:00:00', 4,    'Carla Soto Mora',  'CLIENT',       'ECONOMIC',  'PASSES_PURCHASED',         'PAYMENT',   10,   '{"passes": ["POOL x2", "OTHER x1"], "total": 33.60}'),

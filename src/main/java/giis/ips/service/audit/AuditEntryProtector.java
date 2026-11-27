@@ -26,7 +26,7 @@ public final class AuditEntryProtector {
 
     /** Datos que guardan el id de un usuario. */
     static final Set<String> USER_ID_KEYS = Set.of("clientId", "employeeId", "requesterId", "previousAssigneeId",
-            "newAssigneeId", "actorId");
+            "newAssigneeId", "actorId", "auditorId");
     /** Datos con el nombre de una persona y el dato con su id, si lo hay. */
     static final Map<String, String> NAME_KEYS = Map.of(
             "client", "clientId",
@@ -39,9 +39,10 @@ public final class AuditEntryProtector {
 
     public static AuditEntryDto protect(AuditEntryDto entry, PeopleDirectory people) {
         String actor = entry.bySystem() ? null : people.of(entry.actorId());
-        // El id de un empleado o de un socio es su id de usuario: no se enseña, ya aparece su seudónimo como autor
+        // El id de un empleado, de un socio o de un auditor es su id de usuario: no se enseña, ya aparece su seudónimo como autor
         // de la acción o en uno de sus datos
-        boolean isPerson = entry.entityType() == AuditEntity.EMPLOYEE || entry.entityType() == AuditEntity.CLIENT;
+        boolean isPerson = entry.entityType() == AuditEntity.EMPLOYEE || entry.entityType() == AuditEntity.CLIENT
+                || entry.entityType() == AuditEntity.AUDITOR;
         Long entityId = isPerson ? null : entry.entityId();
 
         Map<String, String> details = new LinkedHashMap<>();

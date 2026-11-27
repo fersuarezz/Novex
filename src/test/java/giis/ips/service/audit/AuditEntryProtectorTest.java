@@ -125,4 +125,13 @@ class AuditEntryProtectorTest {
                 people.replaceNames("Avisar a Carla Soto Mora y a Dario Lara Cano"));
         assertEquals(of(5), people.ofName("Dario Lara Cano"));
     }
+
+    @Test
+    void deUnaCuentaDeAuditorSoloSeVeElSeudonimoNoSuId() {
+        AuditEntryDto creada = AuditEntryProtector.protect(entry(1L, "Laura García López",
+                AuditAction.AUDITOR_ACCOUNT_CREATED, 5L, "auditorId", "5", "expiresOn", "2027-01-31"), PEOPLE);
+
+        assertNull(creada.entityId());
+        assertEquals(Map.of("auditorId", of(5), "expiresOn", "2027-01-31"), creada.details());
+    }
 }

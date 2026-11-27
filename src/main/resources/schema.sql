@@ -71,7 +71,11 @@
 --    equipo; MariaDB no permite un CHECK sobre `team_id` por su clave
 --    foranea, asi que lo garantiza la aplicacion.
 --  * Auditores (`auditor`): otro rol de la jerarquia de User. Solo leen el
---    registro de auditoria y sus resumenes.
+--    registro de auditoria y sus resumenes. La cuenta la crea un
+--    administrador con una fecha de caducidad (`expires_on`, ese dia incluido);
+--    pasada la fecha ya no tiene el rol ni puede entrar. Sin contrasena no se
+--    puede iniciar sesion con ella. Una cuenta caducada o sin contrasena se
+--    puede volver a emitir. Todo ello lo garantiza la aplicacion.
 --  * Registro de auditoria (`audit_log`): una fila por cada accion que cambia
 --    datos, con quien la hizo tal como era en ese momento (nombre y roles se
 --    copian, por si luego cambian). `actor_id` NULL es el sistema (acciones
@@ -153,7 +157,11 @@ CREATE TABLE admin (
 ) ENGINE = InnoDB;
 
 CREATE TABLE auditor (
-    id  BIGINT  NOT NULL,
+    id             BIGINT        NOT NULL,
+    password_hash  VARCHAR(255)  NULL COMMENT 'Contrasena de la cuenta (PBKDF2); NULL si no se ha emitido',
+    expires_on     DATE          NOT NULL COMMENT 'Ultimo dia en que la cuenta se puede usar',
+    deleted_at     TIMESTAMP     NULL DEFAULT NULL
+        COMMENT 'Cuando se elimino la cuenta: la fila se conserva y se recupera si se vuelve a dar de alta',
     PRIMARY KEY (id),
     CONSTRAINT fk_auditor_user
         FOREIGN KEY (id) REFERENCES `user` (id)

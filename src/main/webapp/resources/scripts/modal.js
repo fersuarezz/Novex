@@ -15,7 +15,8 @@ function confirmar(mensaje) {
 }
 
 document.addEventListener('click', function (event) {
-    if (event.target.matches('dialog.modal')) {
+    // Los persistentes no se cierran pulsando fuera: se perdería lo escrito o algo que solo se muestra una vez
+    if (event.target.matches('dialog.modal:not([data-modal-persistent])')) {
         event.target.close();
         return;
     }

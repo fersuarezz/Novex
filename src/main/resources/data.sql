@@ -179,9 +179,10 @@ INSERT INTO `user` (`id`, `nif`, `name`, `surname`, `email`, `active`) VALUES (1
 INSERT INTO `admin` (`id`) VALUES (1),
 (37);
 
--- Auditores externos: solo ven el registro de auditoría y sus resúmenes
-INSERT INTO `auditor` (`id`) VALUES (38),
-(39);
+-- Auditores externos: solo ven el registro de auditoría y sus resúmenes. No tienen contraseña: para que entren con
+-- inicio de sesión, un administrador les genera una desde Personal > Auditores.
+INSERT INTO `auditor` (`id`, `expires_on`) VALUES (38,'2027-12-31'),
+(39,'2027-12-31');
 
 -- ---------------------------------------------------------------------
 -- Familias

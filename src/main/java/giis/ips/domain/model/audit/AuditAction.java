@@ -65,7 +65,11 @@ public enum AuditAction {
     CLIENT_PROFILE_UPDATED(AuditModule.CLIENTS, AuditEntity.CLIENT),
     CLIENT_ACCOUNT_DELETED(AuditModule.CLIENTS, AuditEntity.CLIENT),
 
-    AUDIT_LOG_EXPORTED(AuditModule.AUDIT, AuditEntity.AUDIT_LOG);
+    AUDIT_LOG_EXPORTED(AuditModule.AUDIT, AuditEntity.AUDIT_LOG),
+    AUDITOR_ACCOUNT_CREATED(AuditModule.AUDIT, AuditEntity.AUDITOR),
+    AUDITOR_ACCOUNT_UPDATED(AuditModule.AUDIT, AuditEntity.AUDITOR),
+    AUDITOR_PASSWORD_RESET(AuditModule.AUDIT, AuditEntity.AUDITOR),
+    AUDITOR_ACCOUNT_DELETED(AuditModule.AUDIT, AuditEntity.AUDITOR);
 
     private final AuditModule module;
     private final AuditEntity entity;
