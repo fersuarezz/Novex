@@ -128,7 +128,12 @@ public class JdbcAuditDao implements AuditDao {
 
     @Override
     public List<UserDto> findPeople() {
-        return jdbc.query("SELECT u.id, u.name, u.surname, u.active FROM `user` u ORDER BY u.id",
+        // Los nombres anteriores van enteros en name: quien se da de baja o cambia de nombre sigue apareciendo con
+        // el antiguo en las acciones ya registradas
+        return jdbc.query("SELECT u.id, u.name, u.surname, u.active FROM `user` u"
+                        + " UNION ALL SELECT DISTINCT u.id, a.actor_name, '', u.active FROM audit_log a"
+                        + " JOIN `user` u ON u.id = a.actor_id WHERE a.actor_name <> CONCAT(u.name, ' ', u.surname)"
+                        + " ORDER BY id",
                 (rs, rowNum) -> new UserDto(rs.getLong("id"), rs.getString("name"), rs.getString("surname"),
                         rs.getBoolean("active")));
     }

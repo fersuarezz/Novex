@@ -3,6 +3,8 @@ package giis.ips.controller;
 import giis.ips.config.ClockConfig;
 import giis.ips.config.WebConfig;
 import giis.ips.security.ProfileSession;
+import giis.ips.security.LoginInterceptor;
+import giis.ips.security.LoginSettings;
 import giis.ips.security.RoleInterceptor;
 import giis.ips.service.user.UserService;
 import org.junit.jupiter.api.Test;
@@ -17,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = HomeController.class)
-@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class, ClockConfig.class})
+@Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class, ClockConfig.class})
 class HomeControllerTest {
 
     @Autowired

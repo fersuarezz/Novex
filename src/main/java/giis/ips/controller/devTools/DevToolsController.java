@@ -2,6 +2,8 @@ package giis.ips.controller.devTools;
 
 import giis.ips.domain.exception.DevToolsException;
 import giis.ips.domain.model.facility.BookType;
+import giis.ips.security.LoginMode;
+import giis.ips.security.LoginSettings;
 import giis.ips.service.devTools.DevToolsService;
 import giis.ips.service.facility.FacilityService;
 import org.springframework.stereotype.Controller;
@@ -15,10 +17,13 @@ public class DevToolsController {
 
     private final FacilityService facilityService;
     private final DevToolsService devToolsService;
+    private final LoginSettings loginSettings;
 
-    public DevToolsController(FacilityService facilityService, DevToolsService devToolsService) {
+    public DevToolsController(FacilityService facilityService, DevToolsService devToolsService,
+                              LoginSettings loginSettings) {
         this.facilityService = facilityService;
         this.devToolsService = devToolsService;
+        this.loginSettings = loginSettings;
     }
 
     @GetMapping
@@ -29,6 +34,8 @@ public class DevToolsController {
     @GetMapping("/database")
     public String database(Model model) throws DevToolsException {
         model.addAttribute("dataSets", devToolsService.listDataSets());
+        model.addAttribute("loginModes", LoginMode.values());
+        model.addAttribute("loginMode", loginSettings.getMode());
         return "devtools/database";
     }
 

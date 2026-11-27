@@ -16,6 +16,8 @@ import giis.ips.domain.model.audit.ExportSection;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
+import giis.ips.security.LoginInterceptor;
+import giis.ips.security.LoginSettings;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RoleInterceptor;
 import giis.ips.service.audit.AuditService;
@@ -57,7 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(controllers = {AuditController.class, ProfileController.class, HomeController.class})
-@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class})
+@Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class})
 class AuditControllerTest {
 
     private static final DateRange ESTE_MES = new DateRange(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 18));

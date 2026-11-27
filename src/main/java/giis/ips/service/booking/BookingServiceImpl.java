@@ -9,9 +9,13 @@ import giis.ips.domain.model.audit.AuditActor;
 import giis.ips.domain.model.audit.AuditDetails;
 import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.AvailableSlotDto;
+import giis.ips.domain.model.booking.BookingCancellation;
 import giis.ips.domain.model.booking.BookingDay;
 import giis.ips.domain.model.booking.BookingFormData;
 import giis.ips.domain.model.booking.BookingSlot;
+import giis.ips.domain.model.booking.CancellableBooking;
+import giis.ips.domain.model.booking.CancellationPolicy;
+import giis.ips.domain.model.booking.CancellationStatus;
 import giis.ips.domain.model.booking.CancelledBookingDto;
 import giis.ips.domain.model.booking.ClientBookingDto;
 import giis.ips.domain.model.booking.BookingStatus;
@@ -38,6 +42,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -58,6 +63,7 @@ public class BookingServiceImpl implements BookingService {
 
     /** Mismo formato que las fechas de la página de reservas. */
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
 
     private final BookingDao bookingDao;
     private final FacilityDao facilityDao;
@@ -206,8 +212,10 @@ public class BookingServiceImpl implements BookingService {
                 .findFirst()
                 .orElse(null);
         Map<String, Integer> passes = bookingDao.countUnusedPasses(clientId);
+        CancellationStatus cancellations = cancellationStatus(clientId);
         if (facility == null)
-            return new BookingFormData(facilities, passes, typeCounts, days, null, day, duration, List.of(), List.of());
+            return new BookingFormData(facilities, passes, typeCounts, days, null, day, duration, List.of(), List.of(),
+                    cancellations);
 
         // Reservas del socio del mismo tipo que pueden caer en algún periodo de 24 horas con alguna franja del día
         List<ActiveBooking> sameType = bookingDao.findActiveOfClientByTypeStrictlyBetween(clientId,
@@ -231,7 +239,8 @@ public class BookingServiceImpl implements BookingService {
         }
         mine.forEach(own -> slots.add(AvailableSlotDto.mine(own.start().toLocalTime(), own.end().toLocalTime())));
         slots.sort(Comparator.comparing(AvailableSlotDto::start));
-        return new BookingFormData(facilities, passes, typeCounts, days, facility, day, duration, slots, dayBookings);
+        return new BookingFormData(facilities, passes, typeCounts, days, facility, day, duration, slots, dayBookings,
+                cancellations);
     }
 
     @Override
@@ -276,6 +285,143 @@ public class BookingServiceImpl implements BookingService {
         return clashing.stream()
                 .map(b -> new CancelledBookingDto(b.clientName(), facilityName, b.start(), b.hours()))
                 .toList();
+    }
+
+    @Override
+    public BookingCancellation cancel(long clientId, long bookingId) throws ApplicationException {
+        logger.info("Client {} cancelling booking {}", clientId, bookingId);
+        CancellableBooking booking = bookingDao.findCancellable(bookingId)
+                .filter(b -> b.clientId() == clientId)
+                .orElseThrow(() -> new ValidationException("booking.cancel.notFound"));
+        if (booking.status() != BookingStatus.ACTIVE)
+            throw new ValidationException("booking.cancel.alreadyCancelled");
+        if (booking.isCancelRequested())
+            throw new ValidationException("booking.cancel.alreadyRequested");
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (!CancellationPolicy.canCancel(booking.start(), now))
+            throw new ValidationException("booking.cancel.tooLate", CancellationPolicy.MIN_NOTICE.toHours());
+        Optional<LocalDateTime> blocked = activeBlock(clientId);
+        if (blocked.isPresent())
+            throw new ValidationException("booking.cancel.blocked", DATE_TIME.format(blocked.get()));
+
+        FacilityDto facility = facilityDao.getById(booking.facilityId())
+                .orElseThrow(() -> new ValidationException("booking.facilityNotFound"));
+        bookingDao.lockFacility(facility.id());
+        boolean refund = CancellationPolicy.refunds(booking.start(), now);
+        if (!isCollective(facility)) {
+            cancelOwn(booking, facility, now);
+            return new BookingCancellation(BookingCancellation.Outcome.CANCELLED, refund, penalize(clientId, now));
+        }
+
+        // En grupo: los que siguen sin haber pedido cancelar deben llegar al aforo mínimo
+        List<CancellableBooking> group = bookingDao.findActiveGroup(facility.id(), booking.start(), booking.bookedBy());
+        List<CancellableBooking> staying = group.stream()
+                .filter(member -> member.id() != booking.id() && !member.isCancelRequested())
+                .toList();
+        if (staying.size() >= facility.effectiveMinCapacity()) {
+            cancelOwn(booking, facility, now);
+            return new BookingCancellation(BookingCancellation.Outcome.CANCELLED, refund, penalize(clientId, now));
+        }
+        if (!staying.isEmpty()) {
+            bookingDao.requestCancel(booking.id(), now);
+            logger.info("Client {} requested to cancel group booking {}: {} member(s) left, {} needed",
+                    clientId, bookingId, staying.size(), facility.effectiveMinCapacity());
+            auditLog.record(AuditActor.user(clientId), AuditAction.BOOKING_CANCEL_REQUESTED, booking.id(),
+                    bookingDetails(booking, facility).with("usesToReturn", refund ? 1 : 0));
+            // La solicitud ya cuenta para la penalización, aunque la reserva siga en pie
+            return new BookingCancellation(BookingCancellation.Outcome.REQUESTED, refund, penalize(clientId, now));
+        }
+
+        // Era el último: se cancela la de todo el grupo
+        cancelOwn(booking, facility, now);
+        for (CancellableBooking member : group) {
+            if (member.id() != booking.id()) {
+                boolean memberRefund = cancelOne(member, now);
+                auditLog.record(AuditActor.SYSTEM, AuditAction.BOOKING_CANCELLED_BY_GROUP, member.id(),
+                        AuditDetails.of("clientId", member.clientId(), "causedByBookingId", booking.id())
+                                .with("facility", facility.name())
+                                .with("start", member.start())
+                                .with("hours", member.hours())
+                                .with("usesReturned", memberRefund ? 1 : 0));
+                penalize(member.clientId(), now);
+            }
+        }
+        logger.info("Group booking of facility {} at {} cancelled by all its members", facility.id(), booking.start());
+        return new BookingCancellation(BookingCancellation.Outcome.GROUP_CANCELLED, refund, penalize(clientId, now));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CancellationStatus cancellationStatus(long clientId) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        Optional<LocalDateTime> blocked = bookingDao.findBlockedUntil(clientId);
+        if (blocked.isPresent() && blocked.get().isAfter(now))
+            return new CancellationStatus(0, blocked.get());
+        return new CancellationStatus(bookingDao.countCancelledByClientSince(clientId, countingSince(blocked, now)),
+                null);
+    }
+
+    /**
+     * Cancela la reserva de un miembro. El uso se le devuelve según la antelación con la que lo pidió: ahora o,
+     * si había pedido cancelar antes, cuando lo pidió.
+     *
+     * @return si se le ha devuelto el uso
+     */
+    private boolean cancelOne(CancellableBooking booking, LocalDateTime now) {
+        LocalDateTime askedAt = booking.isCancelRequested() ? booking.cancelRequestedAt() : now;
+        boolean refund = CancellationPolicy.refunds(booking.start(), askedAt);
+        bookingDao.cancelByClient(booking.id(), now, refund);
+        return refund;
+    }
+
+    /** Cancela la reserva que ha pedido cancelar el propio socio y lo deja en el registro de auditoría. */
+    private void cancelOwn(CancellableBooking booking, FacilityDto facility, LocalDateTime now) {
+        boolean refund = cancelOne(booking, now);
+        auditLog.record(AuditActor.user(booking.clientId()), AuditAction.BOOKING_CANCELLED, booking.id(),
+                bookingDetails(booking, facility).with("usesReturned", refund ? 1 : 0));
+    }
+
+    private static AuditDetails bookingDetails(CancellableBooking booking, FacilityDto facility) {
+        return AuditDetails.of("facility", facility.name(), "start", booking.start(), "hours", booking.hours());
+    }
+
+    /**
+     * Si el socio llega a {@link CancellationPolicy#PENALTY_CANCELLATIONS} cancelaciones en los últimos 7 días, le
+     * prohíbe cancelar durante {@link CancellationPolicy#PENALTY_DURATION}: puede seguir reservando, pero si no va
+     * pierde el uso. Mientras está penalizado no se le vuelve a penalizar, y las cancelaciones de antes de que
+     * acabara la penalización ya no cuentan.
+     *
+     * @return hasta cuándo no puede cancelar, si se le acaba de penalizar
+     */
+    @Nullable
+    private LocalDateTime penalize(long clientId, LocalDateTime now) {
+        Optional<LocalDateTime> blocked = bookingDao.findBlockedUntil(clientId);
+        if (blocked.isPresent() && blocked.get().isAfter(now))
+            return null;
+        int count = bookingDao.countCancelledByClientSince(clientId, countingSince(blocked, now));
+        if (count < CancellationPolicy.PENALTY_CANCELLATIONS)
+            return null;
+        LocalDateTime until = now.plus(CancellationPolicy.PENALTY_DURATION);
+        bookingDao.blockUntil(clientId, until);
+        auditLog.record(AuditActor.SYSTEM, AuditAction.BOOKING_CANCELLATIONS_BLOCKED, clientId,
+                AuditDetails.of("clientId", clientId, "cancellations", count,
+                        "until", until.truncatedTo(ChronoUnit.SECONDS)));
+        logger.info("Client {} blocked from cancelling until {} after {} cancellations", clientId, until, count);
+        return until;
+    }
+
+    /**
+     * Desde cuándo cuentan las cancelaciones: los últimos 7 días, pero no las de antes de acabar la última
+     * penalización.
+     */
+    private static LocalDateTime countingSince(Optional<LocalDateTime> lastBlock, LocalDateTime now) {
+        LocalDateTime since = now.minus(CancellationPolicy.PENALTY_WINDOW);
+        return lastBlock.filter(since::isBefore).orElse(since);
+    }
+
+    private Optional<LocalDateTime> activeBlock(long clientId) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        return bookingDao.findBlockedUntil(clientId).filter(until -> until.isAfter(now));
     }
 
     /**
@@ -376,7 +522,8 @@ public class BookingServiceImpl implements BookingService {
     /**
      * Comprueba que el miembro pueda reservar y devuelve el bono que gastará. Lo que no cumpla se añade a
      * {@code problems}: no tener usos de un bono del tipo de la instalación o pasar de
-     * {@link BookingSlot#MAX_HOURS_PER_DAY} horas de ese tipo de instalación en algún periodo de 24 horas.
+     * {@link BookingSlot#MAX_HOURS_PER_DAY} horas de ese tipo de instalación en algún periodo de 24 horas. Estar
+     * penalizado no impide reservar: la penalización solo prohíbe cancelar.
      *
      * @param nif DNI del miembro del grupo, o null si es el socio que reserva
      */

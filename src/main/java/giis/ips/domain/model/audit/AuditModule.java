@@ -14,6 +14,8 @@ public enum AuditModule {
     FACILITIES,
     /** Empleados, jornadas, equipos y ausencias. */
     STAFF,
+    /** La cuenta de los socios: alta, cambios en su perfil y baja. */
+    CLIENTS,
     /** Lo que hace el propio auditor, como exportar el registro. */
     AUDIT
 }

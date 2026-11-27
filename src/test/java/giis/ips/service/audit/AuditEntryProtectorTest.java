@@ -113,4 +113,16 @@ class AuditEntryProtectorTest {
         assertEquals("Lo vio " + of(4) + ", su teléfono es ******456",
                 AuditEntryProtector.protect(comentario, PEOPLE).details().get("comment"));
     }
+
+    @Test
+    void quienTieneVariosNombresRegistradosLlevaSiempreSuSeudonimo() {
+        // Su usuario ya anonimizado y el nombre que tenía en el registro
+        PeopleDirectory people = PSEUDONYMS.directory(List.of(
+                new UserDto(4, "Socio", "dado de baja", false), new UserDto(4, "Carla Soto Mora", "", false),
+                new UserDto(5, "Dario", "Lara Cano", true), new UserDto(5, "Dario", "Lara Cano", true)));
+
+        assertEquals("Avisar a " + of(4) + " y a " + of(5),
+                people.replaceNames("Avisar a Carla Soto Mora y a Dario Lara Cano"));
+        assertEquals(of(5), people.ofName("Dario Lara Cano"));
+    }
 }

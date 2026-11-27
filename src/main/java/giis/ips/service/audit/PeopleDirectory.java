@@ -33,7 +33,7 @@ public final class PeopleDirectory {
         Map<String, List<UserDto>> grouped = people.stream()
                 .filter(user -> user.name() != null && user.surname() != null)
                 .collect(Collectors.groupingBy(user -> normalize(fullName(user))));
-        grouped.forEach((name, users) -> byName.put(name, users.size() == 1
+        grouped.forEach((name, users) -> byName.put(name, users.stream().map(UserDto::id).distinct().count() == 1
                 ? pseudonymizer.of(users.get(0).id())
                 : pseudonymizer.ofUnknownName(name)));
 

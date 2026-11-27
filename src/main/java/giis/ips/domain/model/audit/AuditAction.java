@@ -13,10 +13,21 @@ public enum AuditAction {
     RECEIPT_GENERATED(AuditModule.ECONOMIC, AuditEntity.RECEIPT),
     RECEIPT_BATCH_EXPORTED(AuditModule.ECONOMIC, AuditEntity.RECEIPT_BATCH),
     BANK_RESPONSE_REGISTERED(AuditModule.ECONOMIC, AuditEntity.RECEIPT_BATCH),
+    RECEIPT_RECLAIMED(AuditModule.ECONOMIC, AuditEntity.RECEIPT),
+    RECEIPT_REISSUED(AuditModule.ECONOMIC, AuditEntity.RECEIPT),
+    /** Automática: pasado el plazo, se borra el nombre y NIF que conservan los recibos de socios dados de baja. */
+    PAYER_DATA_PURGED(AuditModule.ECONOMIC, AuditEntity.RECEIPT),
 
     BOOKING_CREATED(AuditModule.BOOKINGS, AuditEntity.BOOKING),
     /** Automática: al crear un curso se cancelan las reservas que coinciden con sus sesiones. */
     BOOKING_CANCELLED_BY_COURSE(AuditModule.BOOKINGS, AuditEntity.BOOKING),
+    BOOKING_CANCELLED(AuditModule.BOOKINGS, AuditEntity.BOOKING),
+    /** En grupo: sin quien la pide no se llega al aforo mínimo, así que la reserva sigue hasta que cancele el resto. */
+    BOOKING_CANCEL_REQUESTED(AuditModule.BOOKINGS, AuditEntity.BOOKING),
+    /** Automática: al cancelar el último del grupo se cancelan las reservas de quienes lo habían pedido antes. */
+    BOOKING_CANCELLED_BY_GROUP(AuditModule.BOOKINGS, AuditEntity.BOOKING),
+    /** Automática: por cancelar demasiadas veces, el socio no puede cancelar durante un tiempo. */
+    BOOKING_CANCELLATIONS_BLOCKED(AuditModule.BOOKINGS, AuditEntity.CLIENT),
 
     COURSE_CREATED(AuditModule.COURSES, AuditEntity.COURSE),
     COURSE_ENROLLED(AuditModule.COURSES, AuditEntity.COURSE),
@@ -48,6 +59,11 @@ public enum AuditAction {
     ABSENCE_REJECTED(AuditModule.STAFF, AuditEntity.ABSENCE_REQUEST),
     /** Automática: al aprobar una ausencia se deniegan las de los compañeros que dejan el equipo sin cubrir. */
     ABSENCE_AUTO_REJECTED(AuditModule.STAFF, AuditEntity.ABSENCE_REQUEST),
+
+    // La cuenta del socio: sus datos personales no se copian al registro, que no se puede borrar
+    CLIENT_REGISTERED(AuditModule.CLIENTS, AuditEntity.CLIENT),
+    CLIENT_PROFILE_UPDATED(AuditModule.CLIENTS, AuditEntity.CLIENT),
+    CLIENT_ACCOUNT_DELETED(AuditModule.CLIENTS, AuditEntity.CLIENT),
 
     AUDIT_LOG_EXPORTED(AuditModule.AUDIT, AuditEntity.AUDIT_LOG);
 

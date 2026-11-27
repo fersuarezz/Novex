@@ -182,6 +182,18 @@ class JdbcAuditDaoTest {
     }
 
     @Test
+    void quienCambiaDeNombreODeBajaSigueEnLasPersonasConElNombreDelRegistro() {
+        // Como al darse de baja un socio: su usuario queda anonimizado, pero el registro guarda su nombre
+        jdbc.update("UPDATE `user` SET name = 'Socio', surname = 'dado de baja' WHERE id = 4");
+
+        List<UserDto> carla = dao.findPeople().stream().filter(user -> user.id() == 4).toList();
+
+        assertEquals(2, carla.size());
+        assertTrue(carla.contains(new UserDto(4, "Socio", "dado de baja", true)));
+        assertTrue(carla.contains(new UserDto(4, "Carla Soto Mora", "", true)));
+    }
+
+    @Test
     void lasListasDeLosDetallesSeLeenSeparadasPorComas() {
         AuditEntryDto compra = dao.findAll(new AuditFilter(null, null, null, null, null, AuditAction.PASSES_PURCHASED),
                 Sort.unsorted()).get(0);

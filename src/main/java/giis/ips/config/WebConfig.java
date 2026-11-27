@@ -1,5 +1,6 @@
 package giis.ips.config;
 
+import giis.ips.security.LoginInterceptor;
 import giis.ips.security.RoleInterceptor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,14 +19,23 @@ public class WebConfig implements WebMvcConfigurer {
     public static final int DEFAULT_PAGE_SIZE = 10;
     public static final int MAX_PAGE_SIZE = 50;
 
+    /** Accesibles sin haber iniciado sesión: entrar, registrarse, las herramientas de desarrollo (para cambiar el modo) y los recursos. */
+    private static final String[] PUBLIC_PATHS = {
+            "/", "/login", "/register", "/dev-tools/**", "/api/dev-tools/**", "/resources/**", "/error"
+    };
+
+    private final LoginInterceptor loginInterceptor;
     private final RoleInterceptor roleInterceptor;
 
-    public WebConfig(RoleInterceptor roleInterceptor) {
+    public WebConfig(LoginInterceptor loginInterceptor, RoleInterceptor roleInterceptor) {
+        this.loginInterceptor = loginInterceptor;
         this.roleInterceptor = roleInterceptor;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // Antes que el de roles: sin sesión no hay roles que comprobar, hay que iniciarla
+        registry.addInterceptor(loginInterceptor).excludePathPatterns(PUBLIC_PATHS);
         registry.addInterceptor(roleInterceptor);
 
         // No cachear páginas para evitar problemas de actualización

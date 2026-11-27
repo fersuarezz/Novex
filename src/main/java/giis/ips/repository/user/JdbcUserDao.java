@@ -6,6 +6,7 @@ import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.user.UserDto;
+import giis.ips.domain.model.user.UserIdentity;
 import giis.ips.service.user.UserDao;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -33,7 +34,7 @@ public class JdbcUserDao implements UserDao {
     private static final String SELECT_ROLES =
             "SELECT 'ADMIN' FROM admin WHERE id = ?"
                     + " UNION ALL SELECT 'EMPLOYEE' FROM employee WHERE id = ?"
-                    + " UNION ALL SELECT 'CLIENT' FROM client WHERE id = ?"
+                    + " UNION ALL SELECT 'CLIENT' FROM client WHERE id = ? AND deleted_at IS NULL"
                     + " UNION ALL SELECT 'AUDITOR' FROM auditor WHERE id = ?";
     private static final String EXISTS_USER =
             "SELECT EXISTS(SELECT 1 FROM `user` WHERE %s = ?)";
@@ -41,6 +42,10 @@ public class JdbcUserDao implements UserDao {
             "SELECT EXISTS(SELECT 1 FROM `user` u JOIN admin a ON a.id = u.id WHERE u.id = ? AND u.active = true)";
     private static final String INSERT_USER =
             "INSERT INTO `user` (nif, name, surname, email, active) VALUES (?, ?, ?, ?, ?)";
+    private static final String SELECT_IDENTITY_BY_NIF = "SELECT id, email, active FROM `user` WHERE nif = ?";
+    private static final String ANONYMIZE_USER =
+            "UPDATE `user` SET nif = CONCAT('BAJA-', id), name = 'Socio', surname = 'dado de baja',"
+                    + " email = CONCAT('baja-', id, '@baja.invalid'), active = false WHERE id = ?";
     private static final String DEACTIVATE_USER =
             "UPDATE `user` SET active = false WHERE id = ?";
     private static final String UPDATE_USER =
@@ -101,6 +106,15 @@ public class JdbcUserDao implements UserDao {
     }
 
     @Override
+    public Optional<UserIdentity> findByNif(String nif) {
+        return jdbc.query(SELECT_IDENTITY_BY_NIF,
+                        (rs, rowNum) -> new UserIdentity(rs.getLong("id"), rs.getString("email"), rs.getBoolean("active")),
+                        nif)
+                .stream()
+                .findFirst();
+    }
+
+    @Override
     public long create(NewUserDto newUser) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         try {
@@ -122,6 +136,11 @@ public class JdbcUserDao implements UserDao {
     @Override
     public void deactivate(long userId) {
         jdbc.update(DEACTIVATE_USER, userId);
+    }
+
+    @Override
+    public void anonymize(long userId) {
+        jdbc.update(ANONYMIZE_USER, userId);
     }
 
     @Override

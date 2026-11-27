@@ -1,3 +1,17 @@
+// Cancelar una reserva: se pide confirmación con lo que pasará (devolución del uso, grupo, penalización)
+document.addEventListener('submit', async function (event) {
+    const form = event.target.closest('[data-cancel-form]');
+    if (!form || form.dataset.confirmed === '1') {
+        return;
+    }
+    event.preventDefault();
+    if (await confirmar(form.dataset.confirm)) {
+        form.dataset.confirmed = '1';
+        form.querySelector('button[type="submit"]').disabled = true;
+        form.submit();
+    }
+});
+
 // Lista de instalaciones: filtro por tipo y búsqueda por nombre (sin distinguir mayúsculas ni tildes)
 document.addEventListener('DOMContentLoaded', function () {
     const chips = document.querySelectorAll('[data-facility-filter]');

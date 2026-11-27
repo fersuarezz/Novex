@@ -303,7 +303,7 @@ class AuditServiceImplTest {
             List<FeeStatusDto> fees = service.summary(OTONO).economic().fees();
 
             assertEquals(List.of(ReceiptStatus.GENERATED, ReceiptStatus.ISSUED, ReceiptStatus.COLLECTED,
-                    ReceiptStatus.RETURNED), fees.stream().map(FeeStatusDto::status).toList());
+                    ReceiptStatus.RETURNED, ReceiptStatus.RECLAIMED), fees.stream().map(FeeStatusDto::status).toList());
             fees.forEach(fee -> {
                 assertEquals(0, fee.receipts());
                 assertEquals(new BigDecimal("0.00"), fee.amount());

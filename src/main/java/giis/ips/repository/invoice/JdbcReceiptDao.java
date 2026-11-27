@@ -2,6 +2,7 @@ package giis.ips.repository.invoice;
 
 import giis.ips.domain.model.invoice.Intake;
 import giis.ips.domain.model.invoice.IntakeFile;
+import giis.ips.domain.model.invoice.PayerDto;
 import giis.ips.domain.model.invoice.Receipt;
 import giis.ips.domain.model.invoice.ReceiptBatch;
 import giis.ips.domain.model.invoice.ReceiptStatus;
@@ -14,11 +15,14 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -30,8 +34,18 @@ public class JdbcReceiptDao implements ReceiptDao {
 
     private static final String INSERT_RECEIPT =
             "INSERT INTO receipt (client_id, status) VALUES (?, '" + ReceiptStatus.GENERATED + "')";
+    private static final String INSERT_REISSUE =
+            "INSERT INTO receipt (client_id, status, reissue_of_id, claim, surcharge) VALUES (?, '"
+                    + ReceiptStatus.GENERATED + "', ?, ?, ?)";
     private static final String SELECT_RECEIPTS_BY_IDS =
-            "SELECT id, client_id, receipt_batch_id, status, return_reason FROM receipt WHERE id IN (:ids) ORDER BY id";
+            "SELECT id, client_id, receipt_batch_id, status, return_reason, reissue_of_id, claim, surcharge"
+                    + " FROM receipt WHERE id IN (:ids) ORDER BY id";
+    private static final String KEEP_PAYER = "UPDATE receipt SET payer_name = ?, payer_nif = ? WHERE client_id = ? AND created_at > ?";
+    private static final String PURGE_PAYERS =
+            "UPDATE receipt SET payer_name = NULL, payer_nif = NULL WHERE payer_name IS NOT NULL AND created_at <= ?";
+    private static final String SELECT_PAYERS =
+            "SELECT DISTINCT client_id, payer_name, payer_nif FROM receipt"
+                    + " WHERE client_id IN (:ids) AND payer_name IS NOT NULL";
     private static final String SELECT_IDS_BY_STATUS = "SELECT id FROM receipt WHERE status = ? ORDER BY id";
     private static final String SELECT_IDS_BY_BATCH = "SELECT id FROM receipt WHERE receipt_batch_id = ? ORDER BY id";
     private static final String ASSIGN_BATCH =
@@ -44,6 +58,15 @@ public class JdbcReceiptDao implements ReceiptDao {
     private static final String COLLECT_ISSUED =
             "UPDATE receipt SET status = '" + ReceiptStatus.COLLECTED + "'"
                     + " WHERE receipt_batch_id = ? AND status = '" + ReceiptStatus.ISSUED + "'";
+    private static final String RECLAIM_RECEIPT =
+            "UPDATE receipt SET status = '" + ReceiptStatus.RECLAIMED + "'"
+                    + " WHERE id = ? AND status = '" + ReceiptStatus.RETURNED + "'";
+    private static final String SELECT_RECLAIMED_WITHOUT_REISSUE =
+            "SELECT r.id, r.client_id, r.receipt_batch_id, r.status, r.return_reason, r.reissue_of_id, r.claim,"
+                    + " r.surcharge FROM receipt r WHERE r.status = '" + ReceiptStatus.RECLAIMED + "'"
+                    + " AND NOT EXISTS (SELECT 1 FROM receipt n WHERE n.reissue_of_id = r.id) ORDER BY r.id";
+    private static final String EXISTS_REISSUE_OF =
+            "SELECT EXISTS(SELECT 1 FROM receipt WHERE reissue_of_id = ?)";
 
     private static final String INSERT_BATCH = "INSERT INTO receipt_batch (bank_code) VALUES (?)";
     private static final String SELECT_BATCHES = "SELECT id, bank_code, created_at FROM receipt_batch";
@@ -60,7 +83,10 @@ public class JdbcReceiptDao implements ReceiptDao {
             rs.getLong("client_id"),
             rs.getObject("receipt_batch_id", Long.class),
             ReceiptStatus.valueOf(rs.getString("status")),
-            rs.getString("return_reason")
+            rs.getString("return_reason"),
+            rs.getObject("reissue_of_id", Long.class),
+            rs.getInt("claim"),
+            rs.getBigDecimal("surcharge")
     );
 
     private static final RowMapper<ReceiptBatch> BATCH_MAPPER = (rs, rowNum) -> new ReceiptBatch(
@@ -90,6 +116,20 @@ public class JdbcReceiptDao implements ReceiptDao {
         jdbc.update(connection -> {
             PreparedStatement ps = connection.prepareStatement(INSERT_RECEIPT, Statement.RETURN_GENERATED_KEYS);
             ps.setLong(1, clientId);
+            return ps;
+        }, keys);
+        return Objects.requireNonNull(keys.getKey()).longValue();
+    }
+
+    @Override
+    public long insertReissue(long clientId, long reissueOfId, int claim, BigDecimal surcharge) {
+        KeyHolder keys = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement(INSERT_REISSUE, Statement.RETURN_GENERATED_KEYS);
+            ps.setLong(1, clientId);
+            ps.setLong(2, reissueOfId);
+            ps.setInt(3, claim);
+            ps.setBigDecimal(4, surcharge);
             return ps;
         }, keys);
         return Objects.requireNonNull(keys.getKey()).longValue();
@@ -175,5 +215,42 @@ public class JdbcReceiptDao implements ReceiptDao {
     @Override
     public int collectIssued(long batchId) {
         return jdbc.update(COLLECT_ISSUED, batchId);
+    }
+
+    @Override
+    public boolean reclaim(long receiptId) {
+        return jdbc.update(RECLAIM_RECEIPT, receiptId) == 1;
+    }
+
+    @Override
+    public List<Receipt> findReclaimedWithoutReissue() {
+        return jdbc.query(SELECT_RECLAIMED_WITHOUT_REISSUE, MAPPER);
+    }
+
+    @Override
+    public boolean existsReissueOf(long receiptId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(EXISTS_REISSUE_OF, Boolean.class, receiptId));
+    }
+
+    @Override
+    public void keepPayer(long clientId, PayerDto payer, LocalDateTime issuedAfter) {
+        jdbc.update(KEEP_PAYER, payer.name(), payer.nif(), clientId, Timestamp.valueOf(issuedAfter));
+    }
+
+    @Override
+    public int purgePayers(LocalDateTime issuedUntil) {
+        return jdbc.update(PURGE_PAYERS, Timestamp.valueOf(issuedUntil));
+    }
+
+    @Override
+    public Map<Long, PayerDto> findPayers(Collection<Long> clientIds) {
+        if (clientIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, PayerDto> payers = new HashMap<>();
+        namedJdbc.query(SELECT_PAYERS, Map.of("ids", clientIds), rs -> {
+            payers.put(rs.getLong("client_id"), new PayerDto(rs.getString("payer_name"), rs.getString("payer_nif")));
+        });
+        return payers;
     }
 }

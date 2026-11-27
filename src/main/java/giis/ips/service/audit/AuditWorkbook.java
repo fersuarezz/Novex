@@ -76,6 +76,7 @@ final class AuditWorkbook {
             AuditModule.INCIDENTS, new String[]{"D70015", "FF3B30"},
             AuditModule.FACILITIES, new String[]{"9A4A00", "FF9500"},
             AuditModule.STAFF, new String[]{"0E7490", "30B0C7"},
+            AuditModule.CLIENTS, new String[]{"8944AB", "AF52DE"},
             AuditModule.AUDIT, new String[]{"6C6C70", "8E8E93"});
     private static final Map<ExportSection, String[]> SECTION_COLORS = Map.of(
             ExportSection.ECONOMIC, new String[]{"1F7A35", "34C759"},

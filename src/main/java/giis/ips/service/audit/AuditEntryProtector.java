@@ -39,8 +39,10 @@ public final class AuditEntryProtector {
 
     public static AuditEntryDto protect(AuditEntryDto entry, PeopleDirectory people) {
         String actor = entry.bySystem() ? null : people.of(entry.actorId());
-        // El id de un empleado es su id de usuario: ya aparece, con su seudónimo, en el dato de su nombre
-        Long entityId = entry.entityType() == AuditEntity.EMPLOYEE ? null : entry.entityId();
+        // El id de un empleado o de un socio es su id de usuario: no se enseña, ya aparece su seudónimo como autor
+        // de la acción o en uno de sus datos
+        boolean isPerson = entry.entityType() == AuditEntity.EMPLOYEE || entry.entityType() == AuditEntity.CLIENT;
+        Long entityId = isPerson ? null : entry.entityId();
 
         Map<String, String> details = new LinkedHashMap<>();
         entry.details().forEach((key, value) -> {

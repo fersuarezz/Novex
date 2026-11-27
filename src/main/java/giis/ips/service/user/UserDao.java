@@ -4,6 +4,7 @@ import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.user.UserDto;
+import giis.ips.domain.model.user.UserIdentity;
 
 import java.util.Collection;
 import java.util.List;
@@ -24,12 +25,15 @@ public interface UserDao {
     List<UserDto> getByIds(Collection<Long> ids);
 
     boolean existsByNif(String nif);
+
+    Optional<UserIdentity> findByNif(String nif);
     boolean existsByEmail(String email);
 
     boolean isAdmin(long userId);
 
     /**
-     * Los roles del usuario: uno por cada tabla (admin, employee, client, auditor) en la que aparece. Vacío si no está en ninguna.
+     * Los roles del usuario: uno por cada tabla (admin, employee, client, auditor) en la que aparece; un socio dado de
+     * baja ya no tiene el de cliente. Vacío si no tiene ninguno.
      */
     Set<Role> getRoles(long userId);
 
@@ -41,4 +45,10 @@ public interface UserDao {
     void update(long userId, UpdateUserDto user);
 
     void deactivate(long userId);
+
+    /**
+     * Borra los datos personales del usuario, que queda inactivo. Conserva la fila porque otras tablas la referencian,
+     * con un DNI y un correo que ya no son de nadie.
+     */
+    void anonymize(long userId);
 }
