@@ -13,7 +13,7 @@ public record AuditSummaryDto(
         EconomicSummaryDto economic,
         TicketSummaryDto incidents,
         List<FacilityOccupancyDto> usage,
-        TicketSummaryDto repairs
+        RepairSummaryDto repairs
 ) {
     public AuditSummaryDto {
         usage = List.copyOf(usage);

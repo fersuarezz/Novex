@@ -26,6 +26,8 @@ public enum AuditAction {
     BOOKING_CANCEL_REQUESTED(AuditModule.BOOKINGS, AuditEntity.BOOKING),
     /** Automática: al cancelar el último del grupo se cancelan las reservas de quienes lo habían pedido antes. */
     BOOKING_CANCELLED_BY_GROUP(AuditModule.BOOKINGS, AuditEntity.BOOKING),
+    /** Automática: al abrir o ampliar una orden de reparación se cancelan las reservas de ese periodo. */
+    BOOKING_CANCELLED_BY_REPAIR(AuditModule.BOOKINGS, AuditEntity.BOOKING),
     /** Automática: por cancelar demasiadas veces, el socio no puede cancelar durante un tiempo. */
     BOOKING_CANCELLATIONS_BLOCKED(AuditModule.BOOKINGS, AuditEntity.CLIENT),
 
@@ -36,6 +38,10 @@ public enum AuditAction {
     COURSE_WAITLIST_PROMOTED(AuditModule.COURSES, AuditEntity.COURSE),
 
     TICKET_REPORTED(AuditModule.INCIDENTS, AuditEntity.TICKET),
+    REPAIR_ORDER_OPENED(AuditModule.INCIDENTS, AuditEntity.TICKET),
+    REPAIR_ORDER_EXTENDED(AuditModule.INCIDENTS, AuditEntity.TICKET),
+    /** Solo el cierre a mano: al llegar a su fin estimado la orden termina sola, sin cambiar ningún dato. */
+    REPAIR_ORDER_CLOSED(AuditModule.INCIDENTS, AuditEntity.TICKET),
     /** Automática: la aplicación asigna o reasigna la incidencia a un empleado de turno. */
     TICKET_ASSIGNED(AuditModule.INCIDENTS, AuditEntity.TICKET),
     TICKET_COMMENTED(AuditModule.INCIDENTS, AuditEntity.TICKET),

@@ -3,6 +3,7 @@ package giis.ips.repository.audit;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.audit.summary.FacilityOccupancyDto;
 import giis.ips.domain.model.audit.summary.FeeStatusDto;
+import giis.ips.domain.model.audit.summary.RepairStatsDto;
 import giis.ips.domain.model.audit.summary.TicketStatsDto;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.facility.BookType;
@@ -20,6 +21,7 @@ import org.springframework.test.context.jdbc.Sql;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 
@@ -148,5 +150,31 @@ class JdbcAuditSummaryDaoTest {
 
         assertEquals(2 + 2, piscina.uses());
         assertEquals(2 + 2, piscina.bookedHours());
+    }
+
+    /** Una orden de la primera incidencia en esa instalación. */
+    private void repair(long facilityId, String openedAt, int hours, String end, String closedAt) {
+        jdbc.update("INSERT INTO repair_order (ticket_id, facility_id, opened_by, actions, estimated_hours, opened_at,"
+                        + " starts_at, expected_end_at, closed_at) SELECT MIN(id), ?, NULL, 'Arreglo', ?, ?, ?, ?, ?"
+                        + " FROM ticket",
+                facilityId, hours, openedAt, openedAt, end, closedAt);
+    }
+
+    @Test
+    void lasOrdenesCuentanAlAbrirseYAlTerminarYLasReservasCanceladasSalenDelRegistro() {
+        long facility = jdbc.queryForObject("SELECT MIN(id) FROM facility", Long.class);
+        String name = jdbc.queryForObject("SELECT name FROM facility WHERE id = ?", String.class, facility);
+        // Abierta y terminada en octubre; abierta en septiembre y cerrada en octubre; abierta y aún sin terminar
+        repair(facility, "2026-10-05 10:00:00", 4, "2026-10-05 14:00:00", null);
+        repair(facility, "2026-09-29 10:00:00", 30, "2026-10-09 10:00:00", "2026-10-01 09:00:00");
+        repair(facility, "2026-10-30 10:00:00", 8, "2026-11-02 10:00:00", null);
+        jdbc.update("INSERT INTO audit_log (occurred_at, actor_roles, module, action, entity_type, details)"
+                + " VALUES ('2026-10-05 10:00:00', 'SYSTEM', 'BOOKINGS', 'BOOKING_CANCELLED_BY_REPAIR', 'BOOKING',"
+                + " JSON_OBJECT('facility', ?))", name);
+
+        assertEquals(List.of(new RepairStatsDto(facility, name, 2, 12, 2, 1)),
+                dao.repairsByFacility(OCTUBRE, LocalDateTime.of(2026, 10, 31, 12, 0)));
+        // Sin quien las abriera no salen por empleado
+        assertEquals(List.of(), dao.repairsByEmployee(OCTUBRE, LocalDateTime.of(2026, 10, 31, 12, 0)));
     }
 }

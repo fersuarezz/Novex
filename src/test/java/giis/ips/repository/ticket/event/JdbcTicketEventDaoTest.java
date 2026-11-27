@@ -8,6 +8,9 @@ import giis.ips.domain.model.ticket.event.NewCommentedEventDto;
 import giis.ips.domain.model.ticket.event.NewCreatedEventDto;
 import giis.ips.domain.model.ticket.event.NewInfoAnsweredEventDto;
 import giis.ips.domain.model.ticket.event.NewInfoRequestedEventDto;
+import giis.ips.domain.model.ticket.event.NewRepairClosedEventDto;
+import giis.ips.domain.model.ticket.event.NewRepairExtendedEventDto;
+import giis.ips.domain.model.ticket.event.NewRepairOpenedEventDto;
 import giis.ips.domain.model.ticket.event.NewReportedEventDto;
 import giis.ips.domain.model.ticket.event.NewStatusChangedEventDto;
 import giis.ips.domain.model.ticket.event.NewUnassignedEventDto;
@@ -24,6 +27,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.jdbc.Sql;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 
@@ -61,6 +65,57 @@ public class JdbcTicketEventDaoTest {
         assertNull(evento.previousAssigneeId());
         assertEquals(3L, evento.newAssigneeId());
         assertNull(evento.poolMeasurementId());
+    }
+
+    private static final LocalDateTime INICIO = LocalDateTime.of(2026, 11, 10, 10, 0);
+    private static final LocalDateTime FIN = LocalDateTime.of(2026, 11, 10, 14, 0);
+
+    @Test
+    void newRepairOpenedGuardaLasAccionesElPeriodoYLasHoras() {
+        TicketEventDto evento = buscar(2, eventDao.newRepairOpened(
+                new NewRepairOpenedEventDto(2, 3, TicketStatus.ASSIGNED, "Cambiar el cristal", INICIO, FIN, 4)));
+
+        assertEquals(TicketEventType.REPAIR_OPENED, evento.type());
+        assertEquals(TicketStatus.ASSIGNED, evento.from());
+        assertEquals(TicketStatus.ASSIGNED, evento.to());
+        assertEquals("Cambiar el cristal", evento.comment());
+        assertEquals(3L, evento.actorId());
+        assertEquals(INICIO, evento.repairStartsAt());
+        assertEquals(FIN, evento.repairEndsAt());
+        assertEquals(4, evento.repairHours());
+    }
+
+    @Test
+    void newRepairExtendedGuardaElNuevoFinYLasNuevasHoras() {
+        TicketEventDto evento = buscar(2, eventDao.newRepairExtended(
+                new NewRepairExtendedEventDto(2, 3, TicketStatus.ASSIGNED, INICIO, FIN.plusHours(2), 6)));
+
+        assertEquals(TicketEventType.REPAIR_EXTENDED, evento.type());
+        assertNull(evento.comment());
+        assertEquals(INICIO, evento.repairStartsAt());
+        assertEquals(FIN.plusHours(2), evento.repairEndsAt());
+        assertEquals(6, evento.repairHours());
+    }
+
+    @Test
+    void newRepairClosedGuardaCuandoSeCerroSinHoras() {
+        TicketEventDto evento = buscar(2, eventDao.newRepairClosed(
+                new NewRepairClosedEventDto(2, 1, TicketStatus.ASSIGNED, INICIO, INICIO.plusHours(1))));
+
+        assertEquals(TicketEventType.REPAIR_CLOSED, evento.type());
+        assertEquals(1L, evento.actorId());
+        assertEquals(INICIO, evento.repairStartsAt());
+        assertEquals(INICIO.plusHours(1), evento.repairEndsAt());
+        assertNull(evento.repairHours());
+    }
+
+    @Test
+    void losEventosQueNoSonDeReparacionNoTienenDatosDeReparacion() {
+        TicketEventDto evento = buscar(2, 4);
+
+        assertNull(evento.repairStartsAt());
+        assertNull(evento.repairEndsAt());
+        assertNull(evento.repairHours());
     }
 
     @Test

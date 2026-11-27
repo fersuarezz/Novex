@@ -4873,6 +4873,21 @@ SELECT te.created_at, te.actor_id, 'INCIDENTS',
 FROM ticket_event te
 WHERE te.type IN ('CLOSED', 'STATUS_CHANGED') AND te.actor_id IS NOT NULL;
 
+-- Órdenes de reparación: al abrirlas y, si se cerraron a mano antes de su fin estimado, al cerrarlas
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT r.opened_at, r.opened_by, 'INCIDENTS', 'REPAIR_ORDER_OPENED', 'TICKET', r.ticket_id,
+       JSON_OBJECT('facility', f.name, 'repairActions', r.actions,
+                   'start', DATE_FORMAT(r.starts_at, '%Y-%m-%dT%H:%i'),
+                   'end', DATE_FORMAT(r.expected_end_at, '%Y-%m-%dT%H:%i'), 'hours', r.estimated_hours)
+FROM repair_order r JOIN facility f ON f.id = r.facility_id;
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT r.closed_at, r.closed_by, 'INCIDENTS', 'REPAIR_ORDER_CLOSED', 'TICKET', r.ticket_id,
+       JSON_OBJECT('facility', f.name, 'start', DATE_FORMAT(r.starts_at, '%Y-%m-%dT%H:%i'),
+                   'end', DATE_FORMAT(r.expected_end_at, '%Y-%m-%dT%H:%i'))
+FROM repair_order r JOIN facility f ON f.id = r.facility_id
+WHERE r.closed_at IS NOT NULL;
+
 INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
 SELECT pm.measured_at, pm.user_id, 'FACILITIES', 'POOL_MEASURED', 'POOL_MEASUREMENT', pm.id,
        JSON_OBJECT('facility', f.name, 'ph', pm.ph, 'freeChlorine', pm.free_chlorine, 'alcalinity', pm.alcalinity,

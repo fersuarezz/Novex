@@ -12,6 +12,8 @@ import giis.ips.domain.model.audit.summary.EconomicSummaryDto;
 import giis.ips.domain.model.audit.summary.FacilityOccupancyDto;
 import giis.ips.domain.model.audit.summary.FeeStatusDto;
 import giis.ips.domain.model.audit.summary.MonthlyRevenueDto;
+import giis.ips.domain.model.audit.summary.RepairStatsDto;
+import giis.ips.domain.model.audit.summary.RepairSummaryDto;
 import giis.ips.domain.model.audit.summary.TicketStatsDto;
 import giis.ips.domain.model.audit.summary.TicketSummaryDto;
 import giis.ips.domain.model.dashboard.DateRange;
@@ -78,7 +80,7 @@ class AuditExporterTest {
                     List.of(new TicketStatsDto(2L, "U-0000BBBB", 0, 3, 2, Duration.ofMinutes(150)))),
             List.of(new FacilityOccupancyDto(1, "Piscina Cubierta", "POOL", BookType.INDIVIDUAL, 40, 30, 21,
                     new BigDecimal("25.0"))),
-            new TicketSummaryDto(new TicketStatsDto(null, "", 0, 0, 0, null), List.of(), List.of(), List.of()));
+            RepairSummaryDto.of(List.of(new RepairStatsDto(1L, "Piscina Cubierta", 2, 12, 1, 3)), List.of()));
 
     private final AuditExporter exporter = new AuditExporter(messages());
 
@@ -297,9 +299,10 @@ class AuditExporterTest {
             assertEquals(0.25, occupancy.getNumericCellValue(), 1e-9);
             assertEquals("0.0%", occupancy.getCellStyle().getDataFormatString());
 
-            // Sin reparaciones, las tablas avisan de que no hay datos y la media no tiene valor
+            // Las reparaciones llevan el total y sus desgloses; sin ninguno, la tabla avisa de que no hay datos
             Sheet repairs = workbook.getSheet(message("audit.export.section.REPAIRS"));
-            assertEquals("—", rowStartingWith(repairs, message("audit.summary.tickets.average")).getCell(2).getStringCellValue());
+            assertEquals(12, rowStartingWith(repairs, message("audit.summary.repairs.hours")).getCell(2).getNumericCellValue());
+            assertEquals(3, rowStartingWith(repairs, "Piscina Cubierta").getCell(5).getNumericCellValue());
             rowStartingWith(repairs, message("audit.summary.empty"));
         }
     }

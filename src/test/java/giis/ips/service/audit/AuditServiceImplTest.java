@@ -18,13 +18,14 @@ import giis.ips.domain.model.audit.summary.EconomicSummaryDto;
 import giis.ips.domain.model.audit.summary.FacilityOccupancyDto;
 import giis.ips.domain.model.audit.summary.FeeStatusDto;
 import giis.ips.domain.model.audit.summary.MonthlyRevenueDto;
+import giis.ips.domain.model.audit.summary.RepairStatsDto;
+import giis.ips.domain.model.audit.summary.RepairSummaryDto;
 import giis.ips.domain.model.audit.summary.TicketStatsDto;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.PassSalesDto;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.invoice.ReceiptStatus;
-import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.dashboard.CourseStatsDao;
 import giis.ips.service.dashboard.PassStatsDao;
@@ -311,17 +312,20 @@ class AuditServiceImplTest {
         }
 
         @Test
-        void lasReparacionesSonLasIncidenciasDeMantenimiento() {
+        void lasReparacionesSumanLasOrdenesDeCadaInstalacionYLlevanSeudonimos() {
             sinIngresos();
-            TicketStatsDto mantenimiento = new TicketStatsDto(null, "", 2, 1, 1, null);
-            when(summaryDao.ticketTotals(OTONO, TicketType.MAINTENANCE)).thenReturn(mantenimiento);
+            LocalDateTime ahora = TODAY.atTime(12, 0);
+            RepairStatsDto piscina = new RepairStatsDto(1L, "Piscina", 2, 10, 1, 3);
+            RepairStatsDto padel = new RepairStatsDto(2L, "Padel", 1, 4, 1, 0);
+            when(summaryDao.repairsByFacility(OTONO, ahora)).thenReturn(List.of(padel, piscina));
+            when(summaryDao.repairsByEmployee(OTONO, ahora))
+                    .thenReturn(List.of(new RepairStatsDto(4L, "Carla Soto Mora", 3, 14, 2, 0)));
 
-            AuditSummaryDto summary = service.summary(OTONO);
+            RepairSummaryDto repairs = service.summary(OTONO).repairs();
 
-            assertEquals(NINGUNA, summary.incidents().total());
-            assertEquals(mantenimiento, summary.repairs().total());
-            verify(summaryDao).ticketsByFacility(OTONO, TicketType.MAINTENANCE);
-            verify(summaryDao).ticketsByFacility(OTONO, null);
+            assertEquals(new RepairStatsDto(null, "", 3, 14, 2, 3), repairs.total());
+            assertEquals(List.of(padel, piscina), repairs.byFacility());
+            assertEquals(PSEUDONYMS.of(4), repairs.byEmployee().get(0).name());
         }
 
         @Test

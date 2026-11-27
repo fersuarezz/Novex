@@ -9,6 +9,8 @@ import giis.ips.domain.model.audit.summary.EconomicSummaryDto;
 import giis.ips.domain.model.audit.summary.FacilityOccupancyDto;
 import giis.ips.domain.model.audit.summary.FeeStatusDto;
 import giis.ips.domain.model.audit.summary.MonthlyRevenueDto;
+import giis.ips.domain.model.audit.summary.RepairStatsDto;
+import giis.ips.domain.model.audit.summary.RepairSummaryDto;
 import giis.ips.domain.model.audit.summary.TicketStatsDto;
 import giis.ips.domain.model.audit.summary.TicketSummaryDto;
 import jakarta.annotation.Nullable;
@@ -113,9 +115,9 @@ final class AuditWorkbook {
             for (ExportSection section : info.sections()) {
                 switch (section) {
                     case ECONOMIC -> economic(summary().economic());
-                    case INCIDENTS -> tickets(ExportSection.INCIDENTS, summary().incidents());
+                    case INCIDENTS -> tickets(summary().incidents());
                     case USAGE -> usage(summary().usage());
-                    case REPAIRS -> tickets(ExportSection.REPAIRS, summary().repairs());
+                    case REPAIRS -> repairs(summary().repairs());
                     case LOG -> log();
                 }
             }
@@ -265,24 +267,59 @@ final class AuditWorkbook {
                         eco.totalRevenue()});
     }
 
-    /** Incidencias o reparaciones: las mismas cifras, y en las reparaciones sin desglose por tipo (solo hay uno). */
-    private void tickets(ExportSection section, TicketSummaryDto tickets) {
-        boolean repairs = section == ExportSection.REPAIRS;
-        Cursor c = summarySheet(section, repairs ? texts.message("audit.summary.repairs.hint") : null,
-                new int[]{34, 14, 14, 16, 18});
+    private void tickets(TicketSummaryDto tickets) {
+        Cursor c = summarySheet(ExportSection.INCIDENTS, null, new int[]{34, 14, 14, 16, 18});
         TicketStatsDto total = tickets.total();
         heading(c, texts.message("audit.export.figures"), 5);
         figure(c, "audit.summary.tickets.average", total.averageHours(), Kind.HOURS, "audit.summary.tickets.average.hint");
-        figure(c, repairs ? "audit.summary.repairs.opened" : "audit.summary.tickets.opened", total.opened(), Kind.INTEGER, null);
-        figure(c, repairs ? "audit.summary.repairs.closed" : "audit.summary.tickets.closed", total.closed(), Kind.INTEGER, null);
+        figure(c, "audit.summary.tickets.opened", total.opened(), Kind.INTEGER, null);
+        figure(c, "audit.summary.tickets.closed", total.closed(), Kind.INTEGER, null);
         figure(c, "audit.summary.tickets.pending", total.pending(), Kind.INTEGER, "audit.summary.tickets.pending.hint");
         c.skip();
 
-        if (!repairs) {
-            ticketTable(c, "audit.summary.byType", "audit.summary.type", tickets.byType(), true, true);
-        }
+        ticketTable(c, "audit.summary.byType", "audit.summary.type", tickets.byType(), true, true);
         ticketTable(c, "audit.summary.byFacility", "audit.summary.facility", tickets.byFacility(), true, false);
         ticketTable(c, "audit.summary.byEmployee", "audit.summary.employee", tickets.byEmployee(), false, false);
+    }
+
+    private void repairs(RepairSummaryDto repairs) {
+        Cursor c = summarySheet(ExportSection.REPAIRS, texts.message("audit.summary.repairs.hint"),
+                new int[]{34, 20, 18, 22, 22});
+        RepairStatsDto total = repairs.total();
+        heading(c, texts.message("audit.export.figures"), 5);
+        figure(c, "audit.summary.repairs.opened", total.opened(), Kind.INTEGER, null);
+        figure(c, "audit.summary.repairs.hours", total.estimatedHours(), Kind.INTEGER, null);
+        figure(c, "audit.summary.repairs.finished", total.finished(), Kind.INTEGER, null);
+        figure(c, "audit.summary.repairs.cancelled", total.cancelledBookings(), Kind.INTEGER, null);
+        c.skip();
+
+        repairTable(c, "audit.summary.byFacility", "audit.summary.facility", repairs.byFacility(), true);
+        repairTable(c, "audit.summary.repairs.byOpener", "audit.summary.employee", repairs.byEmployee(), false);
+    }
+
+    /** Las reservas canceladas no se reparten por empleado. */
+    private void repairTable(Cursor c, String titleKey, String groupKey, List<RepairStatsDto> rows,
+                             boolean withCancelled) {
+        heading(c, texts.message(titleKey), 5);
+        List<String> headers = new ArrayList<>(headers(groupKey, "audit.summary.repairs.opened",
+                "audit.summary.repairs.hours", "audit.summary.repairs.finished"));
+        List<Kind> kinds = new ArrayList<>(List.of(Kind.TEXT, Kind.INTEGER, Kind.INTEGER, Kind.INTEGER));
+        if (withCancelled) {
+            headers.add(texts.message("audit.summary.repairs.cancelled"));
+            kinds.add(Kind.INTEGER);
+        }
+
+        List<Object[]> values = new ArrayList<>();
+        for (RepairStatsDto row : rows) {
+            List<Object> value = new ArrayList<>(
+                    List.of(row.name(), row.opened(), row.estimatedHours(), row.finished()));
+            if (withCancelled) {
+                value.add(row.cancelledBookings());
+            }
+            values.add(value.toArray());
+        }
+        table(c, headers, kinds.toArray(Kind[]::new), values, null);
+        c.skip();
     }
 
     /** Por empleado no hay "abiertas": las abre quien las reporta, no el asignado. */

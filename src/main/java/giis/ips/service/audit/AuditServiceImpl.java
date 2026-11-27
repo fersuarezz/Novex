@@ -15,17 +15,17 @@ import giis.ips.domain.model.audit.summary.EconomicSummaryDto;
 import giis.ips.domain.model.audit.summary.FacilityOccupancyDto;
 import giis.ips.domain.model.audit.summary.FeeStatusDto;
 import giis.ips.domain.model.audit.summary.MonthlyRevenueDto;
+import giis.ips.domain.model.audit.summary.RepairStatsDto;
+import giis.ips.domain.model.audit.summary.RepairSummaryDto;
 import giis.ips.domain.model.audit.summary.TicketStatsDto;
 import giis.ips.domain.model.audit.summary.TicketSummaryDto;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.PassSalesDto;
 import giis.ips.domain.model.invoice.ReceiptStatus;
-import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.dashboard.CourseStatsDao;
 import giis.ips.service.dashboard.PassStatsDao;
-import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -137,8 +137,7 @@ public class AuditServiceImpl implements AuditService {
 
     @Override
     public AuditSummaryDto summary(DateRange range) {
-        return new AuditSummaryDto(range, economic(range), tickets(range, null), usage(range),
-                tickets(range, TicketType.MAINTENANCE));
+        return new AuditSummaryDto(range, economic(range), tickets(range), usage(range), repairs(range));
     }
 
     @Override
@@ -179,17 +178,28 @@ public class AuditServiceImpl implements AuditService {
     }
 
     /** Los empleados, por su seudónimo y en su orden. */
-    private TicketSummaryDto tickets(DateRange range, @Nullable TicketType type) {
-        List<TicketStatsDto> byEmployee = summaryDao.ticketsByAssignee(range, type).stream()
+    private TicketSummaryDto tickets(DateRange range) {
+        List<TicketStatsDto> byEmployee = summaryDao.ticketsByAssignee(range, null).stream()
                 .map(stats -> new TicketStatsDto(stats.id(), stats.id() == null ? stats.name() : pseudonymizer.of(stats.id()),
                         stats.opened(), stats.closed(), stats.pending(), stats.averageResolution()))
                 .sorted(Comparator.comparing(TicketStatsDto::name))
                 .toList();
         return new TicketSummaryDto(
-                summaryDao.ticketTotals(range, type),
-                summaryDao.ticketsByType(range, type),
-                summaryDao.ticketsByFacility(range, type),
+                summaryDao.ticketTotals(range, null),
+                summaryDao.ticketsByType(range, null),
+                summaryDao.ticketsByFacility(range, null),
                 byEmployee);
+    }
+
+    /** Las órdenes de reparación, con los empleados por su seudónimo y en su orden. */
+    private RepairSummaryDto repairs(DateRange range) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<RepairStatsDto> byEmployee = summaryDao.repairsByEmployee(range, now).stream()
+                .map(stats -> new RepairStatsDto(stats.id(), stats.id() == null ? stats.name() : pseudonymizer.of(stats.id()),
+                        stats.opened(), stats.estimatedHours(), stats.finished(), stats.cancelledBookings()))
+                .sorted(Comparator.comparing(RepairStatsDto::name))
+                .toList();
+        return RepairSummaryDto.of(summaryDao.repairsByFacility(range, now), byEmployee);
     }
 
     /**

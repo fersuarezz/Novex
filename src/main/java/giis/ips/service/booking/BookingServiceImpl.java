@@ -26,10 +26,12 @@ import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.repair.RepairOrderDto;
 import giis.ips.service.audit.AuditLog;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.facility.FacilityDao;
+import giis.ips.service.repair.RepairOrderDao;
 import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -69,6 +71,7 @@ public class BookingServiceImpl implements BookingService {
     private final FacilityDao facilityDao;
     private final CourseDao courseDao;
     private final ClientDao clientDao;
+    private final RepairOrderDao repairOrderDao;
     private final ClubHours clubHours;
     private final Clock clock;
     private final AuditLog auditLog;
@@ -85,7 +88,12 @@ public class BookingServiceImpl implements BookingService {
             throw new ValidationException("booking.clientNotFound");
 
         bookingDao.lockFacility(facility.id());
-        Optional<Course> course = clashingCourse(facility.id(), slot);
+        LocalDate day = slot.start().toLocalDate();
+        List<RepairOrderDto> repairs = repairOrderDao.findBlockingBetween(facility.id(),
+                day.atStartOfDay(), day.plusDays(1).atStartOfDay());
+        if (repairs.stream().anyMatch(repair -> blocks(repair, slot)))
+            throw new ValidationException("booking.underRepair");
+        Optional<Course> course = clashingCourse(facility.id(), slot, repairs);
         if (course.isPresent())
             throw new ValidationException("booking.courseClash", course.get().name());
         if (freePlaces(facility, overlappingBookings(facility.id(), slot), slot) == 0)
@@ -272,19 +280,32 @@ public class BookingServiceImpl implements BookingService {
 
         bookingDao.cancelByCourse(clashing.stream().map(ActiveBooking::id).toList(), courseId);
         logger.info("Course {} cancelled {} booking(s) in facility {}", courseId, clashing.size(), facilityId);
-        String facilityName = facilityDao.getById(facilityId).map(FacilityDto::name).orElse("");
-        clashing.forEach(b -> auditLog.record(AuditActor.SYSTEM, AuditAction.BOOKING_CANCELLED_BY_COURSE, b.id(),
-                AuditDetails.of(
-                        "courseId", courseId,
-                        "clientId", b.clientId(),
-                        "client", b.clientName(),
-                        "facility", facilityName,
-                        "start", b.start(),
-                        "hours", b.hours(),
-                        "usesReturned", 1)));
+        String facilityName = auditCancelledBySystem(AuditAction.BOOKING_CANCELLED_BY_COURSE, facilityId, clashing,
+                AuditDetails.of("courseId", courseId));
         return clashing.stream()
                 .map(b -> new CancelledBookingDto(b.clientName(), facilityName, b.start(), b.hours()))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public int countBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        return bookingDao.countForRepair(facilityId, from, to);
+    }
+
+    @Override
+    public int cancelBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        // Antes de cancelarlas, para anotar de quién eran: las que coinciden en algún momento con [from, to)
+        List<ActiveBooking> affected = bookingDao.findActiveByFacilityBetween(facilityId,
+                        from.minus(BookingSlot.MAX_DURATION), to)
+                .stream()
+                .filter(b -> b.slot().start().isBefore(to) && b.slot().end().isAfter(from))
+                .toList();
+        int cancelled = bookingDao.cancelForRepair(facilityId, from, to);
+        logger.info("Repair order cancelled {} booking(s) in facility {} between {} and {}",
+                cancelled, facilityId, from, to);
+        auditCancelledBySystem(AuditAction.BOOKING_CANCELLED_BY_REPAIR, facilityId, affected, AuditDetails.NONE);
+        return cancelled;
     }
 
     @Override
@@ -426,15 +447,16 @@ public class BookingServiceImpl implements BookingService {
 
     /**
      * Horas del día a las que empieza una franja libre de esa duración: dentro del horario del club y del plazo de
-     * 72 horas, sin curso y con sitio en todas sus horas.
+     * 72 horas, sin curso ni orden de reparación y con sitio en todas sus horas.
      */
     private List<AvailableSlotDto> availableSlots(FacilityDto facility, LocalDate date, int hours) {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime latestStart = now.plus(BookingSlot.MAX_AHEAD);
         if (!clubHours.isOpenOn(date.getDayOfWeek()) || date.isBefore(now.toLocalDate()))
             return List.of();
-
-        List<Course> courses = coursesOn(facility.id(), date);
+        List<RepairOrderDto> repairs = repairOrderDao.findBlockingBetween(facility.id(),
+                date.atStartOfDay(), date.plusDays(1).atStartOfDay());
+        List<Course> courses = coursesOn(facility.id(), date, repairs);
         List<ActiveBooking> bookings = bookingDao.findActiveByFacilityBetween(facility.id(),
                 date.atStartOfDay().minus(BookingSlot.MAX_DURATION), date.plusDays(1).atStartOfDay());
 
@@ -442,7 +464,8 @@ public class BookingServiceImpl implements BookingService {
         for (LocalTime time = clubHours.opening(); fitsInClubHours(time, hours); time = time.plus(BookingSlot.HOUR)) {
             BookingSlot slot = new BookingSlot(date.atTime(time), hours);
             if (!slot.start().isAfter(now) || slot.start().isAfter(latestStart)
-                    || courses.stream().anyMatch(c -> clashes(c, slot)))
+                    || courses.stream().anyMatch(c -> clashes(c, slot))
+                    || repairs.stream().anyMatch(repair -> blocks(repair, slot)))
                 continue;
             int free = freePlaces(facility, bookings, slot);
             if (free > 0)
@@ -574,15 +597,41 @@ public class BookingServiceImpl implements BookingService {
         return (int) slot.hourStarts().stream().filter(h -> !h.isBefore(from) && h.isBefore(to)).count();
     }
 
-    private Optional<Course> clashingCourse(long facilityId, BookingSlot slot) {
-        return coursesOn(facilityId, slot.start().toLocalDate()).stream()
+    /**
+     * Anota cada reserva que la aplicación cancela por otra acción, con el uso del bono que se devuelve.
+     *
+     * @param cause lo que la ha provocado, que va delante de los datos de la reserva
+     * @return el nombre de la instalación
+     */
+    private String auditCancelledBySystem(AuditAction action, long facilityId, List<ActiveBooking> cancelled,
+                                          AuditDetails cause) {
+        if (cancelled.isEmpty())
+            return "";
+        String facilityName = facilityDao.getById(facilityId).map(FacilityDto::name).orElse("");
+        cancelled.forEach(b -> auditLog.record(AuditActor.SYSTEM, action, b.id(), cause
+                .with("clientId", b.clientId())
+                .with("client", b.clientName())
+                .with("facility", facilityName)
+                .with("start", b.start())
+                .with("hours", b.hours())
+                .with("usesReturned", 1)));
+        return facilityName;
+    }
+
+    private static boolean blocks(RepairOrderDto repair, BookingSlot slot) {
+        return repair.startsAt().isBefore(slot.end()) && repair.endsAt().isAfter(slot.start());
+    }
+
+    private Optional<Course> clashingCourse(long facilityId, BookingSlot slot, List<RepairOrderDto> repairs) {
+        return coursesOn(facilityId, slot.start().toLocalDate(), repairs).stream()
                 .filter(course -> clashes(course, slot))
                 .findFirst();
     }
 
-    private List<Course> coursesOn(long facilityId, LocalDate date) {
+    private List<Course> coursesOn(long facilityId, LocalDate date, List<RepairOrderDto> repairs) {
         return courseDao.findByFacilityBetween(facilityId, date, date).stream()
                 .filter(course -> course.schedule().occursOn(date))
+                .filter(course -> !course.schedule().isCancelledOn(date, repairs))
                 .toList();
     }
 

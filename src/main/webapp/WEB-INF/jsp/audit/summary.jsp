@@ -203,24 +203,20 @@
         </div>
     </section>
 
-    <%-- Reparaciones: incidencias de mantenimiento --%>
+    <%-- Reparaciones: las órdenes de reparación --%>
     <section class="card audit-section" id="repairs" aria-labelledby="repairs-title">
         <h2 class="audit-section__title" id="repairs-title">
             <span class="kpi-icon kpi-icon--INCIDENT_RESOLUTION_TIME" aria-hidden="true"><i class="fa-solid fa-screwdriver-wrench"></i></span><spring:message code="audit.summary.repairs"/>
         </h2>
         <p class="audit-muted"><spring:message code="audit.summary.repairs.hint"/></p>
         <dl class="audit-stats">
-            <a:stat labelKey="audit.summary.tickets.average" hintKey="audit.summary.tickets.average.hint">
-                <a:hours value="${rep.total().averageHours()}"/>
-            </a:stat>
             <a:stat labelKey="audit.summary.repairs.opened">${rep.total().opened()}</a:stat>
-            <a:stat labelKey="audit.summary.repairs.closed">${rep.total().closed()}</a:stat>
-            <a:stat labelKey="audit.summary.tickets.pending" hintKey="audit.summary.tickets.pending.hint">${rep.total().pending()}</a:stat>
+            <a:stat labelKey="audit.summary.repairs.hours">${rep.total().estimatedHours()}</a:stat>
+            <a:stat labelKey="audit.summary.repairs.finished">${rep.total().finished()}</a:stat>
+            <a:stat labelKey="audit.summary.repairs.cancelled">${rep.total().cancelledBookings()}</a:stat>
         </dl>
-        <div class="audit-columns">
-            <a:ticket-table rows="${rep.byFacility()}" titleKey="audit.summary.byFacility" groupKey="audit.summary.facility" kind="facility"/>
-            <a:ticket-table rows="${rep.byEmployee()}" titleKey="audit.summary.byEmployee" groupKey="audit.summary.employee" kind="employee"/>
-        </div>
+        <a:repair-table rows="${rep.byFacility()}" titleKey="audit.summary.byFacility" groupKey="audit.summary.facility" withCancelled="${true}"/>
+        <a:repair-table rows="${rep.byEmployee()}" titleKey="audit.summary.repairs.byOpener" groupKey="audit.summary.employee" withCancelled="${false}"/>
     </section>
 
     <a:export-dialog/>

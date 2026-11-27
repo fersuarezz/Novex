@@ -7,6 +7,8 @@ import giis.ips.domain.model.audit.summary.EconomicSummaryDto;
 import giis.ips.domain.model.audit.summary.FacilityOccupancyDto;
 import giis.ips.domain.model.audit.summary.FeeStatusDto;
 import giis.ips.domain.model.audit.summary.MonthlyRevenueDto;
+import giis.ips.domain.model.audit.summary.RepairStatsDto;
+import giis.ips.domain.model.audit.summary.RepairSummaryDto;
 import giis.ips.domain.model.audit.summary.TicketStatsDto;
 import giis.ips.domain.model.audit.summary.TicketSummaryDto;
 import jakarta.annotation.Nullable;
@@ -122,9 +124,9 @@ final class AuditSummaryPdf {
             first = false;
             switch (section) {
                 case ECONOMIC -> economic(summary.economic());
-                case INCIDENTS -> tickets(summary.incidents(), false);
+                case INCIDENTS -> tickets(summary.incidents());
                 case USAGE -> usage(summary.usage());
-                case REPAIRS -> tickets(summary.repairs(), true);
+                case REPAIRS -> repairs(summary.repairs());
                 case LOG -> throw new IllegalStateException("El PDF no lleva el registro");
             }
             html.append("</div>");
@@ -173,23 +175,51 @@ final class AuditSummaryPdf {
                         texts.money(eco.collectedFees()), texts.money(eco.totalRevenue())});
     }
 
-    private void tickets(TicketSummaryDto tickets, boolean repairs) {
-        if (repairs) {
-            html.append("<p class=\"hint\">").append(escape(texts.message("audit.summary.repairs.hint"))).append("</p>");
-        }
+    private void tickets(TicketSummaryDto tickets) {
         TicketStatsDto total = tickets.total();
         figures(List.of(
                 figure("audit.summary.tickets.average", texts.hours(total.averageHours()), "audit.summary.tickets.average.hint"),
-                figure(repairs ? "audit.summary.repairs.opened" : "audit.summary.tickets.opened",
-                        texts.integer(total.opened()), null),
-                figure(repairs ? "audit.summary.repairs.closed" : "audit.summary.tickets.closed",
-                        texts.integer(total.closed()), null),
+                figure("audit.summary.tickets.opened", texts.integer(total.opened()), null),
+                figure("audit.summary.tickets.closed", texts.integer(total.closed()), null),
                 figure("audit.summary.tickets.pending", texts.integer(total.pending()), "audit.summary.tickets.pending.hint")));
-        if (!repairs) {
-            ticketTable("audit.summary.byType", "audit.summary.type", tickets.byType(), true, true);
-        }
+        ticketTable("audit.summary.byType", "audit.summary.type", tickets.byType(), true, true);
         ticketTable("audit.summary.byFacility", "audit.summary.facility", tickets.byFacility(), true, false);
         ticketTable("audit.summary.byEmployee", "audit.summary.employee", tickets.byEmployee(), false, false);
+    }
+
+    private void repairs(RepairSummaryDto repairs) {
+        html.append("<p class=\"hint\">").append(escape(texts.message("audit.summary.repairs.hint"))).append("</p>");
+        RepairStatsDto total = repairs.total();
+        figures(List.of(
+                figure("audit.summary.repairs.opened", texts.integer(total.opened()), null),
+                figure("audit.summary.repairs.hours", texts.integer(total.estimatedHours()), null),
+                figure("audit.summary.repairs.finished", texts.integer(total.finished()), null),
+                figure("audit.summary.repairs.cancelled", texts.integer(total.cancelledBookings()), null)));
+        repairTable("audit.summary.byFacility", "audit.summary.facility", repairs.byFacility(), true);
+        repairTable("audit.summary.repairs.byOpener", "audit.summary.employee", repairs.byEmployee(), false);
+    }
+
+    /** Las reservas canceladas no se reparten por empleado. */
+    private void repairTable(String titleKey, String groupKey, List<RepairStatsDto> rows, boolean withCancelled) {
+        h3(titleKey);
+        List<String> headers = new ArrayList<>(List.of(groupKey, "audit.summary.repairs.opened",
+                "audit.summary.repairs.hours", "audit.summary.repairs.finished"));
+        if (withCancelled) {
+            headers.add("audit.summary.repairs.cancelled");
+        }
+        boolean[] numeric = new boolean[headers.size()];
+        Arrays.fill(numeric, 1, numeric.length, true);
+
+        List<String[]> values = new ArrayList<>();
+        for (RepairStatsDto row : rows) {
+            List<String> value = new ArrayList<>(List.of(escape(row.name()), texts.integer(row.opened()),
+                    texts.integer(row.estimatedHours()), texts.integer(row.finished())));
+            if (withCancelled) {
+                value.add(texts.integer(row.cancelledBookings()));
+            }
+            values.add(value.toArray(String[]::new));
+        }
+        table(headers.toArray(String[]::new), numeric, values, null);
     }
 
     /** Por empleado no hay "abiertas": las abre quien las reporta, no el asignado. */

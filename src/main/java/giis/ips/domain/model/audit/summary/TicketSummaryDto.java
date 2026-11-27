@@ -3,8 +3,7 @@ package giis.ips.domain.model.audit.summary;
 import java.util.List;
 
 /**
- * Incidencias en un rango: el total y sus desgloses. En las reparaciones (solo las de mantenimiento) el desglose por
- * tipo tiene una única fila.
+ * Incidencias en un rango: el total y sus desgloses.
  */
 public record TicketSummaryDto(
         TicketStatsDto total,
