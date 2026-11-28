@@ -5,6 +5,9 @@ import giis.ips.domain.exception.DuplicateEmailException;
 import giis.ips.domain.exception.DuplicateNifException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
 import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.client.ClientCredentials;
 import giis.ips.domain.model.client.ClientProfileDto;
@@ -20,6 +23,7 @@ import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.user.UserIdentity;
 import giis.ips.security.PasswordHasher;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.service.booking.BookingService;
 import giis.ips.service.course.CourseService;
 import giis.ips.service.invoice.InvoiceService;
@@ -35,8 +39,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -62,11 +69,13 @@ public class ClientServiceImpl implements ClientService {
     private final CourseService courseService;
     private final Clock clock;
     private final int invoiceRetentionYears;
+    private final AuditLog auditLog;
 
     public ClientServiceImpl(UserDao userDao, ClientDao clientDao, PasswordHasher passwordHasher,
                              InvoiceService invoiceService, ReceiptDao receiptDao, BookingService bookingService,
                              CourseService courseService, Clock clock,
-                             @Value("${retention.invoices-years}") int invoiceRetentionYears) {
+                             @Value("${retention.invoices-years}") int invoiceRetentionYears,
+                             AuditLog auditLog) {
         this.userDao = userDao;
         this.clientDao = clientDao;
         this.passwordHasher = passwordHasher;
@@ -76,6 +85,7 @@ public class ClientServiceImpl implements ClientService {
         this.courseService = courseService;
         this.clock = clock;
         this.invoiceRetentionYears = invoiceRetentionYears;
+        this.auditLog = auditLog;
     }
 
     @Override
@@ -97,6 +107,7 @@ public class ClientServiceImpl implements ClientService {
 
         UserIdentity existing = userDao.findByNif(nif).orElse(null);
         long userId;
+        String registrationType = "NEW";
         if (existing == null) {
             userId = createUser(nif, name, surname, email);
             clientDao.insert(userId, registration);
@@ -107,11 +118,17 @@ public class ClientServiceImpl implements ClientService {
                 throw new ValidationException("client.duplicateNif");
             if (clientDao.isMember(userId))
                 throw new ValidationException("client.alreadyMember");
-            if (clientDao.hasRow(userId))
+            if (clientDao.hasRow(userId)) {
                 clientDao.reactivate(userId, registration);
-            else
+                registrationType = "REACTIVATED";
+            } else {
                 clientDao.insert(userId, registration);
+                registrationType = "EXISTING_USER";
+            }
         }
+        auditLog.record(AuditActor.user(userId), AuditAction.CLIENT_REGISTERED, userId, AuditDetails.of(
+                "registration", registrationType,
+                "acceptsCommunications", client.acceptedCommunications()));
         return userDao.getById(userId).orElseThrow(() -> new NotFoundException("user.notFound"));
     }
 
@@ -156,6 +173,17 @@ public class ClientServiceImpl implements ClientService {
             throw new ValidationException("client.duplicateEmail");
         }
         clientDao.updateDetails(clientId, client.birthDate(), iban, client.acceptsCommunications());
+
+        List<String> changed = changedFields(current,
+                new ClientProfileDto(clientId, nif, name, surname, email, client.birthDate(), iban,
+                        client.acceptsCommunications()));
+        if (changed.isEmpty())
+            return;
+        // Solo qué campos cambian, no sus valores; el consentimiento sí, que hay que poder demostrarlo
+        auditLog.record(AuditActor.user(clientId), AuditAction.CLIENT_PROFILE_UPDATED, clientId, AuditDetails.of(
+                "changedFields", changed,
+                "acceptsCommunications",
+                changed.contains("acceptsCommunications") ? client.acceptsCommunications() : null));
     }
 
     @Override
@@ -174,10 +202,16 @@ public class ClientServiceImpl implements ClientService {
             courseService.unsubscribe(course.course().id(), clientId);
 
         Set<Role> roles = userDao.getRoles(clientId);
+        boolean onlyMember = !roles.contains(Role.ADMIN) && !roles.contains(Role.EMPLOYEE)
+                && !roles.contains(Role.AUDITOR);
+        // Antes de borrar nada: así queda con el rol de socio y con el nombre que tenía, que es con el que se
+        // reconoce en los textos anteriores del registro para mostrar al auditor su seudónimo
+        auditLog.record(AuditActor.user(clientId), AuditAction.CLIENT_ACCOUNT_DELETED, clientId,
+                AuditDetails.of("anonymized", onlyMember));
         clientDao.markDeleted(clientId);
-        // Si es personal, su usuario sigue siéndolo. Si solo era socio se anonimiza, y sus recibos conservan
+        // Si es personal o auditor, su usuario sigue siéndolo. Si solo era socio se anonimiza, y sus recibos conservan
         // únicamente su nombre y NIF para seguir siendo documentos válidos (el IBAN no se conserva)
-        if (!roles.contains(Role.ADMIN) && !roles.contains(Role.EMPLOYEE)) {
+        if (onlyMember) {
             receiptDao.keepPayer(clientId, new PayerDto(profile.name() + " " + profile.surname(), profile.nif()),
                     retentionLimit());
             userDao.anonymize(clientId);
@@ -188,7 +222,29 @@ public class ClientServiceImpl implements ClientService {
     public int purgeExpiredPayerData() {
         int purged = receiptDao.purgePayers(retentionLimit());
         logger.info("Payer data of {} receipts purged after the retention period", purged);
+        if (purged > 0)
+            auditLog.record(AuditActor.SYSTEM, AuditAction.PAYER_DATA_PURGED, null,
+                    AuditDetails.of("receipts", purged, "retentionYears", invoiceRetentionYears));
         return purged;
+    }
+
+    private static List<String> changedFields(ClientProfileDto before, ClientProfileDto after) {
+        List<String> changed = new ArrayList<>();
+        if (!before.nif().equals(after.nif()))
+            changed.add("nif");
+        if (!before.name().equals(after.name()))
+            changed.add("name");
+        if (!before.surname().equals(after.surname()))
+            changed.add("surname");
+        if (!before.email().equalsIgnoreCase(after.email()))
+            changed.add("email");
+        if (!Objects.equals(before.birthDate(), after.birthDate()))
+            changed.add("birthDate");
+        if (!Objects.equals(before.iban(), after.iban()))
+            changed.add("iban");
+        if (before.acceptsCommunications() != after.acceptsCommunications())
+            changed.add("acceptsCommunications");
+        return changed;
     }
 
     /** Los recibos creados hasta este momento ya han cumplido el plazo de conservación. */

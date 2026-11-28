@@ -1,5 +1,6 @@
 package giis.ips.service.team;
 
+import giis.ips.service.audit.AuditLog;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.BookType;
@@ -49,6 +50,9 @@ class TeamServiceImplTest {
     private static final LocalDate HOY = LocalDate.of(2026, 10, 4);
 
     @Mock
+    private AuditLog auditLog;
+
+    @Mock
     private TeamDao teamDao;
     @Mock
     private EmployeeDao employeeDao;
@@ -72,7 +76,7 @@ class TeamServiceImplTest {
     void setUp() {
         Clock clock = Clock.fixed(HOY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
         CoverageCalculator calculator = new CoverageCalculator(LocalTime.of(7, 0), LocalTime.of(22, 0), 8, 4);
-        service = new TeamServiceImpl(teamDao, employeeDao, facilityDao, workdayDao, calculator, clock);
+        service = new TeamServiceImpl(teamDao, employeeDao, facilityDao, workdayDao, calculator, clock, auditLog);
 
         lenient().when(employeeDao.getActiveWithoutTeam()).thenReturn(List.of(ana, diego));
         lenient().when(facilityDao.getAvailableFacilities()).thenReturn(List.of(gimnasio));

@@ -1,5 +1,9 @@
 package giis.ips.service.invoice;
 
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.config.InvoiceFees;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
@@ -60,6 +64,7 @@ public class InvoiceServiceImpl implements InvoiceService {
     private final ClientDao clientDao;
     private final InvoiceFees fees;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     @Override
     @Transactional(readOnly = true)
@@ -169,8 +174,15 @@ public class InvoiceServiceImpl implements InvoiceService {
                         line.period(), line.concept(), line.amount(), line.activeDays(), clientId, line.eventId(),
                         receiptId, null))
                 .toList();
-        return new ReceiptDto(receiptId, clientId, calculated.issueDate(), calculated.valueDate(), null,
+        ReceiptDto receipt = new ReceiptDto(receiptId, clientId, calculated.issueDate(), calculated.valueDate(), null,
                 ReceiptStatus.GENERATED, null, null, 0, null, invoices);
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.RECEIPT_GENERATED, receiptId, AuditDetails.of(
+                "clientId", clientId,
+                "invoiceIds", invoices.stream().map(InvoiceDto::id).toList(),
+                "concepts", invoices.stream().map(InvoiceDto::concept).toList(),
+                "valueDate", calculated.valueDate(),
+                "total", receipt.total()));
+        return receipt;
     }
 
     @Override
@@ -184,7 +196,14 @@ public class InvoiceServiceImpl implements InvoiceService {
         if (!receiptDao.reclaim(receiptId))
             throw new ValidationException("receipt.reclaim.notReturned", receiptId);
 
-        return calculateReissue(returned, invoiceDao.findByReceipts(List.of(receiptId)));
+        NotGeneratedReceiptDto reissue = calculateReissue(returned, invoiceDao.findByReceipts(List.of(receiptId)));
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.RECEIPT_RECLAIMED, receiptId, AuditDetails.of(
+                "clientId", returned.clientId(),
+                "reason", returned.returnReason(),
+                "claim", reissue.claim(),
+                "surcharge", reissue.surcharge(),
+                "total", reissue.total()));
+        return reissue;
     }
 
     @Override
@@ -203,7 +222,17 @@ public class InvoiceServiceImpl implements InvoiceService {
         long reissueId = receiptDao.insertReissue(reclaimed.clientId(), reclaimedReceiptId, calculated.claim(),
                 calculated.surcharge());
         invoiceDao.copyToReceipt(reclaimedReceiptId, reissueId, calculated.issueDate());
-        return listByIds(List.of(reissueId)).get(0);
+        ReceiptDto reissue = listByIds(List.of(reissueId)).get(0);
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.RECEIPT_REISSUED, reissueId, AuditDetails.of(
+                "clientId", reclaimed.clientId(),
+                "reclaimedReceiptId", reclaimedReceiptId,
+                "claim", calculated.claim(),
+                "invoiceIds", reissue.lines().stream().map(InvoiceDto::id).toList(),
+                "concepts", reissue.lines().stream().map(InvoiceDto::concept).toList(),
+                "valueDate", reissue.valueDate(),
+                "surcharge", calculated.surcharge(),
+                "total", reissue.total()));
+        return reissue;
     }
 
     @Override

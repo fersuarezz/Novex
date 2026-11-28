@@ -5,7 +5,8 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
 <%--
-    Inicio de sesión del socio, con su correo y su contraseña. Se puede entrar sin haber iniciado sesión.
+    Inicio de sesión de socios y auditores externos, con su correo y su contraseña. Se puede entrar sin haber
+    iniciado sesión.
 
     Modelo esperado:
       error      String   por qué no se ha podido entrar (solo si falla)

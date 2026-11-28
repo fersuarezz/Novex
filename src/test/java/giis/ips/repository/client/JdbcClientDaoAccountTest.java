@@ -1,5 +1,6 @@
 package giis.ips.repository.client;
 
+import giis.ips.config.ClockConfig;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.client.ClientCredentials;
 import giis.ips.domain.model.client.ClientProfileDto;
@@ -36,7 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @JdbcTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({JdbcClientDao.class, JdbcUserDao.class, JdbcReceiptDao.class, MariaDbTestConfig.class})
+@Import({JdbcClientDao.class, JdbcUserDao.class, JdbcReceiptDao.class, MariaDbTestConfig.class,
+        ClockConfig.class})
 @Sql(scripts = {"/schema.sql", "/sql/courses-test-data.sql"})
 class JdbcClientDaoAccountTest {
 

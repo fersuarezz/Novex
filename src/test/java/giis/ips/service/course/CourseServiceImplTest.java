@@ -1,5 +1,9 @@
 package giis.ips.service.course;
 
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
@@ -55,6 +59,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -85,6 +90,9 @@ class CourseServiceImplTest {
             new FacilityTypeDto("POOL", BookType.INDIVIDUAL, true), 40, null);
     private static final EmployeeDto ENTRENADOR = new EmployeeDto(ENTRENADOR_ID, "11111111H", "Ana", "Perez",
             "ana@example.com", null, null);
+
+    @Mock
+    private AuditLog auditLog;
 
     @Mock
     private CourseDao courseDao;
@@ -122,7 +130,7 @@ class CourseServiceImplTest {
     void setUp() {
         CourseValidator validator = new CourseValidator(new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ);
         service = new CourseServiceImpl(courseDao, subscriptionDao, facilityDao, employeeDao, userDao, clientDao, workdayDao,
-                absenceRequestDao, repairOrderDao, bookingService, validator, RELOJ);
+                absenceRequestDao, repairOrderDao, bookingService, validator, RELOJ, auditLog);
     }
 
     // --- Crear cursos ---
@@ -781,6 +789,10 @@ class CourseServiceImplTest {
 
         verify(subscriptionDao).cancel(INSCRIPCION_ID);
         verify(subscriptionDao).activate(101L);
+        // La baja es del socio; el paso de la lista de espera a la plaza lo hace el sistema
+        verify(auditLog).record(eq(AuditActor.user(CLIENTE_ID)), eq(AuditAction.COURSE_UNSUBSCRIBED), eq(CURSO_ID), any());
+        verify(auditLog).record(AuditActor.SYSTEM, AuditAction.COURSE_WAITLIST_PROMOTED, CURSO_ID,
+                AuditDetails.of("subscriptionId", 101L, "clientId", 11L));
     }
 
     @Test
@@ -793,6 +805,7 @@ class CourseServiceImplTest {
         service.unsubscribe(CURSO_ID, CLIENTE_ID);
 
         verify(subscriptionDao, never()).activate(anyLong());
+        verify(auditLog, never()).record(any(), eq(AuditAction.COURSE_WAITLIST_PROMOTED), any(), any());
     }
 
     @Test

@@ -1,5 +1,9 @@
 package giis.ips.service.client;
 
+import giis.ips.service.audit.AuditLog;
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditAction;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.DuplicateNifException;
 import giis.ips.domain.exception.NotFoundException;
@@ -76,6 +80,8 @@ class ClientServiceImplTest {
     private BookingService bookingService;
     @Mock
     private CourseService courseService;
+    @Mock
+    private AuditLog auditLog;
 
     private final PasswordHasher passwordHasher = new PasswordHasher();
     private ClientServiceImpl service;
@@ -83,7 +89,7 @@ class ClientServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new ClientServiceImpl(userDao, clientDao, passwordHasher, invoiceService, receiptDao, bookingService,
-                courseService, Clock.fixed(NOW, ZoneOffset.UTC), 6);
+                courseService, Clock.fixed(NOW, ZoneOffset.UTC), 6, auditLog);
     }
 
     private static NewClientDto newClient() {
@@ -117,6 +123,9 @@ class ClientServiceImplTest {
         assertEquals(NOW, member.getValue().termsAcceptedAt());
         assertNotEquals("secreta123", member.getValue().passwordHash());
         assertTrue(passwordHasher.matches("secreta123", member.getValue().passwordHash()));
+        // El registro de auditoría no se puede borrar: no lleva datos personales
+        verify(auditLog).record(AuditActor.user(CLIENT_ID), AuditAction.CLIENT_REGISTERED, CLIENT_ID,
+                AuditDetails.of("registration", "NEW", "acceptsCommunications", false));
     }
 
     @Test
@@ -308,6 +317,9 @@ class ClientServiceImplTest {
         // No cambia ni el NIF ni el correo: no hace falta comprobar que no estén repetidos
         verify(userDao, never()).existsByNif(any());
         verify(userDao, never()).existsByEmail(any());
+        // Quedan los campos que cambian, no sus valores
+        verify(auditLog).record(AuditActor.user(CLIENT_ID), AuditAction.CLIENT_PROFILE_UPDATED, CLIENT_ID,
+                AuditDetails.of("changedFields", List.of("name", "birthDate", "iban")));
     }
 
     @Test
@@ -377,6 +389,10 @@ class ClientServiceImplTest {
 
         verify(clientDao).markDeleted(CLIENT_ID);
         verify(userDao).anonymize(CLIENT_ID);
+        var order = org.mockito.Mockito.inOrder(auditLog, clientDao);
+        order.verify(auditLog).record(AuditActor.user(CLIENT_ID), AuditAction.CLIENT_ACCOUNT_DELETED, CLIENT_ID,
+                AuditDetails.of("anonymized", true));
+        order.verify(clientDao).markDeleted(CLIENT_ID);
     }
 
     @Test
@@ -409,6 +425,22 @@ class ClientServiceImplTest {
         verify(userDao, never()).anonymize(anyLong());
         // Su nombre y NIF siguen en su usuario: no hace falta copiarlos
         verifyNoInteractions(receiptDao);
+        verify(auditLog).record(AuditActor.user(CLIENT_ID), AuditAction.CLIENT_ACCOUNT_DELETED, CLIENT_ID,
+                AuditDetails.of("anonymized", false));
+    }
+
+    @Test
+    void siTambienEsAuditorSuUsuarioNoSeAnonimiza() throws ApplicationException {
+        when(clientDao.findProfile(CLIENT_ID)).thenReturn(Optional.of(profile()));
+        noPendingReceipts();
+        when(bookingService.listMine(CLIENT_ID)).thenReturn(List.of());
+        when(courseService.listMine(CLIENT_ID)).thenReturn(List.of());
+        when(userDao.getRoles(CLIENT_ID)).thenReturn(Set.of(Role.CLIENT, Role.AUDITOR));
+
+        service.deleteAccount(CLIENT_ID);
+
+        verify(clientDao).markDeleted(CLIENT_ID);
+        verify(userDao, never()).anonymize(anyLong());
     }
 
     @Test
@@ -522,5 +554,16 @@ class ClientServiceImplTest {
         when(receiptDao.purgePayers(LocalDateTime.of(2020, 11, 23, 10, 0))).thenReturn(3);
 
         assertEquals(3, service.purgeExpiredPayerData());
+        verify(auditLog).record(AuditActor.SYSTEM, AuditAction.PAYER_DATA_PURGED, null,
+                AuditDetails.of("receipts", 3, "retentionYears", 6));
+    }
+
+    @Test
+    void siNoHayNadaQueBorrarPorPlazoNoSeRegistraNada() {
+        when(receiptDao.purgePayers(any())).thenReturn(0);
+
+        service.purgeExpiredPayerData();
+
+        verifyNoInteractions(auditLog);
     }
 }

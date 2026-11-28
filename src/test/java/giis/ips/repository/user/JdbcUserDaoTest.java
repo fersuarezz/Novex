@@ -1,5 +1,6 @@
 package giis.ips.repository.user;
 
+import giis.ips.config.ClockConfig;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.exception.DuplicateEmailException;
 import giis.ips.domain.exception.DuplicateNifException;
@@ -16,6 +17,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
+import java.sql.Date;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -25,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @JdbcTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({JdbcUserDao.class, MariaDbTestConfig.class})
+@Import({JdbcUserDao.class, MariaDbTestConfig.class, ClockConfig.class})
 @Sql(scripts = {"/schema.sql", "/sql/users-test-data.sql"})
 class JdbcUserDaoTest {
 
@@ -275,5 +278,26 @@ class JdbcUserDaoTest {
 
         assertTrue(dao.getById(id).orElseThrow().active());
         assertEquals(Set.of(Role.EMPLOYEE), dao.getRoles(id));
+    }
+
+    @Test
+    void unAuditorTieneElRolHastaElUltimoDiaDeSuCuentaIncluido() {
+        jdbc.update("INSERT INTO auditor (id, expires_on) VALUES (1, ?)", Date.valueOf(LocalDate.now()));
+        jdbc.update("INSERT INTO auditor (id, expires_on) VALUES (2, ?)", Date.valueOf(LocalDate.now().minusDays(1)));
+
+        assertEquals(Set.of(Role.ADMIN, Role.AUDITOR), dao.getRoles(1));
+        assertEquals(Set.of(Role.EMPLOYEE), dao.getRoles(2));
+    }
+
+    @Test
+    void unaCuentaDeAuditorEliminadaNoDaElRolYElUsuarioSePuedeReactivar() {
+        jdbc.update("INSERT INTO auditor (id, expires_on, deleted_at) VALUES (2, ?, CURRENT_TIMESTAMP)",
+                Date.valueOf(LocalDate.now()));
+        dao.deactivate(2);
+
+        dao.activate(2);
+
+        assertEquals(Set.of(Role.EMPLOYEE), dao.getRoles(2));
+        assertTrue(dao.getById(2).orElseThrow().active());
     }
 }

@@ -16,8 +16,11 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
+import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
@@ -34,7 +37,8 @@ public class JdbcUserDao implements UserDao {
     private static final String SELECT_ROLES =
             "SELECT 'ADMIN' FROM admin WHERE id = ?"
                     + " UNION ALL SELECT 'EMPLOYEE' FROM employee WHERE id = ?"
-                    + " UNION ALL SELECT 'CLIENT' FROM client WHERE id = ? AND deleted_at IS NULL";
+                    + " UNION ALL SELECT 'CLIENT' FROM client WHERE id = ? AND deleted_at IS NULL"
+                    + " UNION ALL SELECT 'AUDITOR' FROM auditor WHERE id = ? AND deleted_at IS NULL AND expires_on >= ?";
     private static final String EXISTS_USER =
             "SELECT EXISTS(SELECT 1 FROM `user` WHERE %s = ?)";
     private static final String IS_ACTIVE_ADMIN =
@@ -47,6 +51,8 @@ public class JdbcUserDao implements UserDao {
                     + " email = CONCAT('baja-', id, '@baja.invalid'), active = false WHERE id = ?";
     private static final String DEACTIVATE_USER =
             "UPDATE `user` SET active = false WHERE id = ?";
+    private static final String ACTIVATE_USER =
+            "UPDATE `user` SET active = true WHERE id = ?";
     private static final String UPDATE_USER =
             "UPDATE `user` SET nif = ?, name = ?, surname = ?, email = ? WHERE id = ?";
 
@@ -62,9 +68,12 @@ public class JdbcUserDao implements UserDao {
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
 
-    public JdbcUserDao(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc) {
+    private final Clock clock;
+
+    public JdbcUserDao(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc, Clock clock) {
         this.jdbc = jdbc;
         this.namedJdbc = namedJdbc;
+        this.clock = clock;
     }
 
     @Override
@@ -158,10 +167,16 @@ public class JdbcUserDao implements UserDao {
 
     @Override
     public Set<Role> getRoles(long userId) {
-        return jdbc.queryForList(SELECT_ROLES, String.class, userId, userId, userId)
+        return jdbc.queryForList(SELECT_ROLES, String.class, userId, userId, userId, userId,
+                        Date.valueOf(LocalDate.now(clock)))
                 .stream()
                 .map(Role::valueOf)
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(Role.class)));
+    }
+
+    @Override
+    public void activate(long userId) {
+        jdbc.update(ACTIVATE_USER, userId);
     }
 
     private RuntimeException translate(DuplicateKeyException e) {

@@ -47,6 +47,11 @@
 --     Con esto, "otoño 2025 frente a otoño 2026" da por ejemplo unos 3.900 € frente a unos 5.700 € y los
 --     tipos de instalación se diferencian por temporada.
 --
+--   * Registro de auditoría (HU 36856): unas 2.800 entradas reconstruidas a partir de todo lo anterior (compras,
+--     reservas, cursos, cuotas, incidencias, ausencias, altas...), de octubre de 2024 al 11 de noviembre a las 08:30.
+--     Lo que la base de datos no guarda (cuándo se hizo una reserva o se creó un curso) se estima; ver su sección.
+--     Para verlo, entrar como Elisa (45454545J) o Rubén (46464646T), los auditores externos de data.sql.
+--
 -- Como data.sql, está pensado para el miércoles 11 de noviembre de 2026 y nada pasa después del
 -- martes 10 a las 18:00. No hay reservas nuevas a partir del día 11, para no cambiar la demo del mapa.
 -- Ids desde 1000 (los del histórico, desde 2000).
@@ -4655,5 +4660,282 @@ INSERT INTO `ticket_event` (`id`, `type`, `from_status`, `to_status`, `comment`,
 (2327,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-08-25 13:00:00',2081,20,NULL,NULL,NULL),
 (2334,'COMMENTED','ASSIGNED','ASSIGNED','Reparación hecha; queda en observación unos días.','2026-08-25 13:30:00',2083,20,NULL,NULL,NULL),
 (2335,'CLOSED','ASSIGNED','CLOSED',NULL,'2026-08-25 13:30:00',2083,20,NULL,NULL,NULL);
+
+-- ---------------------------------------------------------------------
+-- Registro de auditoría (HU 36856): lo que habría registrado la aplicación
+-- ---------------------------------------------------------------------
+-- Se reconstruye con consultas sobre los datos de arriba (y los de data.sql), así que cuadra con ellos. Primero se
+-- reúne en una tabla temporal y luego se copia ordenado por fecha, para que los números de entrada sigan el tiempo.
+-- Lo que la base de datos no guarda se estima, sin pasar nunca del miércoles 11 a las 08:30:
+--   * cuándo se hizo una reserva: un día antes de su hora, pero no antes de comprar el bono;
+--   * cuándo se creó un curso: dos semanas antes de empezar (o antes de su primera inscripción);
+--   * cuándo se dieron de alta empleados, instalaciones y equipos: antes de su primer contrato o de sus miembros;
+--   * cuándo se canceló una ausencia: una hora después de pedirla.
+-- Las acciones de administración las hace Laura. Las automáticas (asignar incidencias, cancelar reservas por un curso,
+-- denegar ausencias sin cobertura) son del sistema. Las inscripciones no guardan si entraron con plaza o en espera.
+
+CREATE TEMPORARY TABLE tmp_audit_actor AS
+SELECT u.id, CONCAT(u.name, ' ', u.surname) AS name,
+       CONCAT_WS(',',
+           IF(EXISTS (SELECT 1 FROM admin a WHERE a.id = u.id), 'ADMIN', NULL),
+           IF(EXISTS (SELECT 1 FROM employee e WHERE e.id = u.id), 'EMPLOYEE', NULL),
+           IF(EXISTS (SELECT 1 FROM client c WHERE c.id = u.id), 'CLIENT', NULL),
+           IF(EXISTS (SELECT 1 FROM auditor d WHERE d.id = u.id), 'AUDITOR', NULL)) AS roles
+FROM `user` u;
+
+-- Alta de cada empleado: una semana antes de su primer contrato y como tarde el 1 de septiembre
+CREATE TEMPORARY TABLE tmp_audit_hire AS
+SELECT e.id,
+       LEAST(TIMESTAMP(COALESCE((SELECT MIN(w.contractStartDate) FROM workday w WHERE w.user_id = e.id), '2026-09-08')
+                       - INTERVAL 7 DAY, '08:00:00'),
+             TIMESTAMP('2026-09-01', '08:30:00')) + INTERVAL e.id SECOND AS hired_at
+FROM employee e;
+
+CREATE TEMPORARY TABLE tmp_audit (
+    seq          BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    occurred_at  DATETIME     NOT NULL,
+    actor_id     BIGINT       NULL,
+    module       VARCHAR(20)  NOT NULL,
+    action       VARCHAR(50)  NOT NULL,
+    entity_type  VARCHAR(50)  NOT NULL,
+    entity_id    BIGINT       NULL,
+    details      LONGTEXT     NULL
+);
+
+-- Instalaciones: tipos, instalaciones y equipos
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT TIMESTAMP('2025-08-01', '09:00:00') + INTERVAL (ROW_NUMBER() OVER (ORDER BY ft.name)) MINUTE, 1,
+       'FACILITIES', 'FACILITY_TYPE_CREATED', 'FACILITY_TYPE', NULL,
+       JSON_OBJECT('name', ft.name, 'bookType', ft.book_type,
+                   'allowsConcurrentCourses', JSON_EXTRACT(IF(ft.allows_concurrent_courses, 'true', 'false'), '$'))
+FROM facility_type ft;
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT TIMESTAMP('2025-08-01', '10:00:00') + INTERVAL f.id MINUTE, 1,
+       'FACILITIES', 'FACILITY_CREATED', 'FACILITY', f.id,
+       JSON_OBJECT('name', f.name, 'type', f.type, 'capacity', f.capacity, 'minCapacity', f.min_capacity)
+FROM facility f;
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT h.hired_at, 1, 'STAFF', 'EMPLOYEE_CREATED', 'EMPLOYEE', e.id,
+       JSON_OBJECT('name', CONCAT(u.name, ' ', u.surname), 'nif', u.nif, 'email', u.email,
+                   'instructor', JSON_EXTRACT(IF(e.is_instructor, 'true', 'false'), '$'))
+FROM employee e JOIN `user` u ON u.id = e.id JOIN tmp_audit_hire h ON h.id = e.id;
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT (SELECT MAX(h.hired_at) FROM tmp_audit_hire h JOIN employee e ON e.id = h.id WHERE e.team_id = t.id)
+           + INTERVAL 1 HOUR, 1,
+       'STAFF', 'TEAM_CREATED', 'TEAM', t.id,
+       JSON_OBJECT('name', t.name,
+                   'employeeIds', (SELECT JSON_ARRAYAGG(e.id ORDER BY e.id) FROM employee e WHERE e.team_id = t.id),
+                   'facilityIds', (SELECT JSON_ARRAYAGG(f.id ORDER BY f.id) FROM facility f WHERE f.team_id = t.id))
+FROM team t
+WHERE EXISTS (SELECT 1 FROM employee e WHERE e.team_id = t.id);
+
+-- Usuarios que dejaron de estar activos (empleados dados de baja); los socios de baja no tienen pantalla
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT TIMESTAMP('2026-11-02', '09:00:00') + INTERVAL e.id SECOND, 1, 'STAFF', 'EMPLOYEE_DEACTIVATED', 'EMPLOYEE', e.id,
+       JSON_OBJECT('name', CONCAT(u.name, ' ', u.surname), 'teamId', e.team_id)
+FROM employee e JOIN `user` u ON u.id = e.id
+WHERE u.active = FALSE;
+
+-- Bonos: una compra por pago, a nombre del socio
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT p.created_at, MIN(ps.client_id), 'ECONOMIC', 'PASSES_PURCHASED', 'PAYMENT', p.id,
+       JSON_OBJECT('passes', JSON_ARRAYAGG(ps.facility_type ORDER BY ps.id), 'total', p.amount)
+FROM payment p JOIN `pass` ps ON ps.payment_id = p.id
+GROUP BY p.id, p.created_at, p.amount;
+
+-- Reservas: una por reserva del socio que la hace (en grupo, la suya; los acompañantes van en los datos)
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT LEAST(GREATEST(ps.bought_at, b.reserved_at - INTERVAL 1 DAY), TIMESTAMP('2026-11-11', '08:30:00')),
+       b.booked_by, 'BOOKINGS', 'BOOKING_CREATED', 'BOOKING', b.id,
+       JSON_OBJECT('facility', f.name, 'start', DATE_FORMAT(b.reserved_at, '%Y-%m-%dT%H:%i'),
+                   'hours', b.duration_hours,
+                   'partners', JSON_EXTRACT((SELECT JSON_ARRAYAGG(CONCAT(u2.name, ' ', u2.surname) ORDER BY b2.id)
+                                             FROM booking b2 JOIN `pass` p2 ON p2.id = b2.pass_id
+                                             JOIN `user` u2 ON u2.id = p2.client_id
+                                             WHERE b2.facility_id = b.facility_id AND b2.reserved_at = b.reserved_at
+                                               AND b2.booked_by = b.booked_by AND p2.client_id <> b.booked_by), '$'),
+                   'partnerNifs', JSON_EXTRACT((SELECT JSON_ARRAYAGG(u2.nif ORDER BY b2.id)
+                                                FROM booking b2 JOIN `pass` p2 ON p2.id = b2.pass_id
+                                                JOIN `user` u2 ON u2.id = p2.client_id
+                                                WHERE b2.facility_id = b.facility_id AND b2.reserved_at = b.reserved_at
+                                                  AND b2.booked_by = b.booked_by AND p2.client_id <> b.booked_by), '$'))
+FROM booking b JOIN `pass` ps ON ps.id = b.pass_id JOIN facility f ON f.id = b.facility_id
+WHERE b.booked_by IS NOT NULL AND ps.client_id = b.booked_by;
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT b.cancelled_at, NULL, 'BOOKINGS', 'BOOKING_CANCELLED_BY_COURSE', 'BOOKING', b.id,
+       JSON_OBJECT('courseId', b.cancel_event_id, 'clientId', u.id, 'client', CONCAT(u.name, ' ', u.surname), 'facility', f.name,
+                   'start', DATE_FORMAT(b.reserved_at, '%Y-%m-%dT%H:%i'), 'hours', b.duration_hours, 'usesReturned', 1)
+FROM booking b JOIN `pass` ps ON ps.id = b.pass_id JOIN `user` u ON u.id = ps.client_id
+JOIN facility f ON f.id = b.facility_id
+WHERE b.status = 'CANCELLED' AND b.cancel_event_id IS NOT NULL;
+
+-- Cursos e inscripciones
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT LEAST(TIMESTAMP(e.start_date - INTERVAL 14 DAY, '10:00:00'),
+             COALESCE((SELECT MIN(s.created_at) FROM event_subscription s WHERE s.event_id = e.id) - INTERVAL 1 HOUR,
+                      TIMESTAMP('2026-11-11', '08:00:00')),
+             TIMESTAMP('2026-11-11', '08:00:00')),
+       1, 'COURSES', 'COURSE_CREATED', 'COURSE', e.id,
+       JSON_OBJECT('name', e.name, 'facility', f.name, 'instructor', CONCAT(u.name, ' ', u.surname),
+                   'startDate', e.start_date, 'endDate', e.end_date, 'startTime', TIME_FORMAT(e.start_time, '%H:%i'),
+                   'durationMin', e.duration_min, 'capacity', e.capacity)
+FROM `event` e JOIN facility f ON f.id = e.facility_id LEFT JOIN `user` u ON u.id = e.instructor_id;
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT s.created_at, s.client_id, 'COURSES', 'COURSE_ENROLLED', 'COURSE', s.event_id,
+       JSON_OBJECT('course', e.name, 'subscriptionId', s.id)
+FROM event_subscription s JOIN `event` e ON e.id = s.event_id;
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT s.cancelled_at, s.client_id, 'COURSES', 'COURSE_UNSUBSCRIBED', 'COURSE', s.event_id,
+       JSON_OBJECT('course', e.name, 'subscriptionId', s.id)
+FROM event_subscription s JOIN `event` e ON e.id = s.event_id
+WHERE s.status = 'CANCELLED';
+
+-- Cuotas: recibos, lotes y respuestas del banco
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT r.created_at, 1, 'ECONOMIC', 'RECEIPT_GENERATED', 'RECEIPT', r.id,
+       JSON_OBJECT('clientId', r.client_id, 'invoiceIds', JSON_ARRAYAGG(i.id ORDER BY i.id),
+                   'concepts', JSON_ARRAYAGG(i.concept ORDER BY i.id), 'valueDate', MIN(i.value_date),
+                   'total', SUM(i.amount))
+FROM receipt r JOIN invoice i ON i.receipt_id = r.id
+GROUP BY r.id, r.created_at, r.client_id;
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT rb.created_at, 1, 'ECONOMIC', 'RECEIPT_BATCH_EXPORTED', 'RECEIPT_BATCH', rb.id,
+       JSON_OBJECT('bankCode', rb.bank_code,
+                   'receiptIds', (SELECT JSON_ARRAYAGG(r.id ORDER BY r.id) FROM receipt r WHERE r.receipt_batch_id = rb.id),
+                   'total', (SELECT SUM(i.amount) FROM invoice i JOIN receipt r ON r.id = i.receipt_id
+                             WHERE r.receipt_batch_id = rb.id))
+FROM receipt_batch rb;
+
+-- Respuesta del banco: la de cada lote cuyos recibos ya están cobrados o devueltos. Si no se guardó el fichero
+-- (intake), se cuenta que llegó a los tres días, a las 10:00.
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT LEAST(COALESCE(GREATEST(TIMESTAMP(it.date, '10:00:00'), rb.created_at + INTERVAL 1 HOUR),
+                      TIMESTAMP(DATE(rb.created_at) + INTERVAL 3 DAY, '10:00:00')),
+             TIMESTAMP('2026-11-11', '08:30:00')), 1,
+       'ECONOMIC', 'BANK_RESPONSE_REGISTERED', 'RECEIPT_BATCH', rb.id,
+       JSON_OBJECT('fileName', it.file_name, 'intakeId', it.id,
+                   'collected', (SELECT COUNT(*) FROM receipt r WHERE r.receipt_batch_id = rb.id AND r.status = 'COLLECTED'),
+                   'returned', (SELECT COUNT(*) FROM receipt r WHERE r.receipt_batch_id = rb.id AND r.status = 'RETURNED'),
+                   'returnedReceiptIds', JSON_EXTRACT((SELECT JSON_ARRAYAGG(r.id ORDER BY r.id) FROM receipt r
+                                                       WHERE r.receipt_batch_id = rb.id AND r.status = 'RETURNED'), '$'),
+                   'returnReasons', JSON_EXTRACT((SELECT JSON_ARRAYAGG(CONCAT(r.id, ': ', r.return_reason) ORDER BY r.id)
+                                                  FROM receipt r
+                                                  WHERE r.receipt_batch_id = rb.id AND r.status = 'RETURNED'), '$'))
+FROM receipt_batch rb LEFT JOIN intake it ON it.receipt_batch_id = rb.id
+WHERE it.id IS NOT NULL
+   OR NOT EXISTS (SELECT 1 FROM receipt r WHERE r.receipt_batch_id = rb.id AND r.status NOT IN ('COLLECTED', 'RETURNED'));
+
+-- Incidencias, a partir de sus eventos. El comentario con el que se cierra o se pide información va en esa acción.
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT te.created_at, te.actor_id, 'INCIDENTS', 'TICKET_REPORTED', 'TICKET', t.id,
+       JSON_OBJECT('type', t.type, 'facility', f.name, 'description', te.comment,
+                   'poolMeasurementId', te.pool_measurement_id,
+                   'addedToExisting', JSON_EXTRACT(IF(te.type = 'REPORTED', 'true', 'false'), '$'))
+FROM ticket_event te JOIN ticket t ON t.id = te.ticket_id JOIN facility f ON f.id = t.facility_id
+WHERE te.type IN ('CREATED', 'REPORTED') AND te.actor_id IS NOT NULL;
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT te.created_at, te.actor_id, 'INCIDENTS', IF(te.actor_id IS NULL, 'TICKET_ASSIGNED', 'TICKET_REASSIGNED'),
+       'TICKET', te.ticket_id,
+       JSON_OBJECT('previousAssignee', CONCAT(up.name, ' ', up.surname), 'previousAssigneeId', te.previous_assignee_id,
+                   'newAssignee', CONCAT(un.name, ' ', un.surname), 'newAssigneeId', te.new_assignee_id)
+FROM ticket_event te
+LEFT JOIN `user` up ON up.id = te.previous_assignee_id
+LEFT JOIN `user` un ON un.id = te.new_assignee_id
+WHERE te.type = 'ASSIGNED';
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT te.created_at, te.actor_id, 'INCIDENTS', 'TICKET_COMMENTED', 'TICKET', te.ticket_id,
+       JSON_OBJECT('comment', te.comment)
+FROM ticket_event te
+WHERE te.type = 'COMMENTED' AND te.actor_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM ticket_event x
+                  WHERE x.ticket_id = te.ticket_id AND x.actor_id = te.actor_id AND x.created_at = te.created_at
+                    AND (x.type = 'CLOSED' OR (x.type = 'STATUS_CHANGED' AND x.to_status = 'PENDING_RESPONSE')));
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT te.created_at, te.actor_id, 'INCIDENTS',
+       CASE WHEN te.type = 'CLOSED' THEN 'TICKET_CLOSED'
+            WHEN te.to_status = 'PENDING_RESPONSE' THEN 'TICKET_INFO_REQUESTED'
+            ELSE 'TICKET_STATUS_CHANGED' END,
+       'TICKET', te.ticket_id,
+       JSON_OBJECT('comment', (SELECT c.comment FROM ticket_event c
+                               WHERE c.ticket_id = te.ticket_id AND c.actor_id = te.actor_id
+                                 AND c.created_at = te.created_at AND c.type = 'COMMENTED' LIMIT 1),
+                   'fromStatus', te.from_status, 'toStatus', te.to_status)
+FROM ticket_event te
+WHERE te.type IN ('CLOSED', 'STATUS_CHANGED') AND te.actor_id IS NOT NULL;
+
+-- Órdenes de reparación: al abrirlas y, si se cerraron a mano antes de su fin estimado, al cerrarlas
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT r.opened_at, r.opened_by, 'INCIDENTS', 'REPAIR_ORDER_OPENED', 'TICKET', r.ticket_id,
+       JSON_OBJECT('facility', f.name, 'repairActions', r.actions,
+                   'start', DATE_FORMAT(r.starts_at, '%Y-%m-%dT%H:%i'),
+                   'end', DATE_FORMAT(r.expected_end_at, '%Y-%m-%dT%H:%i'), 'hours', r.estimated_hours)
+FROM repair_order r JOIN facility f ON f.id = r.facility_id;
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT r.closed_at, r.closed_by, 'INCIDENTS', 'REPAIR_ORDER_CLOSED', 'TICKET', r.ticket_id,
+       JSON_OBJECT('facility', f.name, 'start', DATE_FORMAT(r.starts_at, '%Y-%m-%dT%H:%i'),
+                   'end', DATE_FORMAT(r.expected_end_at, '%Y-%m-%dT%H:%i'))
+FROM repair_order r JOIN facility f ON f.id = r.facility_id
+WHERE r.closed_at IS NOT NULL;
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT pm.measured_at, pm.user_id, 'FACILITIES', 'POOL_MEASURED', 'POOL_MEASUREMENT', pm.id,
+       JSON_OBJECT('facility', f.name, 'ph', pm.ph, 'freeChlorine', pm.free_chlorine, 'alcalinity', pm.alcalinity,
+                   'cyanuricAcid', pm.cyanuric_acid, 'calciumHardness', pm.calcium_hardness)
+FROM pool_measurement pm JOIN facility f ON f.id = pm.facility_id;
+
+-- Ausencias. Las denegadas al pedirlas se resolvieron en el mismo momento; las que se deniegan por quedarse sin
+-- cobertura al aprobar otra, después y sin administrador.
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT a.created_at, a.requester_id, 'STAFF', 'ABSENCE_REQUESTED', 'ABSENCE_REQUEST', a.id,
+       JSON_OBJECT('type', a.type, 'startDate', a.startDate, 'endDate', a.endDate, 'days', a.days,
+                   'status', IF(a.status = 'REJECTED' AND a.approver_id IS NULL
+                                    AND ABS(TIMESTAMPDIFF(SECOND, a.created_at, a.resolved_at)) <= 5, 'REJECTED', 'PENDING'),
+                   'denialReason', IF(a.status = 'REJECTED' AND a.approver_id IS NULL
+                                          AND ABS(TIMESTAMPDIFF(SECOND, a.created_at, a.resolved_at)) <= 5,
+                                      a.resolution_reason, NULL))
+FROM absence_request a;
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT a.resolved_at, a.approver_id, 'STAFF', IF(a.status = 'APPROVED', 'ABSENCE_APPROVED', 'ABSENCE_REJECTED'),
+       'ABSENCE_REQUEST', a.id,
+       JSON_OBJECT('requesterId', a.requester_id, 'type', a.type, 'startDate', a.startDate, 'endDate', a.endDate,
+                   'reason', a.resolution_reason)
+FROM absence_request a
+WHERE a.approver_id IS NOT NULL AND a.status IN ('APPROVED', 'REJECTED');
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT a.resolved_at, NULL, 'STAFF', 'ABSENCE_AUTO_REJECTED', 'ABSENCE_REQUEST', a.id,
+       JSON_OBJECT('requesterId', a.requester_id, 'startDate', a.startDate, 'endDate', a.endDate,
+                   'reason', a.resolution_reason)
+FROM absence_request a
+WHERE a.status = 'REJECTED' AND a.approver_id IS NULL
+  AND ABS(TIMESTAMPDIFF(SECOND, a.created_at, a.resolved_at)) > 5;
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT a.created_at + INTERVAL 1 HOUR, a.requester_id, 'STAFF', 'ABSENCE_CANCELLED', 'ABSENCE_REQUEST', a.id, NULL
+FROM absence_request a
+WHERE a.status = 'CANCELLED';
+
+-- Al registro, por orden de fecha, con el nombre y los roles de cada usuario
+INSERT INTO audit_log (occurred_at, actor_id, actor_name, actor_roles, module, action, entity_type, entity_id, details)
+SELECT x.occurred_at, x.actor_id, ac.name, COALESCE(ac.roles, 'SYSTEM'), x.module, x.action, x.entity_type,
+       x.entity_id, x.details
+FROM tmp_audit x LEFT JOIN tmp_audit_actor ac ON ac.id = x.actor_id
+ORDER BY x.occurred_at, x.seq;
+
+DROP TEMPORARY TABLE tmp_audit;
+DROP TEMPORARY TABLE tmp_audit_hire;
+DROP TEMPORARY TABLE tmp_audit_actor;
 
 COMMIT;

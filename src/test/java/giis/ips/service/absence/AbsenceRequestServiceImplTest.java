@@ -1,5 +1,6 @@
 package giis.ips.service.absence;
 
+import giis.ips.service.audit.AuditLog;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.model.absence.AbsenceBalanceDto;
 import giis.ips.domain.model.absence.AbsencePeriod;
@@ -77,6 +78,9 @@ class AbsenceRequestServiceImplTest {
     private static final EmployeeDto CARLOS_SIN_EQUIPO = empleado(CARLOS_ID, null);
 
     @Mock
+    private AuditLog auditLog;
+
+    @Mock
     private EmployeeDao employeeDao;
 
     @Mock
@@ -96,7 +100,7 @@ class AbsenceRequestServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new AbsenceRequestServiceImpl(employeeDao, workdayDao, absenceRequestDao, courseDao, courseService,
-                new CoverageCalculator(LocalTime.of(7, 0), LocalTime.of(22, 0), 8, 4), HOY);
+                new CoverageCalculator(LocalTime.of(7, 0), LocalTime.of(22, 0), 8, 4), HOY, auditLog);
     }
 
     // --- Validaciones que lanzan excepcion ---

@@ -5543,3 +5543,893 @@ button.tab:disabled {
 .sidebar-collapsed .sidebar__session {
     display: none;
 }
+
+/* =====================================================================
+   Auditoría: registro de acciones y resúmenes del auditor externo
+   ===================================================================== */
+
+.page-header .audit-tabs {
+    flex-shrink: 0;
+}
+
+.table-scroll {
+    overflow-x: auto;
+}
+
+.audit-toolbar__end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.audit-count {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Filtros puestos: cápsulas que se quitan con la ✕, como los tokens de búsqueda de Mail */
+.audit-active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: calc(-1 * var(--space-1)) 0 var(--space-4);
+    padding: 0;
+    list-style: none;
+}
+
+.audit-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 2px 2px 2px var(--space-3);
+    border-radius: var(--radius-pill);
+    background: var(--color-primary-tint);
+    color: var(--color-primary-strong);
+    font-size: var(--font-size-small);
+}
+
+.audit-filter-chip__name {
+    font-weight: 400;
+}
+
+.audit-filter-chip__name::after {
+    content: ":";
+}
+
+.audit-filter-chip__value {
+    font-weight: 600;
+}
+
+/* La ✕ se ve pequeña, pero la zona que se pulsa es un círculo de 28 px */
+.audit-filter-chip__remove {
+    display: inline-grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    color: inherit;
+    font-size: .75rem;
+    text-decoration: none;
+    transition: background-color var(--duration-fast) var(--ease-default);
+}
+
+.audit-filter-chip__remove:hover {
+    background: var(--color-primary-tint-hover);
+    text-decoration: none;
+}
+
+.audit-filter-chip__remove:focus-visible,
+.audit-active-filters__clear:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.audit-active-filters__clear {
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-pill);
+    color: var(--color-primary);
+    font-size: var(--font-size-small);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.audit-active-filters__clear:hover {
+    color: var(--color-primary-hover);
+    text-decoration: none;
+}
+
+/* Ventana de exportar: formato en tarjetas, periodo y qué datos, cada uno con el icono de su sección */
+.audit-export {
+    width: min(36rem, calc(100% - 2 * var(--space-4)));
+}
+
+.audit-export__form {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.audit-export__intro {
+    margin: 0 0 var(--space-4);
+    color: var(--color-text-muted);
+}
+
+.audit-export__group {
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    border: 0;
+}
+
+.audit-export__group legend {
+    margin-bottom: var(--space-2);
+    padding: 0;
+    font-weight: 600;
+}
+
+.audit-export__formats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+}
+
+.audit-export__format {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-3);
+    border: 1px solid var(--color-separator);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    cursor: pointer;
+    transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+
+/* El radio queda accesible pero invisible: la tarjeta entera es la opción */
+.audit-export__format input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.audit-export__format > i {
+    margin-bottom: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 1.25rem;
+}
+
+.audit-export__format-name {
+    font-weight: 600;
+}
+
+.audit-export__format-hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    line-height: 1.35;
+}
+
+.audit-export__format:hover {
+    border-color: var(--color-primary);
+}
+
+.audit-export__format:has(input:checked) {
+    border-color: var(--color-primary);
+    background: var(--color-primary-tint);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.audit-export__format:has(input:checked) > i {
+    color: var(--color-primary);
+}
+
+.audit-export__format:has(input:focus-visible) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.audit-export__period {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+}
+
+.audit-export__period .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+/* Los datos, como una lista agrupada: filas con separador y la casilla a la derecha */
+.audit-export__sections {
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--color-separator);
+    border-radius: var(--radius-md);
+    list-style: none;
+    overflow: hidden;
+}
+
+.audit-export__sections > li + li {
+    border-top: 1px solid var(--color-separator);
+}
+
+/* Más específico que la regla general de las casillas dentro de un fieldset, que las deja en línea con su texto */
+.audit-export fieldset label.audit-export__section:has(> input[type="checkbox"]) {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    min-height: 3.5rem;
+    padding: var(--space-2) var(--space-3);
+    cursor: pointer;
+}
+
+.audit-export fieldset .audit-export__section input[type="checkbox"] {
+    order: 3;
+    flex: none;
+    width: 1.15rem;
+    height: 1.15rem;
+    margin: 0 0 0 auto;
+    accent-color: var(--color-primary);
+}
+
+.audit-export__section-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.audit-export__section-name {
+    font-weight: 500;
+}
+
+.audit-export__section-hint,
+.audit-export__section-unavailable {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    line-height: 1.35;
+}
+
+.audit-export fieldset label.audit-export__section.is-unavailable:has(> input[type="checkbox"]) {
+    cursor: not-allowed;
+}
+
+.audit-export__section.is-unavailable .kpi-icon,
+.audit-export__section.is-unavailable .audit-export__section-name,
+.audit-export__section.is-unavailable .audit-export__section-hint {
+    opacity: .45;
+}
+
+.audit-export__section.is-unavailable .audit-export__section-hint {
+    display: none;
+}
+
+.audit-export__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    align-items: center;
+    margin: 0;
+    padding: 0 var(--space-3) var(--space-3) calc(var(--space-3) + 1.75rem + var(--space-3));
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+.audit-export__note {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+.audit-export .alert {
+    margin: 0 0 var(--space-3);
+}
+
+@media (max-width: 30rem) {
+    .audit-export__formats {
+        grid-template-columns: 1fr;
+    }
+
+    .audit-export__format {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        column-gap: var(--space-3);
+        align-items: center;
+    }
+
+    .audit-export__format > i {
+        grid-row: span 2;
+        margin: 0;
+    }
+}
+
+/* Cabeceras que ordenan */
+.sort-link {
+    display: inline-flex;
+    gap: var(--space-1);
+    align-items: center;
+    color: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.sort-link i {
+    color: var(--color-text-muted);
+    font-size: .75em;
+}
+
+.sort-link.is-active i,
+.sort-link:hover i {
+    color: var(--color-primary);
+}
+
+.audit-table .col-toggle {
+    width: 2.5rem;
+}
+
+.audit-toggle i {
+    transition: transform var(--duration-fast) var(--ease-default);
+}
+
+.audit-toggle[aria-expanded="true"] i {
+    transform: rotate(90deg);
+}
+
+.audit-entity-id {
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Fecha en negro y hora en gris: se distinguen de un vistazo los días en una columna de cifras iguales */
+.audit-table time {
+    font-variant-numeric: tabular-nums;
+}
+
+.audit-time {
+    margin-left: var(--space-1);
+    color: var(--color-text-muted);
+}
+
+.audit-action {
+    font-weight: 500;
+}
+
+/* El nombre y la acción en una línea: si falta sitio, la tabla se desplaza en horizontal */
+.audit-table .audit-action,
+.audit-table .cell-primary {
+    white-space: nowrap;
+}
+
+/* Los datos de una acción, en una tarjeta blanca sobre la fila abierta (lista agrupada de iOS) */
+.detail-panel.audit-details-panel {
+    padding: var(--space-4);
+    border-left: 0;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: inset 0 0 0 1px var(--color-separator);
+}
+
+.audit-details dt,
+.audit-details dd {
+    margin: 0;
+}
+
+.audit-details .detail-value {
+    overflow-wrap: anywhere;
+}
+
+.audit-summary-table abbr[title] {
+    text-decoration: none;
+    cursor: help;
+}
+
+.audit-details__empty {
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+/* Módulo: una marca de color a la izquierda, para leer la columna de un vistazo */
+.audit-module {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    white-space: nowrap;
+}
+
+.audit-module::before {
+    content: "";
+    width: .5rem;
+    height: .5rem;
+    border-radius: 50%;
+    background: var(--audit-module-color, var(--color-text-muted));
+}
+
+.audit-module--ECONOMIC   { --audit-module-color: #34c759; }
+.audit-module--BOOKINGS   { --audit-module-color: #007aff; }
+.audit-module--COURSES    { --audit-module-color: #5856d6; }
+.audit-module--INCIDENTS  { --audit-module-color: #ff3b30; }
+.audit-module--FACILITIES { --audit-module-color: #ff9500; }
+.audit-module--STAFF      { --audit-module-color: #30b0c7; }
+.audit-module--CLIENTS    { --audit-module-color: #af52de; }
+.audit-module--AUDIT      { --audit-module-color: #8e8e93; }
+
+/* Resúmenes */
+.audit-range {
+    justify-content: flex-start;
+    gap: var(--space-3);
+}
+
+/* Exportar, al otro extremo de la barra del periodo */
+.audit-range .audit-range__export {
+    margin-left: auto;
+}
+
+.audit-range .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+/* Secciones del resumen: cápsulas que se quedan arriba al desplazarse, con la sección actual marcada */
+.audit-summary-nav {
+    display: flex;
+    gap: 2px;
+    width: fit-content;
+    max-width: 100%;
+    /* Si no cabe, se desplaza en horizontal en vez de partir la cápsula en dos líneas */
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-bottom: var(--space-4);
+    padding: 3px;
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-1);
+}
+
+.audit-summary-nav a {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--size-control-sm);
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-pill);
+    color: var(--color-text);
+    font-size: var(--font-size-small);
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color var(--duration-fast) var(--ease-default), color var(--duration-fast) var(--ease-default);
+}
+
+.audit-summary-nav a i {
+    color: var(--color-text-muted);
+    font-size: .8em;
+}
+
+.audit-summary-nav a:hover {
+    background: var(--color-surface-alt);
+    text-decoration: none;
+}
+
+.audit-summary-nav a[aria-selected="true"] {
+    background: var(--color-primary-tint);
+    color: var(--color-primary-strong);
+}
+
+.audit-summary-nav a[aria-selected="true"] i {
+    color: inherit;
+}
+
+.audit-summary-nav a:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.audit-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
+}
+
+/* El display de arriba taparía el hidden de las pestañas */
+.audit-section[hidden] {
+    display: none;
+}
+
+.audit-section__title {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    margin: 0;
+    font-size: var(--font-size-h2);
+    font-weight: 700;
+    letter-spacing: -.01em;
+}
+
+.audit-section__title .kpi-icon {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 8px;
+    font-size: .9rem;
+}
+
+.audit-section > .audit-muted {
+    margin: calc(-1 * var(--space-2)) 0 0;
+    max-width: 60rem;
+    font-size: var(--font-size-small);
+}
+
+.audit-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: var(--space-4);
+    margin: 0;
+}
+
+.audit-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-alt);
+}
+
+.audit-stat__label {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+.audit-stat__value {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.02em;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+
+.audit-stat__hint {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+}
+
+.audit-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: var(--space-6);
+}
+
+.audit-table-block__title {
+    margin: 0 0 var(--space-2);
+    font-size: var(--font-size-h3);
+    font-weight: 600;
+}
+
+.audit-summary-table {
+    margin: 0;
+}
+
+/* Las cabeceras parten en dos líneas antes que esconder una columna en una tabla estrecha */
+.audit-summary-table thead th {
+    vertical-align: bottom;
+    white-space: normal;
+}
+
+.audit-summary-table thead th.col-number {
+    text-align: right;
+}
+
+.audit-summary-table th,
+.audit-summary-table td {
+    padding: var(--space-2) var(--space-3);
+}
+
+.audit-summary-table th:first-child,
+.audit-summary-table td:first-child {
+    padding-left: 0;
+}
+
+.audit-summary-table th:last-child,
+.audit-summary-table td:last-child {
+    padding-right: 0;
+}
+
+/* La etiqueta de cada fila es texto normal, no una cabecera de columna en versalitas */
+.audit-summary-table th[scope="row"] {
+    border-bottom: 0;
+    color: var(--color-text);
+    font-size: var(--font-size-base);
+    font-weight: 500;
+    letter-spacing: 0;
+    text-align: left;
+    text-transform: none;
+}
+
+.audit-summary-table tbody tr + tr > th {
+    border-top: 1px solid var(--color-separator);
+}
+
+.audit-summary-table tbody tr:hover {
+    background: transparent;
+}
+
+.audit-summary-table tfoot th,
+.audit-summary-table tfoot td {
+    border-top: 1px solid var(--color-text-muted);
+    font-weight: 700;
+}
+
+.audit-month {
+    text-transform: capitalize;
+}
+
+.audit-muted,
+.audit-none {
+    color: var(--color-text-muted);
+}
+
+.audit-summary-table small.audit-muted {
+    display: block;
+    font-size: var(--font-size-small);
+    font-weight: 400;
+}
+
+.audit-meter {
+    display: inline-block;
+    width: 4rem;
+    height: .375rem;
+    margin-right: var(--space-2);
+    overflow: hidden;
+    vertical-align: middle;
+    border-radius: var(--radius-pill);
+    background: var(--color-separator);
+}
+
+.audit-meter__bar {
+    display: block;
+    height: 100%;
+    background: var(--color-primary);
+}
+
+/* ---------- Cuentas de auditor externo ---------- */
+
+.badge-auditor-ACTIVE {
+    background: var(--color-success-bg);
+    color: var(--color-success);
+}
+
+.badge-auditor-EXPIRED {
+    background: var(--color-danger-bg);
+    color: var(--color-danger);
+}
+
+.badge-auditor-NO_PASSWORD {
+    background: var(--color-gray-100);
+    color: var(--color-text-muted);
+}
+
+.auditor-person {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.auditor-person .cell-secondary {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.auditor-table .cell-secondary {
+    display: block;
+}
+
+.auditor-table .col-actions form {
+    display: inline;
+}
+
+.btn-icon:disabled {
+    opacity: .3;
+    cursor: not-allowed;
+    background: transparent;
+    color: var(--color-text-muted);
+}
+
+.auditor-empty .btn {
+    margin-top: var(--space-4);
+}
+
+/* Alta y edición: el formulario ocupa el diálogo y solo el cuerpo hace scroll */
+.auditor-form > form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin: 0;
+}
+
+.auditor-form fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.auditor-form fieldset + fieldset {
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-separator);
+}
+
+.auditor-form legend {
+    float: left;
+    width: 100%;
+    margin-bottom: var(--space-3);
+    padding: 0;
+    font-size: var(--font-size-small);
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.auditor-form legend + * {
+    clear: both;
+}
+
+.auditor-form .alert {
+    margin-bottom: var(--space-4);
+}
+
+.auditor-form__expiry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+}
+
+.auditor-form__expiry .form-field {
+    flex: 1 1 12rem;
+    margin: 0;
+}
+
+.auditor-form__expiry .form-field > input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: var(--space-1);
+}
+
+.auditor-form__presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.auditor-form__presets .btn {
+    min-height: var(--size-control);
+    padding-inline: var(--space-4);
+    font-size: var(--font-size-small);
+}
+
+.auditor-form__help {
+    margin: var(--space-3) 0 0;
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+}
+
+/* Datos de acceso recién generados: una lista agrupada, con un botón de copiar por dato */
+.issued-account {
+    width: min(28rem, calc(100% - 2 * var(--space-4)));
+}
+
+.issued-account__hero {
+    margin-bottom: var(--space-6);
+    text-align: center;
+}
+
+.issued-account__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    margin-bottom: var(--space-3);
+    border-radius: 50%;
+    background: var(--color-success-bg);
+    color: var(--color-success);
+    font-size: 1.5rem;
+}
+
+.issued-account__hero h2 {
+    margin: 0;
+    font-size: var(--font-size-h2);
+}
+
+.issued-account__hero p {
+    margin: var(--space-1) 0 0;
+    color: var(--color-text-muted);
+}
+
+.issued-account__list {
+    margin: 0;
+    padding: 0 0 0 var(--space-4);
+    list-style: none;
+    border-radius: var(--radius-md);
+    background: var(--color-surface-alt);
+}
+
+.issued-account__list li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 3.5rem;
+    padding: var(--space-2) var(--space-2) var(--space-2) 0;
+}
+
+.issued-account__list li + li {
+    border-top: 1px solid var(--color-separator);
+}
+
+.issued-account__item {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.issued-account__label {
+    display: block;
+    font-size: var(--font-size-label);
+    color: var(--color-text-muted);
+}
+
+.issued-account__value {
+    display: block;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
+.issued-account__value--password {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: var(--font-size-h3);
+    font-weight: 600;
+    letter-spacing: .03em;
+}
+
+.issued-account__list .btn-icon {
+    width: var(--size-control);
+    height: var(--size-control);
+    color: var(--color-primary);
+}
+
+.issued-account__note {
+    margin: var(--space-4) 0 0;
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
+.issued-account__result {
+    min-height: 1.5em;
+    margin: var(--space-2) 0 0;
+    font-size: var(--font-size-small);
+    font-weight: 600;
+    text-align: center;
+}
+
+.issued-account .modal__actions .btn {
+    flex: 1 1 0;
+}
