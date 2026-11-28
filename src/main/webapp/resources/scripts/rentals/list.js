@@ -6,8 +6,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     const formulario = modal.querySelector('form');
     const intro = modal.querySelector('[data-deposit-intro]');
-    const descuento = modal.querySelector('[data-deposit-deduction]');
-    const descontar = modal.querySelector('[data-deposit-deduct]');
+    const devuelto = modal.querySelector('[data-deposit-returned]');
     const euros = new Intl.NumberFormat(document.documentElement.lang || 'es', {style: 'currency', currency: 'EUR'});
 
     document.querySelectorAll('[data-deposit-open]').forEach(function (boton) {
@@ -17,18 +16,10 @@ document.addEventListener('DOMContentLoaded', function () {
             intro.textContent = intro.dataset.template
                 .replace('{0}', boton.dataset.company)
                 .replace('{1}', euros.format(fianza));
-            descuento.value = '';
-            descuento.max = boton.dataset.deposit;
+            devuelto.value = boton.dataset.deposit;
+            devuelto.max = boton.dataset.deposit;
             modal.showModal();
-            descuento.focus();
+            devuelto.focus();
         });
-    });
-
-    // Descontar exige el importe; el visto bueno no lo necesita (formnovalidate)
-    descontar.addEventListener('click', function () {
-        descuento.required = true;
-    });
-    modal.addEventListener('close', function () {
-        descuento.required = false;
     });
 });

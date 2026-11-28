@@ -1273,6 +1273,7 @@ html:has(dialog[open]) {
 /* Formulario por tarjetas (equipos, cursos) y tarjetas de dev-tools */
 .team-form,
 .course-form,
+.rental-form,
 .devtools-cards {
     display: flex;
     flex-direction: column;
@@ -2455,7 +2456,8 @@ path.leaflet-interactive:focus {
     color: var(--color-warning);
 }
 
-.badge-ENDED {
+.badge-ENDED,
+.badge-FINISHED {
     background: var(--color-gray-100);
     color: var(--color-text-muted);
 }
@@ -6437,14 +6439,6 @@ button.tab:disabled {
 /* ===================================================================
  * Empresa externa: alquileres de instalaciones y sus fianzas
  * =================================================================== */
-.rental-table .badge + .cell-secondary {
-    margin-top: var(--space-1);
-}
-
-.rental-table .btn-sm {
-    margin-top: var(--space-1);
-}
-
 .rental-new-company {
     min-width: 0;
     margin: var(--space-4) 0 0;
@@ -6454,6 +6448,11 @@ button.tab:disabled {
 
 .rental-new-company[hidden] {
     display: none;
+}
+
+.rental-form .form-field .field-error {
+    margin: var(--space-1) 0 0;
+    font-weight: 400;
 }
 
 .form-card__help.is-error {

@@ -46,6 +46,12 @@ public record RentalDto(
         return date.isBefore(today);
     }
 
+    public RentalState state(LocalDate today) {
+        if (status == RentalStatus.CANCELLED)
+            return RentalState.CANCELLED;
+        return hasEnded(today) ? RentalState.FINISHED : RentalState.ACTIVE;
+    }
+
     public DepositStatus depositStatus(LocalDate today) {
         if (status == RentalStatus.CANCELLED)
             return DepositStatus.NONE;

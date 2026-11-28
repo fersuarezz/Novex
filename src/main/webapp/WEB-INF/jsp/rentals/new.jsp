@@ -14,8 +14,9 @@
       firstDate     LocalDate            primer día que se puede alquilar (mañana)
       openingHours  ClubHours            horario del club, para la ayuda del formulario
       error         String               por qué no se ha podido alquilar, si lo hay
-      (rentals/form.js consulta GET /api/rentals/quote según se elige instalación y día, y oculta los datos de
-       empresa nueva al elegir una habitual)
+      (rentals/form.js consulta GET /api/rentals/date-check al elegir el día y GET /api/rentals/quote con
+       instalación y día, avisa si el CIF ya es de una empresa habitual y oculta los datos de empresa nueva al
+       elegir una habitual)
 
     Peticiones:
       POST /rentals   alquilar
@@ -30,10 +31,10 @@
     </c:if>
 
     <form method="post" action="<c:url value='/rentals'/>" class="rental-form"
-          data-quote-url="<c:url value='/api/rentals/quote'/>">
+          data-quote-url="<c:url value='/api/rentals/quote'/>"
+          data-date-check-url="<c:url value='/api/rentals/date-check'/>">
         <section class="form-card" aria-labelledby="rental-day-title">
             <h2 id="rental-day-title" class="form-card__title">
-                <i class="fa-solid fa-calendar-day" aria-hidden="true"></i>
                 <spring:message code="rental.form.day"/>
             </h2>
             <p class="form-card__help">
@@ -55,14 +56,18 @@
                 </label>
                 <label class="form-field">
                     <spring:message code="rental.date"/>
-                    <input type="date" name="date" id="rental-date" required min="${firstDate}" value="${rental.date()}">
+                    <input type="date" name="date" id="rental-date" required min="${firstDate}" value="${rental.date()}"
+                           aria-describedby="rental-date-error">
+                    <span class="field-error" id="rental-date-error" role="alert" hidden>
+                        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                        <span data-error-text></span>
+                    </span>
                 </label>
             </div>
         </section>
 
         <section class="form-card" aria-labelledby="rental-company-title">
             <h2 id="rental-company-title" class="form-card__title">
-                <i class="fa-solid fa-building-user" aria-hidden="true"></i>
                 <spring:message code="rental.form.company"/>
             </h2>
             <c:if test="${not empty companies}">
@@ -74,7 +79,7 @@
                                 <spring:message code="rental.form.newCompany"/>
                             </option>
                             <c:forEach var="co" items="${companies}">
-                                <option value="${co.id()}" ${rental.companyId() == co.id() ? 'selected' : ''}>
+                                <option value="${co.id()}" data-cif="<c:out value='${co.cif()}'/>" ${rental.companyId() == co.id() ? 'selected' : ''}>
                                     <c:out value="${co.name()} (${co.cif()})"/>
                                 </option>
                             </c:forEach>
@@ -96,19 +101,24 @@
                 </label>
                 <label class="form-field">
                     <spring:message code="rental.companyCif"/>
-                    <input type="text" name="companyCif" maxlength="16" required autocomplete="off"
-                           value="<c:out value='${rental.companyCif()}'/>">
+                    <input type="text" name="companyCif" id="rental-cif" maxlength="16" required autocomplete="off"
+                           value="<c:out value='${rental.companyCif()}'/>" aria-describedby="rental-cif-error"
+                           data-template-exists="<spring:message code='error.rental.companyCifExists' htmlEscape='true'/>">
+                    <span class="field-error" id="rental-cif-error" role="alert" hidden>
+                        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                        <span data-error-text></span>
+                    </span>
                 </label>
             </fieldset>
         </section>
 
         <section class="form-card" aria-labelledby="rental-price-title">
             <h2 id="rental-price-title" class="form-card__title">
-                <i class="fa-solid fa-euro-sign" aria-hidden="true"></i>
                 <spring:message code="rental.form.price"/>
             </h2>
             <p class="form-card__help" id="rental-quote-help" aria-live="polite"
-               data-template-affected="<spring:message code='rental.form.affected' htmlEscape='true'/>"
+               data-template-affected-one="<spring:message code='rental.form.affected.one' htmlEscape='true'/>"
+               data-template-affected-many="<spring:message code='rental.form.affected.many' htmlEscape='true'/>"
                data-template-none="<spring:message code='rental.form.noAffected' htmlEscape='true'/>"
                data-template-error="<spring:message code='rental.form.quoteError' htmlEscape='true'/>"><spring:message code="rental.form.priceHelp"/></p>
 

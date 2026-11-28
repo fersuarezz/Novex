@@ -74,6 +74,16 @@ public class RentalServiceImpl implements RentalService {
     }
 
     @Override
+    public void checkDate(LocalDate date) throws ValidationException {
+        if (date == null)
+            throw new ValidationException("rental.dateRequired");
+        if (date.isBefore(firstRentableDate()))
+            throw new ValidationException("rental.tooSoon");
+        if (!clubHours.isOpenOn(date.getDayOfWeek()))
+            throw new ValidationException("rental.clubClosed");
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public RentalQuoteDto quote(long facilityId, LocalDate date) throws ApplicationException {
         FacilityDto facility = rentableFacility(facilityId);
@@ -117,19 +127,19 @@ public class RentalServiceImpl implements RentalService {
     }
 
     @Override
-    public RentalDto resolveDeposit(long rentalId, BigDecimal deduction) throws ApplicationException {
-        logger.info("Resolving deposit of rental {} with a deduction of {}", rentalId, deduction);
+    public RentalDto resolveDeposit(long rentalId, BigDecimal returned) throws ApplicationException {
+        logger.info("Resolving deposit of rental {} returning {}", rentalId, returned);
 
         RentalDto rental = rentalDao.findById(rentalId)
                 .orElseThrow(() -> new NotFoundException("rental.notFound"));
         if (!rental.canResolveDeposit(LocalDate.now(clock)))
             throw new ValidationException("rental.depositNotPending");
-        if (deduction == null || deduction.signum() < 0 || deduction.compareTo(rental.deposit()) > 0
-                || deduction.stripTrailingZeros().scale() > 2)
-            throw new ValidationException("rental.invalidDeduction", rental.deposit());
+        if (returned == null || returned.signum() < 0 || returned.compareTo(rental.deposit()) > 0
+                || returned.stripTrailingZeros().scale() > 2)
+            throw new ValidationException("rental.invalidReturned", rental.deposit());
 
-        if (!rentalDao.resolveDeposit(rentalId, deduction.setScale(2, RoundingMode.UNNECESSARY),
-                LocalDateTime.now(clock)))
+        BigDecimal deduction = rental.deposit().subtract(returned).setScale(2, RoundingMode.UNNECESSARY);
+        if (!rentalDao.resolveDeposit(rentalId, deduction, LocalDateTime.now(clock)))
             throw new ValidationException("rental.depositNotPending");
         return rentalDao.findById(rentalId)
                 .orElseThrow(() -> new IllegalStateException("Alquiler " + rentalId + " recién revisado no encontrado"));
@@ -156,12 +166,7 @@ public class RentalServiceImpl implements RentalService {
      * otro alquiler, sin sesiones de cursos y sin órdenes de mantenimiento abiertas.
      */
     private void validateDay(FacilityDto facility, LocalDate date) throws ValidationException {
-        if (date == null)
-            throw new ValidationException("rental.dateRequired");
-        if (date.isBefore(firstRentableDate()))
-            throw new ValidationException("rental.tooSoon");
-        if (!clubHours.isOpenOn(date.getDayOfWeek()))
-            throw new ValidationException("rental.clubClosed");
+        checkDate(date);
         if (rentalDao.existsActiveOn(facility.id(), date))
             throw new ValidationException("rental.alreadyRented", date);
         Optional<Course> course = courseDao.findByFacilityBetween(facility.id(), date, date).stream()

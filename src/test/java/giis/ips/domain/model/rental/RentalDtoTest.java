@@ -54,6 +54,23 @@ class RentalDtoTest {
     }
 
     @Test
+    void unAlquilerActivoSeDaPorFinalizadoCuandoPasaSuDia() {
+        RentalDto alquiler = alquiler(null, RentalStatus.ACTIVE);
+
+        assertEquals(RentalState.ACTIVE, alquiler.state(DIA.minusDays(1)));
+        assertEquals(RentalState.ACTIVE, alquiler.state(DIA));
+        assertEquals(RentalState.FINISHED, alquiler.state(DIA.plusDays(1)));
+    }
+
+    @Test
+    void unAlquilerCanceladoSigueCanceladoAunquePaseSuDia() {
+        RentalDto alquiler = alquiler(null, RentalStatus.CANCELLED);
+
+        assertEquals(RentalState.CANCELLED, alquiler.state(DIA.minusDays(1)));
+        assertEquals(RentalState.CANCELLED, alquiler.state(DIA.plusDays(1)));
+    }
+
+    @Test
     void elTotalPagadoEsAlquilerReservasCanceladasYFianza() {
         assertEquals(new BigDecimal("986.00"), alquiler(null, RentalStatus.ACTIVE).total());
     }

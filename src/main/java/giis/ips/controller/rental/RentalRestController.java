@@ -6,6 +6,7 @@ import giis.ips.domain.model.user.Role;
 import giis.ips.security.RequiresRole;
 import giis.ips.service.rental.RentalService;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -34,6 +35,13 @@ public class RentalRestController {
                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date)
             throws ApplicationException {
         return QuoteResponse.of(rentalService.quote(facilityId, date));
+    }
+
+    @GetMapping("/date-check")
+    public ResponseEntity<Void> checkDate(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date)
+            throws ApplicationException {
+        rentalService.checkDate(date);
+        return ResponseEntity.noContent().build();
     }
 
     /**

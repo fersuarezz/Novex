@@ -31,6 +31,12 @@ INSERT INTO company (id, name, email, cif) VALUES
     (2, 'Eventos Sur S.A.',    'hola@sur.es',   'A87654321'),
     (3, 'Gimnasios Este',      'este@este.es',  'B11111111');
 
+-- Orden de mantenimiento cerrada en el pádel y abierta en el gimnasio
+INSERT INTO ticket (id, type, status, opened_on, facility_id) VALUES
+    (1, 'MAINTENANCE', 'OPEN',   '2026-11-22', 5),
+    (2, 'MAINTENANCE', 'CLOSED', '2026-11-02', 6),
+    (3, 'INCIDENT',    'OPEN',   '2026-11-22', 6);
+
 -- 1: pádel el sábado 21 (ya pasó), fianza sin revisar; 2: pádel el martes 1 de diciembre, con 2 reservas canceladas;
 -- 3: gimnasio el miércoles 25, cancelado por la orden de mantenimiento 1
 INSERT INTO facility_rental (id, rental_date, facility_id, company_id,
@@ -38,12 +44,6 @@ INSERT INTO facility_rental (id, rental_date, facility_id, company_id,
     (1, '2026-11-21', 6, 1, 480.00, 0.00, 500.00, 'ACTIVE', NULL, NULL, 2, '2026-11-10 09:00:00'),
     (2, '2026-12-01', 6, 2, 480.00, 6.00, 500.00, 'ACTIVE', NULL, NULL, 3, '2026-11-20 12:00:00'),
     (3, '2026-11-25', 5, 3, 480.00, 0.00, 500.00, 'CANCELLED', '2026-11-22 09:00:00', 1, 4, '2026-11-21 12:00:00');
-
--- Orden de mantenimiento cerrada en el pádel y abierta en el gimnasio
-INSERT INTO ticket (id, type, status, opened_on, facility_id) VALUES
-    (1, 'MAINTENANCE', 'OPEN',   '2026-11-22', 5),
-    (2, 'MAINTENANCE', 'CLOSED', '2026-11-02', 6),
-    (3, 'INCIDENT',    'OPEN',   '2026-11-22', 6);
 
 -- Grupo de 2 en el pádel el jueves 26 a las 10
 INSERT INTO booking (id, reserved_at, pass_id, facility_id, booked_by) VALUES

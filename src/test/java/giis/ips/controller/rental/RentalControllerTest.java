@@ -11,6 +11,8 @@ import giis.ips.domain.model.rental.RentalDto;
 import giis.ips.domain.model.rental.RentalStatus;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
+import giis.ips.security.LoginInterceptor;
+import giis.ips.security.LoginSettings;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RoleInterceptor;
 import giis.ips.service.rental.RentalService;
@@ -47,7 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(controllers = {RentalController.class, ProfileController.class})
-@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class, ClockConfig.class})
+@Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class, ClockConfig.class})
 class RentalControllerTest {
 
     private static final LocalDate DIA = LocalDate.of(2026, 12, 1);
@@ -113,7 +115,7 @@ class RentalControllerTest {
             mockMvc.perform(get("/rentals").session(session)).andExpect(status().isForbidden());
             mockMvc.perform(get("/rentals/new").session(session)).andExpect(status().isForbidden());
             mockMvc.perform(alquilerValido().session(session)).andExpect(status().isForbidden());
-            mockMvc.perform(post("/rentals/5/deposit").param("approve", "true").session(session))
+            mockMvc.perform(post("/rentals/5/deposit").param("returned", "500").session(session))
                     .andExpect(status().isForbidden());
         }
         verify(rentalService, never()).rent(any());
@@ -172,19 +174,19 @@ class RentalControllerTest {
     }
 
     @Test
-    void conElVistoBuenoSeDevuelveLaFianzaEntera() throws Exception {
-        when(rentalService.resolveDeposit(5L, BigDecimal.ZERO)).thenReturn(revisado(new BigDecimal("0.00")));
+    void siSeDevuelveTodaLaFianzaSeAvisaDeQueSeDevuelveEntera() throws Exception {
+        when(rentalService.resolveDeposit(5L, new BigDecimal("500.00"))).thenReturn(revisado(new BigDecimal("0.00")));
 
-        mockMvc.perform(post("/rentals/5/deposit").param("approve", "true").locale(Locale.forLanguageTag("es")))
+        mockMvc.perform(post("/rentals/5/deposit").param("returned", "500.00").locale(Locale.forLanguageTag("es")))
                 .andExpect(redirectedUrl("/rentals"))
                 .andExpect(flash().attribute("mensajeOk", "Fianza de Deportes Norte S.L. devuelta entera: 500,00 €."));
     }
 
     @Test
-    void seDescuentaLaCantidadIndicada() throws Exception {
-        when(rentalService.resolveDeposit(5L, new BigDecimal("120.50"))).thenReturn(revisado(new BigDecimal("120.50")));
+    void seDevuelveLaCantidadIndicadaYSeDescuentaElResto() throws Exception {
+        when(rentalService.resolveDeposit(5L, new BigDecimal("379.50"))).thenReturn(revisado(new BigDecimal("120.50")));
 
-        mockMvc.perform(post("/rentals/5/deposit").param("deduction", "120.50").locale(Locale.forLanguageTag("es")))
+        mockMvc.perform(post("/rentals/5/deposit").param("returned", "379.50").locale(Locale.forLanguageTag("es")))
                 .andExpect(redirectedUrl("/rentals"))
                 .andExpect(flash().attribute("mensajeOk",
                         "Fianza de Deportes Norte S.L. revisada: se devuelven 379,50 € y se descuentan 120,50 €."));
@@ -193,9 +195,9 @@ class RentalControllerTest {
     @Test
     void siNoSePuedeRevisarLaFianzaSeAvisa() throws Exception {
         when(rentalService.resolveDeposit(5L, new BigDecimal("600")))
-                .thenThrow(new ValidationException("rental.invalidDeduction", new BigDecimal("500.00")));
+                .thenThrow(new ValidationException("rental.invalidReturned", new BigDecimal("500.00")));
 
-        mockMvc.perform(post("/rentals/5/deposit").param("deduction", "600").locale(Locale.forLanguageTag("es")))
+        mockMvc.perform(post("/rentals/5/deposit").param("returned", "600").locale(Locale.forLanguageTag("es")))
                 .andExpect(redirectedUrl("/rentals"))
                 .andExpect(flash().attributeExists("mensajeError"));
     }

@@ -14,7 +14,7 @@
       mensajeError       String                     por qué no se ha podido revisar la fianza (flash)
 
     Peticiones:
-      POST /rentals/{id}/deposit   revisar la fianza: approve=true (visto bueno) o deduction (lo que se descuenta)
+      POST /rentals/{id}/deposit   revisar la fianza: returned (lo que se devuelve; el resto se descuenta)
 --%>
 <t:layout titleKey="rental.list.title" wide="true">
     <c:if test="${not empty mensajeOk}">
@@ -59,29 +59,13 @@
                                 </td>
                                 <td class="col-price">
                                     <span class="cell-primary"><t:money value="${r.total()}"/></span>
-                                    <c:set var="price"><t:money value="${r.price()}"/></c:set>
-                                    <c:set var="usesCharge"><t:money value="${r.usesCharge()}"/></c:set>
-                                    <c:set var="depositAmount"><t:money value="${r.deposit()}"/></c:set>
-                                    <span class="cell-secondary">
-                                        <spring:message code="rental.paidDetail" arguments="${price};${usesCharge};${depositAmount}" argumentSeparator=";"/>
-                                    </span>
                                 </td>
                                 <td>
-                                    <span class="badge badge-${r.status()}"><spring:message code="rental.status.${r.status()}"/></span>
-                                    <c:if test="${r.status() == 'CANCELLED'}">
-                                        <span class="cell-secondary"><spring:message code="rental.cancelledByTicket" arguments="${r.cancelTicketId()}"/></span>
-                                    </c:if>
+                                    <c:set var="state" value="${r.state(today)}"/>
+                                    <span class="badge badge-${state}"><spring:message code="rental.status.${state}"/></span>
                                 </td>
                                 <td>
-                                    <span class="badge badge-deposit-${deposit}"><spring:message code="rental.deposit.${deposit}"/></span>
                                     <c:choose>
-                                        <c:when test="${deposit == 'RESOLVED'}">
-                                            <c:set var="returned"><t:money value="${r.depositReturned()}"/></c:set>
-                                            <c:set var="deducted"><t:money value="${r.depositDeduction()}"/></c:set>
-                                            <span class="cell-secondary">
-                                                <spring:message code="rental.deposit.detail" arguments="${returned};${deducted}" argumentSeparator=";"/>
-                                            </span>
-                                        </c:when>
                                         <c:when test="${r.canResolveDeposit(today)}">
                                             <button type="button" class="btn btn-sm" data-deposit-open
                                                     data-action="<c:url value='/rentals/${r.id()}/deposit'/>"
@@ -90,6 +74,9 @@
                                                 <spring:message code="rental.deposit.review"/>
                                             </button>
                                         </c:when>
+                                        <c:otherwise>
+                                            <span class="badge badge-deposit-${deposit}"><spring:message code="rental.deposit.${deposit}"/></span>
+                                        </c:otherwise>
                                     </c:choose>
                                 </td>
                             </tr>
@@ -113,17 +100,16 @@
             <div class="modal__body">
                 <p data-deposit-intro data-template="<spring:message code='rental.deposit.intro' htmlEscape='true'/>"></p>
                 <label class="form-field">
-                    <spring:message code="rental.deposit.deduction"/>
-                    <input type="number" name="deduction" min="0.01" step="0.01" inputmode="decimal" data-deposit-deduction>
-                    <small class="muted"><spring:message code="rental.deposit.deductionHelp"/></small>
+                    <spring:message code="rental.deposit.returnedAmount"/>
+                    <input type="number" name="returned" min="0" step="0.01" inputmode="decimal" required data-deposit-returned>
                 </label>
             </div>
             <div class="modal__actions">
-                <button type="submit" class="btn" name="approve" value="true" formnovalidate>
-                    <spring:message code="rental.deposit.approve"/>
+                <button type="button" class="btn" data-modal-close>
+                    <spring:message code="common.cancel"/>
                 </button>
-                <button type="submit" class="btn btn-primary" data-deposit-deduct>
-                    <spring:message code="rental.deposit.deduct"/>
+                <button type="submit" class="btn btn-primary">
+                    <spring:message code="common.confirm"/>
                 </button>
             </div>
         </form>

@@ -4,11 +4,26 @@ document.addEventListener('DOMContentLoaded', function () {
     const formulario = document.querySelector('.rental-form');
     const instalacion = document.getElementById('rental-facility');
     const dia = document.getElementById('rental-date');
+    const errorDia = document.getElementById('rental-date-error');
     const ayuda = document.getElementById('rental-quote-help');
     const resumen = document.getElementById('rental-quote');
     const enviar = document.getElementById('rental-submit');
     const empresa = document.getElementById('rental-company');
     const empresaNueva = document.getElementById('rental-new-company');
+    const cif = document.getElementById('rental-cif');
+    const errorCif = document.getElementById('rental-cif-error');
+
+    function mostrarError(caja, campo, mensaje) {
+        caja.querySelector('[data-error-text]').textContent = mensaje;
+        caja.hidden = false;
+        campo.setCustomValidity(mensaje);
+    }
+
+    function quitarError(caja, campo) {
+        caja.hidden = true;
+        campo.setCustomValidity('');
+    }
+
     if (empresa && empresaNueva) {
         const alternarEmpresaNueva = function () {
             const nueva = empresa.value === '';
@@ -18,7 +33,26 @@ document.addEventListener('DOMContentLoaded', function () {
         empresa.addEventListener('change', alternarEmpresaNueva);
         alternarEmpresaNueva();
     }
-    if (!formulario || !instalacion || !dia || !ayuda || !resumen || !enviar) {
+
+    if (cif && errorCif) {
+        const cifsHabituales = empresa
+            ? Array.from(empresa.options).map(function (opcion) {
+                return (opcion.dataset.cif || '').trim().toUpperCase();
+            }).filter(Boolean)
+            : [];
+        const comprobarCif = function () {
+            const escrito = cif.value.trim();
+            if (escrito && cifsHabituales.includes(escrito.toUpperCase())) {
+                mostrarError(errorCif, cif, cif.dataset.templateExists.replace('{0}', escrito));
+            } else {
+                quitarError(errorCif, cif);
+            }
+        };
+        cif.addEventListener('input', comprobarCif);
+        comprobarCif();
+    }
+
+    if (!formulario || !instalacion || !dia || !errorDia || !ayuda || !resumen || !enviar) {
         return;
     }
     const textoInicial = ayuda.textContent.trim();
@@ -37,11 +71,14 @@ document.addEventListener('DOMContentLoaded', function () {
         resumen.querySelector(selector).textContent = euros.format(importe);
     }
 
-    function pintarError(mensaje) {
+    function ocultarImporte() {
         resumen.hidden = true;
-        ayuda.textContent = mensaje;
-        ayuda.classList.add('is-error');
-        dia.setCustomValidity(mensaje);
+        ayuda.textContent = textoInicial;
+    }
+
+    function pintarError(mensaje) {
+        ocultarImporte();
+        mostrarError(errorDia, dia, mensaje);
     }
 
     function pintar(datos) {
@@ -51,45 +88,69 @@ document.addEventListener('DOMContentLoaded', function () {
         poner('[data-total]', datos.total);
         etiquetaReservas.textContent = rellenar(etiquetaReservas.dataset.template,
             [datos.affectedBookings, euros.format(datos.usePrice)]);
-        ayuda.textContent = datos.affectedBookings > 0
-            ? rellenar(plantillas.templateAffected, [datos.affectedBookings])
-            : plantillas.templateNone;
-        ayuda.classList.remove('is-error');
-        dia.setCustomValidity('');
+        if (datos.affectedBookings === 0) {
+            ayuda.textContent = plantillas.templateNone;
+        } else if (datos.affectedBookings === 1) {
+            ayuda.textContent = plantillas.templateAffectedOne;
+        } else {
+            ayuda.textContent = rellenar(plantillas.templateAffectedMany, [datos.affectedBookings]);
+        }
+        quitarError(errorDia, dia);
         resumen.hidden = false;
     }
 
     function reiniciar() {
         consulta++;
-        resumen.hidden = true;
-        ayuda.textContent = textoInicial;
-        ayuda.classList.remove('is-error');
-        dia.setCustomValidity('');
+        ocultarImporte();
+        quitarError(errorDia, dia);
     }
 
-    async function consultar() {
-        if (!instalacion.value || !dia.value) {
-            reiniciar();
-            return;
-        }
+    async function pedir(url, parametros) {
         const numero = ++consulta;
-        const parametros = new URLSearchParams({facilityId: instalacion.value, date: dia.value});
         try {
-            const respuesta = await fetch(formulario.dataset.quoteUrl + '?' + parametros);
+            const respuesta = await fetch(url + '?' + new URLSearchParams(parametros));
             if (numero !== consulta) {
-                return;
+                return null;
             }
-            const datos = await respuesta.json();
-            if (respuesta.ok) {
-                pintar(datos);
-            } else {
-                pintarError(datos.detail || plantillas.templateError);
+            if (respuesta.status === 204) {
+                return {ok: true, datos: null};
             }
+            return {ok: respuesta.ok, datos: await respuesta.json()};
         } catch (e) {
             // Sin respuesta no se bloquea el envío: el servidor vuelve a comprobarlo todo al alquilar
             if (numero === consulta) {
                 reiniciar();
             }
+            return null;
+        }
+    }
+
+    async function consultar() {
+        if (!dia.value) {
+            reiniciar();
+            return;
+        }
+        if (!instalacion.value) {
+            const resultado = await pedir(formulario.dataset.dateCheckUrl, {date: dia.value});
+            if (!resultado) {
+                return;
+            }
+            ocultarImporte();
+            if (resultado.ok) {
+                quitarError(errorDia, dia);
+            } else {
+                mostrarError(errorDia, dia, resultado.datos.detail || plantillas.templateError);
+            }
+            return;
+        }
+        const resultado = await pedir(formulario.dataset.quoteUrl, {facilityId: instalacion.value, date: dia.value});
+        if (!resultado) {
+            return;
+        }
+        if (resultado.ok) {
+            pintar(resultado.datos);
+        } else {
+            pintarError(resultado.datos.detail || plantillas.templateError);
         }
     }
 

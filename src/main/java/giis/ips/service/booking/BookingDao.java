@@ -56,6 +56,22 @@ public interface BookingDao {
     void cancelByCourse(Collection<Long> bookingIds, long courseId);
 
     /**
+     * Cancela las reservas por el alquiler de la instalación a una empresa y devuelve a cada socio el uso del bono: la
+     * empresa lo paga a precio de uso individual.
+     */
+    void cancelByRental(Collection<Long> bookingIds, long rentalId);
+
+    /**
+     * Cancela las reservas activas de la instalación que coinciden en algún momento con {@code [from, to)},
+     * incluidas las que ya están en curso, y devuelve el uso a los bonos.
+     *
+     * @return reservas canceladas
+     */
+    int cancelForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
+
+    int countForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
+
+    /**
      * Reservas del cliente, activas y canceladas, de la más reciente a la más antigua.
      */
     List<ClientBookingDto> findByClient(long clientId);

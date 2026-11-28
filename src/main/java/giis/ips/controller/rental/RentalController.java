@@ -86,15 +86,13 @@ public class RentalController {
     }
 
     /**
-     * Revisa la fianza: con {@code approve} se da el visto bueno y se devuelve entera; si no, se descuenta
-     * {@code deduction}.
+     * Revisa la fianza: se devuelve {@code returned} y se descuenta el resto.
      */
     @PostMapping("/{id}/deposit")
-    public String resolveDeposit(@PathVariable long id, @RequestParam(defaultValue = "false") boolean approve,
-                                 @RequestParam(required = false) BigDecimal deduction,
+    public String resolveDeposit(@PathVariable long id, @RequestParam(required = false) BigDecimal returned,
                                  RedirectAttributes redirectAttributes, Locale locale) {
         try {
-            RentalDto rental = rentalService.resolveDeposit(id, approve ? BigDecimal.ZERO : deduction);
+            RentalDto rental = rentalService.resolveDeposit(id, returned);
             String code = rental.depositDeduction().signum() == 0 ? "rental.deposit.returned" : "rental.deposit.deducted";
             redirectAttributes.addFlashAttribute("mensajeOk", messageSource.getMessage(code,
                     new Object[]{rental.companyName(), money(rental.depositReturned(), locale),

@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -183,6 +184,15 @@ class RentalServiceImplTest {
         when(facilityDao.getById(PADEL_ID)).thenReturn(Optional.of(PADEL));
 
         assertError("rental.clubClosed", () -> service.quote(PADEL_ID, DOMINGO));
+    }
+
+    @Test
+    void elDiaSeCompruebaSinElegirInstalacion() {
+        assertDoesNotThrow(() -> service.checkDate(MANANA));
+        assertError("rental.clubClosed", () -> service.checkDate(DOMINGO));
+        assertError("rental.tooSoon", () -> service.checkDate(HOY));
+        assertError("rental.dateRequired", () -> service.checkDate(null));
+        verifyNoInteractions(facilityDao, rentalDao, bookingDao);
     }
 
     @Test
@@ -355,44 +365,44 @@ class RentalServiceImplTest {
     // --- Fianza ---
 
     @Test
-    void conElVistoBuenoSeDevuelveLaFianzaEntera() throws ApplicationException {
+    void siSeDevuelveTodaLaFianzaNoSeDescuentaNada() throws ApplicationException {
         RentalDto pendiente = alquiler(HOY.minusDays(1), null);
         RentalDto revisado = alquiler(HOY.minusDays(1), new BigDecimal("0.00"));
         when(rentalDao.findById(ALQUILER_ID)).thenReturn(Optional.of(pendiente), Optional.of(revisado));
         when(rentalDao.resolveDeposit(ALQUILER_ID, new BigDecimal("0.00"), AHORA)).thenReturn(true);
 
-        RentalDto resultado = service.resolveDeposit(ALQUILER_ID, BigDecimal.ZERO);
+        RentalDto resultado = service.resolveDeposit(ALQUILER_ID, new BigDecimal("500.00"));
 
         assertEquals(new BigDecimal("500.00"), resultado.depositReturned());
     }
 
     @Test
-    void seDescuentaLoQueIndicaElAdministrador() throws ApplicationException {
+    void seDescuentaLoQueNoSeDevuelve() throws ApplicationException {
         when(rentalDao.findById(ALQUILER_ID)).thenReturn(Optional.of(alquiler(HOY.minusDays(1), null)),
                 Optional.of(alquiler(HOY.minusDays(1), new BigDecimal("120.50"))));
         when(rentalDao.resolveDeposit(ALQUILER_ID, new BigDecimal("120.50"), AHORA)).thenReturn(true);
 
         assertEquals(new BigDecimal("379.50"),
-                service.resolveDeposit(ALQUILER_ID, new BigDecimal("120.5")).depositReturned());
+                service.resolveDeposit(ALQUILER_ID, new BigDecimal("379.5")).depositReturned());
     }
 
     @Test
-    void sePuedeDescontarLaFianzaEntera() throws ApplicationException {
+    void sePuedeNoDevolverNada() throws ApplicationException {
         when(rentalDao.findById(ALQUILER_ID)).thenReturn(Optional.of(alquiler(HOY.minusDays(1), null)),
                 Optional.of(alquiler(HOY.minusDays(1), new BigDecimal("500.00"))));
         when(rentalDao.resolveDeposit(ALQUILER_ID, new BigDecimal("500.00"), AHORA)).thenReturn(true);
 
-        assertEquals(new BigDecimal("0.00"), service.resolveDeposit(ALQUILER_ID, new BigDecimal("500")).depositReturned());
+        assertEquals(new BigDecimal("0.00"), service.resolveDeposit(ALQUILER_ID, BigDecimal.ZERO).depositReturned());
     }
 
     @Test
-    void elDescuentoDebeEstarEntreCeroYLaFianza() {
+    void loQueSeDevuelveDebeEstarEntreCeroYLaFianza() {
         when(rentalDao.findById(ALQUILER_ID)).thenReturn(Optional.of(alquiler(HOY.minusDays(1), null)));
 
-        assertError("rental.invalidDeduction", () -> service.resolveDeposit(ALQUILER_ID, new BigDecimal("-1")));
-        assertError("rental.invalidDeduction", () -> service.resolveDeposit(ALQUILER_ID, new BigDecimal("500.01")));
-        assertError("rental.invalidDeduction", () -> service.resolveDeposit(ALQUILER_ID, new BigDecimal("10.005")));
-        assertError("rental.invalidDeduction", () -> service.resolveDeposit(ALQUILER_ID, null));
+        assertError("rental.invalidReturned", () -> service.resolveDeposit(ALQUILER_ID, new BigDecimal("-1")));
+        assertError("rental.invalidReturned", () -> service.resolveDeposit(ALQUILER_ID, new BigDecimal("500.01")));
+        assertError("rental.invalidReturned", () -> service.resolveDeposit(ALQUILER_ID, new BigDecimal("10.005")));
+        assertError("rental.invalidReturned", () -> service.resolveDeposit(ALQUILER_ID, null));
         verify(rentalDao, never()).resolveDeposit(anyLong(), any(), any());
     }
 
@@ -422,7 +432,7 @@ class RentalServiceImplTest {
         when(rentalDao.findById(ALQUILER_ID)).thenReturn(Optional.of(alquiler(HOY.minusDays(1), null)));
         when(rentalDao.resolveDeposit(ALQUILER_ID, new BigDecimal("0.00"), AHORA)).thenReturn(false);
 
-        assertError("rental.depositNotPending", () -> service.resolveDeposit(ALQUILER_ID, BigDecimal.ZERO));
+        assertError("rental.depositNotPending", () -> service.resolveDeposit(ALQUILER_ID, new BigDecimal("500")));
     }
 
     @Test

@@ -8,6 +8,8 @@ import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.rental.RentalQuoteDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
+import giis.ips.security.LoginInterceptor;
+import giis.ips.security.LoginSettings;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RoleInterceptor;
 import giis.ips.service.rental.RentalService;
@@ -27,6 +29,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -34,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = {RentalRestController.class, ProfileController.class})
-@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class, RestExceptionHandler.class})
+@Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class, RestExceptionHandler.class})
 class RentalRestControllerTest {
 
     private static final LocalDate DIA = LocalDate.of(2026, 12, 1);
@@ -84,6 +88,24 @@ class RentalRestControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(
                         "La instalación tiene una orden de mantenimiento abierta: no se puede alquilar"));
+    }
+
+    @Test
+    void unDiaValidoSinInstalacionNoDevuelveNada() throws Exception {
+        mockMvc.perform(get("/api/rentals/date-check").param("date", "2026-12-01"))
+                .andExpect(status().isNoContent());
+        verify(rentalService).checkDate(DIA);
+    }
+
+    @Test
+    void unDiaQueElClubCierraDiceElMotivo() throws Exception {
+        LocalDate domingo = LocalDate.of(2026, 11, 29);
+        doThrow(new ValidationException("rental.clubClosed")).when(rentalService).checkDate(domingo);
+
+        mockMvc.perform(get("/api/rentals/date-check").param("date", "2026-11-29")
+                        .locale(Locale.forLanguageTag("es")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Ese día el club está cerrado"));
     }
 
     @Test
