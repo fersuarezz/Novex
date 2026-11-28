@@ -4,6 +4,9 @@ package giis.ips.service.pass;
 import giis.ips.config.PassTypes;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
 import giis.ips.domain.model.client.ClientDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.pass.NewPassDto;
@@ -12,6 +15,7 @@ import giis.ips.domain.model.pass.PassPurchaseDto;
 import giis.ips.domain.model.pass.PassPurchaseDto.Discount;
 import giis.ips.domain.model.pass.PassPurchaseDto.PassDetail;
 import giis.ips.domain.model.pass.PassTypeDto;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.payment.PaymentDao;
@@ -37,6 +41,7 @@ public class PassServiceImpl implements PassService{
     private final PaymentDao paymentDao;
     private final FacilityDao facilityDao;
     private final PassTypes passTypes;
+    private final AuditLog auditLog;
 
     @Override
     public PassPurchaseDto buyPasses(long clientId, List<NewPassDto> passes) throws ForbiddenException, ValidationException {
@@ -47,6 +52,16 @@ public class PassServiceImpl implements PassService{
             NewPassDto pass = detail.pass();
             passDao.addPass(clientId, pass.facilityType(), pass.uses(), detail.price(), paymentId);
         }
+        auditLog.record(AuditActor.user(clientId), AuditAction.PASSES_PURCHASED, paymentId, AuditDetails.of(
+                "passes", purchase.passes().stream()
+                        .map(detail -> detail.pass().facilityType() + " x" + detail.pass().uses())
+                        .toList(),
+                "subtotal", purchase.subtotal().setScale(2, RoundingMode.HALF_UP),
+                "discounts", purchase.discounts().stream()
+                        .map(discount -> discount.description().substring(discount.description().lastIndexOf('.') + 1)
+                                + " " + discount.percent().movePointRight(2).stripTrailingZeros().toPlainString() + "%")
+                        .toList(),
+                "total", purchase.total()));
         return purchase;
     }
 

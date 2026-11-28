@@ -5,10 +5,14 @@ import giis.ips.domain.exception.DuplicateEmailException;
 import giis.ips.domain.exception.DuplicateNifException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.employee.UpdateEmployeeDto;
 import giis.ips.domain.model.workday.WorkdayDto;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.service.team.TeamService;
 import giis.ips.service.ticket.TicketService;
 import giis.ips.service.user.UserDao;
@@ -21,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -38,10 +43,11 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final WorkdayService workdayService;
     private final TeamService teamService;
     private final TicketService ticketService;
+    private final AuditLog auditLog;
 
     public EmployeeServiceImpl(UserDao userDao, EmployeeDao employeeDao, WorkdayDao workdayDao, WorkdayValidator workdayValidator,
                                WorkdayService workdayService, TeamService teamService,
-                               TicketService ticketService) {
+                               TicketService ticketService, AuditLog auditLog) {
         this.userDao = userDao;
         this.employeeDao = employeeDao;
         this.workdayDao = workdayDao;
@@ -49,6 +55,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         this.workdayService = workdayService;
         this.teamService = teamService;
         this.ticketService = ticketService;
+        this.auditLog = auditLog;
     }
 
     @Override
@@ -108,6 +115,12 @@ public class EmployeeServiceImpl implements EmployeeService {
         }
         employeeDao.insert(userId, newEmployee.instructor());
         workdayDao.create(workday.withUserId(userId));
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.EMPLOYEE_CREATED, userId, AuditDetails.of(
+                "name", newEmployee.name() + " " + newEmployee.surname(),
+                "nif", newEmployee.nif(),
+                "email", newEmployee.email(),
+                "instructor", newEmployee.instructor())
+                .with("workday", describe(workday)));
 
         return userId;
     }
@@ -124,6 +137,9 @@ public class EmployeeServiceImpl implements EmployeeService {
             teamService.checkCoverageWithout(employee.teamId(), employeeId);
 
         userDao.deactivate(employeeId);
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.EMPLOYEE_DEACTIVATED, employeeId, AuditDetails.of(
+                "name", employee.name() + " " + employee.surname(),
+                "teamId", employee.teamId()));
         ticketService.reassignOpenTicketsOf(employeeId);
     }
 
@@ -144,7 +160,8 @@ public class EmployeeServiceImpl implements EmployeeService {
 
         WorkdayDto workday = employee.toWorkday();
         workdayValidator.validate(workday);
-        if (employeeInDB.teamId() != null && workdayService.isChange(id, workday))
+        boolean workdayChanges = workdayService.isChange(id, workday);
+        if (employeeInDB.teamId() != null && workdayChanges)
             teamService.checkCoverageReplacing(employeeInDB.teamId(), id, workday);
 
         workdayService.save(id, workday, employee.confirmOverwrite());
@@ -156,6 +173,39 @@ public class EmployeeServiceImpl implements EmployeeService {
         } catch (DuplicateEmailException e) {
             throw new ValidationException("employee.duplicateEmail");
         }
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.EMPLOYEE_UPDATED, id,
+                changes(employeeInDB, employee, workdayChanges ? workday : null));
+    }
+
+    /** Solo lo que cambia, con su valor anterior y el nuevo. */
+    private static AuditDetails changes(EmployeeDto before, UpdateEmployeeDto after, WorkdayDto newWorkday) {
+        List<String> changed = new ArrayList<>();
+        AuditDetails details = AuditDetails.of("name", before.name() + " " + before.surname());
+        if (!before.nif().equals(after.nif())) {
+            changed.add("nif");
+            details = details.with("previousNif", before.nif()).with("nif", after.nif());
+        }
+        if (!before.name().equals(after.name()) || !before.surname().equals(after.surname())) {
+            changed.add("name");
+            details = details.with("newName", after.name() + " " + after.surname());
+        }
+        if (!before.email().equalsIgnoreCase(after.email())) {
+            changed.add("email");
+            details = details.with("previousEmail", before.email()).with("email", after.email());
+        }
+        if (newWorkday != null) {
+            changed.add("workday");
+            details = details.with("previousWorkday", before.currentWorkday() == null ? null : describe(before.currentWorkday()))
+                    .with("workday", describe(newWorkday));
+        }
+        return details.with("changedFields", changed);
+    }
+
+    /** La jornada en una línea: tipo, contrato, hora de entrada y días. */
+    private static String describe(WorkdayDto workday) {
+        return workday.type() + " " + workday.contractStartDate() + "/" + workday.contractEndDate()
+                + " " + workday.startHour() + " " + workday.activeDays().stream().sorted()
+                .map(day -> day.name().substring(0, 3)).toList();
     }
 
     @Override
@@ -178,6 +228,10 @@ public class EmployeeServiceImpl implements EmployeeService {
 
         if (!workdayDao.delete(workdayId))
             throw new NotFoundException("workday.notFound");
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.WORKDAY_DELETED, workdayId, AuditDetails.of(
+                "employee", employee.name() + " " + employee.surname(),
+                "employeeId", employeeId,
+                "workday", describe(workday)));
     }
 
     private void validateNif(String nif) throws ValidationException {

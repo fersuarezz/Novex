@@ -15,6 +15,7 @@
 -- Usuarios (DNI)
 --   Laura 12345678Z: administradora y socia. Es el perfil por defecto.
 --   Beatriz 23232323T: solo administradora (no es socia ni empleada).
+--   Auditores externos: Elisa 45454545J y Rubén 46464646T (solo ven Auditoría).
 --   Socios: Hugo 91919191T, Claudia 92929292G, Iván 93939393M, Alba 94949494F, Rosa 96969696V,
 --           Sergio 77777777B (de baja), y los del mapa: Alberto 70707070R, María 80808080M,
 --           Hugo Menéndez 90909090N, Carmen 12121212C, Lucas 13131313D, Paula Iglesias 14141414E.
@@ -32,9 +33,9 @@
 --     Pádel adultos empieza el 17 de noviembre: no salen.
 --
 -- Reservas
---   * Bonos sin usar: Alba piscina (5), Ana piscina (5), Iván gimnasio (5), Claudia pista (5),
---     Laura gimnasio y pista (5); Hugo piscina (5 y 10), pista (5) y gimnasio (4: reservó el viernes 13
---     a las 10:00). Hugo gastó otro de piscina del 1 al 4 de septiembre (sus reservas pasadas). Hugo no tiene bono de fútbol ni de pabellón; Alba no tiene de gimnasio; Iván no
+--   * Bonos con usos: Alba piscina (5), Ana piscina (5), Iván gimnasio (5), Claudia pista (5),
+--     Laura gimnasio y pista (5); Hugo piscina (5 y 10), pista (5) y gimnasio (3: reservó el jueves 12 y
+--     el viernes 13 a las 10:00). Hugo gastó otro de piscina del 1 al 4 de septiembre (sus reservas pasadas). Hugo no tiene bono de fútbol ni de pabellón; Alba no tiene de gimnasio; Iván no
 --     tiene de pista.
 --   * Rosa reservó la Piscina de Verano Sur el jueves 12 a las 10:00 y la "Natación terapéutica" se la
 --     canceló al crearse: en sus reservas sale cancelada por el curso y el uso se le devolvió.
@@ -84,7 +85,7 @@
 --     6, 9, 20 y 21, sin los desplegables de "Asignado a" y "Estado".
 --   * Reasignar (empleados del equipo que trabajan en las próximas 72 h): en Mantenimiento Norte salen
 --     Javier, Lucía, Carlos y Marta; Raúl no por las vacaciones, salvo en la 14, donde sale por ser el
---     asignado. En la 8, 18 y 19, los cinco de Mantenimiento Sur; en la 12 y la 22, los cuatro de Recepción.
+--     asignado (la 14 no se puede reasignar hasta las 14:00, cuando termina su orden de reparación). En la 8, 18 y 19, los cinco de Mantenimiento Sur; en la 12 y la 22, los cuatro de Recepción.
 --   * Cambio de estado: la 18 (Asignado) se puede pasar a Pendiente de respuesta o cerrar; en las cerradas
 --     (p. ej. la 1) los desplegables están desactivados y no se puede comentar.
 --   * Una incidencia nueva en Mantenimiento Norte se asigna a Javier (no tiene ninguna abierta). Otra
@@ -92,6 +93,18 @@
 --     Polideportiva y Pista de Baloncesto no tienen equipo: no se les puede abrir incidencia.
 --   * Mediciones: las fuera de rango abrieron la 2, 6 (Javier la volvió a reportar con otra), 10, 15 y 20;
 --     las del 1 sep, 8 sep y 5 nov están en rango.
+--
+-- Órdenes de reparación (el club abre de lunes a sábado de 08:00 a 22:00; solo cuentan esas horas)
+--   * 19 (Campo de Fútbol 7, Diego, la abrió Pablo): orden en curso de 09:00 a 17:00. Sale "En
+--     reparación": no se puede comentar, cerrar, pedir información, reasignar ni cambiar el estado.
+--     Pablo ve la orden pero no la puede cerrar; Diego y Laura sí.
+--   * 14 (Pistas de Pádel, Raúl): orden en curso de 10:00 a 14:00. Antes de las 14 sale "En reparación";
+--     a partir de las 14 termina sola y vuelve a "Asignado" (y ya se puede reasignar).
+--   * 21 (Gimnasio Municipal, Carlos, la abrió Lucía): sin orden. Hugo tiene reservado el gimnasio el
+--     jueves 12 y el viernes 13 a las 10:00: una orden el jueves de 10 a 11 cancela solo la del jueves.
+--   * 9 y 20 (las dos en Piscina Cubierta Norte, Marta): sirven para ver que no se solapan dos órdenes
+--     en la misma instalación.
+--   * 12 (Recepción, Pendiente de respuesta, Nuria): al terminar una orden sigue en Pendiente de respuesta.
 -- =====================================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
@@ -168,13 +181,20 @@ INSERT INTO `user` (`id`, `nif`, `name`, `surname`, `email`, `active`) VALUES (1
 (34,'70707070Z','Álvaro','Serrano Blanco','alvaro.serrano@ipsclub.es',1),
 (35,'80808080S','Marina','Cortés Ibáñez','marina.cortes@ipsclub.es',1),
 (36,'81818181T','Tomás','Herrero Gil','tomas.herrero@ipsclub.es',1),
-(37,'23232323T','Beatriz','Llano Coto','beatriz.llano@example.com',1);
+(37,'23232323T','Beatriz','Llano Coto','beatriz.llano@example.com',1),
+(38,'45454545J','Elisa','Navarro Quintana','elisa.navarro@auditoresnorte.es',1),
+(39,'46464646T','Rubén','Castaño Mier','ruben.castano@auditoresnorte.es',1);
 
 -- ---------------------------------------------------------------------
 -- Administradora
 -- ---------------------------------------------------------------------
 INSERT INTO `admin` (`id`) VALUES (1),
 (37);
+
+-- Auditores externos: solo ven el registro de auditoría y sus resúmenes. No tienen contraseña: para que entren con
+-- inicio de sesión, un administrador les genera una desde Personal > Auditores.
+INSERT INTO `auditor` (`id`, `expires_on`) VALUES (38,'2027-12-31'),
+(39,'2027-12-31');
 
 -- ---------------------------------------------------------------------
 -- Familias
@@ -311,7 +331,7 @@ INSERT INTO `payment` (`id`, `amount`, `created_at`) VALUES (1,22.50,'2026-09-01
 -- Bonos
 -- ---------------------------------------------------------------------
 INSERT INTO `pass` (`id`, `remaining_uses`, `price`, `bought_at`, `facility_type`, `client_id`, `payment_id`) VALUES (1,5,10.00,'2026-09-01 09:00:28','COURT',3,1),
-(2,4,10.00,'2026-09-01 09:00:28','GYM',3,1),
+(2,3,10.00,'2026-09-01 09:00:28','GYM',3,1),
 (3,0,10.00,'2026-09-01 09:00:28','POOL',3,1),
 (4,5,10.00,'2026-11-09 18:00:10','GYM',1,2),
 (5,5,10.00,'2026-11-09 18:00:10','COURT',1,2),
@@ -358,7 +378,8 @@ INSERT INTO `booking` (`id`, `reserved_at`, `duration_hours`, `pass_id`, `facili
 (17,'2026-11-11 17:00:00',1,24,15,15,'ACTIVE',NULL,NULL),
 (18,'2026-11-11 17:00:00',1,22,15,15,'ACTIVE',NULL,NULL),
 (19,'2026-11-11 18:00:00',1,7,3,1,'ACTIVE',NULL,NULL),
-(20,'2026-11-13 10:00:00',1,2,5,3,'ACTIVE',NULL,NULL);
+(20,'2026-11-13 10:00:00',1,2,5,3,'ACTIVE',NULL,NULL),
+(21,'2026-11-12 10:00:00',1,2,5,3,'ACTIVE',NULL,NULL);
 
 -- ---------------------------------------------------------------------
 -- Mediciones de las piscinas
@@ -485,6 +506,12 @@ INSERT INTO `ticket_event` (`id`, `type`, `from_status`, `to_status`, `comment`,
 (81,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-10 18:40:00',21,NULL,NULL,20,NULL),
 (82,'CREATED',NULL,'OPEN','El datáfono del mostrador se desconecta cada poco.','2026-11-11 08:30:00',22,31,NULL,NULL,NULL),
 (83,'ASSIGNED','OPEN','ASSIGNED',NULL,'2026-11-11 08:30:00',22,NULL,NULL,31,NULL);
+
+-- ---------------------------------------------------------------------
+-- Órdenes de reparación
+-- ---------------------------------------------------------------------
+INSERT INTO `repair_order` (`id`, `ticket_id`, `facility_id`, `opened_by`, `actions`, `estimated_hours`, `opened_at`, `starts_at`, `expected_end_at`, `closed_at`, `closed_by`) VALUES (1,14,6,21,'Sustituir el cristal agrietado del fondo de la pista.',4,'2026-11-06 10:00:00','2026-11-11 10:00:00','2026-11-11 14:00:00',NULL,NULL),
+(2,19,8,27,'Cambiar la electroválvula de los aspersores del lateral este.',8,'2026-11-10 16:00:00','2026-11-11 09:00:00','2026-11-11 17:00:00',NULL,NULL);
 
 COMMIT;
 SET FOREIGN_KEY_CHECKS = 1;

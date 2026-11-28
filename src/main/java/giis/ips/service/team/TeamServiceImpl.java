@@ -1,5 +1,9 @@
 package giis.ips.service.team;
 
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.team.CoverageDto;
@@ -44,6 +48,7 @@ public class TeamServiceImpl implements TeamService {
     private final WorkdayDao workdayDao;
     private final CoverageCalculator coverageCalculator;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     @Override
     @Transactional(readOnly = true)
@@ -117,6 +122,10 @@ public class TeamServiceImpl implements TeamService {
         }
         teamDao.assignMembers(teamId, employeeIds);
         teamDao.assignFacilities(teamId, facilityIds);
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.TEAM_CREATED, teamId, AuditDetails.of(
+                "name", team.name(),
+                "employeeIds", employeeIds,
+                "facilityIds", facilityIds));
         return teamId;
     }
 

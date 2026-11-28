@@ -8,6 +8,7 @@ import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
+import giis.ips.service.auditor.AuditorAccountService;
 import giis.ips.service.client.ClientService;
 import giis.ips.service.user.UserService;
 import org.junit.jupiter.api.AfterEach;
@@ -74,6 +75,9 @@ class LoginModeTest {
 
     @MockitoBean
     private ClientService clientService;
+
+    @MockitoBean
+    private AuditorAccountService auditorAccountService;
 
     private final UserDto admin = new UserDto(1, "Laura", "García López", true);
     // Es socia y además administradora

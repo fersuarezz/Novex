@@ -56,6 +56,25 @@
 --    curso, las reservas que coinciden con sus sesiones se cancelan
 --    (`cancel_event_id`) y se devuelve el uso al bono. Todo ello lo garantiza
 --    la aplicacion.
+--  * Ordenes de reparacion (`repair_order`): las abre (`opened_at`) el
+--    empleado asignado a una incidencia no cerrada y bloquean su instalacion
+--    desde `starts_at` hasta `expected_end_at`, que es `starts_at` mas
+--    `estimated_hours` de tiempo habil (solo cuenta el horario del club). Al
+--    llegar a `expected_end_at` termina sola; cerrarla a mano antes
+--    (`closed_at`) la termina en ese momento. Al abrirla se cancelan las
+--    reservas de ese periodo y no se puede reservar en el. Las sesiones de
+--    cursos que coinciden con una orden se consideran canceladas mientras la
+--    orden bloquee la instalacion: se calcula, no se guarda, asi que si la
+--    orden se cierra antes esas sesiones vuelven a contar. Mientras este en
+--    curso (desde `starts_at`) la incidencia se muestra "En reparacion" sin
+--    cambiar `ticket.status`. Mientras este en curso o programada la
+--    incidencia no admite ningun cambio. Abrirla, ampliarla y cerrarla a mano
+--    se registra en `ticket_event` (REPAIR_OPENED, REPAIR_EXTENDED,
+--    REPAIR_CLOSED) con el periodo (`repair_starts_at`, `repair_ends_at`) y
+--    las horas (`repair_hours`) de ese momento; su inicio y su fin sin
+--    cerrarla a mano no se guardan, se calculan de `repair_order`.
+--    Que no se solapen dos ordenes de una instalacion ni haya mas de una sin
+--    terminar por incidencia lo garantiza la aplicacion.
 --  * Baja de un socio (derecho de supresion): la fila de `client` se conserva
 --    porque los recibos, facturas y bonos la referencian, pero se vacian sus
 --    datos personales y se marca `deleted_at`; deja de ser socio aunque la fila
@@ -70,10 +89,22 @@
 --  * Un entrenador (`employee.is_instructor`) no puede pertenecer a un
 --    equipo; MariaDB no permite un CHECK sobre `team_id` por su clave
 --    foranea, asi que lo garantiza la aplicacion.
+--  * Auditores (`auditor`): otro rol de la jerarquia de User. Solo leen el
+--    registro de auditoria y sus resumenes. La cuenta la crea un
+--    administrador con una fecha de caducidad (`expires_on`, ese dia incluido);
+--    pasada la fecha ya no tiene el rol ni puede entrar. Sin contrasena no se
+--    puede iniciar sesion con ella. Una cuenta caducada o sin contrasena se
+--    puede volver a emitir. Todo ello lo garantiza la aplicacion.
+--  * Registro de auditoria (`audit_log`): una fila por cada accion que cambia
+--    datos, con quien la hizo tal como era en ese momento (nombre y roles se
+--    copian, por si luego cambian). `actor_id` NULL es el sistema (acciones
+--    automaticas). Es inmutable: los disparadores impiden modificar o borrar
+--    filas, solo se pueden insertar.
 -- =====================================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS audit_log;
 DROP TABLE IF EXISTS intake;
 DROP TABLE IF EXISTS invoice;
 DROP TABLE IF EXISTS receipt;
@@ -86,11 +117,13 @@ DROP TABLE IF EXISTS `event`;
 DROP TABLE IF EXISTS workday;
 DROP TABLE IF EXISTS absence_request;
 DROP TABLE IF EXISTS pool_measurement;
+DROP TABLE IF EXISTS repair_order;
 DROP TABLE IF EXISTS ticket_event;
 DROP TABLE IF EXISTS ticket;
 DROP TABLE IF EXISTS facility;
 DROP TABLE IF EXISTS facility_type;
 DROP TABLE IF EXISTS client;
+DROP TABLE IF EXISTS auditor;
 DROP TABLE IF EXISTS admin;
 DROP TABLE IF EXISTS employee;
 DROP TABLE IF EXISTS `user`;
@@ -139,6 +172,18 @@ CREATE TABLE admin (
     id  BIGINT  NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT fk_admin_user
+        FOREIGN KEY (id) REFERENCES `user` (id)
+            ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE auditor (
+    id             BIGINT        NOT NULL,
+    password_hash  VARCHAR(255)  NULL COMMENT 'Contrasena de la cuenta (PBKDF2); NULL si no se ha emitido',
+    expires_on     DATE          NOT NULL COMMENT 'Ultimo dia en que la cuenta se puede usar',
+    deleted_at     TIMESTAMP     NULL DEFAULT NULL
+        COMMENT 'Cuando se elimino la cuenta: la fila se conserva y se recupera si se vuelve a dar de alta',
+    PRIMARY KEY (id),
+    CONSTRAINT fk_auditor_user
         FOREIGN KEY (id) REFERENCES `user` (id)
             ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE = InnoDB;
@@ -219,7 +264,8 @@ CREATE TABLE ticket (
 
 CREATE TABLE ticket_event (
                               id                    BIGINT     NOT NULL AUTO_INCREMENT,
-                              type                  ENUM('CREATED', 'STATUS_CHANGED', 'ASSIGNED', 'COMMENTED', 'REPORTED', 'CLOSED') NOT NULL,
+                              type                  ENUM('CREATED', 'STATUS_CHANGED', 'ASSIGNED', 'COMMENTED', 'REPORTED', 'CLOSED',
+                                                         'REPAIR_OPENED', 'REPAIR_EXTENDED', 'REPAIR_CLOSED') NOT NULL,
                               from_status           ENUM('OPEN', 'ASSIGNED', 'PENDING_RESPONSE', 'CLOSED') NULL,
                               to_status             ENUM('OPEN', 'ASSIGNED', 'PENDING_RESPONSE', 'CLOSED') NULL,
                               comment               TEXT       NULL,
@@ -229,6 +275,9 @@ CREATE TABLE ticket_event (
                               previous_assignee_id  BIGINT     NULL,
                               new_assignee_id       BIGINT     NULL,
                               pool_measurement_id   BIGINT     NULL,
+                              repair_starts_at      DATETIME   NULL,
+                              repair_ends_at        DATETIME   NULL,
+                              repair_hours          INTEGER    NULL,
                               PRIMARY KEY (id),
                               CONSTRAINT uq_ticket_event_measurement UNIQUE (pool_measurement_id),
                               CONSTRAINT fk_ticket_event_ticket
@@ -246,6 +295,37 @@ CREATE TABLE ticket_event (
                               CONSTRAINT fk_ticket_event_measurement
                                   FOREIGN KEY (pool_measurement_id) REFERENCES pool_measurement (id)
                                       ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE repair_order (
+    id               BIGINT    NOT NULL AUTO_INCREMENT,
+    ticket_id        BIGINT    NOT NULL,
+    facility_id      BIGINT    NOT NULL,
+    opened_by        BIGINT    NULL,
+    actions          TEXT      NOT NULL,
+    estimated_hours  INTEGER   NOT NULL,
+    opened_at        DATETIME  NOT NULL,
+    starts_at        DATETIME  NOT NULL,
+    expected_end_at  DATETIME  NOT NULL,
+    closed_at        DATETIME  NULL,
+    closed_by        BIGINT    NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_repair_order_ticket
+        FOREIGN KEY (ticket_id) REFERENCES ticket (id)
+            ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_repair_order_facility
+        FOREIGN KEY (facility_id) REFERENCES facility (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_repair_order_opened_by
+        FOREIGN KEY (opened_by) REFERENCES employee (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_repair_order_closed_by
+        FOREIGN KEY (closed_by) REFERENCES `user` (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT chk_repair_order_hours CHECK (estimated_hours > 0),
+    CONSTRAINT chk_repair_order_end CHECK (expected_end_at > starts_at),
+    CONSTRAINT chk_repair_order_closed CHECK (closed_at IS NULL OR closed_at >= opened_at),
+    INDEX idx_repair_order_facility_time (facility_id, starts_at, expected_end_at)
 ) ENGINE = InnoDB;
 
 CREATE TABLE pool_measurement (
@@ -512,5 +592,35 @@ CREATE TABLE invoice (
             ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT chk_invoice_active_days CHECK (activeDays <= 127)
 ) ENGINE = InnoDB;
+
+CREATE TABLE audit_log (
+    id           BIGINT        NOT NULL AUTO_INCREMENT,
+    occurred_at  DATETIME      NOT NULL,
+    actor_id     BIGINT        NULL COMMENT 'Usuario que hizo la accion; NULL = sistema',
+    actor_name   VARCHAR(255)  NULL COMMENT 'Nombre y apellidos del usuario al hacerla; NULL = sistema',
+    actor_roles  VARCHAR(100)  NOT NULL COMMENT 'Roles del usuario al hacerla, separados por comas, o SYSTEM',
+    module       ENUM('ECONOMIC', 'BOOKINGS', 'COURSES', 'INCIDENTS', 'FACILITIES', 'STAFF', 'CLIENTS', 'AUDIT') NOT NULL,
+    action       VARCHAR(50)   NOT NULL,
+    entity_type  VARCHAR(50)   NOT NULL,
+    entity_id    BIGINT        NULL COMMENT 'NULL si la entidad no tiene id numerico (p. ej. un tipo de instalacion)',
+    details      JSON          NULL COMMENT 'Datos de la accion: {clave: valor}',
+    PRIMARY KEY (id),
+    -- RESTRICT tambien al actualizar: el registro no cambia nunca (y MariaDB no admite el CHECK con CASCADE)
+    CONSTRAINT fk_audit_log_actor
+        FOREIGN KEY (actor_id) REFERENCES `user` (id)
+            ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT chk_audit_log_system
+        CHECK ((actor_id IS NULL) = (actor_roles = 'SYSTEM')),
+    INDEX idx_audit_log_occurred (occurred_at, id),
+    INDEX idx_audit_log_actor (actor_id, occurred_at),
+    INDEX idx_audit_log_module (module, occurred_at)
+) ENGINE = InnoDB;
+
+-- Cada disparador es una sola sentencia (sin BEGIN ... END) porque los scripts se ejecutan separando por ";"
+CREATE TRIGGER trg_audit_log_no_update BEFORE UPDATE ON audit_log FOR EACH ROW
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El registro de auditoria no se puede modificar';
+
+CREATE TRIGGER trg_audit_log_no_delete BEFORE DELETE ON audit_log FOR EACH ROW
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El registro de auditoria no se puede borrar';
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -1,5 +1,9 @@
 package giis.ips.service.invoice;
 
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.config.InvoiceFees;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
@@ -72,6 +76,9 @@ class InvoiceServiceImplTest {
             LocalDate.of(2026, 12, 18));
     private static final Course PADEL = curso(PADEL_ID, "Padel", LocalDate.of(2026, 9, 1),
             LocalDate.of(2027, 1, 29));
+
+    @Mock
+    private AuditLog auditLog;
 
     @Mock
     private InvoiceDao invoiceDao;
@@ -266,6 +273,9 @@ class InvoiceServiceImplTest {
         assertEquals(new BigDecimal("63.00"), reemision.total());
         verify(receiptDao, never()).insertReissue(anyLong(), anyLong(), anyInt(), any());
         verify(invoiceDao, never()).copyToReceipt(anyLong(), anyLong(), any());
+        verify(auditLog).record(AuditActor.CURRENT_USER, AuditAction.RECEIPT_RECLAIMED, RECIBO_ID, AuditDetails.of(
+                "clientId", CLIENTE_ID, "reason", "Sin fondos", "claim", 1, "surcharge", new BigDecimal("3.00"),
+                "total", new BigDecimal("63.00")));
     }
 
     @Test
@@ -331,6 +341,12 @@ class InvoiceServiceImplTest {
         assertEquals(LocalDate.of(2026, 11, 18), reemision.issueDate(), "Emisión del día en que se genera");
         assertEquals(LocalDate.of(2026, 9, 1), reemision.valueDate());
         assertEquals(new BigDecimal("63.00"), reemision.total());
+        verify(auditLog).record(AuditActor.CURRENT_USER, AuditAction.RECEIPT_REISSUED, REEMISION_ID, AuditDetails.of(
+                "clientId", CLIENTE_ID, "reclaimedReceiptId", RECIBO_ID, "claim", 1,
+                "invoiceIds", List.of(101L, 102L),
+                "concepts", reemision.lines().stream().map(InvoiceDto::concept).toList(),
+                "valueDate", LocalDate.of(2026, 9, 1), "surcharge", new BigDecimal("3.00"),
+                "total", new BigDecimal("63.00")));
     }
 
     @Test
@@ -461,7 +477,7 @@ class InvoiceServiceImplTest {
     private InvoiceServiceImpl servicio(LocalDate hoy) {
         Clock reloj = Clock.fixed(hoy.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
         return new InvoiceServiceImpl(invoiceDao, receiptDao, courseDao, subscriptionDao, clientDao,
-                new InvoiceFees(CUOTA, RECARGO), reloj);
+                new InvoiceFees(CUOTA, RECARGO), reloj, auditLog);
     }
 
     private void clienteActivo() {
