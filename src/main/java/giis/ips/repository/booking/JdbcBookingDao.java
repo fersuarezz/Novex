@@ -75,6 +75,13 @@ public class JdbcBookingDao implements BookingDao {
     private static final String CANCEL_BY_RENTAL =
             "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP,"
                     + " b.cancel_rental_id = :rental, b.pass_refunded = TRUE WHERE b.id IN (:ids) AND" + ACTIVE;
+    // Las que coinciden en algún momento con [desde, hasta), incluidas las que ya están en curso
+    private static final String SELECT_BOOKING_IDS_FOR_REPAIR =
+            "SELECT b.id FROM booking b WHERE b.facility_id = ? AND" + ACTIVE + " AND b.reserved_at < ?"
+                    + " AND b.reserved_at + INTERVAL b.duration_hours HOUR > ?";
+    private static final String CANCEL_BOOKINGS_FOR_REPAIR =
+            "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP,"
+                    + " b.pass_refunded = TRUE WHERE b.id IN (:ids) AND" + ACTIVE;
 
     // Cancelación por el propio socio
     private static final String SELECT_CANCELLABLE =
@@ -200,6 +207,22 @@ public class JdbcBookingDao implements BookingDao {
             throw new IllegalStateException("El alquiler " + rentalId + " canceló " + cancelled + " reservas en vez de "
                     + bookingIds.size());
         namedJdbc.update(RETURN_USES, params);
+    }
+
+    @Override
+    public int countForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        return jdbc.queryForList(SELECT_BOOKING_IDS_FOR_REPAIR, Long.class, facilityId, to, from).size();
+    }
+
+    @Override
+    public int cancelForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        List<Long> ids = jdbc.queryForList(SELECT_BOOKING_IDS_FOR_REPAIR, Long.class, facilityId, to, from);
+        if (ids.isEmpty())
+            return 0;
+        Map<String, Object> params = Map.of("ids", ids);
+        int cancelled = namedJdbc.update(CANCEL_BOOKINGS_FOR_REPAIR, params);
+        namedJdbc.update(RETURN_USES, params);
+        return cancelled;
     }
 
     @Override

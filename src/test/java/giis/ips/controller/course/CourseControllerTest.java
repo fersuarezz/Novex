@@ -16,6 +16,8 @@ import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.security.ProfileSession;
+import giis.ips.security.LoginInterceptor;
+import giis.ips.security.LoginSettings;
 import giis.ips.security.RoleInterceptor;
 import giis.ips.service.course.CourseService;
 import giis.ips.service.facility.FacilityService;
@@ -50,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(controllers = {CourseController.class, ProfileController.class})
-@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class, ClockConfig.class})
+@Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class, ClockConfig.class})
 class CourseControllerTest {
 
     @Autowired

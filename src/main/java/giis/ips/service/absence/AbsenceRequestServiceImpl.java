@@ -1,10 +1,16 @@
 package giis.ips.service.absence;
 
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.model.absence.*;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.workday.WorkdayDto;
+import giis.ips.domain.model.course.Course;
 import giis.ips.service.course.CourseDao;
+import giis.ips.service.course.CourseService;
 import giis.ips.service.employee.EmployeeDao;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.util.CoverageCalculator;
@@ -20,6 +26,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 @Service
@@ -33,8 +40,10 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
     private final WorkdayDao workdayDao;
     private final AbsenceRequestDao absenceRequestDao;
     private final CourseDao courseDao;
+    private final CourseService courseService;
     private final CoverageCalculator coverageCalculator;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     /**
      * Registra una solicitud de ausencia, pendiente o denegada según se cumplan las condiciones.
@@ -59,6 +68,13 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
         String denial = findDenialReason(dto, employee, workdays, days);
         AbsenceStatus status = denial == null ? AbsenceStatus.PENDING : AbsenceStatus.REJECTED;
         long id = absenceRequestDao.insert(dto, days, status, denial);
+        auditLog.record(AuditActor.user(dto.userId()), AuditAction.ABSENCE_REQUESTED, id, AuditDetails.of(
+                "type", dto.type(),
+                "startDate", dto.startDate(),
+                "endDate", dto.endDate(),
+                "days", days,
+                "status", status,
+                "denialReason", denial));
         return new AbsenceRequestResult(id, status, denial);
     }
 
@@ -79,6 +95,7 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
     public void cancel(long requestId, long userId) throws ApplicationException {
         if (!absenceRequestDao.cancel(requestId, userId))
             throw new ApplicationException("absencerequest.cannotCancel");
+        auditLog.record(AuditActor.user(userId), AuditAction.ABSENCE_CANCELLED, requestId, AuditDetails.NONE);
     }
 
     @Override
@@ -106,14 +123,27 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
             throw new ApplicationException("absencerequest.noCoverage");
 
         resolve(requestId, AbsenceStatus.APPROVED, reason, adminId);
+        auditLog.record(AuditActor.user(adminId), AuditAction.ABSENCE_APPROVED, requestId,
+                resolutionDetails(request, reason));
         rejectUncoveredTeammates(request);
     }
 
     @Override
     public void reject(long requestId, long adminId, String reason) throws ApplicationException {
         requireReason(reason);
-        getPending(requestId);
+        AbsenceRequestDto request = getPending(requestId);
         resolve(requestId, AbsenceStatus.REJECTED, reason, adminId);
+        auditLog.record(AuditActor.user(adminId), AuditAction.ABSENCE_REJECTED, requestId,
+                resolutionDetails(request, reason));
+    }
+
+    private static AuditDetails resolutionDetails(AbsenceRequestDto request, String reason) {
+        return AuditDetails.of(
+                "requesterId", request.userId(),
+                "type", request.type(),
+                "startDate", request.startDate(),
+                "endDate", request.endDate(),
+                "reason", reason);
     }
 
 
@@ -153,8 +183,15 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
                 teammateIds, AbsenceStatus.PENDING, approved.startDate(), approved.endDate());
 
         for (AbsenceRequestDto pending : affected) {
-            if (!isCovered(pending))
+            if (!isCovered(pending)) {
                 absenceRequestDao.resolve(pending.id(), AbsenceStatus.REJECTED, "absencerequest.noCoverage", null);
+                auditLog.record(AuditActor.SYSTEM, AuditAction.ABSENCE_AUTO_REJECTED, pending.id(), AuditDetails.of(
+                        "requesterId", pending.userId(),
+                        "startDate", pending.startDate(),
+                        "endDate", pending.endDate(),
+                        "reason", "absencerequest.noCoverage",
+                        "approvedRequestId", approved.id()));
+            }
         }
     }
 
@@ -162,9 +199,11 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
      * Indica si el empleado imparte alguna sesión de un curso entre las dos fechas (ambas incluidas).
      */
     private boolean teachesBetween(long userId, LocalDate start, LocalDate end) {
-        return courseDao.findByInstructorBetween(userId, start, end).stream()
-                .anyMatch(course -> course.schedule().sessionDates()
-                        .anyMatch(date -> !date.isBefore(start) && !date.isAfter(end)));
+        List<Course> courses = courseDao.findByInstructorBetween(userId, start, end);
+        Map<Long, Set<LocalDate>> cancelled = courseService.listCancelledSessions(courses, start, end);
+        return courses.stream().anyMatch(course -> course.schedule().sessionDates()
+                .anyMatch(date -> !date.isBefore(start) && !date.isAfter(end)
+                        && !cancelled.getOrDefault(course.id(), Set.of()).contains(date)));
     }
 
     private boolean isCovered(AbsenceRequestDto request) throws ApplicationException {

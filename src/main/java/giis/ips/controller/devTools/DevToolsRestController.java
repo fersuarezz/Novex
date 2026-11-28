@@ -5,6 +5,8 @@ import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.DevToolsException;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.NewFacilityDto;
+import giis.ips.security.LoginMode;
+import giis.ips.security.LoginSettings;
 import giis.ips.service.devTools.DevToolsService;
 import giis.ips.service.facility.FacilityService;
 import org.springframework.context.MessageSource;
@@ -26,12 +28,14 @@ public class DevToolsRestController {
     private final MessageSource messageSource;
     private final DevToolsService devToolsService;
     private final FacilityService facilityService;
+    private final LoginSettings loginSettings;
 
     public DevToolsRestController(MessageSource messageSource, DevToolsService devToolsService,
-                                  FacilityService facilityService) {
+                                  FacilityService facilityService, LoginSettings loginSettings) {
         this.messageSource = messageSource;
         this.devToolsService = devToolsService;
         this.facilityService = facilityService;
+        this.loginSettings = loginSettings;
     }
 
     @PostMapping("/reset")
@@ -52,6 +56,16 @@ public class DevToolsRestController {
         }
         devToolsService.loadInitialData(dataSet);
         return Map.of("mensaje", messageSource.getMessage("devtools.load.dataSetOk", new Object[]{dataSet}, locale));
+    }
+
+    /**
+     * Cómo se entra en la aplicación: con el desplegable de perfiles (sin contraseña) o con el inicio de sesión normal.
+     * Vale para todos los usuarios y se pierde al reiniciar.
+     */
+    @PostMapping("/login-mode")
+    public Map<String, String> loginMode(@RequestParam LoginMode mode, Locale locale) {
+        loginSettings.setMode(mode);
+        return Map.of("mensaje", messageSource.getMessage("devtools.loginMode.ok." + mode, null, locale));
     }
 
     /**

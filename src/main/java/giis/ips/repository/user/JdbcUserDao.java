@@ -6,6 +6,7 @@ import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.user.UserDto;
+import giis.ips.domain.model.user.UserIdentity;
 import giis.ips.service.user.UserDao;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,8 +16,11 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
+import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
@@ -33,15 +37,22 @@ public class JdbcUserDao implements UserDao {
     private static final String SELECT_ROLES =
             "SELECT 'ADMIN' FROM admin WHERE id = ?"
                     + " UNION ALL SELECT 'EMPLOYEE' FROM employee WHERE id = ?"
-                    + " UNION ALL SELECT 'CLIENT' FROM client WHERE id = ?";
+                    + " UNION ALL SELECT 'CLIENT' FROM client WHERE id = ? AND deleted_at IS NULL"
+                    + " UNION ALL SELECT 'AUDITOR' FROM auditor WHERE id = ? AND deleted_at IS NULL AND expires_on >= ?";
     private static final String EXISTS_USER =
             "SELECT EXISTS(SELECT 1 FROM `user` WHERE %s = ?)";
     private static final String IS_ACTIVE_ADMIN =
             "SELECT EXISTS(SELECT 1 FROM `user` u JOIN admin a ON a.id = u.id WHERE u.id = ? AND u.active = true)";
     private static final String INSERT_USER =
             "INSERT INTO `user` (nif, name, surname, email, active) VALUES (?, ?, ?, ?, ?)";
+    private static final String SELECT_IDENTITY_BY_NIF = "SELECT id, email, active FROM `user` WHERE nif = ?";
+    private static final String ANONYMIZE_USER =
+            "UPDATE `user` SET nif = CONCAT('BAJA-', id), name = 'Socio', surname = 'dado de baja',"
+                    + " email = CONCAT('baja-', id, '@baja.invalid'), active = false WHERE id = ?";
     private static final String DEACTIVATE_USER =
             "UPDATE `user` SET active = false WHERE id = ?";
+    private static final String ACTIVATE_USER =
+            "UPDATE `user` SET active = true WHERE id = ?";
     private static final String UPDATE_USER =
             "UPDATE `user` SET nif = ?, name = ?, surname = ?, email = ? WHERE id = ?";
 
@@ -57,9 +68,12 @@ public class JdbcUserDao implements UserDao {
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
 
-    public JdbcUserDao(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc) {
+    private final Clock clock;
+
+    public JdbcUserDao(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc, Clock clock) {
         this.jdbc = jdbc;
         this.namedJdbc = namedJdbc;
+        this.clock = clock;
     }
 
     @Override
@@ -100,6 +114,15 @@ public class JdbcUserDao implements UserDao {
     }
 
     @Override
+    public Optional<UserIdentity> findByNif(String nif) {
+        return jdbc.query(SELECT_IDENTITY_BY_NIF,
+                        (rs, rowNum) -> new UserIdentity(rs.getLong("id"), rs.getString("email"), rs.getBoolean("active")),
+                        nif)
+                .stream()
+                .findFirst();
+    }
+
+    @Override
     public long create(NewUserDto newUser) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         try {
@@ -124,6 +147,11 @@ public class JdbcUserDao implements UserDao {
     }
 
     @Override
+    public void anonymize(long userId) {
+        jdbc.update(ANONYMIZE_USER, userId);
+    }
+
+    @Override
     public void update(long userId, UpdateUserDto user) {
         try {
             jdbc.update(UPDATE_USER, user.nif(), user.name(), user.surname(), user.email(), userId);
@@ -139,10 +167,16 @@ public class JdbcUserDao implements UserDao {
 
     @Override
     public Set<Role> getRoles(long userId) {
-        return jdbc.queryForList(SELECT_ROLES, String.class, userId, userId, userId)
+        return jdbc.queryForList(SELECT_ROLES, String.class, userId, userId, userId, userId,
+                        Date.valueOf(LocalDate.now(clock)))
                 .stream()
                 .map(Role::valueOf)
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(Role.class)));
+    }
+
+    @Override
+    public void activate(long userId) {
+        jdbc.update(ACTIVATE_USER, userId);
     }
 
     private RuntimeException translate(DuplicateKeyException e) {

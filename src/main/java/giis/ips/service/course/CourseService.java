@@ -2,6 +2,7 @@ package giis.ips.service.course;
 
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.model.course.ClientCourseDto;
+import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseDto;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.course.CreatedCourse;
@@ -10,7 +11,12 @@ import giis.ips.domain.model.course.NewCourseDto;
 import giis.ips.domain.model.course.SubscriptionStatus;
 import giis.ips.domain.model.employee.EmployeeDto;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 public interface CourseService {
 
@@ -59,4 +65,21 @@ public interface CourseService {
      * Cursos en los que el cliente tiene plaza o espera una.
      */
     List<ClientCourseDto> listMine(long clientId);
+
+    /**
+     * Sesiones de los cursos de la instalación que coinciden en algún momento con {@code [from, to)}, y que por
+     * tanto se cancelan si una orden de reparación bloquea ese periodo. No cancela nada: una sesión está cancelada
+     * mientras coincida con una orden que bloquea la instalación.
+     */
+    int countSessionsAffectedByRepair(long facilityId, LocalDateTime from, LocalDateTime to);
+
+    /**
+     * Fechas con sesión cancelada por una orden de reparación de cada curso de la instalación dentro de
+     * {@code [from, to]}, por identificador de curso.
+     */
+    Map<Long, Set<LocalDate>> listCancelledSessions(long facilityId, LocalDate from, LocalDate to);
+
+    Map<Long, Set<LocalDate>> listCancelledSessions(Collection<Course> courses, LocalDate from, LocalDate to);
+
+    int countSessionsAffectedByExtension(long facilityId, LocalDateTime oldEnd, LocalDateTime newEnd);
 }

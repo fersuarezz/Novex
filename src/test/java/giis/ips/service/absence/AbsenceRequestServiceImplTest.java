@@ -1,5 +1,6 @@
 package giis.ips.service.absence;
 
+import giis.ips.service.audit.AuditLog;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.model.absence.AbsenceBalanceDto;
 import giis.ips.domain.model.absence.AbsencePeriod;
@@ -16,6 +17,7 @@ import giis.ips.domain.model.workday.WorkdayDto;
 import giis.ips.domain.model.workday.WorkdayType;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.employee.EmployeeDao;
+import giis.ips.service.course.CourseService;
 import giis.ips.service.workday.WorkdayDao;
 import giis.ips.util.CoverageCalculator;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +33,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -75,6 +78,9 @@ class AbsenceRequestServiceImplTest {
     private static final EmployeeDto CARLOS_SIN_EQUIPO = empleado(CARLOS_ID, null);
 
     @Mock
+    private AuditLog auditLog;
+
+    @Mock
     private EmployeeDao employeeDao;
 
     @Mock
@@ -86,12 +92,15 @@ class AbsenceRequestServiceImplTest {
     @Mock
     private CourseDao courseDao;
 
+    @Mock
+    private CourseService courseService;
+
     private AbsenceRequestServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new AbsenceRequestServiceImpl(employeeDao, workdayDao, absenceRequestDao, courseDao,
-                new CoverageCalculator(LocalTime.of(7, 0), LocalTime.of(22, 0), 8, 4), HOY);
+        service = new AbsenceRequestServiceImpl(employeeDao, workdayDao, absenceRequestDao, courseDao, courseService,
+                new CoverageCalculator(LocalTime.of(7, 0), LocalTime.of(22, 0), 8, 4), HOY, auditLog);
     }
 
     // --- Validaciones que lanzan excepcion ---
@@ -276,6 +285,19 @@ class AbsenceRequestServiceImplTest {
                 .thenReturn(List.of(cursoDeCarlos(LUNES.minusWeeks(2), LUNES.plusWeeks(6), DayOfWeek.WEDNESDAY)));
 
         assertRechazada("absencerequest.instructorHasCourse", dto, 5);
+    }
+
+    @Test
+    void unCursoConLaSesionCanceladaNoImpideLaAusencia() throws ApplicationException {
+        NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
+        stubCarlos(CARLOS_SIN_EQUIPO, LUNES, VIERNES);
+        stubSaldoYSolapamiento(AbsenceType.VACATION, 0, false, LUNES, VIERNES);
+        List<Course> cursos = List.of(cursoDeCarlos(LUNES.minusWeeks(2), LUNES.plusWeeks(6), DayOfWeek.WEDNESDAY));
+        when(courseDao.findByInstructorBetween(CARLOS_ID, LUNES, VIERNES)).thenReturn(cursos);
+        when(courseService.listCancelledSessions(cursos, LUNES, VIERNES))
+                .thenReturn(Map.of(5L, Set.of(LUNES.plusDays(2))));
+
+        assertEquals(AbsenceStatus.PENDING, service.createAbsenceRequest(dto).status());
     }
 
     @Test

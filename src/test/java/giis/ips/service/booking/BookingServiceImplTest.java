@@ -1,5 +1,9 @@
 package giis.ips.service.booking;
 
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.BookingMembersException;
@@ -19,12 +23,14 @@ import giis.ips.domain.model.booking.PartnerDto;
 import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.facility.FacilityDto;
+import giis.ips.domain.model.repair.RepairOrderDto;
 import giis.ips.domain.model.facility.FacilityTypeDto;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.rental.RentalDao;
+import giis.ips.service.repair.RepairOrderDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -56,6 +62,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -82,6 +89,9 @@ class BookingServiceImplTest {
     private static final PartnerDto COMPANERO = new PartnerDto(COMPANERO_ID, COMPANERO_NIF, "Beatriz León");
 
     @Mock
+    private AuditLog auditLog;
+
+    @Mock
     private BookingDao bookingDao;
 
     @Mock
@@ -96,12 +106,15 @@ class BookingServiceImplTest {
     @Mock
     private RentalDao rentalDao;
 
+    @Mock
+    private RepairOrderDao repairOrderDao;
+
     private BookingServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new BookingServiceImpl(bookingDao, facilityDao, courseDao, clientDao, rentalDao,
-                new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ);
+        service = new BookingServiceImpl(bookingDao, facilityDao, courseDao, clientDao, rentalDao, repairOrderDao,
+                new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ, auditLog);
     }
 
     // --- Reserva individual ---
@@ -118,6 +131,8 @@ class BookingServiceImplTest {
 
         assertEquals(9L, service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
         verify(bookingDao).lockFacility(GIMNASIO_ID);
+        verify(auditLog).record(AuditActor.user(SOCIO_ID), AuditAction.BOOKING_CREATED, 9L,
+                AuditDetails.of("facility", "Gimnasio", "start", INICIO, "hours", 1));
     }
 
     @Test
@@ -324,6 +339,38 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void sePuedeReservarUnaFranjaConLaSesionDelCursoCancelada() throws ApplicationException {
+        stubInstalacion(GIMNASIO);
+        stubSocioActivo();
+        when(courseDao.findByFacilityBetween(GIMNASIO_ID, MANANA, MANANA))
+                .thenReturn(List.of(curso(GIMNASIO_ID, LocalTime.of(17, 30), 60)));
+        when(repairOrderDao.findBlockingBetween(GIMNASIO_ID, MANANA.atStartOfDay(), MANANA.plusDays(1).atStartOfDay()))
+                .thenReturn(List.of(ordenDeReparacion(GIMNASIO_ID, MANANA.atTime(17, 0), INICIO)));
+        stubBono(SOCIO_ID, "GYM", 50L);
+        stubSinReservasCercanas(SOCIO_ID, "GYM");
+
+        service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of()));
+
+        verify(bookingDao).insert(50L, GIMNASIO_ID, INICIO, 1, SOCIO_ID);
+    }
+
+    @Test
+    void siLaOrdenSeCerroAntesDeLaSesionLaFranjaSigueOcupadaPorElCurso() {
+        stubInstalacion(GIMNASIO);
+        stubSocioActivo();
+        when(courseDao.findByFacilityBetween(GIMNASIO_ID, MANANA, MANANA))
+                .thenReturn(List.of(curso(GIMNASIO_ID, LocalTime.of(17, 30), 60)));
+        RepairOrderDto cerrada = new RepairOrderDto(1L, 3L, GIMNASIO_ID, 9L, "Cambiar el cristal", 4,
+                MANANA.atStartOfDay(), MANANA.atTime(8, 0), MANANA.atTime(12, 0), MANANA.atTime(9, 0), 9L);
+        when(repairOrderDao.findBlockingBetween(GIMNASIO_ID, MANANA.atStartOfDay(), MANANA.plusDays(1).atStartOfDay()))
+                .thenReturn(List.of(cerrada));
+
+        assertError("booking.courseClash",
+                () -> service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
+        verifyNoInsert();
+    }
+
+    @Test
     void enUnaInstalacionIndividualNoSePuedeReservarConOtros() {
         stubInstalacion(GIMNASIO);
 
@@ -383,6 +430,13 @@ class BookingServiceImplTest {
         when(bookingDao.insert(51L, PADEL_ID, INICIO, 1, SOCIO_ID)).thenReturn(10L);
 
         assertEquals(9L, service.book(SOCIO_ID, new NewBookingDto(PADEL_ID, INICIO, List.of(COMPANERO_NIF))));
+        verify(auditLog).record(AuditActor.user(SOCIO_ID), AuditAction.BOOKING_CREATED, 9L, AuditDetails.of(
+                "facility", "Pádel",
+                "start", INICIO,
+                "hours", 1,
+                "partners", List.of("Beatriz León"),
+                "partnerNifs", List.of(COMPANERO_NIF),
+                "partnerBookingIds", List.of(10L)));
     }
 
     @Test
@@ -570,6 +624,16 @@ class BookingServiceImplTest {
 
         verify(bookingDao).lockFacility(GIMNASIO_ID);
         verify(bookingDao).cancelByCourse(List.of(1L), CURSO_ID);
+        // Queda constancia, a nombre del sistema, de cada reserva cancelada y del uso que se le devuelve al socio
+        verify(auditLog).record(AuditActor.SYSTEM, AuditAction.BOOKING_CANCELLED_BY_COURSE, 1L, AuditDetails.of(
+                "courseId", CURSO_ID,
+                "clientId", SOCIO_ID,
+                "client", "Socio " + SOCIO_ID,
+                "facility", "Gimnasio",
+                "start", MANANA.atTime(18, 0),
+                "hours", 1,
+                "usesReturned", 1));
+        verifyNoMoreInteractions(auditLog);
     }
 
     @Test
@@ -596,6 +660,7 @@ class BookingServiceImplTest {
 
         assertEquals(List.of(), service.cancelForCourse(CURSO_ID, GIMNASIO_ID, horario));
         verify(bookingDao, never()).cancelByCourse(anyCollection(), anyLong());
+        verifyNoInteractions(auditLog);
     }
 
     // --- Grupo ---
@@ -711,6 +776,52 @@ class BookingServiceImplTest {
         // De 11:00 a 13:00 y de 12:00 a 14:00 coinciden con el curso; a las 21:00 no caben dos horas antes de las 22:00
         assertEquals(List.of(8, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20),
                 horas.stream().map(h -> h.start().getHour()).toList());
+    }
+
+    private static RepairOrderDto ordenDeReparacion(long facilityId, LocalDateTime inicio, LocalDateTime fin) {
+        return new RepairOrderDto(1L, 3L, facilityId, 9L, "Cambiar el cristal", 2, inicio.minusDays(1), inicio, fin,
+                null, null);
+    }
+
+    @Test
+    void noSePuedeReservarUnaFranjaConOrdenDeReparacion() {
+        stubInstalacion(GIMNASIO);
+        stubSocioActivo();
+        when(repairOrderDao.findBlockingBetween(GIMNASIO_ID, MANANA.atStartOfDay(), MANANA.plusDays(1).atStartOfDay()))
+                .thenReturn(List.of(ordenDeReparacion(GIMNASIO_ID, INICIO.minusHours(1), INICIO.plusHours(2))));
+
+        assertError("booking.underRepair",
+                () -> service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
+        verifyNoInsert();
+    }
+
+    @Test
+    void noSeOfrecenHorasConOrdenDeReparacion() throws ApplicationException {
+        stubInstalacion(GIMNASIO);
+        when(courseDao.findByFacilityBetween(GIMNASIO_ID, MANANA, MANANA)).thenReturn(List.of());
+        when(bookingDao.findActiveByFacilityBetween(eq(GIMNASIO_ID), any(), any())).thenReturn(List.of());
+        when(repairOrderDao.findBlockingBetween(GIMNASIO_ID, MANANA.atStartOfDay(), MANANA.plusDays(1).atStartOfDay()))
+                .thenReturn(List.of(ordenDeReparacion(GIMNASIO_ID, MANANA.atTime(10, 0), MANANA.atTime(12, 0))));
+
+        List<Integer> horas = service.availableSlots(GIMNASIO_ID, MANANA, 1).stream()
+                .map(h -> h.start().getHour()).toList();
+
+        assertEquals(List.of(8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21), horas);
+    }
+
+    @Test
+    void cancelarPorReparacionDelegaEnElDao() {
+        when(bookingDao.cancelForRepair(GIMNASIO_ID, INICIO, INICIO.plusHours(3))).thenReturn(4);
+
+        assertEquals(4, service.cancelBookingsForRepair(GIMNASIO_ID, INICIO, INICIO.plusHours(3)));
+    }
+
+    @Test
+    void contarPorReparacionDelegaEnElDaoSinCancelarNada() {
+        when(bookingDao.countForRepair(GIMNASIO_ID, INICIO, INICIO.plusHours(3))).thenReturn(4);
+
+        assertEquals(4, service.countBookingsForRepair(GIMNASIO_ID, INICIO, INICIO.plusHours(3)));
+        verify(bookingDao, never()).cancelForRepair(anyLong(), any(), any());
     }
 
     @Test
@@ -864,6 +975,9 @@ class BookingServiceImplTest {
         assertEquals(new BookingCancellation(BookingCancellation.Outcome.CANCELLED, true, null), result);
         verify(bookingDao).lockFacility(GIMNASIO_ID);
         verify(bookingDao).cancelByClient(RESERVA_ID, AHORA, true);
+        verify(auditLog).record(AuditActor.user(SOCIO_ID), AuditAction.BOOKING_CANCELLED, RESERVA_ID,
+                AuditDetails.of("facility", GIMNASIO.name(), "start", INICIO, "hours", 1, "usesReturned", 1));
+        verifyNoMoreInteractions(auditLog);
     }
 
     @Test
@@ -925,6 +1039,8 @@ class BookingServiceImplTest {
 
         assertEquals(AHORA.plusDays(7), result.blockedUntil());
         verify(bookingDao).blockUntil(SOCIO_ID, AHORA.plusDays(7));
+        verify(auditLog).record(AuditActor.SYSTEM, AuditAction.BOOKING_CANCELLATIONS_BLOCKED, SOCIO_ID,
+                AuditDetails.of("clientId", SOCIO_ID, "cancellations", 3, "until", AHORA.plusDays(7)));
     }
 
     @Test
@@ -1010,6 +1126,9 @@ class BookingServiceImplTest {
         assertEquals(BookingCancellation.Outcome.REQUESTED, result.outcome());
         verify(bookingDao).requestCancel(RESERVA_ID, AHORA);
         verify(bookingDao, never()).cancelByClient(anyLong(), any(), any(Boolean.class));
+        verify(auditLog).record(AuditActor.user(SOCIO_ID), AuditAction.BOOKING_CANCEL_REQUESTED, RESERVA_ID,
+                AuditDetails.of("facility", PADEL.name(), "start", INICIO, "hours", 1, "usesToReturn", 1));
+        verifyNoMoreInteractions(auditLog);
     }
 
     @Test
@@ -1049,6 +1168,12 @@ class BookingServiceImplTest {
         verify(bookingDao).cancelByClient(RESERVA_ID, AHORA, false);
         verify(bookingDao).cancelByClient(71L, AHORA, true);
         verify(bookingDao).countCancelledByClientSince(eq(COMPANERO_ID), any());
+        verify(auditLog).record(AuditActor.user(SOCIO_ID), AuditAction.BOOKING_CANCELLED, RESERVA_ID,
+                AuditDetails.of("facility", PADEL.name(), "start", inicio, "hours", 1, "usesReturned", 0));
+        verify(auditLog).record(AuditActor.SYSTEM, AuditAction.BOOKING_CANCELLED_BY_GROUP, 71L,
+                AuditDetails.of("clientId", COMPANERO_ID, "causedByBookingId", RESERVA_ID, "facility", PADEL.name(),
+                        "start", inicio, "hours", 1, "usesReturned", 1));
+        verifyNoMoreInteractions(auditLog);
     }
 
     // --- Utilidades ---

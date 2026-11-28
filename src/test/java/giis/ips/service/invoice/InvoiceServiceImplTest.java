@@ -1,5 +1,9 @@
 package giis.ips.service.invoice;
 
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.config.InvoiceFees;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
@@ -11,6 +15,7 @@ import giis.ips.domain.model.course.SubscriptionStatus;
 import giis.ips.domain.model.invoice.InvoiceDto;
 import giis.ips.domain.model.invoice.NewInvoiceDto;
 import giis.ips.domain.model.invoice.NotGeneratedReceiptDto;
+import giis.ips.domain.model.invoice.PayerDto;
 import giis.ips.domain.model.invoice.Receipt;
 import giis.ips.domain.model.invoice.ReceiptDto;
 import giis.ips.domain.model.invoice.ReceiptStatus;
@@ -71,6 +76,9 @@ class InvoiceServiceImplTest {
             LocalDate.of(2026, 12, 18));
     private static final Course PADEL = curso(PADEL_ID, "Padel", LocalDate.of(2026, 9, 1),
             LocalDate.of(2027, 1, 29));
+
+    @Mock
+    private AuditLog auditLog;
 
     @Mock
     private InvoiceDao invoiceDao;
@@ -265,6 +273,9 @@ class InvoiceServiceImplTest {
         assertEquals(new BigDecimal("63.00"), reemision.total());
         verify(receiptDao, never()).insertReissue(anyLong(), anyLong(), anyInt(), any());
         verify(invoiceDao, never()).copyToReceipt(anyLong(), anyLong(), any());
+        verify(auditLog).record(AuditActor.CURRENT_USER, AuditAction.RECEIPT_RECLAIMED, RECIBO_ID, AuditDetails.of(
+                "clientId", CLIENTE_ID, "reason", "Sin fondos", "claim", 1, "surcharge", new BigDecimal("3.00"),
+                "total", new BigDecimal("63.00")));
     }
 
     @Test
@@ -330,6 +341,12 @@ class InvoiceServiceImplTest {
         assertEquals(LocalDate.of(2026, 11, 18), reemision.issueDate(), "Emisión del día en que se genera");
         assertEquals(LocalDate.of(2026, 9, 1), reemision.valueDate());
         assertEquals(new BigDecimal("63.00"), reemision.total());
+        verify(auditLog).record(AuditActor.CURRENT_USER, AuditAction.RECEIPT_REISSUED, REEMISION_ID, AuditDetails.of(
+                "clientId", CLIENTE_ID, "reclaimedReceiptId", RECIBO_ID, "claim", 1,
+                "invoiceIds", List.of(101L, 102L),
+                "concepts", reemision.lines().stream().map(InvoiceDto::concept).toList(),
+                "valueDate", LocalDate.of(2026, 9, 1), "surcharge", new BigDecimal("3.00"),
+                "total", new BigDecimal("63.00")));
     }
 
     @Test
@@ -460,7 +477,7 @@ class InvoiceServiceImplTest {
     private InvoiceServiceImpl servicio(LocalDate hoy) {
         Clock reloj = Clock.fixed(hoy.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
         return new InvoiceServiceImpl(invoiceDao, receiptDao, courseDao, subscriptionDao, clientDao,
-                new InvoiceFees(CUOTA, RECARGO), reloj);
+                new InvoiceFees(CUOTA, RECARGO), reloj, auditLog);
     }
 
     private void clienteActivo() {
@@ -615,5 +632,15 @@ class InvoiceServiceImplTest {
         when(clientDao.findAll()).thenReturn(clientes);
 
         assertEquals(clientes, servicio(LocalDate.of(2026, 10, 25)).listClients());
+    }
+
+    @Test
+    void listClientsMuestraConElNombreConservadoALosSociosDadosDeBaja() {
+        UserDto activo = new UserDto(CLIENTE_ID, "Carla", "Soto Mora", true);
+        when(clientDao.findAll()).thenReturn(List.of(activo, new UserDto(11L, "Socio", "dado de baja", false)));
+        when(receiptDao.findPayers(List.of(11L))).thenReturn(Map.of(11L, new PayerDto("Dario Lara", "44444444A")));
+
+        assertEquals(List.of(activo, new UserDto(11L, "Dario Lara", "", false)),
+                servicio(LocalDate.of(2026, 10, 25)).listClients());
     }
 }

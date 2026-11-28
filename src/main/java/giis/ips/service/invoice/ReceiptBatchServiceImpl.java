@@ -1,5 +1,9 @@
 package giis.ips.service.invoice;
 
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
@@ -55,6 +59,7 @@ public class ReceiptBatchServiceImpl implements ReceiptBatchService {
     private final SepaMandateRenderer renderer;
     private final BankResponseReader responseReader;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     @Override
     @Transactional(readOnly = true)
@@ -121,6 +126,11 @@ public class ReceiptBatchServiceImpl implements ReceiptBatchService {
             throw new ValidationException("receipt.alreadyInBatch");
 
         List<ReceiptDto> batchReceipts = invoiceService.listByIds(ids);
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.RECEIPT_BATCH_EXPORTED, batchId, AuditDetails.of(
+                "bankCode", batchBanks.iterator().next(),
+                "receiptIds", List.copyOf(ids),
+                "total", batchReceipts.stream().map(ReceiptDto::total).reduce(java.math.BigDecimal.ZERO,
+                        java.math.BigDecimal::add)));
         Set<Long> clientIds = allBanks.keySet();
         Map<Long, String> debtorNames = userDao.getByIds(clientIds).stream()
                 .collect(Collectors.toMap(UserDto::id, user -> user.name() + " " + user.surname()));
@@ -167,6 +177,14 @@ public class ReceiptBatchServiceImpl implements ReceiptBatchService {
         }
         invoiceDao.markRejected(returnedIds, intakeId);
         int collected = receiptDao.collectIssued(batchId);
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.BANK_RESPONSE_REGISTERED, batchId, AuditDetails.of(
+                "fileName", fileName,
+                "intakeId", intakeId,
+                "collected", collected,
+                "returned", returnedIds.size(),
+                "returnedReceiptIds", returnedIds.isEmpty() ? null : List.copyOf(returnedIds),
+                "returnReasons", response.returned().isEmpty() ? null : response.returned().stream()
+                        .map(r -> r.receiptId() + ": " + r.reason()).toList()));
         return new BankResponseResult(batchId, collected, returnedIds.size());
     }
 
