@@ -27,7 +27,7 @@ public class JdbcRentalStatsDao implements RentalStatsDao {
         String from = " FROM facility_rental r JOIN facility f ON f.id = r.facility_id";
         String sql = "SELECT day, SUM(amount) AS revenue FROM ("
                 + " SELECT DATE(r.created_at) AS day, r.price + r.uses_charge AS amount" + from
-                + " WHERE r.created_at >= ? AND r.created_at < ?" + where.sql()
+                + " WHERE r.status <> 'CANCELLED' AND r.created_at >= ? AND r.created_at < ?" + where.sql()
                 + " UNION ALL"
                 + " SELECT DATE(r.deposit_resolved_at) AS day, r.deposit_deduction AS amount" + from
                 + " WHERE r.deposit_deduction > 0 AND r.deposit_resolved_at >= ? AND r.deposit_resolved_at < ?"

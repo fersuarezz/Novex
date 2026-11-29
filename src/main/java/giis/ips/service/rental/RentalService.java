@@ -1,5 +1,6 @@
 package giis.ips.service.rental;
 
+import java.time.LocalDateTime;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.FacilityDto;
@@ -58,10 +59,16 @@ public interface RentalService {
     RentalDto resolveDeposit(long rentalId, BigDecimal returned) throws ApplicationException;
 
     /**
-     * Cancela los alquileres activos de la instalación de hoy en adelante porque se ha abierto una orden de
-     * mantenimiento. No se devuelve nada ni se avisa a nadie.
+     * El club cancela los alquileres activos de los días que coinciden en algún momento con {@code [from, to)}, por la
+     * orden de reparación de la incidencia. A cada empresa se le devuelve todo lo que pagó, sin compensación; queda
+     * registrado en el alquiler y en la auditoría.
      *
      * @return alquileres cancelados
      */
-    int cancelForMaintenance(long facilityId, long ticketId);
+    int cancelForRepair(long facilityId, LocalDateTime from, LocalDateTime to, long ticketId);
+
+    /**
+     * Alquileres que cancelaría una orden de reparación en {@code [from, to)}.
+     */
+    int countForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
 }

@@ -40,7 +40,7 @@ public class JdbcRentalDao implements RentalDao {
 
     private static final String CANCEL_BY_TICKET =
             "UPDATE facility_rental r SET r.status = '" + RentalStatus.CANCELLED + "', r.cancelled_at = ?,"
-                    + " r.cancel_ticket_id = ? WHERE r.facility_id = ? AND r.rental_date >= ? AND" + ACTIVE;
+                    + " r.cancel_ticket_id = ? WHERE r.facility_id = ? AND r.rental_date BETWEEN ? AND ? AND" + ACTIVE;
 
     private static final RowMapper<RentalEntity> ENTITY_MAPPER = (rs, rowNum) -> new RentalEntity(
             rs.getLong("id"),
@@ -104,7 +104,16 @@ public class JdbcRentalDao implements RentalDao {
     }
 
     @Override
-    public int cancelByTicket(long facilityId, LocalDate from, long ticketId, LocalDateTime cancelledAt) {
-        return jdbc.update(CANCEL_BY_TICKET, cancelledAt, ticketId, facilityId, from);
+    public List<RentalDto> findActiveBetween(long facilityId, LocalDate from, LocalDate to) {
+        return jdbc.query(SELECT_RENTALS + " WHERE r.facility_id = ? AND r.rental_date BETWEEN ? AND ? AND" + ACTIVE
+                        + " ORDER BY r.rental_date, r.id", ENTITY_MAPPER, facilityId, from, to)
+                .stream()
+                .map(RentalEntity::toDto)
+                .toList();
+    }
+
+    @Override
+    public int cancelByTicket(long facilityId, LocalDate from, LocalDate to, long ticketId, LocalDateTime cancelledAt) {
+        return jdbc.update(CANCEL_BY_TICKET, cancelledAt, ticketId, facilityId, from, to);
     }
 }

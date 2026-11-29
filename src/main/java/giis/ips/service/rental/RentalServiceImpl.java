@@ -1,5 +1,9 @@
 package giis.ips.service.rental;
 
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.config.ClubHours;
 import giis.ips.config.RentalFees;
 import giis.ips.domain.exception.ApplicationException;
@@ -53,6 +57,7 @@ public class RentalServiceImpl implements RentalService {
     private final RentalFees fees;
     private final ClubHours clubHours;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     @Override
     @Transactional(readOnly = true)
@@ -146,11 +151,36 @@ public class RentalServiceImpl implements RentalService {
     }
 
     @Override
-    public int cancelForMaintenance(long facilityId, long ticketId) {
-        int cancelled = rentalDao.cancelByTicket(facilityId, LocalDate.now(clock), ticketId, LocalDateTime.now(clock));
-        if (cancelled > 0)
-            logger.info("Maintenance ticket {} cancelled {} rental(s) of facility {}", ticketId, cancelled, facilityId);
+    public int cancelForRepair(long facilityId, LocalDateTime from, LocalDateTime to, long ticketId) {
+        List<RentalDto> affected = affectedByRepair(facilityId, from, to);
+        if (affected.isEmpty())
+            return 0;
+        int cancelled = rentalDao.cancelByTicket(facilityId, from.toLocalDate(), lastDay(to), ticketId,
+                LocalDateTime.now(clock));
+        affected.forEach(rental -> auditLog.record(AuditActor.SYSTEM, AuditAction.RENTAL_CANCELLED_BY_REPAIR,
+                rental.id(), AuditDetails.of(
+                        "facility", rental.facilityName(),
+                        "company", rental.companyName(),
+                        "rentalDate", rental.date(),
+                        "refunded", rental.total(),
+                        "ticketId", ticketId)));
+        logger.info("Repair order of ticket {} cancelled {} rental(s) of facility {}", ticketId, cancelled, facilityId);
         return cancelled;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public int countForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        return affectedByRepair(facilityId, from, to).size();
+    }
+
+    // Se alquilan días enteros: basta con que la reparación toque el día
+    private List<RentalDto> affectedByRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        return rentalDao.findActiveBetween(facilityId, from.toLocalDate(), lastDay(to));
+    }
+
+    private static LocalDate lastDay(LocalDateTime to) {
+        return to.minusNanos(1).toLocalDate();
     }
 
     private FacilityDto rentableFacility(long facilityId) throws ValidationException {

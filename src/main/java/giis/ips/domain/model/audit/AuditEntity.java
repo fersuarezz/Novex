@@ -17,5 +17,6 @@ public enum AuditEntity {
     ABSENCE_REQUEST,
     CLIENT,
     AUDIT_LOG,
-    AUDITOR
+    AUDITOR,
+    RENTAL
 }

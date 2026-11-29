@@ -129,7 +129,7 @@ class JdbcRentalDaoTest {
         LocalDateTime ahora = LocalDateTime.of(2026, 11, 23, 10, 0);
 
         // El del sábado 21 ya pasó: solo se cancela el del martes 1
-        assertEquals(1, dao.cancelByTicket(6, LocalDate.of(2026, 11, 23), 2, ahora));
+        assertEquals(1, dao.cancelByTicket(6, LocalDate.of(2026, 11, 23), LocalDate.of(2026, 12, 31), 2, ahora));
 
         assertEquals(RentalStatus.ACTIVE, dao.findById(1).orElseThrow().status());
         RentalDto cancelado = dao.findById(2).orElseThrow();

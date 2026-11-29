@@ -1,7 +1,7 @@
 -- =====================================================================
--- Datos de Mateo: cancelar reservas (HU 36863).
+-- Datos de Mateo: cancelar reservas (HU 36863) y compensar cuando el club cancela (HU 36879).
 -- Se cargan encima de data.sql (Herramientas de desarrollador -> Base de datos -> Datos del
--- desarrollador: data-mateo.sql). El plan de pruebas está en la PR.
+-- desarrollador: data-mateo.sql). El plan de la 36863 está en docs/plan-pruebas-hu36863.md.
 --
 -- Pensado para el miércoles 2 de diciembre de 2026 entre las 11:00 y las 13:00 (revisión del sprint):
 -- la aplicación tiene que arrancar con esa fecha y hora.
@@ -32,7 +32,14 @@
 --                        mié 2 de 11:00 a 13:00 Pista de Pádel 3; Daniel Ríos pidió cancelar y sigue en pie
 --   Alberto (10)         jue 3 10:00 piscina, cancelada el mar 1 por el curso nuevo "Cursillo de natación"
 --   Hugo Menéndez (12)   tiene bonos de piscina y tenis sin usar para reservar en la demo
---   Carmen (13)          sin reservas
+--   Carmen (13)          sin reservas de la 36863
+--
+-- Compensar cuando el club cancela (HU 36879). El plan de pruebas está en docs/plan-pruebas-hu36879.md.
+-- Usa instalaciones y tipos de bono que no usa la 36863, para no estorbarse:
+--   Curso                Pista Polideportiva (12): se crea de 11 a 12, mié 2 y vie 4
+--   Reparación           Pista de Baloncesto (14): incidencia asignada a Raúl Gómez (21)
+--   Alquiler             Pista de Baloncesto (14) el jue 3
+--   Reparación+alquiler  Campo de Fútbol Sala (13): incidencia asignada a Elena Torres (26)
 -- =====================================================================
 
 -- Curso creado el martes 1 de diciembre que canceló la reserva de Alberto: jueves de 10 a 11 en la
@@ -150,3 +157,77 @@ UPDATE `client` SET `booking_blocked_until` = '2026-11-30 10:00:00' WHERE `id` =
 INSERT INTO `booking` (`id`, `reserved_at`, `duration_hours`, `pass_id`, `facility_id`, `booked_by`,
                        `status`, `cancelled_at`, `cancel_event_id`, `pass_refunded`) VALUES
     (240, '2026-12-03 10:00:00', 1, 124, 1, 10, 'CANCELLED', '2026-12-01 09:00:00', 100, TRUE);
+
+-- =====================================================================
+-- HU 36879: compensar cuando el club cancela. Bonos nuevos de 5 usos (10 €); usos que quedan = 5 - reservas
+-- =====================================================================
+INSERT INTO `payment` (`id`, `amount`, `created_at`) VALUES
+    (5000, 10.00, '2026-11-30 10:00:00'),
+    (5001, 10.00, '2026-11-30 10:00:00'),
+    (5002, 10.00, '2026-11-30 10:00:00'),
+    (5003, 10.00, '2026-11-30 10:00:00'),
+    (5004, 10.00, '2026-11-30 10:00:00'),
+    (5005, 10.00, '2026-11-30 10:00:00'),
+    (5006, 10.00, '2026-11-30 10:00:00'),
+    (5007, 10.00, '2026-11-30 10:00:00'),
+    (5008, 10.00, '2026-11-30 10:00:00'),
+    (5009, 10.00, '2026-11-30 10:00:00'),
+    (5010, 10.00, '2026-11-30 10:00:00'),
+    -- Alquileres ya pagados: 480 de alquiler + 500 de fianza
+    (5100, 980.00, '2026-11-25 10:00:00'), (5101, 980.00, '2026-11-25 10:05:00');
+
+INSERT INTO `pass` (`id`, `remaining_uses`, `price`, `bought_at`, `facility_type`, `client_id`, `payment_id`) VALUES
+    (5000, 3, 10.00, '2026-11-30 10:00:00', 'OTHER', 10, 5000)  /* Alberto: dos reservas */,
+    (5001, 4, 10.00, '2026-11-30 10:00:00', 'OTHER', 13, 5001)  /* Carmen */,
+    (5002, 4, 10.00, '2026-11-30 10:00:00', 'OTHER', 11, 5002)  /* María */,
+    (5003, 3, 10.00, '2026-11-30 10:00:00', 'OTHER', 5, 5003)  /* Iván: terminada y por la tarde */,
+    (5004, 3, 10.00, '2026-11-30 10:00:00', 'OTHER', 8, 5004)  /* Rosa: terminada y por la tarde */,
+    (5005, 4, 10.00, '2026-11-30 10:00:00', 'BASKETBALL', 13, 5005)  /* Carmen */,
+    (5006, 4, 10.00, '2026-11-30 10:00:00', 'BASKETBALL', 16, 5006)  /* Lucía Vega */,
+    (5007, 4, 10.00, '2026-11-30 10:00:00', 'BASKETBALL', 14, 5007)  /* Lucas */,
+    (5008, 4, 10.00, '2026-11-30 10:00:00', 'BASKETBALL', 15, 5008)  /* Paula Iglesias */,
+    (5009, 4, 10.00, '2026-11-30 10:00:00', 'BASKETBALL', 8, 5009)  /* Rosa */,
+    (5010, 4, 10.00, '2026-11-30 10:00:00', 'BASKETBALL', 7, 5010)  /* Mario */;
+
+INSERT INTO `booking` (`id`, `reserved_at`, `duration_hours`, `pass_id`, `facility_id`, `booked_by`,
+                       `cancel_requested_at`) VALUES
+    -- Pista Polideportiva: las cancela el curso
+    (5000, '2026-12-02 11:00:00', 2, 5000, 12, 10, NULL),   -- mié 11-13: Alberto y Carmen, en curso
+    (5001, '2026-12-02 11:00:00', 2, 5001, 12, 10, NULL),
+    (5002, '2026-12-04 11:00:00', 1, 5000, 12, 10, NULL),   -- vie: Alberto y María
+    (5003, '2026-12-04 11:00:00', 1, 5002, 12, 10, NULL),
+    -- Pista Polideportiva: no las toca el curso
+    (5004, '2026-12-02 09:00:00', 1, 5003, 12, 5, NULL),    -- ya terminada: Iván y Rosa
+    (5005, '2026-12-02 09:00:00', 1, 5004, 12, 5, NULL),
+    (5006, '2026-12-02 17:00:00', 1, 5003, 12, 5, NULL),    -- por la tarde: Iván y Rosa
+    (5007, '2026-12-02 17:00:00', 1, 5004, 12, 5, NULL),
+    -- Baloncesto: grupo en curso que cancela la reparación; Carmen ya había pedido cancelar
+    (5010, '2026-12-02 11:00:00', 2, 5005, 14, 13, '2026-12-01 12:00:00'),
+    (5011, '2026-12-02 11:00:00', 2, 5006, 14, 13, NULL),
+    -- Baloncesto: grupo de la tarde, fuera del periodo de la reparación
+    (5012, '2026-12-02 18:00:00', 1, 5007, 14, 14, NULL),
+    (5013, '2026-12-02 18:00:00', 1, 5008, 14, 14, NULL),
+    -- Baloncesto: grupo del jueves que pisa el alquiler a una empresa
+    (5020, '2026-12-03 11:00:00', 2, 5009, 14, 8, NULL),
+    (5021, '2026-12-03 11:00:00', 2, 5010, 14, 8, NULL);
+
+-- Incidencias para abrir las órdenes de reparación
+INSERT INTO `ticket` (`id`, `type`, `status`, `opened_on`, `closed_at`, `facility_id`, `assignee_id`) VALUES
+    (5000, 'INCIDENT', 'ASSIGNED', '2026-12-01', NULL, 13, 26),
+    (5001, 'INCIDENT', 'ASSIGNED', '2026-12-01', NULL, 14, 21);
+
+INSERT INTO `ticket_event` (`id`, `type`, `from_status`, `to_status`, `comment`, `created_at`, `ticket_id`, `actor_id`,
+                            `previous_assignee_id`, `new_assignee_id`, `pool_measurement_id`) VALUES
+    (5000, 'CREATED', NULL, 'OPEN', 'Una portería está suelta.', '2026-12-01 09:00:00', 5000, 26, NULL, NULL, NULL),
+    (5001, 'ASSIGNED', 'OPEN', 'ASSIGNED', NULL, '2026-12-01 09:00:00', 5000, NULL, NULL, 26, NULL),
+    (5002, 'CREATED', NULL, 'OPEN', 'Una canasta tiene el tablero roto.', '2026-12-01 09:30:00', 5001, 21, NULL, NULL, NULL),
+    (5003, 'ASSIGNED', 'OPEN', 'ASSIGNED', NULL, '2026-12-01 09:30:00', 5001, NULL, NULL, 21, NULL);
+
+-- Alquileres del Campo de Fútbol Sala: el de hoy lo cancela la reparación y el del lunes 7 se mantiene
+INSERT INTO `company` (`id`, `name`, `email`, `cif`, `created_at`) VALUES
+    (5000, 'Torneos del Norte S.L.', 'torneos.norte@example.com', 'B33999111', '2026-11-25 10:00:00');
+
+INSERT INTO `facility_rental` (`id`, `rental_date`, `facility_id`, `company_id`, `price`, `uses_charge`, `deposit`,
+                               `status`, `payment_id`, `created_at`) VALUES
+    (5000, '2026-12-02', 13, 5000, 480.00, 0.00, 500.00, 'ACTIVE', 5100, '2026-11-25 10:00:00'),
+    (5001, '2026-12-07', 13, 5000, 480.00, 0.00, 500.00, 'ACTIVE', 5101, '2026-11-25 10:05:00');

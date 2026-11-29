@@ -126,11 +126,6 @@ public class TicketServiceImpl implements TicketService{
                     reportDetails(newTicket, true));
         }
 
-        // Con una orden de mantenimiento abierta no se puede alquilar la instalación a una empresa
-        if (newTicket.type() == TicketType.MAINTENANCE) {
-            rentalService.cancelForMaintenance(newTicket.facilityId(), ticketId);
-        }
-
         if (ticket.assigneeId() == null) {
             long assigneeId = getEmployeesForAssigningTo(newTicket.facilityId(), ASSIGNMENT_WINDOW_HOURS).stream()
                     .findFirst()
@@ -443,6 +438,7 @@ public class TicketServiceImpl implements TicketService{
 
         int bookings = bookingService.cancelBookingsForRepair(plan.ticket().facilityId(), plan.start(), plan.end());
         int sessions = courseService.countSessionsAffectedByRepair(plan.ticket().facilityId(), plan.start(), plan.end());
+        int rentals = rentalService.cancelForRepair(plan.ticket().facilityId(), plan.start(), plan.end(), ticketId);
         logger.info("Repair order with ID: {} opened on ticket with ID: {}, from {} to {}",
                 orderId, ticketId, plan.start(), plan.end());
         auditLog.record(AuditActor.user(employeeId), AuditAction.REPAIR_ORDER_OPENED, ticketId, AuditDetails.of(
@@ -452,8 +448,9 @@ public class TicketServiceImpl implements TicketService{
                 "end", toMinutes(plan.end()),
                 "hours", estimatedHours,
                 "cancelledBookings", bookings,
-                "cancelledSessions", sessions));
-        return bookings + sessions;
+                "cancelledSessions", sessions,
+                "cancelledRentals", rentals));
+        return bookings + sessions + rentals;
     }
 
     @Override
@@ -463,7 +460,8 @@ public class TicketServiceImpl implements TicketService{
         OpeningPlan plan = planOpening(employeeId, ticketId, startsAt, estimatedHours, actions,
                 LocalDateTime.now(clock));
         return bookingService.countBookingsForRepair(plan.ticket().facilityId(), plan.start(), plan.end())
-                + courseService.countSessionsAffectedByRepair(plan.ticket().facilityId(), plan.start(), plan.end());
+                + courseService.countSessionsAffectedByRepair(plan.ticket().facilityId(), plan.start(), plan.end())
+                + rentalService.countForRepair(plan.ticket().facilityId(), plan.start(), plan.end());
     }
 
     private OpeningPlan planOpening(long employeeId, long ticketId, LocalDateTime startsAt, Integer estimatedHours,
@@ -528,6 +526,7 @@ public class TicketServiceImpl implements TicketService{
 
         int bookings = bookingService.cancelBookingsForRepair(facilityId, order.expectedEndAt(), plan.newEnd());
         int sessions = courseService.countSessionsAffectedByExtension(facilityId, order.expectedEndAt(), plan.newEnd());
+        int rentals = rentalService.cancelForRepair(facilityId, order.expectedEndAt(), plan.newEnd(), ticketId);
         logger.info("Repair order with ID: {} of ticket with ID: {} extended from {} to {}",
                 order.id(), ticketId, order.expectedEndAt(), plan.newEnd());
         auditLog.record(AuditActor.user(employeeId), AuditAction.REPAIR_ORDER_EXTENDED, ticketId, AuditDetails.of(
@@ -537,8 +536,9 @@ public class TicketServiceImpl implements TicketService{
                 "previousEnd", toMinutes(order.expectedEndAt()),
                 "end", toMinutes(plan.newEnd()),
                 "cancelledBookings", bookings,
-                "cancelledSessions", sessions));
-        return bookings + sessions;
+                "cancelledSessions", sessions,
+                "cancelledRentals", rentals));
+        return bookings + sessions + rentals;
     }
 
     @Override
@@ -547,7 +547,8 @@ public class TicketServiceImpl implements TicketService{
         ExtensionPlan plan = planExtension(employeeId, ticketId, estimatedHours, LocalDateTime.now(clock));
         long facilityId = plan.ticket().facilityId();
         return bookingService.countBookingsForRepair(facilityId, plan.order().expectedEndAt(), plan.newEnd())
-                + courseService.countSessionsAffectedByExtension(facilityId, plan.order().expectedEndAt(), plan.newEnd());
+                + courseService.countSessionsAffectedByExtension(facilityId, plan.order().expectedEndAt(), plan.newEnd())
+                + rentalService.countForRepair(facilityId, plan.order().expectedEndAt(), plan.newEnd());
     }
 
     private ExtensionPlan planExtension(long employeeId, long ticketId, Integer estimatedHours, LocalDateTime now)

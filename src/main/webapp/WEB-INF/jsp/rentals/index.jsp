@@ -59,6 +59,10 @@
                                 </td>
                                 <td class="col-price">
                                     <span class="cell-primary"><t:money value="${r.total()}"/></span>
+                                    <c:if test="${not empty r.refunded()}">
+                                        <c:set var="refunded"><t:money value="${r.refunded()}"/></c:set>
+                                        <span class="cell-secondary"><spring:message code="rental.refunded" arguments="${refunded}" argumentSeparator=";"/></span>
+                                    </c:if>
                                 </td>
                                 <td>
                                     <c:set var="state" value="${r.state(today)}"/>

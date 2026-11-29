@@ -33,12 +33,12 @@ class JdbcRentalStatsDaoTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void cuentaElPrecioYLasReservasCanceladasElDiaDelPagoAunqueSeCancelaraYNoLaFianza() {
+    void cuentaElPrecioYLasReservasCanceladasElDiaDelPagoYNoLaFianzaNiLosAlquileresDevueltos() {
         // El del día 20 canceló 2 reservas: 480 + 2 × 3
+        // El pagado el día 21 se canceló y se devolvió entero
         assertEquals(Map.of(
                         LocalDate.of(2026, 11, 10), new BigDecimal("480.00"),
-                        LocalDate.of(2026, 11, 20), new BigDecimal("486.00"),
-                        LocalDate.of(2026, 11, 21), new BigDecimal("480.00")),
+                        LocalDate.of(2026, 11, 20), new BigDecimal("486.00")),
                 dao.revenueByDay(NOVIEMBRE, DashboardFilter.NONE));
     }
 
@@ -53,8 +53,8 @@ class JdbcRentalStatsDaoTest {
 
     @Test
     void filtraPorInstalacionYPorTipo() {
-        assertEquals(Map.of(LocalDate.of(2026, 11, 21), new BigDecimal("480.00")),
-                dao.revenueByDay(NOVIEMBRE, new DashboardFilter(5L, null, null)));
+        // El único de la instalación 5 está cancelado
+        assertEquals(Map.of(), dao.revenueByDay(NOVIEMBRE, new DashboardFilter(5L, null, null)));
         assertEquals(2, dao.revenueByDay(NOVIEMBRE, new DashboardFilter(null, "COURT", null)).size());
     }
 }

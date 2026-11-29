@@ -43,9 +43,15 @@ public interface RentalDao {
     boolean resolveDeposit(long id, BigDecimal deduction, LocalDateTime resolvedAt);
 
     /**
-     * Cancela por la orden de mantenimiento los alquileres activos de la instalación desde {@code from} (incluido).
+     * Alquileres activos de la instalación en los días de {@code [from, to]}, por día.
+     */
+    List<RentalDto> findActiveBetween(long facilityId, LocalDate from, LocalDate to);
+
+    /**
+     * Cancela por la orden de reparación de la incidencia los alquileres activos de la instalación en los días de
+     * {@code [from, to]}.
      *
      * @return alquileres cancelados
      */
-    int cancelByTicket(long facilityId, LocalDate from, long ticketId, LocalDateTime cancelledAt);
+    int cancelByTicket(long facilityId, LocalDate from, LocalDate to, long ticketId, LocalDateTime cancelledAt);
 }

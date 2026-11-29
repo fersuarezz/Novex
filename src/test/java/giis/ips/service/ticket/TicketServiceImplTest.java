@@ -177,7 +177,8 @@ public class TicketServiceImplTest {
 
         service.report(9L, new NewTicketDto(TicketType.MAINTENANCE, 5L, "Cambiar la red", null));
 
-        verify(rentalService).cancelForMaintenance(5L, 1L);
+        // Los alquileres solo se cancelan al abrir la orden de reparación
+        verifyNoInteractions(rentalService);
     }
 
     @Test

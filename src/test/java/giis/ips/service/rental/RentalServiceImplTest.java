@@ -1,5 +1,9 @@
 package giis.ips.service.rental;
 
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.config.ClubHours;
 import giis.ips.config.RentalFees;
 import giis.ips.domain.exception.ApplicationException;
@@ -78,6 +82,7 @@ class RentalServiceImplTest {
     private static final RentalFees TARIFAS = new RentalFees(new BigDecimal("480.00"), new BigDecimal("500.00"),
             new BigDecimal("3.00"));
 
+    @Mock private AuditLog auditLog;
     @Mock
     private RentalDao rentalDao;
 
@@ -104,7 +109,7 @@ class RentalServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new RentalServiceImpl(rentalDao, companyDao, bookingDao, courseDao, ticketDao, facilityDao, paymentDao, TARIFAS,
-                new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ);
+                new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ, auditLog);
     }
 
     // --- Qué se puede alquilar ---
@@ -445,10 +450,26 @@ class RentalServiceImplTest {
     // --- Mantenimiento ---
 
     @Test
-    void unaOrdenDeMantenimientoCancelaLosAlquileresDeHoyEnAdelante() {
-        when(rentalDao.cancelByTicket(PADEL_ID, HOY, 12L, AHORA)).thenReturn(2);
+    void unaReparacionSoloCancelaLosAlquileresDeSusDiasYRegistraLaDevolucion() {
+        RentalDto alquiler = new RentalDto(3L, HOY, PADEL_ID, "Pádel", "Acme", "a@acme.es", "B1",
+                new BigDecimal("100.00"), new BigDecimal("10.00"), new BigDecimal("500.00"), null, null,
+                RentalStatus.ACTIVE, null, null, AHORA);
+        // Acaba justo a medianoche: el día siguiente no se toca
+        when(rentalDao.findActiveBetween(PADEL_ID, HOY, HOY)).thenReturn(List.of(alquiler));
+        when(rentalDao.cancelByTicket(PADEL_ID, HOY, HOY, 12L, AHORA)).thenReturn(1);
 
-        assertEquals(2, service.cancelForMaintenance(PADEL_ID, 12L));
+        assertEquals(1, service.cancelForRepair(PADEL_ID, HOY.atTime(9, 0), HOY.plusDays(1).atStartOfDay(), 12L));
+
+        verify(auditLog).record(AuditActor.SYSTEM, AuditAction.RENTAL_CANCELLED_BY_REPAIR, 3L, AuditDetails.of(
+                "facility", "Pádel", "company", "Acme", "rentalDate", HOY,
+                "refunded", new BigDecimal("610.00"), "ticketId", 12L));
+    }
+
+    @Test
+    void sinAlquileresEnLosDiasDeLaReparacionNoSeCancelaNada() {
+        assertEquals(0, service.cancelForRepair(PADEL_ID, HOY.atTime(9, 0), HOY.atTime(11, 0), 12L));
+
+        verify(rentalDao, never()).cancelByTicket(anyLong(), any(), any(), anyLong(), any());
     }
 
     // --- Ayudas ---
