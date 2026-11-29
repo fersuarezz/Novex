@@ -89,15 +89,45 @@
 --  * Un entrenador (`employee.is_instructor`) no puede pertenecer a un
 --    equipo; MariaDB no permite un CHECK sobre `team_id` por su clave
 --    foranea, asi que lo garantiza la aplicacion.
+--  * Alquileres a empresas externas (`facility_rental`): el administrador alquila
+--    una instalacion reservable un dia entero de apertura, a partir del dia
+--    siguiente, para una empresa (`company`, de la que solo se guardan nombre,
+--    correo y CIF; se reutiliza en sus siguientes alquileres).
+--    Solo puede haber un alquiler activo por instalacion y dia (`is_active`). No
+--    se puede alquilar un dia con sesiones de cursos ni con una orden de
+--    mantenimiento abierta en la instalacion, y no se pueden crear cursos que
+--    caigan en un dia alquilado; lo garantiza la aplicacion. Al alquilar se
+--    cancelan las reservas de socios de ese dia (`booking.cancel_rental_id`)
+--    devolviendoles el uso del bono, y la empresa paga cada una a precio de uso
+--    individual (`uses_charge`). Se paga a la vez el alquiler, esas reservas y la
+--    fianza (`payment_id`). Pasado el dia, el
+--    administrador revisa la fianza: `deposit_deduction` es lo que se descuenta
+--    (0 si da el visto bueno) y NULL mientras no la revisa. Abrir una orden de
+--    mantenimiento cancela los alquileres activos de la instalacion de ese dia en
+--    adelante (`cancel_ticket_id`) y no hace nada mas.
+--  * Auditores (`auditor`): otro rol de la jerarquia de User. Solo leen el
+--    registro de auditoria y sus resumenes. La cuenta la crea un
+--    administrador con una fecha de caducidad (`expires_on`, ese dia incluido);
+--    pasada la fecha ya no tiene el rol ni puede entrar. Sin contrasena no se
+--    puede iniciar sesion con ella. Una cuenta caducada o sin contrasena se
+--    puede volver a emitir. Todo ello lo garantiza la aplicacion.
+--  * Registro de auditoria (`audit_log`): una fila por cada accion que cambia
+--    datos, con quien la hizo tal como era en ese momento (nombre y roles se
+--    copian, por si luego cambian). `actor_id` NULL es el sistema (acciones
+--    automaticas). Es inmutable: los disparadores impiden modificar o borrar
+--    filas, solo se pueden insertar.
 -- =====================================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS audit_log;
 DROP TABLE IF EXISTS intake;
 DROP TABLE IF EXISTS invoice;
 DROP TABLE IF EXISTS receipt;
 DROP TABLE IF EXISTS receipt_batch;
 DROP TABLE IF EXISTS booking;
+DROP TABLE IF EXISTS facility_rental;
+DROP TABLE IF EXISTS company;
 DROP TABLE IF EXISTS `pass`;
 DROP TABLE IF EXISTS payment;
 DROP TABLE IF EXISTS event_subscription;
@@ -111,6 +141,7 @@ DROP TABLE IF EXISTS ticket;
 DROP TABLE IF EXISTS facility;
 DROP TABLE IF EXISTS facility_type;
 DROP TABLE IF EXISTS client;
+DROP TABLE IF EXISTS auditor;
 DROP TABLE IF EXISTS admin;
 DROP TABLE IF EXISTS employee;
 DROP TABLE IF EXISTS `user`;
@@ -159,6 +190,18 @@ CREATE TABLE admin (
     id  BIGINT  NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT fk_admin_user
+        FOREIGN KEY (id) REFERENCES `user` (id)
+            ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE auditor (
+    id             BIGINT        NOT NULL,
+    password_hash  VARCHAR(255)  NULL COMMENT 'Contrasena de la cuenta (PBKDF2); NULL si no se ha emitido',
+    expires_on     DATE          NOT NULL COMMENT 'Ultimo dia en que la cuenta se puede usar',
+    deleted_at     TIMESTAMP     NULL DEFAULT NULL
+        COMMENT 'Cuando se elimino la cuenta: la fila se conserva y se recupera si se vuelve a dar de alta',
+    PRIMARY KEY (id),
+    CONSTRAINT fk_auditor_user
         FOREIGN KEY (id) REFERENCES `user` (id)
             ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE = InnoDB;
@@ -452,6 +495,54 @@ CREATE TABLE `pass` (
     CONSTRAINT chk_pass_price CHECK (price >= 0)
 ) ENGINE = InnoDB;
 
+CREATE TABLE company (
+    id          BIGINT        NOT NULL AUTO_INCREMENT,
+    name        VARCHAR(150)  NOT NULL,
+    email       VARCHAR(255)  NOT NULL,
+    cif         VARCHAR(16)   NOT NULL,
+    created_at  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_company_cif UNIQUE (cif)
+) ENGINE = InnoDB;
+
+CREATE TABLE facility_rental (
+    id                   BIGINT          NOT NULL AUTO_INCREMENT,
+    rental_date          DATE            NOT NULL COMMENT 'Dia alquilado, entero',
+    facility_id          BIGINT          NOT NULL,
+    company_id           BIGINT          NOT NULL,
+    price                DECIMAL(10, 2)  NOT NULL COMMENT 'Precio del alquiler del dia, sin las reservas canceladas',
+    uses_charge          DECIMAL(10, 2)  NOT NULL COMMENT 'Reservas de socios canceladas, a precio de uso individual',
+    deposit              DECIMAL(10, 2)  NOT NULL COMMENT 'Fianza',
+    deposit_deduction    DECIMAL(10, 2)  NULL COMMENT 'Lo que se descuenta de la fianza; NULL mientras no se revisa',
+    deposit_resolved_at  TIMESTAMP       NULL DEFAULT NULL,
+    status               ENUM('ACTIVE', 'CANCELLED') NOT NULL DEFAULT 'ACTIVE',
+    cancelled_at         TIMESTAMP       NULL DEFAULT NULL,
+    cancel_ticket_id     BIGINT          NULL COMMENT 'Orden de mantenimiento que provoco la cancelacion',
+    payment_id           BIGINT          NOT NULL,
+    created_at           TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    is_active            TINYINT AS (IF(status = 'ACTIVE', 1, NULL)) PERSISTENT,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_facility_rental_active_day UNIQUE (facility_id, rental_date, is_active),
+    CONSTRAINT fk_facility_rental_facility
+        FOREIGN KEY (facility_id) REFERENCES facility (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_facility_rental_company
+        FOREIGN KEY (company_id) REFERENCES company (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_facility_rental_ticket
+        FOREIGN KEY (cancel_ticket_id) REFERENCES ticket (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_facility_rental_payment
+        FOREIGN KEY (payment_id) REFERENCES payment (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT chk_facility_rental_amounts CHECK (price >= 0 AND uses_charge >= 0 AND deposit >= 0),
+    CONSTRAINT chk_facility_rental_deduction
+        CHECK (deposit_deduction IS NULL OR (deposit_deduction >= 0 AND deposit_deduction <= deposit)),
+    CONSTRAINT chk_facility_rental_resolved CHECK ((deposit_deduction IS NULL) = (deposit_resolved_at IS NULL)),
+    CONSTRAINT chk_facility_rental_cancelled CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL)),
+    INDEX idx_facility_rental_facility_date (facility_id, status, rental_date)
+) ENGINE = InnoDB;
+
 CREATE TABLE booking (
     id               BIGINT     NOT NULL AUTO_INCREMENT,
     reserved_at      TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Inicio de la franja reservada',
@@ -468,6 +559,7 @@ CREATE TABLE booking (
     pass_refunded    BOOLEAN    NOT NULL DEFAULT FALSE COMMENT 'Si al cancelarla se devolvio el uso del bono',
     cancel_requested_at TIMESTAMP NULL DEFAULT NULL
         COMMENT 'En grupo: el socio pidio cancelar, pero sin el el grupo no llega al aforo minimo. Sigue activa',
+    cancel_rental_id BIGINT     NULL COMMENT 'Alquiler a una empresa que provoco la cancelacion',
     PRIMARY KEY (id),
     CONSTRAINT fk_booking_pass
         FOREIGN KEY (pass_id) REFERENCES `pass` (id)
@@ -480,6 +572,9 @@ CREATE TABLE booking (
             ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT fk_booking_cancel_event
         FOREIGN KEY (cancel_event_id) REFERENCES `event` (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_booking_cancel_rental
+        FOREIGN KEY (cancel_rental_id) REFERENCES facility_rental (id)
             ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT chk_booking_cancelled CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL)),
     CONSTRAINT chk_booking_duration CHECK (duration_hours BETWEEN 1 AND 2),
@@ -569,5 +664,35 @@ CREATE TABLE invoice (
             ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT chk_invoice_active_days CHECK (activeDays <= 127)
 ) ENGINE = InnoDB;
+
+CREATE TABLE audit_log (
+    id           BIGINT        NOT NULL AUTO_INCREMENT,
+    occurred_at  DATETIME      NOT NULL,
+    actor_id     BIGINT        NULL COMMENT 'Usuario que hizo la accion; NULL = sistema',
+    actor_name   VARCHAR(255)  NULL COMMENT 'Nombre y apellidos del usuario al hacerla; NULL = sistema',
+    actor_roles  VARCHAR(100)  NOT NULL COMMENT 'Roles del usuario al hacerla, separados por comas, o SYSTEM',
+    module       ENUM('ECONOMIC', 'BOOKINGS', 'COURSES', 'INCIDENTS', 'FACILITIES', 'STAFF', 'CLIENTS', 'AUDIT') NOT NULL,
+    action       VARCHAR(50)   NOT NULL,
+    entity_type  VARCHAR(50)   NOT NULL,
+    entity_id    BIGINT        NULL COMMENT 'NULL si la entidad no tiene id numerico (p. ej. un tipo de instalacion)',
+    details      JSON          NULL COMMENT 'Datos de la accion: {clave: valor}',
+    PRIMARY KEY (id),
+    -- RESTRICT tambien al actualizar: el registro no cambia nunca (y MariaDB no admite el CHECK con CASCADE)
+    CONSTRAINT fk_audit_log_actor
+        FOREIGN KEY (actor_id) REFERENCES `user` (id)
+            ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT chk_audit_log_system
+        CHECK ((actor_id IS NULL) = (actor_roles = 'SYSTEM')),
+    INDEX idx_audit_log_occurred (occurred_at, id),
+    INDEX idx_audit_log_actor (actor_id, occurred_at),
+    INDEX idx_audit_log_module (module, occurred_at)
+) ENGINE = InnoDB;
+
+-- Cada disparador es una sola sentencia (sin BEGIN ... END) porque los scripts se ejecutan separando por ";"
+CREATE TRIGGER trg_audit_log_no_update BEFORE UPDATE ON audit_log FOR EACH ROW
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El registro de auditoria no se puede modificar';
+
+CREATE TRIGGER trg_audit_log_no_delete BEFORE DELETE ON audit_log FOR EACH ROW
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El registro de auditoria no se puede borrar';
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -32,8 +32,9 @@ public interface UserDao {
     boolean isAdmin(long userId);
 
     /**
-     * Los roles del usuario: uno por cada tabla (admin, employee, client) en la que aparece; un socio dado de baja ya
-     * no tiene el de cliente. Vacío si no tiene ninguno.
+     * Los roles del usuario: uno por cada tabla (admin, employee, client, auditor) en la que aparece; un socio dado de
+     * baja ya no tiene el de cliente y un auditor con la cuenta caducada o eliminada no tiene el de auditor. Vacío si no tiene
+     * ninguno.
      */
     Set<Role> getRoles(long userId);
 
@@ -45,6 +46,8 @@ public interface UserDao {
     void update(long userId, UpdateUserDto user);
 
     void deactivate(long userId);
+
+    void activate(long userId);
 
     /**
      * Borra los datos personales del usuario, que queda inactivo. Conserva la fila porque otras tablas la referencian,

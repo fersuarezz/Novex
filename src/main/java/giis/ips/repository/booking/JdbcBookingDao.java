@@ -77,6 +77,10 @@ public class JdbcBookingDao implements BookingDao {
     private static final String CANCEL_BOOKINGS_BY_CLUB =
             "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP,"
                     + " b.cancel_reason = :reason, b.pass_refunded = TRUE WHERE b.id IN (:ids) AND" + ACTIVE;
+    private static final String CANCEL_BY_RENTAL =
+            "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP,"
+                    + " b.cancel_rental_id = :rental, b.cancel_reason = '" + CancellationReason.THIRD_PARTY_RENTAL + "',"
+                    + " b.pass_refunded = TRUE WHERE b.id IN (:ids) AND" + ACTIVE;
     // Las que coinciden en algún momento con [desde, hasta), incluidas las que ya están en curso
     private static final String SELECT_BOOKING_IDS_FOR_REPAIR =
             "SELECT b.id FROM booking b WHERE b.facility_id = ? AND" + ACTIVE + " AND b.reserved_at < ?"
@@ -215,6 +219,18 @@ public class JdbcBookingDao implements BookingDao {
             return;
         Map<String, Object> params = Map.of("ids", active, "reason", reason.name());
         namedJdbc.update(CANCEL_BOOKINGS_BY_CLUB, params);
+        namedJdbc.update(RETURN_USES, params);
+    }
+
+    @Override
+    public void cancelByRental(Collection<Long> bookingIds, long rentalId) {
+        if (bookingIds.isEmpty())
+            return;
+        Map<String, Object> params = Map.of("ids", bookingIds, "rental", rentalId);
+        int cancelled = namedJdbc.update(CANCEL_BY_RENTAL, params);
+        if (cancelled != bookingIds.size())
+            throw new IllegalStateException("El alquiler " + rentalId + " canceló " + cancelled + " reservas en vez de "
+                    + bookingIds.size());
         namedJdbc.update(RETURN_USES, params);
     }
 

@@ -63,6 +63,12 @@ public interface BookingDao {
     void cancelByClub(Collection<Long> bookingIds, CancellationReason reason);
 
     /**
+     * Cancela las reservas por el alquiler de la instalación a una empresa y compensa a cada socio: devuelve el uso del
+     * bono y suma un uso extra. La empresa paga un uso por reserva a precio de uso individual.
+     */
+    void cancelByRental(Collection<Long> bookingIds, long rentalId);
+
+    /**
      * Cancela las reservas activas de la instalación que coinciden en algún momento con {@code [from, to)},
      * incluidas las que ya están en curso, y compensa a cada bono: devuelve el uso que
      * gastó y suma un uso extra.

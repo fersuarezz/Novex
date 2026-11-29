@@ -4,6 +4,7 @@ import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.model.client.NewClientDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
+import giis.ips.service.auditor.AuditorAccountService;
 import giis.ips.service.client.ClientService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;
@@ -19,10 +20,11 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
- * Las páginas públicas de la cuenta del socio: entrar, salir y registrarse. Solo los socios se registran; el personal
- * no tiene registro propio. Al registrarse el socio entra directamente.
+ * Las páginas públicas de las cuentas: entrar, salir y registrarse. Entran los socios y los auditores externos (con la
+ * cuenta que les crea un administrador). Solo los socios se registran; al hacerlo entran directamente.
  */
 @Controller
 public class AccountController {
@@ -33,15 +35,17 @@ public class AccountController {
     private static final String REDIRECT_LOGIN = "redirect:/login";
 
     private final ClientService clientService;
+    private final AuditorAccountService auditorAccountService;
     private final ProfileSession profileSession;
     private final MessageSource messageSource;
     private final Clock clock;
     private final int invoiceRetentionYears;
 
-    public AccountController(ClientService clientService, ProfileSession profileSession,
-                             MessageSource messageSource, Clock clock,
+    public AccountController(ClientService clientService, AuditorAccountService auditorAccountService,
+                             ProfileSession profileSession, MessageSource messageSource, Clock clock,
                              @Value("${retention.invoices-years}") int invoiceRetentionYears) {
         this.clientService = clientService;
+        this.auditorAccountService = auditorAccountService;
         this.profileSession = profileSession;
         this.messageSource = messageSource;
         this.clock = clock;
@@ -56,8 +60,11 @@ public class AccountController {
     @PostMapping("/login")
     public String login(@RequestParam String email, @RequestParam String password, Model model, Locale locale) {
         try {
-            UserDto user = clientService.authenticate(email, password);
-            profileSession.login(user.id());
+            Optional<Long> auditorId = auditorAccountService.authenticate(email, password);
+            if (auditorId.isPresent())
+                profileSession.loginAsAuditor(auditorId.get());
+            else
+                profileSession.login(clientService.authenticate(email, password).id());
         } catch (ApplicationException e) {
             model.addAttribute("error", message(e, locale));
             model.addAttribute("email", email);

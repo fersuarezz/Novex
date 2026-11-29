@@ -4,6 +4,9 @@ import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.BookingMembersException;
 import giis.ips.domain.exception.ValidationException;
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
 import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.AvailableSlotDto;
 import giis.ips.domain.model.booking.BookingCancellation;
@@ -25,9 +28,11 @@ import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.repair.RepairOrderDto;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.facility.FacilityDao;
+import giis.ips.service.rental.RentalDao;
 import giis.ips.service.repair.RepairOrderDao;
 import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +46,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -67,9 +73,11 @@ public class BookingServiceImpl implements BookingService {
     private final FacilityDao facilityDao;
     private final CourseDao courseDao;
     private final ClientDao clientDao;
+    private final RentalDao rentalDao;
     private final RepairOrderDao repairOrderDao;
     private final ClubHours clubHours;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     @Override
     public long book(long clientId, NewBookingDto booking) throws ApplicationException {
@@ -84,6 +92,8 @@ public class BookingServiceImpl implements BookingService {
 
         bookingDao.lockFacility(facility.id());
         LocalDate day = slot.start().toLocalDate();
+        if (rentalDao.existsActiveOn(facility.id(), day))
+            throw new ValidationException("booking.rented");
         List<RepairOrderDto> repairs = repairOrderDao.findBlockingBetween(facility.id(),
                 day.atStartOfDay(), day.plusDays(1).atStartOfDay());
         if (repairs.stream().anyMatch(repair -> blocks(repair, slot)))
@@ -100,22 +110,34 @@ public class BookingServiceImpl implements BookingService {
         List<MemberProblem> problems = new ArrayList<>();
         Optional<Long> ownPass = validateMember(clientId, null, facility, slot, problems);
         Map<Long, Long> partnerPasses = new LinkedHashMap<>();
+        List<PartnerDto> partners = new ArrayList<>();
         for (PartnerDto partner : findPartners(booking.partnerNifs())) {
             if (!partner.isKnown() || partner.id() == clientId) {
                 problems.add(new MemberProblem(partner.nif(), "notFound", List.of()));
                 continue;
             }
             validateMember(partner.id(), partner.nif(), facility, slot, problems)
-                    .ifPresent(pass -> partnerPasses.put(partner.id(), pass));
+                    .ifPresent(pass -> {
+                        partnerPasses.put(partner.id(), pass);
+                        partners.add(partner);
+                    });
         }
         if (!problems.isEmpty())
             throw new BookingMembersException(problems);
 
         long ownBookingId = bookingDao.insert(ownPass.orElseThrow(), facility.id(), slot.start(), slot.hours(), clientId);
-        partnerPasses.values().forEach(pass ->
-                bookingDao.insert(pass, facility.id(), slot.start(), slot.hours(), clientId));
+        List<Long> partnerBookingIds = partnerPasses.values().stream()
+                .map(pass -> bookingDao.insert(pass, facility.id(), slot.start(), slot.hours(), clientId))
+                .toList();
         logger.info("Client {} booked facility {} at {} for {} member(s)",
                 clientId, facility.id(), slot.start(), 1 + partnerPasses.size());
+        auditLog.record(AuditActor.user(clientId), AuditAction.BOOKING_CREATED, ownBookingId, AuditDetails.of(
+                "facility", facility.name(),
+                "start", slot.start(),
+                "hours", slot.hours(),
+                "partners", partners.isEmpty() ? null : partners.stream().map(PartnerDto::name).toList(),
+                "partnerNifs", partners.isEmpty() ? null : partners.stream().map(PartnerDto::nif).toList(),
+                "partnerBookingIds", partnerBookingIds.isEmpty() ? null : partnerBookingIds));
         return ownBookingId;
     }
 
@@ -263,7 +285,8 @@ public class BookingServiceImpl implements BookingService {
 
         bookingDao.cancelByCourse(clashing.stream().map(ActiveBooking::id).toList(), courseId);
         logger.info("Course {} cancelled {} booking(s) in facility {}", courseId, clashing.size(), facilityId);
-        String facilityName = facilityDao.getById(facilityId).map(FacilityDto::name).orElse("");
+        String facilityName = auditCancelledBySystem(AuditAction.BOOKING_CANCELLED_BY_COURSE, facilityId, clashing,
+                AuditDetails.of("courseId", courseId));
         return clashing.stream()
                 .map(b -> new CancelledBookingDto(b.clientName(), facilityName, b.start(), b.hours()))
                 .toList();
@@ -301,9 +324,16 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     public int cancelBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        // Antes de cancelarlas, para anotar de quién eran: las que coinciden en algún momento con [from, to)
+        List<ActiveBooking> affected = bookingDao.findActiveByFacilityBetween(facilityId,
+                        from.minus(BookingSlot.MAX_DURATION), to)
+                .stream()
+                .filter(b -> b.slot().start().isBefore(to) && b.slot().end().isAfter(from))
+                .toList();
         int cancelled = bookingDao.cancelForRepair(facilityId, from, to);
         logger.info("Repair order cancelled {} booking(s) in facility {} between {} and {}",
                 cancelled, facilityId, from, to);
+        auditCancelledBySystem(AuditAction.BOOKING_CANCELLED_BY_REPAIR, facilityId, affected, AuditDetails.NONE);
         return cancelled;
     }
 
@@ -329,7 +359,7 @@ public class BookingServiceImpl implements BookingService {
         bookingDao.lockFacility(facility.id());
         boolean refund = CancellationPolicy.refunds(booking.start(), now);
         if (!isCollective(facility)) {
-            cancelOne(booking, now);
+            cancelOwn(booking, facility, now);
             return new BookingCancellation(BookingCancellation.Outcome.CANCELLED, refund, penalize(clientId, now));
         }
 
@@ -339,22 +369,30 @@ public class BookingServiceImpl implements BookingService {
                 .filter(member -> member.id() != booking.id() && !member.isCancelRequested())
                 .toList();
         if (staying.size() >= facility.effectiveMinCapacity()) {
-            cancelOne(booking, now);
+            cancelOwn(booking, facility, now);
             return new BookingCancellation(BookingCancellation.Outcome.CANCELLED, refund, penalize(clientId, now));
         }
         if (!staying.isEmpty()) {
             bookingDao.requestCancel(booking.id(), now);
             logger.info("Client {} requested to cancel group booking {}: {} member(s) left, {} needed",
                     clientId, bookingId, staying.size(), facility.effectiveMinCapacity());
+            auditLog.record(AuditActor.user(clientId), AuditAction.BOOKING_CANCEL_REQUESTED, booking.id(),
+                    bookingDetails(booking, facility).with("usesToReturn", refund ? 1 : 0));
             // La solicitud ya cuenta para la penalización, aunque la reserva siga en pie
             return new BookingCancellation(BookingCancellation.Outcome.REQUESTED, refund, penalize(clientId, now));
         }
 
         // Era el último: se cancela la de todo el grupo
-        cancelOne(booking, now);
+        cancelOwn(booking, facility, now);
         for (CancellableBooking member : group) {
             if (member.id() != booking.id()) {
-                cancelOne(member, now);
+                boolean memberRefund = cancelOne(member, now);
+                auditLog.record(AuditActor.SYSTEM, AuditAction.BOOKING_CANCELLED_BY_GROUP, member.id(),
+                        AuditDetails.of("clientId", member.clientId(), "causedByBookingId", booking.id())
+                                .with("facility", facility.name())
+                                .with("start", member.start())
+                                .with("hours", member.hours())
+                                .with("usesReturned", memberRefund ? 1 : 0));
                 penalize(member.clientId(), now);
             }
         }
@@ -376,10 +414,25 @@ public class BookingServiceImpl implements BookingService {
     /**
      * Cancela la reserva de un miembro. El uso se le devuelve según la antelación con la que lo pidió: ahora o,
      * si había pedido cancelar antes, cuando lo pidió.
+     *
+     * @return si se le ha devuelto el uso
      */
-    private void cancelOne(CancellableBooking booking, LocalDateTime now) {
+    private boolean cancelOne(CancellableBooking booking, LocalDateTime now) {
         LocalDateTime askedAt = booking.isCancelRequested() ? booking.cancelRequestedAt() : now;
-        bookingDao.cancelByClient(booking.id(), now, CancellationPolicy.refunds(booking.start(), askedAt));
+        boolean refund = CancellationPolicy.refunds(booking.start(), askedAt);
+        bookingDao.cancelByClient(booking.id(), now, refund);
+        return refund;
+    }
+
+    /** Cancela la reserva que ha pedido cancelar el propio socio y lo deja en el registro de auditoría. */
+    private void cancelOwn(CancellableBooking booking, FacilityDto facility, LocalDateTime now) {
+        boolean refund = cancelOne(booking, now);
+        auditLog.record(AuditActor.user(booking.clientId()), AuditAction.BOOKING_CANCELLED, booking.id(),
+                bookingDetails(booking, facility).with("usesReturned", refund ? 1 : 0));
+    }
+
+    private static AuditDetails bookingDetails(CancellableBooking booking, FacilityDto facility) {
+        return AuditDetails.of("facility", facility.name(), "start", booking.start(), "hours", booking.hours());
     }
 
     /**
@@ -400,6 +453,9 @@ public class BookingServiceImpl implements BookingService {
             return null;
         LocalDateTime until = now.plus(CancellationPolicy.PENALTY_DURATION);
         bookingDao.blockUntil(clientId, until);
+        auditLog.record(AuditActor.SYSTEM, AuditAction.BOOKING_CANCELLATIONS_BLOCKED, clientId,
+                AuditDetails.of("clientId", clientId, "cancellations", count,
+                        "until", until.truncatedTo(ChronoUnit.SECONDS)));
         logger.info("Client {} blocked from cancelling until {} after {} cancellations", clientId, until, count);
         return until;
     }
@@ -420,12 +476,14 @@ public class BookingServiceImpl implements BookingService {
 
     /**
      * Horas del día a las que empieza una franja libre de esa duración: dentro del horario del club y del plazo de
-     * 72 horas, sin curso ni orden de reparación y con sitio en todas sus horas.
+     * 72 horas, sin curso ni orden de reparación, sin que la instalación esté alquilada a una empresa ese día y con
+     * sitio en todas sus horas.
      */
     private List<AvailableSlotDto> availableSlots(FacilityDto facility, LocalDate date, int hours) {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime latestStart = now.plus(BookingSlot.MAX_AHEAD);
-        if (!clubHours.isOpenOn(date.getDayOfWeek()) || date.isBefore(now.toLocalDate()))
+        if (!clubHours.isOpenOn(date.getDayOfWeek()) || date.isBefore(now.toLocalDate())
+                || rentalDao.existsActiveOn(facility.id(), date))
             return List.of();
         List<RepairOrderDto> repairs = repairOrderDao.findBlockingBetween(facility.id(),
                 date.atStartOfDay(), date.plusDays(1).atStartOfDay());
@@ -568,6 +626,27 @@ public class BookingServiceImpl implements BookingService {
      */
     private static int hoursBetween(BookingSlot slot, LocalDateTime from, LocalDateTime to) {
         return (int) slot.hourStarts().stream().filter(h -> !h.isBefore(from) && h.isBefore(to)).count();
+    }
+
+    /**
+     * Anota cada reserva que la aplicación cancela por otra acción, con el uso del bono que se devuelve.
+     *
+     * @param cause lo que la ha provocado, que va delante de los datos de la reserva
+     * @return el nombre de la instalación
+     */
+    private String auditCancelledBySystem(AuditAction action, long facilityId, List<ActiveBooking> cancelled,
+                                          AuditDetails cause) {
+        if (cancelled.isEmpty())
+            return "";
+        String facilityName = facilityDao.getById(facilityId).map(FacilityDto::name).orElse("");
+        cancelled.forEach(b -> auditLog.record(AuditActor.SYSTEM, action, b.id(), cause
+                .with("clientId", b.clientId())
+                .with("client", b.clientName())
+                .with("facility", facilityName)
+                .with("start", b.start())
+                .with("hours", b.hours())
+                .with("usesReturned", 2)));
+        return facilityName;
     }
 
     private static boolean blocks(RepairOrderDto repair, BookingSlot slot) {

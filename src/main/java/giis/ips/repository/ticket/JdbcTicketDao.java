@@ -68,6 +68,13 @@ public class JdbcTicketDao implements TicketDao {
     }
 
     @Override
+    public boolean hasOpen(TicketType type, long facilityId) {
+        Boolean open = jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM ticket WHERE facility_id = ? AND type = ?"
+                + " AND status <> '" + TicketStatus.CLOSED.name() + "')", Boolean.class, facilityId, type.name());
+        return Boolean.TRUE.equals(open);
+    }
+
+    @Override
     public List<TicketDto> fetchTicketsCreatedReportedOrAssignedTo(long employeeId) {
         return jdbc.query(SELECT_TICKETS + " WHERE " + CREATED_REPORTED_OR_ASSIGNED_TO
                         + " ORDER BY opened_on DESC, id DESC",

@@ -62,6 +62,13 @@ public record ClientBookingDto(
     }
 
     /**
+     * Si se canceló porque se alquiló la instalación a una empresa ese día.
+     */
+    public boolean cancelledByRental() {
+        return clubReason == CancellationReason.THIRD_PARTY_RENTAL;
+    }
+
+    /**
      * Miembros del grupo que seguirían si cancelase: el resto menos los que ya han pedido cancelar.
      */
     private int stayingIfCancelled() {

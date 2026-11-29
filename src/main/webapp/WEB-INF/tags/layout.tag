@@ -48,16 +48,28 @@
             <c:set var="isAdmin" value="${currentRoles.contains('ADMIN')}"/>
             <c:set var="isEmployee" value="${currentRoles.contains('EMPLOYEE')}"/>
             <c:set var="isClient" value="${currentRoles.contains('CLIENT')}"/>
+            <c:set var="isAuditor" value="${currentRoles.contains('AUDITOR')}"/>
 
             <ul class="sidebar__list">
-                <t:sidebar-link href="/map" icon="fa-map-location-dot" labelKey="nav.home"/>
+                <%-- El mapa es para el personal y los socios; el auditor externo solo tiene su vista --%>
+                <c:if test="${isAdmin or isEmployee or isClient}">
+                    <t:sidebar-link href="/map" icon="fa-map-location-dot" labelKey="nav.home"/>
+                </c:if>
                 <c:if test="${isAdmin}">
                     <t:sidebar-link href="/dashboard" icon="fa-chart-pie" labelKey="nav.dashboard"/>
+                    <t:sidebar-link href="/rentals" icon="fa-building-user" labelKey="nav.rentals"/>
                 </c:if>
                 <c:if test="${isClient}">
                     <t:sidebar-link href="/my-profile" icon="fa-user" labelKey="nav.myProfile"/>
                 </c:if>
             </ul>
+
+            <c:if test="${isAuditor}">
+                <t:sidebar-group id="audit" icon="fa-magnifying-glass-chart" labelKey="nav.sidebar.audit">
+                    <t:sidebar-link href="/audit/log" icon="fa-list-check" labelKey="nav.auditLog"/>
+                    <t:sidebar-link href="/audit/summary" icon="fa-table" labelKey="nav.auditSummary"/>
+                </t:sidebar-group>
+            </c:if>
 
             <c:if test="${isAdmin or isClient}">
                 <t:sidebar-group id="activities" icon="fa-graduation-cap" labelKey="nav.sidebar.activities">
@@ -88,6 +100,7 @@
                         <t:sidebar-link href="/employees" icon="fa-user-tie" labelKey="nav.employees"/>
                         <t:sidebar-link href="/availability/facilities" icon="fa-calendar-check" labelKey="nav.availability"/>
                         <t:sidebar-link href="/absencerequest/pending" icon="fa-inbox" labelKey="nav.absenceAdmin"/>
+                        <t:sidebar-link href="/auditors" icon="fa-user-shield" labelKey="nav.auditors"/>
                     </c:if>
                     <c:if test="${isEmployee}">
                         <t:sidebar-link href="/absencerequest" icon="fa-umbrella-beach" labelKey="nav.absenceRequest"/>

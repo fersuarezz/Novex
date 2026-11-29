@@ -12,6 +12,7 @@ import giis.ips.domain.model.dashboard.KpiUnit;
 import giis.ips.service.dashboard.CourseStatsDao;
 import giis.ips.service.dashboard.KpiProvider;
 import giis.ips.service.dashboard.PassStatsDao;
+import giis.ips.service.dashboard.RentalStatsDao;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +22,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Recaudación del club en el periodo: el total, lo que aportan bonos y cursos, y su evolución. Es la única tarjeta con
+ * Recaudación del club en el periodo: el total, lo que aportan bonos, cursos y alquileres a empresas, y su evolución.
+ * Los alquileres no son una actividad por la que se pueda filtrar: solo aparecen sin filtro de actividad. Es la única tarjeta con
  * importes, para no repetirlos en las de bonos y cursos. Los bonos cuentan el día de su compra, salvo en una
  * instalación concreta, donde cuentan por uso (ver {@link PassStatsDao#usageIn}).
  */
@@ -32,9 +34,11 @@ public class RevenueKpi implements KpiProvider {
     private static final String PASSES = "dashboard.revenue.passes";
     private static final String PASSES_BY_USE = "dashboard.revenue.passesByUse";
     private static final String COURSES = "dashboard.revenue.courses";
+    private static final String RENTALS = "dashboard.revenue.rentals";
 
     private final PassStatsDao passStatsDao;
     private final CourseStatsDao courseStatsDao;
+    private final RentalStatsDao rentalStatsDao;
 
     @Override
     public KpiKey key() {
@@ -55,6 +59,10 @@ public class RevenueKpi implements KpiProvider {
         if (filter.includes(DashboardActivity.COURSES)) {
             series.add(new TimeSeriesChart.Series(COURSES, Paths.COURSES, ChartTone.COURSES,
                     courseStatsDao.collectedRevenueByDay(range, filter)));
+        }
+        if (filter.activity() == null) {
+            series.add(new TimeSeriesChart.Series(RENTALS, null, ChartTone.RENTALS,
+                    rentalStatsDao.revenueByDay(range, filter)));
         }
         ChartDto chart = TimeSeriesChart.stacked(KpiUnit.EUR, range, series);
 

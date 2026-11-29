@@ -20,12 +20,17 @@ import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.repair.RepairOrderDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
 import giis.ips.service.absence.AbsenceRequestDao;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.service.booking.BookingService;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.repair.RepairOrderDao;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.employee.EmployeeDao;
+import giis.ips.service.rental.RentalDao;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +49,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.LongFunction;
@@ -67,8 +73,10 @@ public class CourseServiceImpl implements CourseService {
     private final AbsenceRequestDao absenceRequestDao;
     private final RepairOrderDao repairOrderDao;
     private final BookingService bookingService;
+    private final RentalDao rentalDao;
     private final CourseValidator validator;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     @Override
     public CreatedCourse createCourse(NewCourseDto course) throws ApplicationException {
@@ -87,9 +95,20 @@ public class CourseServiceImpl implements CourseService {
                 schedule, "course.instructorBusy");
         validateFacilityShare(facility, course,
                 courseDao.findByFacilityBetween(course.facilityId(), schedule.startDate(), schedule.endDate()));
+        validateNotRented(facility, schedule);
         validateNoRepairOrder(course.facilityId(), schedule);
 
         long courseId = courseDao.insert(course);
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.COURSE_CREATED, courseId, AuditDetails.of(
+                "name", course.name(),
+                "facility", facility.name(),
+                "instructor", instructor.name() + " " + instructor.surname(),
+                "startDate", course.startDate(),
+                "endDate", course.endDate(),
+                "startTime", course.startTime(),
+                "durationMin", course.durationMin(),
+                "days", course.days().stream().sorted().toList(),
+                "capacity", course.capacity()));
         // El curso tiene prioridad sobre las reservas que coinciden con sus sesiones
         return new CreatedCourse(courseId, bookingService.cancelForCourse(courseId, course.facilityId(), schedule));
     }
@@ -163,8 +182,12 @@ public class CourseServiceImpl implements CourseService {
         SubscriptionStatus status = enrollment.enrolled() < course.capacity() && enrollment.waiting() == 0
                 ? SubscriptionStatus.ACTIVE
                 : SubscriptionStatus.WAITLIST;
-        subscriptionDao.insert(courseId, clientId, status);
+        long subscriptionId = subscriptionDao.insert(courseId, clientId, status);
         logger.info("Client {} enrolled in course {} with status {}", clientId, courseId, status);
+        auditLog.record(AuditActor.user(clientId), AuditAction.COURSE_ENROLLED, courseId, AuditDetails.of(
+                "course", course.name(),
+                "subscriptionId", subscriptionId,
+                "status", status));
         return status;
     }
 
@@ -172,11 +195,15 @@ public class CourseServiceImpl implements CourseService {
     public void unsubscribe(long courseId, long clientId) throws ApplicationException {
         logger.info("Client {} unsubscribing from course {}", clientId, courseId);
 
-        lockCourse(courseId);
+        Course course = lockCourse(courseId);
         CourseSubscriptionDto subscription = subscriptionDao.findCurrent(courseId, clientId)
                 .orElseThrow(() -> new ValidationException("course.notSubscribed"));
         if (!subscriptionDao.cancel(subscription.id()))
             throw new ValidationException("course.notSubscribed");
+        auditLog.record(AuditActor.user(clientId), AuditAction.COURSE_UNSUBSCRIBED, courseId, AuditDetails.of(
+                "course", course.name(),
+                "subscriptionId", subscription.id(),
+                "previousStatus", subscription.status()));
 
         if (subscription.status() == SubscriptionStatus.ACTIVE)
             promoteNextWaiting(courseId);
@@ -297,6 +324,9 @@ public class CourseServiceImpl implements CourseService {
             if (!subscriptionDao.activate(next.id()))
                 throw new IllegalStateException("No se pudo activar la inscripción " + next.id());
             logger.info("Client {} promoted from the waiting list of course {}", next.clientId(), courseId);
+            auditLog.record(AuditActor.SYSTEM, AuditAction.COURSE_WAITLIST_PROMOTED, courseId, AuditDetails.of(
+                    "subscriptionId", next.id(),
+                    "clientId", next.clientId()));
         });
     }
 
@@ -344,6 +374,18 @@ public class CourseServiceImpl implements CourseService {
                 throw new ValidationException("course.facilityCapacityExceeded", load.date(), load.time(),
                         facility.capacity());
         }
+    }
+
+    /**
+     * Ninguna sesión puede caer en un día en que la instalación está alquilada a una empresa.
+     */
+    private void validateNotRented(FacilityDto facility, CourseSchedule schedule) throws ValidationException {
+        Optional<LocalDate> rented = rentalDao.findActiveDatesBetween(facility.id(), schedule.startDate(),
+                        schedule.endDate()).stream()
+                .filter(schedule::occursOn)
+                .findFirst();
+        if (rented.isPresent())
+            throw new ValidationException("course.facilityRented", rented.get());
     }
 
     private Map<Long, Set<LocalDate>> cancelledSessionsOf(List<Course> courses, CourseSchedule schedule) {

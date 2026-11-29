@@ -1,5 +1,9 @@
 package giis.ips.service.absence;
 
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.model.absence.*;
 import giis.ips.domain.model.employee.EmployeeDto;
@@ -39,6 +43,7 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
     private final CourseService courseService;
     private final CoverageCalculator coverageCalculator;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     /**
      * Registra una solicitud de ausencia, pendiente o denegada según se cumplan las condiciones.
@@ -63,6 +68,13 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
         String denial = findDenialReason(dto, employee, workdays, days);
         AbsenceStatus status = denial == null ? AbsenceStatus.PENDING : AbsenceStatus.REJECTED;
         long id = absenceRequestDao.insert(dto, days, status, denial);
+        auditLog.record(AuditActor.user(dto.userId()), AuditAction.ABSENCE_REQUESTED, id, AuditDetails.of(
+                "type", dto.type(),
+                "startDate", dto.startDate(),
+                "endDate", dto.endDate(),
+                "days", days,
+                "status", status,
+                "denialReason", denial));
         return new AbsenceRequestResult(id, status, denial);
     }
 
@@ -83,6 +95,7 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
     public void cancel(long requestId, long userId) throws ApplicationException {
         if (!absenceRequestDao.cancel(requestId, userId))
             throw new ApplicationException("absencerequest.cannotCancel");
+        auditLog.record(AuditActor.user(userId), AuditAction.ABSENCE_CANCELLED, requestId, AuditDetails.NONE);
     }
 
     @Override
@@ -110,14 +123,27 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
             throw new ApplicationException("absencerequest.noCoverage");
 
         resolve(requestId, AbsenceStatus.APPROVED, reason, adminId);
+        auditLog.record(AuditActor.user(adminId), AuditAction.ABSENCE_APPROVED, requestId,
+                resolutionDetails(request, reason));
         rejectUncoveredTeammates(request);
     }
 
     @Override
     public void reject(long requestId, long adminId, String reason) throws ApplicationException {
         requireReason(reason);
-        getPending(requestId);
+        AbsenceRequestDto request = getPending(requestId);
         resolve(requestId, AbsenceStatus.REJECTED, reason, adminId);
+        auditLog.record(AuditActor.user(adminId), AuditAction.ABSENCE_REJECTED, requestId,
+                resolutionDetails(request, reason));
+    }
+
+    private static AuditDetails resolutionDetails(AbsenceRequestDto request, String reason) {
+        return AuditDetails.of(
+                "requesterId", request.userId(),
+                "type", request.type(),
+                "startDate", request.startDate(),
+                "endDate", request.endDate(),
+                "reason", reason);
     }
 
 
@@ -157,8 +183,15 @@ public class AbsenceRequestServiceImpl implements AbsenceRequestService{
                 teammateIds, AbsenceStatus.PENDING, approved.startDate(), approved.endDate());
 
         for (AbsenceRequestDto pending : affected) {
-            if (!isCovered(pending))
+            if (!isCovered(pending)) {
                 absenceRequestDao.resolve(pending.id(), AbsenceStatus.REJECTED, "absencerequest.noCoverage", null);
+                auditLog.record(AuditActor.SYSTEM, AuditAction.ABSENCE_AUTO_REJECTED, pending.id(), AuditDetails.of(
+                        "requesterId", pending.userId(),
+                        "startDate", pending.startDate(),
+                        "endDate", pending.endDate(),
+                        "reason", "absencerequest.noCoverage",
+                        "approvedRequestId", approved.id()));
+            }
         }
     }
 
