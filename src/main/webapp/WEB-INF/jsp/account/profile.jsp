@@ -5,7 +5,8 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
 <%--
-    Mi perfil: el socio ve sus datos personales, los rectifica y puede darse de baja.
+    Mi perfil: el socio ve sus datos personales (con su origen y finalidad), los rectifica, se opone a la publicidad y
+    puede darse de baja.
 
     Modelo esperado:
       profile       ClientProfileDto   sus datos (o lo que acaba de escribir, si no se han podido guardar)
@@ -17,6 +18,7 @@
 
     Peticiones:
       POST /my-profile          guardar los datos
+      GET  /my-profile/report   PDF con sus datos y cómo se usan
       POST /my-profile/delete   darse de baja (el modal pide confirmación)
 --%>
 <t:layout titleKey="account.profile.title">
@@ -78,6 +80,23 @@
                     <button type="submit" class="btn btn-primary"><spring:message code="account.profile.save"/></button>
                 </div>
             </form>
+        </section>
+
+        <section class="form-card" aria-labelledby="profile-usage-title">
+            <h2 id="profile-usage-title" class="form-card__title">
+                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                <spring:message code="account.usage.title"/>
+            </h2>
+            <p class="form-card__help"><spring:message code="account.usage.help"/></p>
+            <div class="actions actions--right">
+                <a class="btn btn-primary" href="<c:url value='/my-profile/report'/>">
+                    <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+                    <spring:message code="account.report.button"/>
+                </a>
+            </div>
+            <p class="muted">
+                <spring:message code="${profile.acceptsCommunications() ? 'account.usage.marketing.on' : 'account.usage.marketing.off'}"/>
+            </p>
         </section>
 
         <section class="form-card" aria-labelledby="profile-delete-title">

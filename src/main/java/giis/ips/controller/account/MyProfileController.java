@@ -7,9 +7,15 @@ import giis.ips.domain.model.client.UpdateClientDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RequiresRole;
+import giis.ips.service.client.ClientDataReportService;
 import giis.ips.service.client.ClientService;
+import giis.ips.service.client.ProfileReportRenderer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -37,15 +43,20 @@ public class MyProfileController {
     private static final String REDIRECT_PROFILE = "redirect:/my-profile";
 
     private final ClientService clientService;
+    private final ClientDataReportService reportService;
+    private final ProfileReportRenderer reportRenderer;
     private final ProfileSession profileSession;
     private final MessageSource messageSource;
     private final Clock clock;
     private final int invoiceRetentionYears;
 
-    public MyProfileController(ClientService clientService, ProfileSession profileSession,
+    public MyProfileController(ClientService clientService, ClientDataReportService reportService,
+                               ProfileReportRenderer reportRenderer, ProfileSession profileSession,
                                MessageSource messageSource, Clock clock,
                              @Value("${retention.invoices-years}") int invoiceRetentionYears) {
         this.clientService = clientService;
+        this.reportService = reportService;
+        this.reportRenderer = reportRenderer;
         this.profileSession = profileSession;
         this.messageSource = messageSource;
         this.clock = clock;
@@ -57,6 +68,19 @@ public class MyProfileController {
         model.addAttribute("profile", clientService.getProfile(currentClientId()));
         model.addAttribute("today", LocalDate.now(clock));
         return VIEW;
+    }
+
+    /**
+     * PDF con todos los datos personales del socio y cómo se usan (derecho de acceso).
+     */
+    @GetMapping("/report")
+    public ResponseEntity<byte[]> report(Locale locale) throws ApplicationException {
+        byte[] pdf = reportRenderer.render(reportService.getReport(currentClientId()), locale);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename("mis-datos.pdf").build().toString())
+                .body(pdf);
     }
 
     @PostMapping
