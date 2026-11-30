@@ -102,9 +102,9 @@
 --    individual (`uses_charge`). Se paga a la vez el alquiler, esas reservas y la
 --    fianza (`payment_id`). Pasado el dia, el
 --    administrador revisa la fianza: `deposit_deduction` es lo que se descuenta
---    (0 si da el visto bueno) y NULL mientras no la revisa. Abrir una orden de
---    mantenimiento cancela los alquileres activos de la instalacion de ese dia en
---    adelante (`cancel_ticket_id`) y no hace nada mas.
+--    (0 si da el visto bueno) y NULL mientras no la revisa. Abrir o ampliar una
+--    orden de reparacion cancela los alquileres activos de la instalacion de los
+--    dias que ocupa (`cancel_ticket_id`) y no hace nada mas.
 --  * Auditores (`auditor`): otro rol de la jerarquia de User. Solo leen el
 --    registro de auditoria y sus resumenes. La cuenta la crea un
 --    administrador con una fecha de caducidad (`expires_on`, ese dia incluido);
@@ -517,7 +517,7 @@ CREATE TABLE facility_rental (
     deposit_resolved_at  TIMESTAMP       NULL DEFAULT NULL,
     status               ENUM('ACTIVE', 'CANCELLED') NOT NULL DEFAULT 'ACTIVE',
     cancelled_at         TIMESTAMP       NULL DEFAULT NULL,
-    cancel_ticket_id     BIGINT          NULL COMMENT 'Orden de mantenimiento que provoco la cancelacion',
+    cancel_ticket_id     BIGINT          NULL COMMENT 'Incidencia cuya orden de reparacion provoco la cancelacion',
     payment_id           BIGINT          NOT NULL,
     created_at           TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     is_active            TINYINT AS (IF(status = 'ACTIVE', 1, NULL)) PERSISTENT,

@@ -10,6 +10,7 @@ import giis.ips.domain.model.rental.RentalQuoteDto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -57,11 +58,7 @@ public interface RentalService {
      */
     RentalDto resolveDeposit(long rentalId, BigDecimal returned) throws ApplicationException;
 
-    /**
-     * Cancela los alquileres activos de la instalación de hoy en adelante porque se ha abierto una orden de
-     * mantenimiento. No se devuelve nada ni se avisa a nadie.
-     *
-     * @return alquileres cancelados
-     */
-    int cancelForMaintenance(long facilityId, long ticketId);
+    int cancelForRepair(long facilityId, long ticketId, LocalDateTime from, LocalDateTime to);
+
+    int countForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
 }

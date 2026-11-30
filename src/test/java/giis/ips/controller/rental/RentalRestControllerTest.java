@@ -81,13 +81,12 @@ class RentalRestControllerTest {
 
     @Test
     void siNoSePuedeAlquilarDiceElMotivo() throws Exception {
-        when(rentalService.quote(6L, DIA)).thenThrow(new ValidationException("rental.maintenanceOpen"));
+        when(rentalService.quote(6L, DIA)).thenThrow(new ValidationException("rental.clubClosed"));
 
         mockMvc.perform(get("/api/rentals/quote").param("facilityId", "6").param("date", "2026-12-01")
                         .locale(Locale.forLanguageTag("es")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value(
-                        "La instalación tiene una orden de mantenimiento abierta: no se puede alquilar"));
+                .andExpect(jsonPath("$.detail").value("Ese día el club está cerrado"));
     }
 
     @Test

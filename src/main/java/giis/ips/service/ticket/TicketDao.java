@@ -18,9 +18,6 @@ public interface TicketDao {
 
     long create(TicketType type, long facilityId);
 
-    /** Si la instalación tiene alguna incidencia de ese tipo sin cerrar, sea del día que sea. */
-    boolean hasOpen(TicketType type, long facilityId);
-
     int assignTo(long ticketId, long employeeId);
     int unAssign(long ticketId);
     boolean isAssignedTo(long ticketId, long employeeId);

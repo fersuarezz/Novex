@@ -12,12 +12,11 @@ import giis.ips.domain.model.rental.CompanyDto;
 import giis.ips.domain.model.rental.NewRentalDto;
 import giis.ips.domain.model.rental.RentalDto;
 import giis.ips.domain.model.rental.RentalQuoteDto;
-import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.service.booking.BookingDao;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.payment.PaymentDao;
-import giis.ips.service.ticket.TicketDao;
+import giis.ips.service.repair.RepairOrderDao;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,7 +46,7 @@ public class RentalServiceImpl implements RentalService {
     private final CompanyDao companyDao;
     private final BookingDao bookingDao;
     private final CourseDao courseDao;
-    private final TicketDao ticketDao;
+    private final RepairOrderDao repairOrderDao;
     private final FacilityDao facilityDao;
     private final PaymentDao paymentDao;
     private final RentalFees fees;
@@ -146,11 +145,23 @@ public class RentalServiceImpl implements RentalService {
     }
 
     @Override
-    public int cancelForMaintenance(long facilityId, long ticketId) {
-        int cancelled = rentalDao.cancelByTicket(facilityId, LocalDate.now(clock), ticketId, LocalDateTime.now(clock));
+    public int cancelForRepair(long facilityId, long ticketId, LocalDateTime from, LocalDateTime to) {
+        int cancelled = rentalDao.cancelByTicket(facilityId, from.toLocalDate(), lastDay(to), ticketId,
+                LocalDateTime.now(clock));
         if (cancelled > 0)
-            logger.info("Maintenance ticket {} cancelled {} rental(s) of facility {}", ticketId, cancelled, facilityId);
+            logger.info("Repair order of ticket {} cancelled {} rental(s) of facility {} between {} and {}",
+                    ticketId, cancelled, facilityId, from, to);
         return cancelled;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public int countForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        return rentalDao.findActiveDatesBetween(facilityId, from.toLocalDate(), lastDay(to)).size();
+    }
+
+    private static LocalDate lastDay(LocalDateTime exclusiveEnd) {
+        return exclusiveEnd.minusNanos(1).toLocalDate();
     }
 
     private FacilityDto rentableFacility(long facilityId) throws ValidationException {
@@ -163,7 +174,7 @@ public class RentalServiceImpl implements RentalService {
 
     /**
      * Comprueba que la instalación se pueda alquilar ese día entero: a partir de mañana, con el club abierto, sin
-     * otro alquiler, sin sesiones de cursos y sin órdenes de mantenimiento abiertas.
+     * otro alquiler, sin sesiones de cursos y sin órdenes de reparación ese día.
      */
     private void validateDay(FacilityDto facility, LocalDate date) throws ValidationException {
         checkDate(date);
@@ -174,8 +185,8 @@ public class RentalServiceImpl implements RentalService {
                 .findFirst();
         if (course.isPresent())
             throw new ValidationException("rental.courseClash", course.get().name(), date);
-        if (ticketDao.hasOpen(TicketType.MAINTENANCE, facility.id()))
-            throw new ValidationException("rental.maintenanceOpen");
+        if (!repairOrderDao.findBlockingOn(facility.id(), date).isEmpty())
+            throw new ValidationException("rental.underRepair", date);
     }
 
     private record NewCompany(String name, String email, String cif) {
