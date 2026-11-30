@@ -1,9 +1,12 @@
 package giis.ips.repository.booking;
 
+import giis.ips.domain.model.booking.CancellationPolicy;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.booking.CancellableBooking;
+import giis.ips.domain.model.booking.CancellationReason;
 import giis.ips.domain.model.booking.ClientBookingDto;
 import giis.ips.service.booking.BookingDao;
 import org.junit.jupiter.api.Test;
@@ -22,6 +25,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 
 @JdbcTest
+@EnableConfigurationProperties(CancellationPolicy.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({JdbcBookingDao.class, MariaDbTestConfig.class})
 @Sql(scripts = {"/schema.sql", "/sql/booking-test-data.sql"})
@@ -88,7 +92,7 @@ class JdbcBookingDaoTest {
     }
 
     @Test
-    void cancelByCourseDevuelveUnUsoPorCadaReservaDelMismoBono() {
+    void cancelByCourseDevuelveYCompensaConUnUsoExtraPorCadaReservaDelMismoBono() {
         jdbc.update("UPDATE `pass` SET remaining_uses = 2 WHERE id = 5");
         LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 10, 0);
         long primera = dao.insert(5, 5, inicio, 1, 22);
@@ -96,6 +100,59 @@ class JdbcBookingDaoTest {
         assertEquals(Map.of(), dao.countUnusedPasses(22));
 
         dao.cancelByCourse(List.of(primera, segunda), 1);
+
+        // Por cada reserva, el uso devuelto más uno extra
+        assertEquals(Map.of("GYM", 4), dao.countUnusedPasses(22));
+    }
+
+    @Test
+    void cancelByClubGuardaElMotivoYCompensaConUnUsoExtra() {
+        jdbc.update("UPDATE `pass` SET remaining_uses = 1 WHERE id = 5");
+        long reserva = dao.insert(5, 5, LocalDateTime.of(2026, 11, 20, 10, 0), 1, 22);
+        assertEquals(Map.of(), dao.countUnusedPasses(22));
+
+        dao.cancelByClub(List.of(reserva), CancellationReason.REPAIR);
+
+        assertEquals(Map.of("GYM", 2), dao.countUnusedPasses(22));
+        ClientBookingDto cancelada = dao.findByClient(22).stream().filter(b -> b.id() == reserva).findFirst().orElseThrow();
+        assertEquals(BookingStatus.CANCELLED, cancelada.status());
+        assertEquals(CancellationReason.REPAIR, cancelada.clubReason());
+        assertTrue(cancelada.passRefunded() || !cancelada.cancelledByClient());
+        assertFalse(cancelada.cancelledByClient());
+    }
+
+    @Test
+    void cancelByClubCompensaACadaMiembroDeUnaReservaColectivaEnSuPropioBono() {
+        // Alberto (20) y Beatriz (21) reservan juntos el pádel (6); cada uno gasta el único uso de su bono
+        jdbc.update("UPDATE `pass` SET remaining_uses = 1 WHERE id IN (3, 7)");
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 20, 18, 0);
+        long deAlberto = dao.insert(3, 6, inicio, 1, 20);
+        long deBeatriz = dao.insert(7, 6, inicio, 1, 20);
+        assertEquals(Map.of(), dao.countUnusedPasses(20));
+        assertEquals(Map.of(), dao.countUnusedPasses(21));
+
+        dao.cancelByClub(List.of(deAlberto, deBeatriz), CancellationReason.THIRD_PARTY_RENTAL);
+
+        assertEquals(Map.of("PADEL", 2), dao.countUnusedPasses(20));
+        assertEquals(Map.of("PADEL", 2), dao.countUnusedPasses(21));
+        for (long cliente : new long[]{20, 21}) {
+            List<ClientBookingDto> canceladas = dao.findByClient(cliente).stream()
+                    .filter(b -> b.start().equals(inicio)).toList();
+            assertEquals(1, canceladas.size());
+            assertEquals(BookingStatus.CANCELLED, canceladas.get(0).status());
+            assertEquals(CancellationReason.THIRD_PARTY_RENTAL, canceladas.get(0).clubReason());
+            assertFalse(canceladas.get(0).cancelledByClient());
+        }
+    }
+
+    @Test
+    void cancelByClubNoCompensaDosVecesUnaReservaYaCancelada() {
+        jdbc.update("UPDATE `pass` SET remaining_uses = 1 WHERE id = 5");
+        long reserva = dao.insert(5, 5, LocalDateTime.of(2026, 11, 20, 10, 0), 1, 22);
+
+        dao.cancelByClub(List.of(reserva), CancellationReason.REPAIR);
+        dao.cancelByClub(List.of(reserva), CancellationReason.REPAIR);
+        dao.cancelByCourse(List.of(reserva), 1);
 
         assertEquals(Map.of("GYM", 2), dao.countUnusedPasses(22));
     }
@@ -115,52 +172,6 @@ class JdbcBookingDaoTest {
 
         // El bono devuelto se puede volver a usar
         dao.insert(1, 1, LocalDateTime.of(2026, 11, 20, 10, 0), 1, 20);
-    }
-
-    @Test
-    void cancelForRepairCancelaLasReservasQueCoincidenYDevuelveElBono() {
-        LocalDateTime inicio = LocalDateTime.of(2026, 11, 10, 12, 0);
-
-        assertEquals(1, dao.cancelForRepair(5, inicio, inicio.plusHours(1)));
-
-        assertTrue(dao.findActiveByFacilityBetween(5, inicio, inicio.plusHours(1)).isEmpty());
-        assertEquals(Map.of("GYM", 1), dao.countUnusedPasses(21));
-        ClientBookingDto cancelada = dao.findByClient(21).stream().filter(b -> b.id() == 4).findFirst().orElseThrow();
-        assertEquals(BookingStatus.CANCELLED, cancelada.status());
-        assertNull(cancelada.cancelledByCourse());
-        assertNotNull(cancelada.cancelledAt());
-    }
-
-    @Test
-    void countForRepairCuentaLasReservasQueCoincidenSinCancelarlas() {
-        LocalDateTime inicio = LocalDateTime.of(2026, 11, 10, 12, 0);
-
-        assertEquals(1, dao.countForRepair(5, inicio, inicio.plusHours(1)));
-        assertEquals(0, dao.countForRepair(5, LocalDateTime.of(2026, 11, 10, 13, 0), LocalDateTime.of(2026, 11, 10, 15, 0)));
-
-        assertEquals(1, dao.findActiveByFacilityBetween(5, inicio, inicio.plusHours(1)).size());
-        assertEquals(Map.of(), dao.countUnusedPasses(21));
-    }
-
-    @Test
-    void cancelForRepairIncluyeLasReservasYaEnCurso() {
-        LocalDateTime medioDeLaReserva = LocalDateTime.of(2026, 11, 10, 12, 30);
-
-        assertEquals(1, dao.cancelForRepair(5, medioDeLaReserva, medioDeLaReserva.plusHours(1)));
-    }
-
-    @Test
-    void cancelForRepairNoTocaLasReservasQueSoloRozanElPeriodo() {
-        assertEquals(0, dao.cancelForRepair(5, LocalDateTime.of(2026, 11, 10, 13, 0), LocalDateTime.of(2026, 11, 10, 15, 0)));
-        assertEquals(0, dao.cancelForRepair(5, LocalDateTime.of(2026, 11, 10, 10, 0), LocalDateTime.of(2026, 11, 10, 12, 0)));
-        assertEquals(Map.of(), dao.countUnusedPasses(21));
-    }
-
-    @Test
-    void cancelForRepairNoTocaLasReservasDeOtraInstalacion() {
-        assertEquals(0, dao.cancelForRepair(1, LocalDateTime.of(2026, 11, 10, 12, 0), LocalDateTime.of(2026, 11, 10, 13, 0)));
-        assertEquals(1, dao.findActiveByFacilityBetween(5, LocalDateTime.of(2026, 11, 10, 12, 0),
-                LocalDateTime.of(2026, 11, 10, 13, 0)).size());
     }
 
     @Test

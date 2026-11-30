@@ -15,6 +15,7 @@ import giis.ips.domain.model.booking.BookingFormData;
 import giis.ips.domain.model.booking.BookingSlot;
 import giis.ips.domain.model.booking.CancellableBooking;
 import giis.ips.domain.model.booking.CancellationPolicy;
+import giis.ips.domain.model.booking.CancellationReason;
 import giis.ips.domain.model.booking.CancellationStatus;
 import giis.ips.domain.model.booking.CancelledBookingDto;
 import giis.ips.domain.model.booking.ClientBookingDto;
@@ -77,6 +78,7 @@ public class BookingServiceImpl implements BookingService {
     private final ClubHours clubHours;
     private final Clock clock;
     private final AuditLog auditLog;
+    private final CancellationPolicy cancellationPolicy;
 
     @Override
     public long book(long clientId, NewBookingDto booking) throws ApplicationException {
@@ -293,22 +295,27 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional(readOnly = true)
     public int countBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
-        return bookingDao.countForRepair(facilityId, from, to);
+        return affectedByRepair(facilityId, from, to).size();
     }
 
     @Override
     public int cancelBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
-        // Antes de cancelarlas, para anotar de quién eran: las que coinciden en algún momento con [from, to)
-        List<ActiveBooking> affected = bookingDao.findActiveByFacilityBetween(facilityId,
-                        from.minus(BookingSlot.MAX_DURATION), to)
+        List<ActiveBooking> affected = affectedByRepair(facilityId, from, to);
+        if (affected.isEmpty())
+            return 0;
+        bookingDao.cancelByClub(affected.stream().map(ActiveBooking::id).toList(), CancellationReason.REPAIR);
+        logger.info("Repair order cancelled {} booking(s) in facility {} between {} and {}",
+                affected.size(), facilityId, from, to);
+        auditCancelledBySystem(AuditAction.BOOKING_CANCELLED_BY_REPAIR, facilityId, affected, AuditDetails.NONE);
+        return affected.size();
+    }
+
+    /** Reservas activas que coinciden en algún momento con {@code [from, to)}, incluidas las que ya están en curso. */
+    private List<ActiveBooking> affectedByRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        return bookingDao.findActiveByFacilityBetween(facilityId, from.minus(BookingSlot.MAX_DURATION), to)
                 .stream()
                 .filter(b -> b.slot().start().isBefore(to) && b.slot().end().isAfter(from))
                 .toList();
-        int cancelled = bookingDao.cancelForRepair(facilityId, from, to);
-        logger.info("Repair order cancelled {} booking(s) in facility {} between {} and {}",
-                cancelled, facilityId, from, to);
-        auditCancelledBySystem(AuditAction.BOOKING_CANCELLED_BY_REPAIR, facilityId, affected, AuditDetails.NONE);
-        return cancelled;
     }
 
     @Override
@@ -322,8 +329,8 @@ public class BookingServiceImpl implements BookingService {
         if (booking.isCancelRequested())
             throw new ValidationException("booking.cancel.alreadyRequested");
         LocalDateTime now = LocalDateTime.now(clock);
-        if (!CancellationPolicy.canCancel(booking.start(), now))
-            throw new ValidationException("booking.cancel.tooLate", CancellationPolicy.MIN_NOTICE.toHours());
+        if (!cancellationPolicy.canCancel(booking.start(), now))
+            throw new ValidationException("booking.cancel.tooLate", cancellationPolicy.minNotice().toHours());
         Optional<LocalDateTime> blocked = activeBlock(clientId);
         if (blocked.isPresent())
             throw new ValidationException("booking.cancel.blocked", DATE_TIME.format(blocked.get()));
@@ -331,7 +338,7 @@ public class BookingServiceImpl implements BookingService {
         FacilityDto facility = facilityDao.getById(booking.facilityId())
                 .orElseThrow(() -> new ValidationException("booking.facilityNotFound"));
         bookingDao.lockFacility(facility.id());
-        boolean refund = CancellationPolicy.refunds(booking.start(), now);
+        boolean refund = cancellationPolicy.refunds(booking.start(), now);
         if (!isCollective(facility)) {
             cancelOwn(booking, facility, now);
             return new BookingCancellation(BookingCancellation.Outcome.CANCELLED, refund, penalize(clientId, now));
@@ -380,9 +387,9 @@ public class BookingServiceImpl implements BookingService {
         LocalDateTime now = LocalDateTime.now(clock);
         Optional<LocalDateTime> blocked = bookingDao.findBlockedUntil(clientId);
         if (blocked.isPresent() && blocked.get().isAfter(now))
-            return new CancellationStatus(0, blocked.get());
+            return new CancellationStatus(0, blocked.get(), cancellationPolicy);
         return new CancellationStatus(bookingDao.countCancelledByClientSince(clientId, countingSince(blocked, now)),
-                null);
+                null, cancellationPolicy);
     }
 
     /**
@@ -393,7 +400,7 @@ public class BookingServiceImpl implements BookingService {
      */
     private boolean cancelOne(CancellableBooking booking, LocalDateTime now) {
         LocalDateTime askedAt = booking.isCancelRequested() ? booking.cancelRequestedAt() : now;
-        boolean refund = CancellationPolicy.refunds(booking.start(), askedAt);
+        boolean refund = cancellationPolicy.refunds(booking.start(), askedAt);
         bookingDao.cancelByClient(booking.id(), now, refund);
         return refund;
     }
@@ -410,8 +417,8 @@ public class BookingServiceImpl implements BookingService {
     }
 
     /**
-     * Si el socio llega a {@link CancellationPolicy#PENALTY_CANCELLATIONS} cancelaciones en los últimos 7 días, le
-     * prohíbe cancelar durante {@link CancellationPolicy#PENALTY_DURATION}: puede seguir reservando, pero si no va
+     * Si el socio llega a las cancelaciones de la política en su periodo, le
+     * prohíbe cancelar durante lo que diga la política: puede seguir reservando, pero si no va
      * pierde el uso. Mientras está penalizado no se le vuelve a penalizar, y las cancelaciones de antes de que
      * acabara la penalización ya no cuentan.
      *
@@ -423,9 +430,9 @@ public class BookingServiceImpl implements BookingService {
         if (blocked.isPresent() && blocked.get().isAfter(now))
             return null;
         int count = bookingDao.countCancelledByClientSince(clientId, countingSince(blocked, now));
-        if (count < CancellationPolicy.PENALTY_CANCELLATIONS)
+        if (count < cancellationPolicy.penaltyCancellations())
             return null;
-        LocalDateTime until = now.plus(CancellationPolicy.PENALTY_DURATION);
+        LocalDateTime until = now.plus(cancellationPolicy.penaltyDuration());
         bookingDao.blockUntil(clientId, until);
         auditLog.record(AuditActor.SYSTEM, AuditAction.BOOKING_CANCELLATIONS_BLOCKED, clientId,
                 AuditDetails.of("clientId", clientId, "cancellations", count,
@@ -438,8 +445,8 @@ public class BookingServiceImpl implements BookingService {
      * Desde cuándo cuentan las cancelaciones: los últimos 7 días, pero no las de antes de acabar la última
      * penalización.
      */
-    private static LocalDateTime countingSince(Optional<LocalDateTime> lastBlock, LocalDateTime now) {
-        LocalDateTime since = now.minus(CancellationPolicy.PENALTY_WINDOW);
+    private LocalDateTime countingSince(Optional<LocalDateTime> lastBlock, LocalDateTime now) {
+        LocalDateTime since = now.minus(cancellationPolicy.penaltyWindow());
         return lastBlock.filter(since::isBefore).orElse(since);
     }
 
@@ -618,7 +625,7 @@ public class BookingServiceImpl implements BookingService {
                 .with("facility", facilityName)
                 .with("start", b.start())
                 .with("hours", b.hours())
-                .with("usesReturned", 1)));
+                .with("usesReturned", cancellationPolicy.clubReturnedUses())));
         return facilityName;
     }
 

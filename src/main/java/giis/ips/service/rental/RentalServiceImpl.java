@@ -1,5 +1,9 @@
 package giis.ips.service.rental;
 
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.config.ClubHours;
 import giis.ips.config.RentalFees;
 import giis.ips.domain.exception.ApplicationException;
@@ -52,6 +56,7 @@ public class RentalServiceImpl implements RentalService {
     private final RentalFees fees;
     private final ClubHours clubHours;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     @Override
     @Transactional(readOnly = true)
@@ -146,8 +151,17 @@ public class RentalServiceImpl implements RentalService {
 
     @Override
     public int cancelForRepair(long facilityId, long ticketId, LocalDateTime from, LocalDateTime to) {
+        // Antes de cancelarlos, para anotar en la auditoría lo que se devuelve a cada empresa
+        List<RentalDto> affected = rentalDao.findActiveBetween(facilityId, from.toLocalDate(), lastDay(to));
         int cancelled = rentalDao.cancelByTicket(facilityId, from.toLocalDate(), lastDay(to), ticketId,
                 LocalDateTime.now(clock));
+        affected.forEach(rental -> auditLog.record(AuditActor.SYSTEM, AuditAction.RENTAL_CANCELLED_BY_REPAIR,
+                rental.id(), AuditDetails.of(
+                        "facility", rental.facilityName(),
+                        "company", rental.companyName(),
+                        "rentalDate", rental.date(),
+                        "refunded", rental.total(),
+                        "ticketId", ticketId)));
         if (cancelled > 0)
             logger.info("Repair order of ticket {} cancelled {} rental(s) of facility {} between {} and {}",
                     ticketId, cancelled, facilityId, from, to);

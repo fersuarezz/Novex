@@ -1,54 +1,77 @@
 package giis.ips.domain.model.booking;
 
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+
 import java.time.Duration;
 import java.time.LocalDateTime;
 
 /**
- * Reglas para que un socio cancele sus reservas: hasta cuándo puede, cuándo recupera el uso del bono y cuándo se le
- * prohíbe reservar por cancelar demasiado.
+ * Reglas de cancelación de reservas, configurables en {@code booking.cancellation.*}: hasta cuándo puede cancelar un
+ * socio, cuándo recupera el uso del bono, cuándo se le prohíbe cancelar por hacerlo demasiado y con qué se le
+ * compensa si cancela el club.
+ *
+ * @param minNotice            antelación mínima con la que se puede cancelar una reserva
+ * @param refundNotice         cancelando con al menos esta antelación se devuelve el uso del bono
+ * @param penaltyCancellations cancelaciones del socio dentro de {@code penaltyWindow} que provocan la penalización
+ * @param penaltyWindow        periodo hacia atrás en el que se cuentan las cancelaciones
+ * @param penaltyDuration      cuánto tiempo no puede cancelar el socio penalizado
+ * @param clubExtraUses        usos extra con los que se compensa cada reserva que cancela el club
  */
-public final class CancellationPolicy {
+@ConfigurationProperties(prefix = "booking.cancellation")
+public record CancellationPolicy(
+        @DefaultValue("1h") Duration minNotice,
+        @DefaultValue("12h") Duration refundNotice,
+        @DefaultValue("3") int penaltyCancellations,
+        @DefaultValue("7d") Duration penaltyWindow,
+        @DefaultValue("7d") Duration penaltyDuration,
+        @DefaultValue("1") int clubExtraUses
+) {
+    /** Los valores del club si no se configura otra cosa. */
+    public static final CancellationPolicy DEFAULT = new CancellationPolicy(Duration.ofHours(1), Duration.ofHours(12),
+            3, Duration.ofDays(7), Duration.ofDays(7), 1);
 
-    /** Antelación mínima con la que se puede cancelar una reserva. */
-    public static final Duration MIN_NOTICE = Duration.ofHours(1);
+    public CancellationPolicy {
+        if (minNotice.isNegative() || refundNotice.isNegative() || penaltyCancellations < 1
+                || !positive(penaltyWindow) || !positive(penaltyDuration) || clubExtraUses < 1) {
+            throw new IllegalArgumentException("booking.cancellation: las antelaciones no pueden ser negativas y el "
+                    + "resto de valores deben ser positivos");
+        }
+    }
 
-    /** Cancelando con al menos esta antelación se devuelve el uso del bono. */
-    public static final Duration REFUND_NOTICE = Duration.ofHours(12);
+    private static boolean positive(Duration duration) {
+        return !duration.isNegative() && !duration.isZero();
+    }
 
-    /** Cancelaciones del socio dentro de {@link #PENALTY_WINDOW} que provocan la penalización. */
-    public static final int PENALTY_CANCELLATIONS = 3;
-
-    /** Periodo en el que se cuentan las cancelaciones: los últimos 7 días. */
-    public static final Duration PENALTY_WINDOW = Duration.ofDays(7);
-
-    /** Cuánto tiempo no puede cancelar el socio penalizado, desde la cancelación que lo provoca. */
-    public static final Duration PENALTY_DURATION = Duration.ofDays(7);
-
-    private CancellationPolicy() {
+    /**
+     * Usos que vuelven al bono por cada reserva que cancela el club: el que gastó y los de compensación.
+     */
+    public int clubReturnedUses() {
+        return 1 + clubExtraUses;
     }
 
     /**
      * Último momento en el que se puede cancelar una reserva que empieza en {@code start}.
      */
-    public static LocalDateTime deadline(LocalDateTime start) {
-        return start.minus(MIN_NOTICE);
+    public LocalDateTime deadline(LocalDateTime start) {
+        return start.minus(minNotice);
     }
 
     /**
      * Último momento en el que, al cancelar, se devuelve el uso del bono.
      */
-    public static LocalDateTime refundDeadline(LocalDateTime start) {
-        return start.minus(REFUND_NOTICE);
+    public LocalDateTime refundDeadline(LocalDateTime start) {
+        return start.minus(refundNotice);
     }
 
-    public static boolean canCancel(LocalDateTime start, LocalDateTime now) {
+    public boolean canCancel(LocalDateTime start, LocalDateTime now) {
         return !now.isAfter(deadline(start));
     }
 
     /**
      * Si cancelar (o pedir cancelar) en {@code when} una reserva que empieza en {@code start} devuelve el uso.
      */
-    public static boolean refunds(LocalDateTime start, LocalDateTime when) {
+    public boolean refunds(LocalDateTime start, LocalDateTime when) {
         return !when.isAfter(refundDeadline(start));
     }
 }

@@ -4768,7 +4768,7 @@ WHERE b.booked_by IS NOT NULL AND ps.client_id = b.booked_by;
 INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
 SELECT b.cancelled_at, NULL, 'BOOKINGS', 'BOOKING_CANCELLED_BY_COURSE', 'BOOKING', b.id,
        JSON_OBJECT('courseId', b.cancel_event_id, 'clientId', u.id, 'client', CONCAT(u.name, ' ', u.surname), 'facility', f.name,
-                   'start', DATE_FORMAT(b.reserved_at, '%Y-%m-%dT%H:%i'), 'hours', b.duration_hours, 'usesReturned', 1)
+                   'start', DATE_FORMAT(b.reserved_at, '%Y-%m-%dT%H:%i'), 'hours', b.duration_hours, 'usesReturned', 2)
 FROM booking b JOIN `pass` ps ON ps.id = b.pass_id JOIN `user` u ON u.id = ps.client_id
 JOIN facility f ON f.id = b.facility_id
 WHERE b.status = 'CANCELLED' AND b.cancel_event_id IS NOT NULL;

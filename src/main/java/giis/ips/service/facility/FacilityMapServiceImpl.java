@@ -10,6 +10,7 @@ import giis.ips.domain.model.facility.map.FacilityMapItemDto;
 import giis.ips.domain.model.facility.map.FacilityStatus;
 import giis.ips.service.booking.BookingDao;
 import giis.ips.service.course.CourseDao;
+import giis.ips.service.repair.RepairOrderDao;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,6 +36,7 @@ public class FacilityMapServiceImpl implements FacilityMapService {
     private final FacilityDao facilityDao;
     private final CourseDao courseDao;
     private final BookingDao bookingDao;
+    private final RepairOrderDao repairOrderDao;
     private final ClubHours clubHours;
 
     private final Clock clock;
@@ -89,7 +91,7 @@ public class FacilityMapServiceImpl implements FacilityMapService {
                     List<Course> courses = coursesByFacility.getOrDefault(f.id(), List.of());
                     return new FacilityMapItemDto(
                             f,
-                            statusOf(now, courses, reservedByMeNow.contains(f.id()),
+                            statusOf(now, isUnderRepair(f.id(), now), courses, reservedByMeNow.contains(f.id()),
                                     reservedByOthersNow.contains(f.id())),
                             courses,
                             bookingsToday.getOrDefault(f.id(), List.of()),
@@ -100,9 +102,14 @@ public class FacilityMapServiceImpl implements FacilityMapService {
                 .toList();
     }
 
-    private FacilityStatus statusOf(LocalDateTime now, List<Course> todayCourses,
+    /** Si hay una orden de reparación en curso en este momento; las programadas para más tarde aún no la cierran. */
+    private boolean isUnderRepair(long facilityId, LocalDateTime now) {
+        return !repairOrderDao.findBlockingBetween(facilityId, now, now.plusSeconds(1)).isEmpty();
+    }
+
+    private FacilityStatus statusOf(LocalDateTime now, boolean underRepair, List<Course> todayCourses,
                                     boolean reservedByMe, boolean reservedByOthers) {
-        if (!clubHours.isOpenAt(now))
+        if (!clubHours.isOpenAt(now) || underRepair)
             return FacilityStatus.CLOSED;
         LocalTime time = now.toLocalTime();
         boolean courseInProgress = todayCourses.stream()

@@ -12,6 +12,7 @@ import java.util.List;
  *
  * @param bookedBy          quién hizo la reserva, si fue otro miembro del grupo
  * @param groupMembers      resto de miembros del grupo; vacío en las individuales
+ * @param clubReason        motivo por el que la canceló el club, o null si no fue el club
  * @param cancelledByCourse curso que provocó la cancelación, si se canceló por uno
  * @param hours             horas que dura (1 o 2)
  * @param cancelledByClient si la canceló el propio socio
@@ -19,7 +20,6 @@ import java.util.List;
  * @param cancelRequestedAt cuándo pidió cancelarla, si su grupo no llegaba sin él al aforo mínimo y sigue activa
  * @param cancelRequestedBy resto de miembros del grupo que han pedido cancelarla, para que lo vean los demás
  * @param groupMinCapacity  aforo mínimo de la instalación, para saber qué pasará si cancela en grupo
- * @param cancelledByRental si se canceló porque se alquiló la instalación a una empresa ese día
  */
 public record ClientBookingDto(
         long id,
@@ -38,8 +38,18 @@ public record ClientBookingDto(
         @Nullable LocalDateTime cancelRequestedAt,
         List<String> cancelRequestedBy,
         int groupMinCapacity,
-        boolean cancelledByRental
+        @Nullable CancellationReason clubReason
 ) {
+    public ClientBookingDto(long id, long facilityId, String facilityName, BookType usage, LocalDateTime start,
+                            BookingStatus status, @Nullable LocalDateTime cancelledAt,
+                            @Nullable String cancelledByCourse, @Nullable String bookedBy, List<String> groupMembers,
+                            int hours, boolean cancelledByClient, boolean passRefunded,
+                            @Nullable LocalDateTime cancelRequestedAt) {
+        this(id, facilityId, facilityName, usage, start, status, cancelledAt, cancelledByCourse, bookedBy,
+                groupMembers, hours, cancelledByClient, passRefunded, cancelRequestedAt, List.of(),
+                FacilityDto.DEFAULT_MIN_CAPACITY, cancelledByCourse == null ? null : CancellationReason.COURSE);
+    }
+
     public ClientBookingDto(long id, long facilityId, String facilityName, BookType usage, LocalDateTime start,
                             BookingStatus status, @Nullable LocalDateTime cancelledAt,
                             @Nullable String cancelledByCourse, @Nullable String bookedBy, List<String> groupMembers,
@@ -48,17 +58,14 @@ public record ClientBookingDto(
                             int groupMinCapacity) {
         this(id, facilityId, facilityName, usage, start, status, cancelledAt, cancelledByCourse, bookedBy,
                 groupMembers, hours, cancelledByClient, passRefunded, cancelRequestedAt, cancelRequestedBy,
-                groupMinCapacity, false);
+                groupMinCapacity, cancelledByCourse == null ? null : CancellationReason.COURSE);
     }
 
-    public ClientBookingDto(long id, long facilityId, String facilityName, BookType usage, LocalDateTime start,
-                            BookingStatus status, @Nullable LocalDateTime cancelledAt,
-                            @Nullable String cancelledByCourse, @Nullable String bookedBy, List<String> groupMembers,
-                            int hours, boolean cancelledByClient, boolean passRefunded,
-                            @Nullable LocalDateTime cancelRequestedAt) {
-        this(id, facilityId, facilityName, usage, start, status, cancelledAt, cancelledByCourse, bookedBy,
-                groupMembers, hours, cancelledByClient, passRefunded, cancelRequestedAt, List.of(),
-                FacilityDto.DEFAULT_MIN_CAPACITY);
+    /**
+     * Si se canceló porque se alquiló la instalación a una empresa ese día.
+     */
+    public boolean cancelledByRental() {
+        return clubReason == CancellationReason.THIRD_PARTY_RENTAL;
     }
 
     /**
@@ -109,24 +116,24 @@ public record ClientBookingDto(
     }
 
     /**
-     * Si el socio aún puede cancelarla: activa, sin solicitud pendiente y con al menos 1 hora de antelación.
+     * Si el socio aún puede cancelarla: activa, sin solicitud pendiente y con la antelación mínima de la política.
      */
-    public boolean canBeCancelled(LocalDateTime now) {
-        return status == BookingStatus.ACTIVE && cancelRequestedAt == null && CancellationPolicy.canCancel(start, now);
+    public boolean canBeCancelled(LocalDateTime now, CancellationPolicy policy) {
+        return status == BookingStatus.ACTIVE && cancelRequestedAt == null && policy.canCancel(start, now);
     }
 
     /**
      * Si al cancelarla ahora se devolvería el uso del bono.
      */
-    public boolean refundsIfCancelled(LocalDateTime now) {
-        return CancellationPolicy.refunds(start, now);
+    public boolean refundsIfCancelled(LocalDateTime now, CancellationPolicy policy) {
+        return policy.refunds(start, now);
     }
 
-    public LocalDateTime cancelDeadline() {
-        return CancellationPolicy.deadline(start);
+    public LocalDateTime cancelDeadline(CancellationPolicy policy) {
+        return policy.deadline(start);
     }
 
-    public LocalDateTime refundDeadline() {
-        return CancellationPolicy.refundDeadline(start);
+    public LocalDateTime refundDeadline(CancellationPolicy policy) {
+        return policy.refundDeadline(start);
     }
 }

@@ -553,6 +553,8 @@ CREATE TABLE booking (
     status           ENUM('ACTIVE', 'CANCELLED') NOT NULL DEFAULT 'ACTIVE',
     cancelled_at     TIMESTAMP  NULL DEFAULT NULL,
     cancel_event_id  BIGINT     NULL COMMENT 'Curso que provoco la cancelacion',
+    cancel_reason    ENUM('COURSE', 'REPAIR', 'THIRD_PARTY_RENTAL') NULL
+        COMMENT 'Motivo por el que la cancelo el club; NULL si no la cancelo el club',
     cancelled_by_client BOOLEAN NOT NULL DEFAULT FALSE COMMENT 'Si la cancelo el propio socio; cuenta para la penalizacion',
     pass_refunded    BOOLEAN    NOT NULL DEFAULT FALSE COMMENT 'Si al cancelarla se devolvio el uso del bono',
     cancel_requested_at TIMESTAMP NULL DEFAULT NULL

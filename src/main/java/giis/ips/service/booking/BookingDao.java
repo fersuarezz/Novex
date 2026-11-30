@@ -4,6 +4,7 @@ import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.BookingSlot;
 import giis.ips.domain.model.booking.BookingSlotDto;
 import giis.ips.domain.model.booking.CancellableBooking;
+import giis.ips.domain.model.booking.CancellationReason;
 import giis.ips.domain.model.booking.ClientBookingDto;
 
 import java.time.LocalDate;
@@ -56,20 +57,16 @@ public interface BookingDao {
     void cancelByCourse(Collection<Long> bookingIds, long courseId);
 
     /**
-     * Cancela las reservas por el alquiler de la instalación a una empresa y devuelve a cada socio el uso del bono: la
-     * empresa lo paga a precio de uso individual.
+     * Cancela las reservas por un motivo del club que no guarda referencia propia, como una reparación, y
+     * compensa a cada bono: devuelve el uso que gastó y suma un uso extra.
      */
-    void cancelByRental(Collection<Long> bookingIds, long rentalId);
+    void cancelByClub(Collection<Long> bookingIds, CancellationReason reason);
 
     /**
-     * Cancela las reservas activas de la instalación que coinciden en algún momento con {@code [from, to)},
-     * incluidas las que ya están en curso, y devuelve el uso a los bonos.
-     *
-     * @return reservas canceladas
+     * Cancela las reservas por el alquiler de la instalación a una empresa y compensa a cada socio: devuelve el uso del
+     * bono y suma un uso extra. La empresa paga un uso por reserva a precio de uso individual.
      */
-    int cancelForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
-
-    int countForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
+    void cancelByRental(Collection<Long> bookingIds, long rentalId);
 
     /**
      * Reservas del cliente, activas y canceladas, de la más reciente a la más antigua.

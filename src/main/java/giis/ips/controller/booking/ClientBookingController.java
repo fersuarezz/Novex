@@ -1,5 +1,6 @@
 package giis.ips.controller.booking;
 
+import giis.ips.domain.model.booking.CancellationPolicy;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.BookingMembersException;
 import giis.ips.domain.model.booking.BookingCancellation;
@@ -45,13 +46,15 @@ public class ClientBookingController {
     private final ProfileSession profileSession;
     private final MessageSource messageSource;
     private final Clock clock;
+    private final CancellationPolicy cancellationPolicy;
 
     public ClientBookingController(BookingService bookingService, ProfileSession profileSession,
-                                   MessageSource messageSource, Clock clock) {
+                                   MessageSource messageSource, Clock clock, CancellationPolicy cancellationPolicy) {
         this.bookingService = bookingService;
         this.profileSession = profileSession;
         this.messageSource = messageSource;
         this.clock = clock;
+        this.cancellationPolicy = cancellationPolicy;
     }
 
     /**
@@ -113,7 +116,8 @@ public class ClientBookingController {
         try {
             BookingCancellation result = bookingService.cancel(currentClientId(), id);
             String code = "booking.cancel.done." + result.outcome() + (result.refunded() ? ".refund" : ".noRefund");
-            redirectAttributes.addFlashAttribute("mensajeOk", messageSource.getMessage(code, null, locale));
+            redirectAttributes.addFlashAttribute("mensajeOk", messageSource.getMessage(code,
+                    new Object[]{cancellationPolicy.refundNotice().toHours()}, locale));
             // Si le ha penalizado, la lista lo muestra en su propio panel
         } catch (ApplicationException e) {
             redirectAttributes.addFlashAttribute("mensajeError",

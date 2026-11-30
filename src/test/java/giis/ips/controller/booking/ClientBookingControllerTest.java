@@ -1,5 +1,7 @@
 package giis.ips.controller.booking;
 
+import giis.ips.domain.model.booking.CancellationPolicy;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import giis.ips.config.ClockConfig;
 import giis.ips.config.WebConfig;
 import giis.ips.controller.profile.ProfileController;
@@ -53,6 +55,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(controllers = {ClientBookingController.class, ProfileController.class})
+@EnableConfigurationProperties(CancellationPolicy.class)
 @Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class, ClockConfig.class})
 class ClientBookingControllerTest {
 

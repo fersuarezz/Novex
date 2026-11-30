@@ -9,32 +9,42 @@ import java.time.LocalDateTime;
  *
  * @param recentCancellations cancelaciones suyas que cuentan ahora para la penalización
  * @param blockedUntil        hasta cuándo no puede cancelar, o null si puede
+ * @param policy              reglas de cancelación vigentes, para mostrarlas
  */
-public record CancellationStatus(int recentCancellations, @Nullable LocalDateTime blockedUntil) {
+public record CancellationStatus(int recentCancellations, @Nullable LocalDateTime blockedUntil,
+                                 CancellationPolicy policy) {
 
     public static final CancellationStatus NONE = new CancellationStatus(0, null);
+
+    public CancellationStatus(int recentCancellations, @Nullable LocalDateTime blockedUntil) {
+        this(recentCancellations, blockedUntil, CancellationPolicy.DEFAULT);
+    }
 
     public boolean isBlocked() {
         return blockedUntil != null;
     }
 
     public int limit() {
-        return CancellationPolicy.PENALTY_CANCELLATIONS;
+        return policy.penaltyCancellations();
     }
 
     public long windowDays() {
-        return CancellationPolicy.PENALTY_WINDOW.toDays();
+        return policy.penaltyWindow().toDays();
     }
 
     public long noticeHours() {
-        return CancellationPolicy.MIN_NOTICE.toHours();
+        return policy.minNotice().toHours();
     }
 
     public long refundHours() {
-        return CancellationPolicy.REFUND_NOTICE.toHours();
+        return policy.refundNotice().toHours();
     }
 
     public long penaltyDays() {
-        return CancellationPolicy.PENALTY_DURATION.toDays();
+        return policy.penaltyDuration().toDays();
+    }
+
+    public int extraUses() {
+        return policy.clubExtraUses();
     }
 }

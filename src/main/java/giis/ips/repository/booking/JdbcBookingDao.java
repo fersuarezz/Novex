@@ -4,6 +4,8 @@ import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.BookingSlotDto;
 import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.booking.CancellableBooking;
+import giis.ips.domain.model.booking.CancellationPolicy;
+import giis.ips.domain.model.booking.CancellationReason;
 import giis.ips.domain.model.booking.ClientBookingDto;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityDto;
@@ -45,9 +47,9 @@ public class JdbcBookingDao implements BookingDao {
     // Reservas del socio con lo que necesita su panel: instalación, curso que la canceló y quién la hizo
     private static final String SELECT_CLIENT_BOOKINGS =
             "SELECT b.id, b.facility_id, f.name AS facility_name, ft.book_type, b.reserved_at, b.duration_hours, b.status,"
-                    + " b.cancelled_at, e.name AS course_name, b.booked_by, b.cancelled_by_client, b.pass_refunded,"
+                    + " b.cancelled_at, e.name AS course_name, b.cancel_reason, b.booked_by, b.cancelled_by_client, b.pass_refunded,"
                     + " b.cancel_requested_at, COALESCE(f.min_capacity, " + FacilityDto.DEFAULT_MIN_CAPACITY + ") AS min_capacity,"
-                    + " CONCAT(bu.name, ' ', bu.surname) AS booked_by_name, b.cancel_rental_id IS NOT NULL AS by_rental"
+                    + " CONCAT(bu.name, ' ', bu.surname) AS booked_by_name"
                     + " FROM booking b JOIN `pass` p ON p.id = b.pass_id"
                     + " JOIN facility f ON f.id = b.facility_id JOIN facility_type ft ON ft.name = f.type"
                     + " LEFT JOIN `event` e ON e.id = b.cancel_event_id LEFT JOIN `user` bu ON bu.id = b.booked_by"
@@ -71,16 +73,14 @@ public class JdbcBookingDao implements BookingDao {
                     + " RETURNING id";
     private static final String CANCEL_BOOKINGS =
             "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP,"
-                    + " b.cancel_event_id = :course, b.pass_refunded = TRUE WHERE b.id IN (:ids) AND" + ACTIVE;
+                    + " b.cancel_event_id = :course, b.cancel_reason = '" + CancellationReason.COURSE + "',"
+                    + " b.pass_refunded = TRUE WHERE b.id IN (:ids) AND" + ACTIVE;
+    private static final String CANCEL_BOOKINGS_BY_CLUB =
+            "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP,"
+                    + " b.cancel_reason = :reason, b.pass_refunded = TRUE WHERE b.id IN (:ids) AND" + ACTIVE;
     private static final String CANCEL_BY_RENTAL =
             "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP,"
-                    + " b.cancel_rental_id = :rental, b.pass_refunded = TRUE WHERE b.id IN (:ids) AND" + ACTIVE;
-    // Las que coinciden en algún momento con [desde, hasta), incluidas las que ya están en curso
-    private static final String SELECT_BOOKING_IDS_FOR_REPAIR =
-            "SELECT b.id FROM booking b WHERE b.facility_id = ? AND" + ACTIVE + " AND b.reserved_at < ?"
-                    + " AND b.reserved_at + INTERVAL b.duration_hours HOUR > ?";
-    private static final String CANCEL_BOOKINGS_FOR_REPAIR =
-            "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP,"
+                    + " b.cancel_rental_id = :rental, b.cancel_reason = '" + CancellationReason.THIRD_PARTY_RENTAL + "',"
                     + " b.pass_refunded = TRUE WHERE b.id IN (:ids) AND" + ACTIVE;
 
     // Cancelación por el propio socio
@@ -105,10 +105,10 @@ public class JdbcBookingDao implements BookingDao {
     private static final String BLOCK_UNTIL = "UPDATE client SET booking_blocked_until = ? WHERE id = ?";
     private static final String USE_PASS =
             "UPDATE `pass` SET remaining_uses = remaining_uses - 1 WHERE id = ? AND remaining_uses > 0";
-    // Devuelve un uso por cada reserva cancelada, aunque varias gastaran el mismo bono
+    // Devuelve a cada bono :uses usos por cada una de sus reservas canceladas por el club
     private static final String RETURN_USES =
             "UPDATE `pass` p JOIN (SELECT pass_id, COUNT(*) AS n FROM booking WHERE id IN (:ids) GROUP BY pass_id) c"
-                    + " ON c.pass_id = p.id SET p.remaining_uses = p.remaining_uses + c.n";
+                    + " ON c.pass_id = p.id SET p.remaining_uses = p.remaining_uses + c.n * :uses";
 
     private static final RowMapper<ActiveBooking> ACTIVE_MAPPER = (rs, rowNum) -> new ActiveBooking(
             rs.getLong("id"),
@@ -141,10 +141,13 @@ public class JdbcBookingDao implements BookingDao {
 
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
+    private final CancellationPolicy cancellationPolicy;
 
-    public JdbcBookingDao(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc) {
+    public JdbcBookingDao(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc,
+                          CancellationPolicy cancellationPolicy) {
         this.jdbc = jdbc;
         this.namedJdbc = namedJdbc;
+        this.cancellationPolicy = cancellationPolicy;
     }
 
     @Override
@@ -190,11 +193,36 @@ public class JdbcBookingDao implements BookingDao {
 
     @Override
     public void cancelByCourse(Collection<Long> bookingIds, long courseId) {
-        if (bookingIds.isEmpty())
+        List<Long> active = onlyActive(bookingIds);
+        if (active.isEmpty())
             return;
-        Map<String, Object> params = Map.of("ids", bookingIds, "course", courseId);
+        Map<String, Object> params = Map.of("ids", active, "course", courseId);
         namedJdbc.update(CANCEL_BOOKINGS, params);
-        namedJdbc.update(RETURN_USES, params);
+        returnUses(params);
+    }
+
+    private void returnUses(Map<String, Object> params) {
+        Map<String, Object> withUses = new HashMap<>(params);
+        withUses.put("uses", cancellationPolicy.clubReturnedUses());
+        namedJdbc.update(RETURN_USES, withUses);
+    }
+
+    // Solo se compensa lo que esta llamada cancela: una reserva ya cancelada no se compensa otra vez
+    private List<Long> onlyActive(Collection<Long> bookingIds) {
+        if (bookingIds.isEmpty())
+            return List.of();
+        return namedJdbc.queryForList("SELECT b.id FROM booking b WHERE b.id IN (:ids) AND" + ACTIVE,
+                Map.of("ids", bookingIds), Long.class);
+    }
+
+    @Override
+    public void cancelByClub(Collection<Long> bookingIds, CancellationReason reason) {
+        List<Long> active = onlyActive(bookingIds);
+        if (active.isEmpty())
+            return;
+        Map<String, Object> params = Map.of("ids", active, "reason", reason.name());
+        namedJdbc.update(CANCEL_BOOKINGS_BY_CLUB, params);
+        returnUses(params);
     }
 
     @Override
@@ -206,23 +234,7 @@ public class JdbcBookingDao implements BookingDao {
         if (cancelled != bookingIds.size())
             throw new IllegalStateException("El alquiler " + rentalId + " canceló " + cancelled + " reservas en vez de "
                     + bookingIds.size());
-        namedJdbc.update(RETURN_USES, params);
-    }
-
-    @Override
-    public int countForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
-        return jdbc.queryForList(SELECT_BOOKING_IDS_FOR_REPAIR, Long.class, facilityId, to, from).size();
-    }
-
-    @Override
-    public int cancelForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
-        List<Long> ids = jdbc.queryForList(SELECT_BOOKING_IDS_FOR_REPAIR, Long.class, facilityId, to, from);
-        if (ids.isEmpty())
-            return 0;
-        Map<String, Object> params = Map.of("ids", ids);
-        int cancelled = namedJdbc.update(CANCEL_BOOKINGS_FOR_REPAIR, params);
-        namedJdbc.update(RETURN_USES, params);
-        return cancelled;
+        returnUses(params);
     }
 
     @Override
@@ -241,6 +253,7 @@ public class JdbcBookingDao implements BookingDao {
         return jdbc.query(SELECT_CLIENT_BOOKINGS + " ORDER BY b.reserved_at DESC, b.id DESC", (rs, rowNum) -> {
             long id = rs.getLong("id");
             Long bookedBy = rs.getObject("booked_by", Long.class);
+            String reason = rs.getString("cancel_reason");
             return new ClientBookingDto(
                     id,
                     rs.getLong("facility_id"),
@@ -258,7 +271,7 @@ public class JdbcBookingDao implements BookingDao {
                     rs.getObject("cancel_requested_at", LocalDateTime.class),
                     requesting.getOrDefault(id, List.of()),
                     rs.getInt("min_capacity"),
-                    rs.getBoolean("by_rental"));
+                    reason == null ? null : CancellationReason.valueOf(reason));
         }, clientId);
     }
 

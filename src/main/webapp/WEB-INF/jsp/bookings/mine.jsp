@@ -127,28 +127,28 @@
                                 <%-- Pie: por qué se canceló, o hasta cuándo se puede cancelar y el botón --%>
                                 <c:choose>
                                     <c:when test="${state == 'CANCELLED' and not empty b.cancelledByCourse()}">
-                                        <p class="booking-ticket__note booking-ticket__note--danger"><spring:message code="booking.cancelledByCourse" arguments="${b.cancelledByCourse()}" argumentSeparator=";"/></p>
+                                        <p class="booking-ticket__note booking-ticket__note--danger"><spring:message code="booking.cancelledByCourse"><spring:argument value="${b.cancelledByCourse()}"/><spring:argument value="${cancellations.extraUses()}"/></spring:message></p>
                                     </c:when>
-                                    <c:when test="${state == 'CANCELLED' and b.cancelledByRental()}">
-                                        <p class="booking-ticket__note booking-ticket__note--danger"><spring:message code="booking.cancelledByRental"/></p>
+                                    <c:when test="${state == 'CANCELLED' and not empty b.clubReason()}">
+                                        <p class="booking-ticket__note booking-ticket__note--danger"><spring:message code="booking.cancelledByClub.${b.clubReason()}" arguments="${cancellations.extraUses()}"/></p>
                                     </c:when>
                                     <c:when test="${state == 'CANCELLED' and b.cancelledByClient()}">
-                                        <p class="booking-ticket__note"><spring:message code="${b.passRefunded() ? 'booking.cancelledByYou.refund' : 'booking.cancelledByYou.noRefund'}"/></p>
+                                        <p class="booking-ticket__note"><spring:message code="${b.passRefunded() ? 'booking.cancelledByYou.refund' : 'booking.cancelledByYou.noRefund'}" arguments="${cancellations.refundHours()}"/></p>
                                     </c:when>
                                     <c:when test="${state == 'CANCEL_REQUESTED'}">
                                         <p class="booking-ticket__note booking-ticket__note--warning"><spring:message code="booking.cancelRequested"/></p>
                                     </c:when>
                                     <%-- Penalizado: podría cancelarla por plazo, pero no se le deja --%>
-                                    <c:when test="${b.canBeCancelled(now) and cancellations.isBlocked()}">
+                                    <c:when test="${b.canBeCancelled(now, cancellations.policy()) and cancellations.isBlocked()}">
                                         <c:set var="blockedUntil"><t:date-pattern value="${cancellations.blockedUntil()}" pattern="EEE d MMM, HH:mm"/></c:set>
                                         <p class="booking-ticket__note"><spring:message code="booking.cancel.blockedNote" arguments="${blockedUntil}" argumentSeparator=";"/></p>
                                     </c:when>
-                                    <c:when test="${b.canBeCancelled(now)}">
+                                    <c:when test="${b.canBeCancelled(now, cancellations.policy())}">
                                         <div class="booking-ticket__footer">
                                             <span class="booking-ticket__note">
                                                 <c:choose>
-                                                    <c:when test="${b.refundsIfCancelled(now)}">
-                                                        <c:set var="refundUntil"><t:date-pattern value="${b.refundDeadline()}" pattern="EEE d MMM, HH:mm"/></c:set>
+                                                    <c:when test="${b.refundsIfCancelled(now, cancellations.policy())}">
+                                                        <c:set var="refundUntil"><t:date-pattern value="${b.refundDeadline(cancellations.policy())}" pattern="EEE d MMM, HH:mm"/></c:set>
                                                         <spring:message code="booking.cancel.refundUntil" arguments="${refundUntil}" argumentSeparator=";"/>
                                                     </c:when>
                                                     <c:otherwise>
@@ -158,7 +158,7 @@
                                             </span>
                                             <%-- Texto de la confirmación: devolución, qué pasa con el grupo (solo si cambia algo) y si con esta se le penaliza --%>
                                             <c:set var="when"><t:datetime-label value="${b.start()}"/></c:set>
-                                            <c:set var="confirmMsg"><c:choose><c:when test="${b.refundsIfCancelled(now)}"><spring:message code="booking.cancel.confirm.refund" arguments="${b.facilityName()};${when}" argumentSeparator=";"/></c:when><c:otherwise><spring:message code="booking.cancel.confirm.noRefund" arguments="${b.facilityName()};${when};${cancellations.refundHours()}" argumentSeparator=";"/></c:otherwise></c:choose><c:if test="${b.cancelWouldBeRequest()}"> <spring:message code="booking.cancel.confirm.request"/></c:if><c:if test="${b.cancelWouldCancelGroup()}"> <spring:message code="booking.cancel.confirm.lastMember"/></c:if><c:if test="${cancellations.recentCancellations() + 1 >= cancellations.limit()}"> <spring:message code="booking.cancel.confirm.lastChance" arguments="${cancellations.limit()};${cancellations.windowDays()};${cancellations.penaltyDays()}" argumentSeparator=";"/></c:if></c:set>
+                                            <c:set var="confirmMsg"><c:choose><c:when test="${b.refundsIfCancelled(now, cancellations.policy())}"><spring:message code="booking.cancel.confirm.refund" arguments="${b.facilityName()};${when}" argumentSeparator=";"/></c:when><c:otherwise><spring:message code="booking.cancel.confirm.noRefund" arguments="${b.facilityName()};${when};${cancellations.refundHours()}" argumentSeparator=";"/></c:otherwise></c:choose><c:if test="${b.cancelWouldBeRequest()}"> <spring:message code="booking.cancel.confirm.request"/></c:if><c:if test="${b.cancelWouldCancelGroup()}"> <spring:message code="booking.cancel.confirm.lastMember"/></c:if><c:if test="${cancellations.recentCancellations() + 1 >= cancellations.limit()}"> <spring:message code="booking.cancel.confirm.lastChance" arguments="${cancellations.limit()};${cancellations.windowDays()};${cancellations.penaltyDays()}" argumentSeparator=";"/></c:if></c:set>
                                             <form method="post" action="<c:url value='/my-bookings/${b.id()}/cancel'/>"
                                                   data-cancel-form data-confirm="<c:out value='${confirmMsg}'/>">
                                                 <button type="submit" class="booking-ticket__cancel">

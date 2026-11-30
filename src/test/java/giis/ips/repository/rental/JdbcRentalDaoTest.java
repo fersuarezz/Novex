@@ -1,5 +1,7 @@
 package giis.ips.repository.rental;
 
+import giis.ips.domain.model.booking.CancellationPolicy;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.booking.ClientBookingDto;
@@ -30,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @JdbcTest
+@EnableConfigurationProperties(CancellationPolicy.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({JdbcRentalDao.class, JdbcBookingDao.class, MariaDbTestConfig.class})
 @Sql(scripts = {"/schema.sql", "/sql/rentals-test-data.sql"})
@@ -151,11 +154,11 @@ class JdbcRentalDaoTest {
     }
 
     @Test
-    void cancelByRentalCancelaLasReservasYDevuelveElUso() {
+    void cancelByRentalCancelaLasReservasDevuelveElUsoYCompensaConOtro() {
         bookingDao.cancelByRental(List.of(1L, 2L), 2);
 
-        assertEquals(4, jdbc.queryForObject("SELECT remaining_uses FROM `pass` WHERE id = 1", Integer.class));
-        assertEquals(4, jdbc.queryForObject("SELECT remaining_uses FROM `pass` WHERE id = 2", Integer.class));
+        assertEquals(5, jdbc.queryForObject("SELECT remaining_uses FROM `pass` WHERE id = 1", Integer.class));
+        assertEquals(5, jdbc.queryForObject("SELECT remaining_uses FROM `pass` WHERE id = 2", Integer.class));
         ClientBookingDto reserva = bookingDao.findByClient(20).get(0);
         assertEquals(BookingStatus.CANCELLED, reserva.status());
         assertTrue(reserva.cancelledByRental());

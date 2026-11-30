@@ -35,6 +35,15 @@ public record RentalDto(
         return price.add(usesCharge).add(deposit);
     }
 
+    /**
+     * Lo que se le devuelve a la empresa si el club le cancela el alquiler: todo lo que pagó, sin compensación; null
+     * si no está cancelado.
+     */
+    @Nullable
+    public BigDecimal refunded() {
+        return status == RentalStatus.CANCELLED ? total() : null;
+    }
+
     /** Lo que se le devuelve de la fianza; null si aún no se ha revisado. */
     @Nullable
     public BigDecimal depositReturned() {

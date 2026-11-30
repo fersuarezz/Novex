@@ -104,6 +104,15 @@ public class JdbcRentalDao implements RentalDao {
     }
 
     @Override
+    public List<RentalDto> findActiveBetween(long facilityId, LocalDate from, LocalDate to) {
+        return jdbc.query(SELECT_RENTALS + " WHERE r.facility_id = ? AND r.rental_date BETWEEN ? AND ? AND" + ACTIVE
+                        + " ORDER BY r.rental_date, r.id", ENTITY_MAPPER, facilityId, from, to)
+                .stream()
+                .map(RentalEntity::toDto)
+                .toList();
+    }
+
+    @Override
     public int cancelByTicket(long facilityId, LocalDate from, LocalDate to, long ticketId, LocalDateTime cancelledAt) {
         return jdbc.update(CANCEL_BY_TICKET, cancelledAt, ticketId, facilityId, from, to);
     }
