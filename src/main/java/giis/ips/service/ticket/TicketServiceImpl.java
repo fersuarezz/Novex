@@ -15,7 +15,6 @@ import giis.ips.domain.model.ticket.TicketDetailDto;
 import giis.ips.domain.model.ticket.TicketDto;
 import giis.ips.domain.model.ticket.TicketFilter;
 import giis.ips.domain.model.ticket.TicketStatus;
-import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.ticket.event.*;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.workday.WorkdayDto;
@@ -438,7 +437,7 @@ public class TicketServiceImpl implements TicketService{
 
         int bookings = bookingService.cancelBookingsForRepair(plan.ticket().facilityId(), plan.start(), plan.end());
         int sessions = courseService.countSessionsAffectedByRepair(plan.ticket().facilityId(), plan.start(), plan.end());
-        int rentals = rentalService.cancelForRepair(plan.ticket().facilityId(), plan.start(), plan.end(), ticketId);
+        int rentals = rentalService.cancelForRepair(plan.ticket().facilityId(), ticketId, plan.start(), plan.end());
         logger.info("Repair order with ID: {} opened on ticket with ID: {}, from {} to {}",
                 orderId, ticketId, plan.start(), plan.end());
         auditLog.record(AuditActor.user(employeeId), AuditAction.REPAIR_ORDER_OPENED, ticketId, AuditDetails.of(
@@ -526,7 +525,7 @@ public class TicketServiceImpl implements TicketService{
 
         int bookings = bookingService.cancelBookingsForRepair(facilityId, order.expectedEndAt(), plan.newEnd());
         int sessions = courseService.countSessionsAffectedByExtension(facilityId, order.expectedEndAt(), plan.newEnd());
-        int rentals = rentalService.cancelForRepair(facilityId, order.expectedEndAt(), plan.newEnd(), ticketId);
+        int rentals = rentalService.cancelForRepair(facilityId, ticketId, order.expectedEndAt(), plan.newEnd());
         logger.info("Repair order with ID: {} of ticket with ID: {} extended from {} to {}",
                 order.id(), ticketId, order.expectedEndAt(), plan.newEnd());
         auditLog.record(AuditActor.user(employeeId), AuditAction.REPAIR_ORDER_EXTENDED, ticketId, AuditDetails.of(

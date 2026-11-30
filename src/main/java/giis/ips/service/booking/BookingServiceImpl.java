@@ -95,8 +95,7 @@ public class BookingServiceImpl implements BookingService {
         LocalDate day = slot.start().toLocalDate();
         if (rentalDao.existsActiveOn(facility.id(), day))
             throw new ValidationException("booking.rented");
-        List<RepairOrderDto> repairs = repairOrderDao.findBlockingBetween(facility.id(),
-                day.atStartOfDay(), day.plusDays(1).atStartOfDay());
+        List<RepairOrderDto> repairs = repairOrderDao.findBlockingOn(facility.id(), day);
         if (repairs.stream().anyMatch(repair -> blocks(repair, slot)))
             throw new ValidationException("booking.underRepair");
         Optional<Course> course = clashingCourse(facility.id(), slot, repairs);
@@ -467,8 +466,7 @@ public class BookingServiceImpl implements BookingService {
         if (!clubHours.isOpenOn(date.getDayOfWeek()) || date.isBefore(now.toLocalDate())
                 || rentalDao.existsActiveOn(facility.id(), date))
             return List.of();
-        List<RepairOrderDto> repairs = repairOrderDao.findBlockingBetween(facility.id(),
-                date.atStartOfDay(), date.plusDays(1).atStartOfDay());
+        List<RepairOrderDto> repairs = repairOrderDao.findBlockingOn(facility.id(), date);
         List<Course> courses = coursesOn(facility.id(), date, repairs);
         List<ActiveBooking> bookings = bookingDao.findActiveByFacilityBetween(facility.id(),
                 date.atStartOfDay().minus(BookingSlot.MAX_DURATION), date.plusDays(1).atStartOfDay());

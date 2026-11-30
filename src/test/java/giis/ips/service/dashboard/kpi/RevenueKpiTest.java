@@ -16,7 +16,9 @@ import giis.ips.service.dashboard.RentalStatsDao;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 
@@ -32,11 +34,14 @@ class RevenueKpiTest {
 
     private static final DateRange OCTUBRE = new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
     private static final DashboardFilter PISCINAS = new DashboardFilter(null, "POOL", null);
+    private static final LocalDate HOY = LocalDate.of(2026, 11, 30);
+    private static final Clock RELOJ = Clock.fixed(HOY.atTime(10, 0).atZone(ZoneId.systemDefault()).toInstant(),
+            ZoneId.systemDefault());
 
     private final PassStatsDao passStatsDao = mock(PassStatsDao.class);
     private final CourseStatsDao courseStatsDao = mock(CourseStatsDao.class);
     private final RentalStatsDao rentalStatsDao = mock(RentalStatsDao.class);
-    private final RevenueKpi kpi = new RevenueKpi(passStatsDao, courseStatsDao, rentalStatsDao);
+    private final RevenueKpi kpi = new RevenueKpi(passStatsDao, courseStatsDao, rentalStatsDao, RELOJ);
 
     @Test
     void laRecaudacionEsLaSumaDeBonosCursosYAlquileresConElMismoFiltroYSuEvolucionPorDia() {
@@ -45,8 +50,10 @@ class RevenueKpiTest {
                 LocalDate.of(2026, 10, 31), new BigDecimal("52.0000")));
         when(courseStatsDao.collectedRevenueByDay(OCTUBRE, PISCINAS)).thenReturn(Map.of(
                 LocalDate.of(2026, 10, 1), new BigDecimal("60.00")));
-        when(rentalStatsDao.revenueByDay(OCTUBRE, PISCINAS)).thenReturn(Map.of(
-                LocalDate.of(2026, 10, 10), new BigDecimal("480.00")));
+        when(rentalStatsDao.incomeByDay(OCTUBRE, PISCINAS, HOY)).thenReturn(Map.of(
+                LocalDate.of(2026, 10, 10), new BigDecimal("450.00")));
+        when(rentalStatsDao.depositDeductionsByDay(OCTUBRE, PISCINAS)).thenReturn(Map.of(
+                LocalDate.of(2026, 10, 10), new BigDecimal("30.00")));
 
         KpiDto resultado = kpi.compute(OCTUBRE, PISCINAS);
 
@@ -116,7 +123,8 @@ class RevenueKpiTest {
                         KpiMetricDto.euros("dashboard.revenue.courses", new BigDecimal("0.00")),
                         KpiMetricDto.euros("dashboard.revenue.rentals", new BigDecimal("0.00"))),
                 resultado.metrics());
-        verify(rentalStatsDao).revenueByDay(OCTUBRE, pista);
+        verify(rentalStatsDao).incomeByDay(OCTUBRE, pista, HOY);
+        verify(rentalStatsDao).depositDeductionsByDay(OCTUBRE, pista);
         verify(passStatsDao, never()).revenueByDay(any(), any());
     }
 }

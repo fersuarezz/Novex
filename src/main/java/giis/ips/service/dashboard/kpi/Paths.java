@@ -11,6 +11,7 @@ final class Paths {
     static final String TICKETS = "/tickets";
     static final String COURSES = "/courses";
     static final String FACILITIES = "/facilities";
+    static final String RENTALS = "/rentals";
 
     private Paths() {
     }

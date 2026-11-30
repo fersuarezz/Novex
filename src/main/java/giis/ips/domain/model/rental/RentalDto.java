@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
  *
  * @param usesCharge        lo que pagó la empresa por las reservas de socios canceladas, a precio de uso individual
  * @param depositDeduction  lo que se descontó de la fianza al revisarla; null si no se ha revisado
- * @param cancelTicketId    orden de mantenimiento que lo canceló, si se canceló
+ * @param cancelTicketId    incidencia cuya orden de reparación lo canceló, si se canceló
  */
 public record RentalDto(
         long id,
@@ -62,11 +62,7 @@ public record RentalDto(
     }
 
     public DepositStatus depositStatus(LocalDate today) {
-        if (status == RentalStatus.CANCELLED)
-            return DepositStatus.NONE;
-        if (depositDeduction != null)
-            return DepositStatus.RESOLVED;
-        return hasEnded(today) ? DepositStatus.PENDING : DepositStatus.WAITING;
+        return DepositStatus.of(status, depositDeduction, date, today);
     }
 
     /** Si el administrador puede revisar ya la fianza. */

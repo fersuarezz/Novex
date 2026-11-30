@@ -170,6 +170,17 @@ public class TicketServiceImplTest {
         verify(ticketEventDao, never()).newReported(any());
     }
 
+    @ParameterizedTest
+    @EnumSource(TicketType.class)
+    void reportarUnaIncidenciaNoCancelaAlquileres(TicketType tipo) throws Exception {
+        permiteCrearTicket();
+        trabajanTodosLosDias(empleado);
+
+        service.report(9L, new NewTicketDto(tipo, 5L, "Cambiar la red", null));
+
+        verifyNoInteractions(rentalService);
+    }
+
     @Test
     void unaOrdenDeMantenimientoCancelaLosAlquileresDeLaInstalacion() throws Exception {
         permiteCrearTicket();
@@ -1381,15 +1392,17 @@ public class TicketServiceImplTest {
         when(repairOrderDao.insert(3L, 5L, 9L, "Cambiar el cristal", 4, LUNES_10H, LUNES_10H, FIN_ORDEN)).thenReturn(7L);
         when(bookingService.cancelBookingsForRepair(5L, LUNES_10H, FIN_ORDEN)).thenReturn(2);
         when(courseService.countSessionsAffectedByRepair(5L, LUNES_10H, FIN_ORDEN)).thenReturn(1);
+        when(rentalService.cancelForRepair(5L, 3L, LUNES_10H, FIN_ORDEN)).thenReturn(1);
 
         int canceladas = service.openRepairOrder(9L, 3L, LUNES_10H, 4, "Cambiar el cristal");
 
-        assertEquals(3, canceladas);
-        InOrder orden = inOrder(repairOrderDao, bookingService, courseService);
+        assertEquals(4, canceladas);
+        InOrder orden = inOrder(repairOrderDao, bookingService, courseService, rentalService);
         orden.verify(repairOrderDao).lockFacility(5L);
         orden.verify(repairOrderDao).insert(3L, 5L, 9L, "Cambiar el cristal", 4, LUNES_10H, LUNES_10H, FIN_ORDEN);
         orden.verify(bookingService).cancelBookingsForRepair(5L, LUNES_10H, FIN_ORDEN);
         orden.verify(courseService).countSessionsAffectedByRepair(5L, LUNES_10H, FIN_ORDEN);
+        orden.verify(rentalService).cancelForRepair(5L, 3L, LUNES_10H, FIN_ORDEN);
         verify(ticketDao, never()).changeStatus(anyLong(), any());
         verify(ticketEventDao).newRepairOpened(new NewRepairOpenedEventDto(3L, 9L, TicketStatus.ASSIGNED,
                 "Cambiar el cristal", LUNES_10H, FIN_ORDEN, 4));
@@ -1400,12 +1413,14 @@ public class TicketServiceImplTest {
         asignadoA(9L, TicketStatus.ASSIGNED);
         when(bookingService.countBookingsForRepair(5L, LUNES_10H, FIN_ORDEN)).thenReturn(2);
         when(courseService.countSessionsAffectedByRepair(5L, LUNES_10H, FIN_ORDEN)).thenReturn(1);
+        when(rentalService.countForRepair(5L, LUNES_10H, FIN_ORDEN)).thenReturn(1);
 
         int afectadas = service.previewOpenRepairOrder(9L, 3L, LUNES_10H, 4, "Cambiar el cristal");
 
-        assertEquals(3, afectadas);
+        assertEquals(4, afectadas);
         verify(repairOrderDao, never()).insert(anyLong(), anyLong(), anyLong(), any(), anyInt(), any(), any(), any());
         verify(bookingService, never()).cancelBookingsForRepair(anyLong(), any(), any());
+        verify(rentalService, never()).cancelForRepair(anyLong(), anyLong(), any(), any());
     }
 
     @Test
@@ -1528,7 +1543,7 @@ public class TicketServiceImplTest {
 
         assertEquals("repair.facilityInRepair", e.getKey());
         verify(repairOrderDao, never()).insert(anyLong(), anyLong(), anyLong(), any(), anyInt(), any(), any(), any());
-        verifyNoInteractions(bookingService, courseService);
+        verifyNoInteractions(bookingService, courseService, rentalService);
     }
 
     @Test
@@ -1539,10 +1554,11 @@ public class TicketServiceImplTest {
         when(repairOrderDao.extend(7L, 6, nuevoFin, LUNES_10H)).thenReturn(1);
         when(bookingService.cancelBookingsForRepair(5L, FIN_ORDEN, nuevoFin)).thenReturn(3);
         when(courseService.countSessionsAffectedByExtension(5L, FIN_ORDEN, nuevoFin)).thenReturn(2);
+        when(rentalService.cancelForRepair(5L, 3L, FIN_ORDEN, nuevoFin)).thenReturn(1);
 
         int canceladas = service.extendRepairOrder(9L, 3L, 6);
 
-        assertEquals(5, canceladas);
+        assertEquals(6, canceladas);
         verify(repairOrderDao).lockFacility(5L);
         verify(repairOrderDao).extend(7L, 6, nuevoFin, LUNES_10H);
         verify(ticketEventDao).newRepairExtended(new NewRepairExtendedEventDto(3L, 9L, TicketStatus.ASSIGNED,
@@ -1556,12 +1572,14 @@ public class TicketServiceImplTest {
         LocalDateTime nuevoFin = LUNES_10H.plusHours(6);
         when(bookingService.countBookingsForRepair(5L, FIN_ORDEN, nuevoFin)).thenReturn(3);
         when(courseService.countSessionsAffectedByExtension(5L, FIN_ORDEN, nuevoFin)).thenReturn(2);
+        when(rentalService.countForRepair(5L, FIN_ORDEN, nuevoFin)).thenReturn(1);
 
         int afectadas = service.previewExtendRepairOrder(9L, 3L, 6);
 
-        assertEquals(5, afectadas);
+        assertEquals(6, afectadas);
         verify(repairOrderDao, never()).extend(anyLong(), anyInt(), any(), any());
         verify(bookingService, never()).cancelBookingsForRepair(anyLong(), any(), any());
+        verify(rentalService, never()).cancelForRepair(anyLong(), anyLong(), any(), any());
         verifyNoInteractions(ticketEventDao);
     }
 

@@ -132,6 +132,9 @@
                                     <c:when test="${state == 'CANCELLED' and not empty b.clubReason()}">
                                         <p class="booking-ticket__note booking-ticket__note--danger"><spring:message code="booking.cancelledByClub.${b.clubReason()}" arguments="${cancellations.extraUses()}"/></p>
                                     </c:when>
+                                    <c:when test="${state == 'CANCELLED' and b.cancelledByRental()}">
+                                        <p class="booking-ticket__note booking-ticket__note--danger"><spring:message code="booking.cancelledByRental"/></p>
+                                    </c:when>
                                     <c:when test="${state == 'CANCELLED' and b.cancelledByClient()}">
                                         <p class="booking-ticket__note"><spring:message code="${b.passRefunded() ? 'booking.cancelledByYou.refund' : 'booking.cancelledByYou.noRefund'}" arguments="${cancellations.refundHours()}"/></p>
                                     </c:when>

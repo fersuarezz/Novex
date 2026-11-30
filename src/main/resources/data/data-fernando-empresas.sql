@@ -1,3 +1,28 @@
+-- =====================================================================
+-- ALQUILERES Y DASHBOARD  (D1/D2 = próximos días abiertos, P1 = último día abierto, P2 = P1 - 7)
+-- Laura 12345678Z admin | Diego 99999999R inc 19 Fútbol 7 | 480 € + 500 fianza + 3 €/reserva cancelada
+-- Empresas: Eventos Astur B33123456 | Deportes Cantábrico A33987654 | Academia Norte Pádel B33555777
+-- 3101 P2 Tenis 2 revisada (380 dev / 120 desc) | 3102 D2 Fútbol 7 CANCELADO (confirmado 05/11/2026)
+-- 3103 P1 Pabellón por revisar | 3104 P1 Tenis 1 por revisar | 3105 D1 Pádel 3 | 3106 D2 Polideportiva
+-- Reservas en Tenis 2: D1 14:00 Lucas + Paula, D1 18:00 Laura, D2 10:00 Alberto
+--
+-- ALQUILERES (Laura)
+-- Presupuesto con reservas     -> Tenis 2 · D1                  => 3 reservas: 489 € + 500 (D2: 1, 483 €)
+-- Ya alquilada                 -> Pádel 3 · D1 / Polideportiva · D2 => error
+-- Choca con curso              -> Fútbol Sala · cualquier día   => "Fútbol sala adultos" (20:00)
+-- Fecha no válida              -> hoy / domingo                 => error
+-- CIF repetido                 -> empresa nueva · B33123456     => error, elegirla de la lista
+-- Revisar fianza               -> 3103 o 3104                   => ok (3101 ya, 3105/3106 aún no, 3102 no)
+-- Orden cancela alquiler       -> Laura alquila Fútbol 7 D1; Diego · inc 19 · D1 => alquiler cancelado
+--
+-- DASHBOARD (Laura, periodo Año)
+-- Recaudación > Alquileres     => 1.560 € (3 x 480 + 120 descontado, sin fianzas)
+-- Tarjeta Alquileres           => 6 confirmados · Ingresos 1.440 · Fianzas 2.500 · Sin revisar 2.000
+-- Barra de fianzas             => En espera 1.000 · Por revisar 1.000 · Devuelto 380 · Descontado 120
+-- Revisar 3103 descontando 50  => Recaudación +50 · Por revisar -500 · Devuelto +450 · Descontado +50
+-- Confirmar alquiler nuevo     => Confirmados +1 · En espera +500 · Ingresos igual hasta pasar el día
+-- Filtro Tenis 2               => solo 3101 | filtro por actividad => sin tarjeta ni serie de alquileres
+-- =====================================================================
 SET @d1 = IF(DAYOFWEEK(CURDATE() + INTERVAL 1 DAY) = 1, CURDATE() + INTERVAL 2 DAY, CURDATE() + INTERVAL 1 DAY);
 SET @d2 = IF(DAYOFWEEK(@d1 + INTERVAL 1 DAY) = 1, @d1 + INTERVAL 2 DAY, @d1 + INTERVAL 1 DAY);
 SET @p1 = IF(DAYOFWEEK(CURDATE() - INTERVAL 1 DAY) = 1, CURDATE() - INTERVAL 2 DAY, CURDATE() - INTERVAL 1 DAY);

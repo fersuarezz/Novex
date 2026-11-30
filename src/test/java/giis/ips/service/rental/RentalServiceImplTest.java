@@ -20,12 +20,12 @@ import giis.ips.domain.model.rental.NewRentalDto;
 import giis.ips.domain.model.rental.RentalDto;
 import giis.ips.domain.model.rental.RentalQuoteDto;
 import giis.ips.domain.model.rental.RentalStatus;
-import giis.ips.domain.model.ticket.TicketType;
+import giis.ips.domain.model.repair.RepairOrderDto;
 import giis.ips.service.booking.BookingDao;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.payment.PaymentDao;
-import giis.ips.service.ticket.TicketDao;
+import giis.ips.service.repair.RepairOrderDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -96,7 +96,7 @@ class RentalServiceImplTest {
     private CourseDao courseDao;
 
     @Mock
-    private TicketDao ticketDao;
+    private RepairOrderDao repairOrderDao;
 
     @Mock
     private FacilityDao facilityDao;
@@ -108,8 +108,9 @@ class RentalServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new RentalServiceImpl(rentalDao, companyDao, bookingDao, courseDao, ticketDao, facilityDao, paymentDao, TARIFAS,
-                new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ, auditLog);
+        service = new RentalServiceImpl(rentalDao, companyDao, bookingDao, courseDao, repairOrderDao, facilityDao,
+                paymentDao, TARIFAS, new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ,
+                auditLog);
     }
 
     // --- Qué se puede alquilar ---
@@ -241,20 +242,14 @@ class RentalServiceImplTest {
     }
 
     @Test
-    void noSeAlquilaConUnaOrdenDeMantenimientoAbierta() {
+    void noSeAlquilaUnDiaConUnaOrdenDeReparacion() {
         when(facilityDao.getById(PADEL_ID)).thenReturn(Optional.of(PADEL));
-        when(ticketDao.hasOpen(TicketType.MAINTENANCE, PADEL_ID)).thenReturn(true);
+        when(repairOrderDao.findBlockingOn(PADEL_ID, MANANA)).thenReturn(List.of(new RepairOrderDto(7L, 3L, PADEL_ID,
+                9L, "Cambiar la red", 4, AHORA, MANANA.atTime(10, 0), MANANA.atTime(14, 0), null, null)));
 
-        assertError("rental.maintenanceOpen", () -> service.quote(PADEL_ID, MANANA));
-    }
-
-    @Test
-    void lasIncidenciasAbiertasNoImpidenAlquilar() throws ApplicationException {
-        stubDiaLibre(PADEL, MANANA);
-
-        service.quote(PADEL_ID, MANANA);
-
-        verify(ticketDao, never()).hasOpen(TicketType.INCIDENT, PADEL_ID);
+        ValidationException e = assertThrows(ValidationException.class, () -> service.quote(PADEL_ID, MANANA));
+        assertEquals("rental.underRepair", e.getKey());
+        assertArrayEquals(new Object[]{MANANA}, e.getArgs());
     }
 
     // --- Alquilar ---
@@ -447,7 +442,21 @@ class RentalServiceImplTest {
         assertThrows(NotFoundException.class, () -> service.resolveDeposit(ALQUILER_ID, BigDecimal.ZERO));
     }
 
-    // --- Mantenimiento ---
+    // --- Reparación ---
+
+    @Test
+    void unaOrdenDeReparacionCancelaLosAlquileresDeLosDiasQueOcupa() {
+        when(rentalDao.cancelByTicket(PADEL_ID, MANANA, MANANA.plusDays(1), 12L, AHORA)).thenReturn(2);
+
+        assertEquals(2, service.cancelForRepair(PADEL_ID, 12L, MANANA.atTime(20, 0), MANANA.plusDays(1).atTime(10, 0)));
+    }
+
+    @Test
+    void unaReparacionQueAcabaAMedianocheNoOcupaElDiaSiguiente() {
+        service.cancelForRepair(PADEL_ID, 12L, MANANA.atTime(18, 0), MANANA.plusDays(1).atStartOfDay());
+
+        verify(rentalDao).cancelByTicket(PADEL_ID, MANANA, MANANA, 12L, AHORA);
+    }
 
     @Test
     void unaReparacionSoloCancelaLosAlquileresDeSusDiasYRegistraLaDevolucion() {
@@ -458,7 +467,7 @@ class RentalServiceImplTest {
         when(rentalDao.findActiveBetween(PADEL_ID, HOY, HOY)).thenReturn(List.of(alquiler));
         when(rentalDao.cancelByTicket(PADEL_ID, HOY, HOY, 12L, AHORA)).thenReturn(1);
 
-        assertEquals(1, service.cancelForRepair(PADEL_ID, HOY.atTime(9, 0), HOY.plusDays(1).atStartOfDay(), 12L));
+        assertEquals(1, service.cancelForRepair(PADEL_ID, 12L, HOY.atTime(9, 0), HOY.plusDays(1).atStartOfDay()));
 
         verify(auditLog).record(AuditActor.SYSTEM, AuditAction.RENTAL_CANCELLED_BY_REPAIR, 3L, AuditDetails.of(
                 "facility", "Pádel", "company", "Acme", "rentalDate", HOY,
@@ -466,9 +475,11 @@ class RentalServiceImplTest {
     }
 
     @Test
-    void sinAlquileresEnLosDiasDeLaReparacionNoSeCancelaNada() {
-        assertEquals(0, service.cancelForRepair(PADEL_ID, HOY.atTime(9, 0), HOY.atTime(11, 0), 12L));
+    void seCuentanLosAlquileresQueCancelariaUnaReparacion() {
+        when(rentalDao.findActiveDatesBetween(PADEL_ID, MANANA, MANANA.plusDays(1)))
+                .thenReturn(List.of(MANANA, MANANA.plusDays(1)));
 
+        assertEquals(2, service.countForRepair(PADEL_ID, MANANA.atTime(20, 0), MANANA.plusDays(1).atTime(10, 0)));
         verify(rentalDao, never()).cancelByTicket(anyLong(), any(), any(), anyLong(), any());
     }
 
@@ -479,7 +490,7 @@ class RentalServiceImplTest {
         when(facilityDao.getById(facility.id())).thenReturn(Optional.of(facility));
         when(rentalDao.existsActiveOn(facility.id(), date)).thenReturn(false);
         when(courseDao.findByFacilityBetween(facility.id(), date, date)).thenReturn(List.of());
-        when(ticketDao.hasOpen(TicketType.MAINTENANCE, facility.id())).thenReturn(false);
+        when(repairOrderDao.findBlockingOn(facility.id(), date)).thenReturn(List.of());
         stubReservas(facility, date, bookings);
     }
 

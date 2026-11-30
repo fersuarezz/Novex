@@ -128,17 +128,28 @@ class JdbcRentalDaoTest {
     }
 
     @Test
-    void cancelByTicketCancelaLosActivosDeLaInstalacionDesdeEseDia() {
+    void cancelByTicketCancelaLosActivosDeLaInstalacionEntreEsosDias() {
         LocalDateTime ahora = LocalDateTime.of(2026, 11, 23, 10, 0);
 
-        // El del sábado 21 ya pasó: solo se cancela el del martes 1
-        assertEquals(1, dao.cancelByTicket(6, LocalDate.of(2026, 11, 23), LocalDate.of(2026, 12, 31), 2, ahora));
+        assertEquals(1, dao.cancelByTicket(6, LocalDate.of(2026, 11, 23), MARTES_1, 2, ahora));
 
         assertEquals(RentalStatus.ACTIVE, dao.findById(1).orElseThrow().status());
         RentalDto cancelado = dao.findById(2).orElseThrow();
         assertEquals(RentalStatus.CANCELLED, cancelado.status());
         assertEquals(2L, cancelado.cancelTicketId());
         assertEquals(ahora, cancelado.cancelledAt());
+        assertFalse(dao.existsActiveOn(6, MARTES_1));
+    }
+
+    @Test
+    void cancelByTicketSoloCancelaLosDiasDelRango() {
+        LocalDateTime ahora = LocalDateTime.of(2026, 11, 23, 10, 0);
+
+        assertEquals(0, dao.cancelByTicket(6, MARTES_1.minusDays(2), MARTES_1.minusDays(1), 2, ahora));
+        assertEquals(0, dao.cancelByTicket(6, MARTES_1.plusDays(1), MARTES_1.plusDays(3), 2, ahora));
+        assertTrue(dao.existsActiveOn(6, MARTES_1));
+
+        assertEquals(1, dao.cancelByTicket(6, MARTES_1, MARTES_1, 2, ahora));
         assertFalse(dao.existsActiveOn(6, MARTES_1));
     }
 

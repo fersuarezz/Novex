@@ -2,9 +2,11 @@ package giis.ips.service.dashboard;
 
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
+import giis.ips.domain.model.dashboard.RentalDepositDto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -12,11 +14,9 @@ import java.util.Map;
  */
 public interface RentalStatsDao {
 
-    /**
-     * Lo que se queda el club por los alquileres cada día del rango con ingresos: el precio del alquiler y lo pagado
-     * por las reservas de socios canceladas (a los socios se les devuelve el uso, no dinero) el día en que se pagó, y
-     * lo descontado de la fianza el día en que se revisó. La fianza devuelta es de la empresa, así que no cuenta. Los alquileres cancelados no cuentan,
-     * porque se devuelve a la empresa todo lo que pagó. Sin redondear.
-     */
-    Map<LocalDate, BigDecimal> revenueByDay(DateRange range, DashboardFilter filter);
+    Map<LocalDate, BigDecimal> incomeByDay(DateRange range, DashboardFilter filter, LocalDate today);
+
+    Map<LocalDate, BigDecimal> depositDeductionsByDay(DateRange range, DashboardFilter filter);
+
+    List<RentalDepositDto> depositsIn(DateRange range, DashboardFilter filter);
 }

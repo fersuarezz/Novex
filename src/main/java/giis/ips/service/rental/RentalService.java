@@ -11,6 +11,7 @@ import giis.ips.domain.model.rental.RentalQuoteDto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -65,7 +66,7 @@ public interface RentalService {
      *
      * @return alquileres cancelados
      */
-    int cancelForRepair(long facilityId, LocalDateTime from, LocalDateTime to, long ticketId);
+    int cancelForRepair(long facilityId, long ticketId, LocalDateTime from, LocalDateTime to);
 
     /**
      * Alquileres que cancelaría una orden de reparación en {@code [from, to)}.

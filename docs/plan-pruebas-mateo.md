@@ -60,7 +60,8 @@ instalaciones distintas, así que se pueden hacer en cualquier orden.
   → pide confirmar **1** cancelación.
 - [ ] El alquiler de hoy, aunque está en curso, queda cancelado y con **980 €** devueltos a la empresa (íntegro).
 - [ ] El alquiler del lun 7 sigue activo.
-- [ ] En el dashboard, los ingresos por alquileres del 25 de noviembre bajan **480 €**.
+- [ ] En el dashboard (periodo **Año**), mirando la tarjeta **Alquileres a empresas** justo antes y después de abrir la
+  orden: **Fianzas cobradas** y **Fianzas sin revisar** bajan **500 €**; **Alquileres confirmados** no cambia.
 - [ ] **Elisa** (auditora) ve en el registro el alquiler cancelado por una reparación, con el importe devuelto.
 
 ### Comprobaciones generales
