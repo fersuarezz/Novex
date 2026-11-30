@@ -1,5 +1,9 @@
 package giis.ips.service.facility;
 
+import java.util.stream.Collectors;
+import java.util.Map;
+import giis.ips.service.repair.RepairOrderDao;
+import giis.ips.domain.model.repair.RepairOrderDto;
 import giis.ips.config.ClubHours;
 import giis.ips.domain.model.booking.BookingSlotDto;
 import giis.ips.domain.model.course.Course;
@@ -28,6 +32,9 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
+import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -58,6 +65,9 @@ class FacilityMapServiceImplTest {
 
     @Mock
     private BookingDao bookingDao;
+
+    @Mock
+    private RepairOrderDao repairOrderDao;
 
     private FacilityMapServiceImpl service;
 
@@ -91,7 +101,7 @@ class FacilityMapServiceImplTest {
     private FacilityMapServiceImpl serviceAt(LocalDateTime instante) {
         ZoneId zona = ZoneId.systemDefault();
         Clock clock = Clock.fixed(instante.atZone(zona).toInstant(), zona);
-        return new FacilityMapServiceImpl(facilityDao, courseDao, bookingDao, HORARIO, clock);
+        return new FacilityMapServiceImpl(facilityDao, courseDao, bookingDao, repairOrderDao, HORARIO, clock);
     }
 
     @Test
@@ -122,6 +132,21 @@ class FacilityMapServiceImplTest {
     }
 
     // ---------- Estado ----------
+
+    @Test
+    void unaInstalacionConUnaOrdenDeReparacionEnCursoSaleCerradaAunqueTengaCursillo() {
+        when(repairOrderDao.findBlockingBetween(anyLong(), eq(AHORA), eq(AHORA.plusSeconds(1)))).thenAnswer(
+                llamada -> llamada.<Long>getArgument(0) == 1L
+                        ? List.of(new RepairOrderDto(7L, 3L, 1L, 21L, "Cambiar el filtro", 2, AHORA.minusHours(1),
+                        AHORA.minusHours(1), AHORA.plusHours(1), null, null))
+                        : List.of());
+
+        Map<Long, FacilityStatus> estados = service.getMap(CLIENTE, null, null, false, false).stream()
+                .collect(Collectors.toMap(item -> item.facility().id(), FacilityMapItemDto::status));
+
+        assertEquals(FacilityStatus.CLOSED, estados.get(1L));
+        assertEquals(FacilityStatus.OPEN, estados.get(5L));
+    }
 
     @Test
     void fueraDelHorarioDelClubTodasEstanCerradas() {
