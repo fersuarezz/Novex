@@ -53,11 +53,7 @@ public record RentalDto(
     }
 
     public DepositStatus depositStatus(LocalDate today) {
-        if (status == RentalStatus.CANCELLED)
-            return DepositStatus.NONE;
-        if (depositDeduction != null)
-            return DepositStatus.RESOLVED;
-        return hasEnded(today) ? DepositStatus.PENDING : DepositStatus.WAITING;
+        return DepositStatus.of(status, depositDeduction, date, today);
     }
 
     /** Si el administrador puede revisar ya la fianza. */

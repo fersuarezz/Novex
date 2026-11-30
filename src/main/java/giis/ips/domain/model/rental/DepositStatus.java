@@ -1,5 +1,10 @@
 package giis.ips.domain.model.rental;
 
+import jakarta.annotation.Nullable;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
 /**
  * En qué punto está la fianza de un alquiler.
  */
@@ -11,5 +16,14 @@ public enum DepositStatus {
     /** El administrador ya la ha revisado */
     RESOLVED,
     /** El alquiler se canceló: no hay nada que revisar. */
-    NONE
+    NONE;
+
+    public static DepositStatus of(RentalStatus status, @Nullable BigDecimal deduction, LocalDate rentalDate,
+                                   LocalDate today) {
+        if (status == RentalStatus.CANCELLED)
+            return NONE;
+        if (deduction != null)
+            return RESOLVED;
+        return rentalDate.isBefore(today) ? PENDING : WAITING;
+    }
 }

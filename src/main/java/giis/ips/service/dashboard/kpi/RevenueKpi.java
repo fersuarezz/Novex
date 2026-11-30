@@ -18,13 +18,17 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Recaudación del club en el periodo: el total, lo que aportan bonos, cursos y alquileres a empresas, y su evolución.
- * Los alquileres no son una actividad por la que se pueda filtrar: solo aparecen sin filtro de actividad. Es la única tarjeta con
- * importes, para no repetirlos en las de bonos y cursos. Los bonos cuentan el día de su compra, salvo en una
+ * Los alquileres no son una actividad por la que se pueda filtrar: solo aparecen sin filtro de actividad. Las tarjetas de bonos
+ * y cursos no repiten lo recaudado. Los bonos cuentan el día de su compra, salvo en una
  * instalación concreta, donde cuentan por uso (ver {@link PassStatsDao#usageIn}).
  */
 @Component
@@ -39,6 +43,7 @@ public class RevenueKpi implements KpiProvider {
     private final PassStatsDao passStatsDao;
     private final CourseStatsDao courseStatsDao;
     private final RentalStatsDao rentalStatsDao;
+    private final Clock clock;
 
     @Override
     public KpiKey key() {
@@ -61,8 +66,7 @@ public class RevenueKpi implements KpiProvider {
                     courseStatsDao.collectedRevenueByDay(range, filter)));
         }
         if (filter.activity() == null) {
-            series.add(new TimeSeriesChart.Series(RENTALS, null, ChartTone.RENTALS,
-                    rentalStatsDao.revenueByDay(range, filter)));
+            series.add(new TimeSeriesChart.Series(RENTALS, null, ChartTone.RENTALS, rentalRevenueByDay(range, filter)));
         }
         ChartDto chart = TimeSeriesChart.stacked(KpiUnit.EUR, range, series);
 
@@ -72,6 +76,14 @@ public class RevenueKpi implements KpiProvider {
             chart.points().forEach(point -> metrics.add(KpiMetricDto.euros(point.labelKey(), euros(point.value()))));
         }
         return new KpiDto(key(), metrics, chart, null);
+    }
+
+    private Map<LocalDate, BigDecimal> rentalRevenueByDay(DateRange range, DashboardFilter filter) {
+        Map<LocalDate, BigDecimal> byDay = new TreeMap<>(
+                rentalStatsDao.incomeByDay(range, filter, LocalDate.now(clock)));
+        rentalStatsDao.depositDeductionsByDay(range, filter)
+                .forEach((day, amount) -> byDay.merge(day, amount, BigDecimal::add));
+        return byDay;
     }
 
     private static BigDecimal euros(BigDecimal amount) {

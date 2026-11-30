@@ -4005,6 +4005,7 @@ path.leaflet-interactive:focus {
     --kpi-icon-PASS_SALES: #007aff;
     --kpi-icon-PASS_USES: #007aff;
     --kpi-icon-COURSES: #5856d6;
+    --kpi-icon-RENTALS: #af52de;
     --kpi-icon-FACILITY_USAGE: #ff9500;
     --kpi-icon-INCIDENT_STATUS: #ff3b30;
     --kpi-icon-INCIDENT_RESOLUTION_TIME: #30b0c7;
@@ -4117,6 +4118,7 @@ path.leaflet-interactive:focus {
 .kpi-icon--PASS_SALES { --kpi-icon-tint: var(--kpi-icon-PASS_SALES); }
 .kpi-icon--PASS_USES { --kpi-icon-tint: var(--kpi-icon-PASS_USES); }
 .kpi-icon--COURSES { --kpi-icon-tint: var(--kpi-icon-COURSES); }
+.kpi-icon--RENTALS { --kpi-icon-tint: var(--kpi-icon-RENTALS); }
 .kpi-icon--FACILITY_USAGE { --kpi-icon-tint: var(--kpi-icon-FACILITY_USAGE); }
 .kpi-icon--INCIDENT_STATUS { --kpi-icon-tint: var(--kpi-icon-INCIDENT_STATUS); }
 .kpi-icon--INCIDENT_RESOLUTION_TIME { --kpi-icon-tint: var(--kpi-icon-INCIDENT_RESOLUTION_TIME); }
