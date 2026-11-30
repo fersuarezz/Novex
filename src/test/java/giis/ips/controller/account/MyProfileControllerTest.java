@@ -12,7 +12,9 @@ import giis.ips.security.LoginInterceptor;
 import giis.ips.security.LoginSettings;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RoleInterceptor;
+import giis.ips.service.client.ClientDataReportService;
 import giis.ips.service.client.ClientService;
+import giis.ips.service.client.ProfileReportRenderer;
 import giis.ips.service.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,6 +56,12 @@ class MyProfileControllerTest {
     @MockitoBean
     private ClientService clientService;
 
+    @MockitoBean
+    private ClientDataReportService reportService;
+
+    @MockitoBean
+    private ProfileReportRenderer reportRenderer;
+
     private final UserDto admin = new UserDto(1, "Laura", "García López", true);
     private final UserDto socia = new UserDto(CLIENT_ID, "Ana", "Pérez", true);
     private final ClientProfileDto profile = new ClientProfileDto(CLIENT_ID, "12345678Z", "Ana", "Pérez",
@@ -82,6 +90,22 @@ class MyProfileControllerTest {
                 .andExpect(model().attribute("profile", profile))
                 .andExpect(model().attributeExists("today"))
                 .andExpect(model().attribute("invoiceRetentionYears", 6));
+    }
+
+    @Test
+    void descargarMisDatosDevuelveUnPdf() throws Exception {
+        giis.ips.domain.model.client.ClientDataReport report = new giis.ips.domain.model.client.ClientDataReport(profile,
+                List.of(), List.of(), List.of(), List.of());
+        when(reportService.getReport(CLIENT_ID)).thenReturn(report);
+        when(reportRenderer.render(org.mockito.ArgumentMatchers.eq(report), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new byte[] {1, 2, 3});
+
+        mockMvc.perform(get("/my-profile/report").session(sesionSocia))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .contentType("application/pdf"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Disposition", org.hamcrest.Matchers.containsString("mis-datos.pdf")));
     }
 
     @Test
