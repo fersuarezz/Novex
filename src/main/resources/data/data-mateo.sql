@@ -1,7 +1,7 @@
 -- =====================================================================
 -- Datos de Mateo: cancelar reservas (HU 36863) y compensar cuando el club cancela (HU 36879).
 -- Se cargan encima de data.sql (Herramientas de desarrollador -> Base de datos -> Datos del
--- desarrollador: data-mateo.sql). El plan de la 36863 está en docs/plan-pruebas-hu36863.md.
+-- desarrollador: data-mateo.sql). El plan de la 36863 está en docs/plan-pruebas-mateo.md.
 --
 -- Pensado para el miércoles 2 de diciembre de 2026 entre las 11:00 y las 13:00 (revisión del sprint):
 -- la aplicación tiene que arrancar con esa fecha y hora.
@@ -34,7 +34,7 @@
 --   Hugo Menéndez (12)   tiene bonos de piscina y tenis sin usar para reservar en la demo
 --   Carmen (13)          sin reservas de la 36863
 --
--- Compensar cuando el club cancela (HU 36879). El plan de pruebas está en docs/plan-pruebas-hu36879.md.
+-- Compensar cuando el club cancela (HU 36879). El plan de pruebas está en docs/plan-pruebas-mateo.md.
 -- Usa instalaciones y tipos de bono que no usa la 36863, para no estorbarse:
 --   Curso                Pista Polideportiva (12): se crea de 11 a 12, mié 2 y vie 4
 --   Reparación           Pista de Baloncesto (14): incidencia asignada a Raúl Gómez (21)
