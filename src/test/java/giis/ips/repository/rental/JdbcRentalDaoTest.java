@@ -1,5 +1,7 @@
 package giis.ips.repository.rental;
 
+import giis.ips.domain.model.booking.CancellationPolicy;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.booking.ClientBookingDto;
@@ -30,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @JdbcTest
+@EnableConfigurationProperties(CancellationPolicy.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({JdbcRentalDao.class, JdbcBookingDao.class, MariaDbTestConfig.class})
 @Sql(scripts = {"/schema.sql", "/sql/rentals-test-data.sql"})

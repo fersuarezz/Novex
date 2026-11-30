@@ -1,5 +1,7 @@
 package giis.ips.repository.booking;
 
+import giis.ips.domain.model.booking.CancellationPolicy;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.BookingStatus;
@@ -23,6 +25,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 
 @JdbcTest
+@EnableConfigurationProperties(CancellationPolicy.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({JdbcBookingDao.class, MariaDbTestConfig.class})
 @Sql(scripts = {"/schema.sql", "/sql/booking-test-data.sql"})

@@ -116,24 +116,24 @@ public record ClientBookingDto(
     }
 
     /**
-     * Si el socio aún puede cancelarla: activa, sin solicitud pendiente y con al menos 1 hora de antelación.
+     * Si el socio aún puede cancelarla: activa, sin solicitud pendiente y con la antelación mínima de la política.
      */
-    public boolean canBeCancelled(LocalDateTime now) {
-        return status == BookingStatus.ACTIVE && cancelRequestedAt == null && CancellationPolicy.canCancel(start, now);
+    public boolean canBeCancelled(LocalDateTime now, CancellationPolicy policy) {
+        return status == BookingStatus.ACTIVE && cancelRequestedAt == null && policy.canCancel(start, now);
     }
 
     /**
      * Si al cancelarla ahora se devolvería el uso del bono.
      */
-    public boolean refundsIfCancelled(LocalDateTime now) {
-        return CancellationPolicy.refunds(start, now);
+    public boolean refundsIfCancelled(LocalDateTime now, CancellationPolicy policy) {
+        return policy.refunds(start, now);
     }
 
-    public LocalDateTime cancelDeadline() {
-        return CancellationPolicy.deadline(start);
+    public LocalDateTime cancelDeadline(CancellationPolicy policy) {
+        return policy.deadline(start);
     }
 
-    public LocalDateTime refundDeadline() {
-        return CancellationPolicy.refundDeadline(start);
+    public LocalDateTime refundDeadline(CancellationPolicy policy) {
+        return policy.refundDeadline(start);
     }
 }

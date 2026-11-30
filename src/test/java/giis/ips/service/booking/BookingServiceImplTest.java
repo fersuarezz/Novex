@@ -1,5 +1,6 @@
 package giis.ips.service.booking;
 
+import giis.ips.domain.model.booking.CancellationPolicy;
 import giis.ips.domain.model.audit.AuditAction;
 import giis.ips.domain.model.audit.AuditActor;
 import giis.ips.domain.model.audit.AuditDetails;
@@ -115,7 +116,8 @@ class BookingServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new BookingServiceImpl(bookingDao, facilityDao, courseDao, clientDao, rentalDao, repairOrderDao,
-                new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ, auditLog);
+                new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ, auditLog,
+                CancellationPolicy.DEFAULT);
     }
 
     // --- Reserva individual ---

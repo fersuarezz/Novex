@@ -105,11 +105,10 @@ public class JdbcBookingDao implements BookingDao {
     private static final String BLOCK_UNTIL = "UPDATE client SET booking_blocked_until = ? WHERE id = ?";
     private static final String USE_PASS =
             "UPDATE `pass` SET remaining_uses = remaining_uses - 1 WHERE id = ? AND remaining_uses > 0";
-    // Devuelve a cada bono los usos de CancellationPolicy por cada una de sus reservas canceladas por el club
+    // Devuelve a cada bono :uses usos por cada una de sus reservas canceladas por el club
     private static final String RETURN_USES =
             "UPDATE `pass` p JOIN (SELECT pass_id, COUNT(*) AS n FROM booking WHERE id IN (:ids) GROUP BY pass_id) c"
-                    + " ON c.pass_id = p.id SET p.remaining_uses = p.remaining_uses + c.n * "
-                    + CancellationPolicy.CLUB_RETURNED_USES;
+                    + " ON c.pass_id = p.id SET p.remaining_uses = p.remaining_uses + c.n * :uses";
 
     private static final RowMapper<ActiveBooking> ACTIVE_MAPPER = (rs, rowNum) -> new ActiveBooking(
             rs.getLong("id"),
@@ -142,10 +141,13 @@ public class JdbcBookingDao implements BookingDao {
 
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
+    private final CancellationPolicy cancellationPolicy;
 
-    public JdbcBookingDao(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc) {
+    public JdbcBookingDao(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc,
+                          CancellationPolicy cancellationPolicy) {
         this.jdbc = jdbc;
         this.namedJdbc = namedJdbc;
+        this.cancellationPolicy = cancellationPolicy;
     }
 
     @Override
@@ -196,7 +198,13 @@ public class JdbcBookingDao implements BookingDao {
             return;
         Map<String, Object> params = Map.of("ids", active, "course", courseId);
         namedJdbc.update(CANCEL_BOOKINGS, params);
-        namedJdbc.update(RETURN_USES, params);
+        returnUses(params);
+    }
+
+    private void returnUses(Map<String, Object> params) {
+        Map<String, Object> withUses = new HashMap<>(params);
+        withUses.put("uses", cancellationPolicy.clubReturnedUses());
+        namedJdbc.update(RETURN_USES, withUses);
     }
 
     // Solo se compensa lo que esta llamada cancela: una reserva ya cancelada no se compensa otra vez
@@ -214,7 +222,7 @@ public class JdbcBookingDao implements BookingDao {
             return;
         Map<String, Object> params = Map.of("ids", active, "reason", reason.name());
         namedJdbc.update(CANCEL_BOOKINGS_BY_CLUB, params);
-        namedJdbc.update(RETURN_USES, params);
+        returnUses(params);
     }
 
     @Override
@@ -226,7 +234,7 @@ public class JdbcBookingDao implements BookingDao {
         if (cancelled != bookingIds.size())
             throw new IllegalStateException("El alquiler " + rentalId + " canceló " + cancelled + " reservas en vez de "
                     + bookingIds.size());
-        namedJdbc.update(RETURN_USES, params);
+        returnUses(params);
     }
 
     @Override
