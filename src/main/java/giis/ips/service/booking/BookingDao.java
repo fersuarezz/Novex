@@ -57,7 +57,7 @@ public interface BookingDao {
     void cancelByCourse(Collection<Long> bookingIds, long courseId);
 
     /**
-     * Cancela las reservas por un motivo del club distinto de un curso (reparación, alquiler a terceros) y
+     * Cancela las reservas por un motivo del club que no guarda referencia propia, como una reparación, y
      * compensa a cada bono: devuelve el uso que gastó y suma un uso extra.
      */
     void cancelByClub(Collection<Long> bookingIds, CancellationReason reason);
@@ -67,17 +67,6 @@ public interface BookingDao {
      * bono y suma un uso extra. La empresa paga un uso por reserva a precio de uso individual.
      */
     void cancelByRental(Collection<Long> bookingIds, long rentalId);
-
-    /**
-     * Cancela las reservas activas de la instalación que coinciden en algún momento con {@code [from, to)},
-     * incluidas las que ya están en curso, y compensa a cada bono: devuelve el uso que
-     * gastó y suma un uso extra.
-     *
-     * @return reservas canceladas
-     */
-    int cancelForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
-
-    int countForRepair(long facilityId, LocalDateTime from, LocalDateTime to);
 
     /**
      * Reservas del cliente, activas y canceladas, de la más reciente a la más antigua.

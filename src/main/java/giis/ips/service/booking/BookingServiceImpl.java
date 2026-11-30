@@ -15,6 +15,7 @@ import giis.ips.domain.model.booking.BookingFormData;
 import giis.ips.domain.model.booking.BookingSlot;
 import giis.ips.domain.model.booking.CancellableBooking;
 import giis.ips.domain.model.booking.CancellationPolicy;
+import giis.ips.domain.model.booking.CancellationReason;
 import giis.ips.domain.model.booking.CancellationStatus;
 import giis.ips.domain.model.booking.CancelledBookingDto;
 import giis.ips.domain.model.booking.ClientBookingDto;
@@ -294,22 +295,27 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional(readOnly = true)
     public int countBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
-        return bookingDao.countForRepair(facilityId, from, to);
+        return affectedByRepair(facilityId, from, to).size();
     }
 
     @Override
     public int cancelBookingsForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
-        // Antes de cancelarlas, para anotar de quién eran: las que coinciden en algún momento con [from, to)
-        List<ActiveBooking> affected = bookingDao.findActiveByFacilityBetween(facilityId,
-                        from.minus(BookingSlot.MAX_DURATION), to)
+        List<ActiveBooking> affected = affectedByRepair(facilityId, from, to);
+        if (affected.isEmpty())
+            return 0;
+        bookingDao.cancelByClub(affected.stream().map(ActiveBooking::id).toList(), CancellationReason.REPAIR);
+        logger.info("Repair order cancelled {} booking(s) in facility {} between {} and {}",
+                affected.size(), facilityId, from, to);
+        auditCancelledBySystem(AuditAction.BOOKING_CANCELLED_BY_REPAIR, facilityId, affected, AuditDetails.NONE);
+        return affected.size();
+    }
+
+    /** Reservas activas que coinciden en algún momento con {@code [from, to)}, incluidas las que ya están en curso. */
+    private List<ActiveBooking> affectedByRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
+        return bookingDao.findActiveByFacilityBetween(facilityId, from.minus(BookingSlot.MAX_DURATION), to)
                 .stream()
                 .filter(b -> b.slot().start().isBefore(to) && b.slot().end().isAfter(from))
                 .toList();
-        int cancelled = bookingDao.cancelForRepair(facilityId, from, to);
-        logger.info("Repair order cancelled {} booking(s) in facility {} between {} and {}",
-                cancelled, facilityId, from, to);
-        auditCancelledBySystem(AuditAction.BOOKING_CANCELLED_BY_REPAIR, facilityId, affected, AuditDetails.NONE);
-        return cancelled;
     }
 
     @Override
@@ -620,7 +626,7 @@ public class BookingServiceImpl implements BookingService {
                 .with("facility", facilityName)
                 .with("start", b.start())
                 .with("hours", b.hours())
-                .with("usesReturned", 2)));
+                .with("usesReturned", CancellationPolicy.CLUB_RETURNED_USES)));
         return facilityName;
     }
 

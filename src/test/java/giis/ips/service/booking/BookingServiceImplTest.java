@@ -16,6 +16,7 @@ import giis.ips.domain.model.booking.ClientBookingDto;
 import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.booking.BookingFormData;
 import giis.ips.domain.model.booking.AvailableSlotDto;
+import giis.ips.domain.model.booking.CancellationReason;
 import giis.ips.domain.model.booking.CancelledBookingDto;
 import giis.ips.domain.model.booking.MemberProblem;
 import giis.ips.domain.model.booking.NewBookingDto;
@@ -810,18 +811,39 @@ class BookingServiceImplTest {
     }
 
     @Test
-    void cancelarPorReparacionDelegaEnElDao() {
-        when(bookingDao.cancelForRepair(GIMNASIO_ID, INICIO, INICIO.plusHours(3))).thenReturn(4);
+    void laReparacionCancelaLasReservasQueCoincidenIncluidasLasEnCurso() {
+        stubReservasAlrededorDeLaReparacion();
 
-        assertEquals(4, service.cancelBookingsForRepair(GIMNASIO_ID, INICIO, INICIO.plusHours(3)));
+        assertEquals(2, service.cancelBookingsForRepair(GIMNASIO_ID, INICIO.plusMinutes(30), INICIO.plusHours(2)));
+
+        verify(bookingDao).cancelByClub(List.of(2L, 3L), CancellationReason.REPAIR);
     }
 
     @Test
-    void contarPorReparacionDelegaEnElDaoSinCancelarNada() {
-        when(bookingDao.countForRepair(GIMNASIO_ID, INICIO, INICIO.plusHours(3))).thenReturn(4);
+    void contarPorReparacionNoCancelaNada() {
+        stubReservasAlrededorDeLaReparacion();
 
-        assertEquals(4, service.countBookingsForRepair(GIMNASIO_ID, INICIO, INICIO.plusHours(3)));
-        verify(bookingDao, never()).cancelForRepair(anyLong(), any(), any());
+        assertEquals(2, service.countBookingsForRepair(GIMNASIO_ID, INICIO.plusMinutes(30), INICIO.plusHours(2)));
+
+        verify(bookingDao, never()).cancelByClub(anyCollection(), any());
+    }
+
+    @Test
+    void sinReservasEnElPeriodoLaReparacionNoCancelaNada() {
+        when(bookingDao.findActiveByFacilityBetween(eq(GIMNASIO_ID), any(), any())).thenReturn(List.of());
+
+        assertEquals(0, service.cancelBookingsForRepair(GIMNASIO_ID, INICIO, INICIO.plusHours(3)));
+
+        verify(bookingDao, never()).cancelByClub(anyCollection(), any());
+    }
+
+    /** La 1 acaba cuando empieza el periodo y la 4 empieza cuando acaba; la 2 ya está en curso y la 3 cae dentro. */
+    private void stubReservasAlrededorDeLaReparacion() {
+        when(bookingDao.findActiveByFacilityBetween(eq(GIMNASIO_ID), any(), any())).thenReturn(List.of(
+                new ActiveBooking(1L, SOCIO_ID, "Socio", GIMNASIO_ID, INICIO.minusMinutes(30)),
+                new ActiveBooking(2L, SOCIO_ID, "Socio", GIMNASIO_ID, INICIO),
+                new ActiveBooking(3L, SOCIO_ID, "Socio", GIMNASIO_ID, INICIO.plusHours(1)),
+                new ActiveBooking(4L, SOCIO_ID, "Socio", GIMNASIO_ID, INICIO.plusHours(2))));
     }
 
     @Test

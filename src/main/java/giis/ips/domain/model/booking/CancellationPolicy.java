@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 
 /**
  * Reglas para que un socio cancele sus reservas: hasta cuándo puede, cuándo recupera el uso del bono y cuándo se le
- * prohíbe reservar por cancelar demasiado.
+ * prohíbe reservar por cancelar demasiado; y con qué se le compensa si cancela el club.
  */
 public final class CancellationPolicy {
 
@@ -23,6 +23,12 @@ public final class CancellationPolicy {
 
     /** Cuánto tiempo no puede cancelar el socio penalizado, desde la cancelación que lo provoca. */
     public static final Duration PENALTY_DURATION = Duration.ofDays(7);
+
+    /** Usos extra con los que se compensa cada reserva que cancela el club. */
+    public static final int CLUB_EXTRA_USES = 1;
+
+    /** Usos que vuelven al bono por cada reserva que cancela el club: el que gastó y los de compensación. */
+    public static final int CLUB_RETURNED_USES = 1 + CLUB_EXTRA_USES;
 
     private CancellationPolicy() {
     }

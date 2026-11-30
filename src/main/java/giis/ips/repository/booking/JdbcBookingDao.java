@@ -4,6 +4,7 @@ import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.BookingSlotDto;
 import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.booking.CancellableBooking;
+import giis.ips.domain.model.booking.CancellationPolicy;
 import giis.ips.domain.model.booking.CancellationReason;
 import giis.ips.domain.model.booking.ClientBookingDto;
 import giis.ips.domain.model.facility.BookType;
@@ -81,10 +82,6 @@ public class JdbcBookingDao implements BookingDao {
             "UPDATE booking b SET b.status = '" + BookingStatus.CANCELLED + "', b.cancelled_at = CURRENT_TIMESTAMP,"
                     + " b.cancel_rental_id = :rental, b.cancel_reason = '" + CancellationReason.THIRD_PARTY_RENTAL + "',"
                     + " b.pass_refunded = TRUE WHERE b.id IN (:ids) AND" + ACTIVE;
-    // Las que coinciden en algún momento con [desde, hasta), incluidas las que ya están en curso
-    private static final String SELECT_BOOKING_IDS_FOR_REPAIR =
-            "SELECT b.id FROM booking b WHERE b.facility_id = ? AND" + ACTIVE + " AND b.reserved_at < ?"
-                    + " AND b.reserved_at + INTERVAL b.duration_hours HOUR > ?";
 
     // Cancelación por el propio socio
     private static final String SELECT_CANCELLABLE =
@@ -108,13 +105,11 @@ public class JdbcBookingDao implements BookingDao {
     private static final String BLOCK_UNTIL = "UPDATE client SET booking_blocked_until = ? WHERE id = ?";
     private static final String USE_PASS =
             "UPDATE `pass` SET remaining_uses = remaining_uses - 1 WHERE id = ? AND remaining_uses > 0";
-    // Por cada reserva que cancela el club se devuelve el uso gastado y se suma uno extra de compensación, ambos al
-    // mismo bono (misma instalación), aunque varias reservas gastaran el mismo bono
-    private static final int EXTRA_USES_PER_CANCELLED_BOOKING = 1;
+    // Devuelve a cada bono los usos de CancellationPolicy por cada una de sus reservas canceladas por el club
     private static final String RETURN_USES =
             "UPDATE `pass` p JOIN (SELECT pass_id, COUNT(*) AS n FROM booking WHERE id IN (:ids) GROUP BY pass_id) c"
-                    + " ON c.pass_id = p.id SET p.remaining_uses = p.remaining_uses"
-                    + " + c.n * (1 + " + EXTRA_USES_PER_CANCELLED_BOOKING + ")";
+                    + " ON c.pass_id = p.id SET p.remaining_uses = p.remaining_uses + c.n * "
+                    + CancellationPolicy.CLUB_RETURNED_USES;
 
     private static final RowMapper<ActiveBooking> ACTIVE_MAPPER = (rs, rowNum) -> new ActiveBooking(
             rs.getLong("id"),
@@ -232,18 +227,6 @@ public class JdbcBookingDao implements BookingDao {
             throw new IllegalStateException("El alquiler " + rentalId + " canceló " + cancelled + " reservas en vez de "
                     + bookingIds.size());
         namedJdbc.update(RETURN_USES, params);
-    }
-
-    @Override
-    public int countForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
-        return jdbc.queryForList(SELECT_BOOKING_IDS_FOR_REPAIR, Long.class, facilityId, to, from).size();
-    }
-
-    @Override
-    public int cancelForRepair(long facilityId, LocalDateTime from, LocalDateTime to) {
-        List<Long> ids = jdbc.queryForList(SELECT_BOOKING_IDS_FOR_REPAIR, Long.class, facilityId, to, from);
-        cancelByClub(ids, CancellationReason.REPAIR);
-        return ids.size();
     }
 
     @Override
