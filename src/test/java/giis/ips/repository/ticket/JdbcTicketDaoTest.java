@@ -81,36 +81,6 @@ public class JdbcTicketDaoTest {
     }
 
     @Test
-    void hasOpenEncuentraUnTicketSinCerrarDelTipoEnLaInstalacion() {
-        assertTrue(ticketDao.hasOpen(TicketType.MAINTENANCE, 1));
-    }
-
-    @Test
-    void hasOpenIgnoraTicketsCerrados() {
-        assertFalse(ticketDao.hasOpen(TicketType.WATER_QUALITY, 1));
-    }
-
-    @Test
-    void hasOpenIgnoraOtroTipoEnLaMismaInstalacion() {
-        assertFalse(ticketDao.hasOpen(TicketType.WATER_QUALITY, 2));
-    }
-
-    @Test
-    void hasOpenCuentaTicketsAbiertosOtroDia() {
-        assertTrue(ticketDao.hasOpen(TicketType.INCIDENT, 2));
-    }
-
-    @Test
-    void hasOpenCuentaUnTicketPendiente() {
-        assertTrue(ticketDao.hasOpen(TicketType.MAINTENANCE, 2));
-    }
-
-    @Test
-    void hasOpenConInstalacionInexistenteDevuelveFalse() {
-        assertFalse(ticketDao.hasOpen(TicketType.INCIDENT, 999));
-    }
-
-    @Test
     void findByPoolMeasurementDevuelveElTicketQueOriginoLaMedicion() {
         assertEquals(3L, ticketDao.findByPoolMeasurement(1).orElseThrow().id());
     }

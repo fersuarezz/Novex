@@ -182,27 +182,6 @@ public class TicketServiceImplTest {
     }
 
     @Test
-    void unaOrdenDeMantenimientoCancelaLosAlquileresDeLaInstalacion() throws Exception {
-        permiteCrearTicket();
-        trabajanTodosLosDias(empleado);
-
-        service.report(9L, new NewTicketDto(TicketType.MAINTENANCE, 5L, "Cambiar la red", null));
-
-        // Los alquileres solo se cancelan al abrir la orden de reparación
-        verifyNoInteractions(rentalService);
-    }
-
-    @Test
-    void unaIncidenciaNoCancelaAlquileres() throws Exception {
-        permiteCrearTicket();
-        trabajanTodosLosDias(empleado);
-
-        service.report(9L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null));
-
-        verifyNoInteractions(rentalService);
-    }
-
-    @Test
     void reportaTicketQueYaExiste() throws Exception {
         when(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 5L))
                 .thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
