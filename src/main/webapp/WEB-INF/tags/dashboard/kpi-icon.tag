@@ -8,6 +8,7 @@
     <c:when test="${kpi == 'PASS_SALES'}"><c:set var="icon" value="fa-ticket"/></c:when>
     <c:when test="${kpi == 'PASS_USES'}"><c:set var="icon" value="fa-ticket"/></c:when>
     <c:when test="${kpi == 'COURSES'}"><c:set var="icon" value="fa-graduation-cap"/></c:when>
+    <c:when test="${kpi == 'RENTALS'}"><c:set var="icon" value="fa-handshake"/></c:when>
     <c:when test="${kpi == 'FACILITY_USAGE'}"><c:set var="icon" value="fa-person-swimming"/></c:when>
     <c:when test="${kpi == 'INCIDENT_STATUS'}"><c:set var="icon" value="fa-triangle-exclamation"/></c:when>
     <c:when test="${kpi == 'INCIDENT_RESOLUTION_TIME'}"><c:set var="icon" value="fa-stopwatch"/></c:when>

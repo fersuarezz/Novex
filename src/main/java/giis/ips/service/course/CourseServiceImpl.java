@@ -30,6 +30,7 @@ import giis.ips.service.facility.FacilityDao;
 import giis.ips.service.repair.RepairOrderDao;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.employee.EmployeeDao;
+import giis.ips.service.rental.RentalDao;
 import giis.ips.service.user.UserDao;
 import giis.ips.service.workday.WorkdayDao;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +49,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.LongFunction;
@@ -71,6 +73,7 @@ public class CourseServiceImpl implements CourseService {
     private final AbsenceRequestDao absenceRequestDao;
     private final RepairOrderDao repairOrderDao;
     private final BookingService bookingService;
+    private final RentalDao rentalDao;
     private final CourseValidator validator;
     private final Clock clock;
     private final AuditLog auditLog;
@@ -92,6 +95,7 @@ public class CourseServiceImpl implements CourseService {
                 schedule, "course.instructorBusy");
         validateFacilityShare(facility, course,
                 courseDao.findByFacilityBetween(course.facilityId(), schedule.startDate(), schedule.endDate()));
+        validateNotRented(facility, schedule);
         validateNoRepairOrder(course.facilityId(), schedule);
 
         long courseId = courseDao.insert(course);
@@ -370,6 +374,18 @@ public class CourseServiceImpl implements CourseService {
                 throw new ValidationException("course.facilityCapacityExceeded", load.date(), load.time(),
                         facility.capacity());
         }
+    }
+
+    /**
+     * Ninguna sesión puede caer en un día en que la instalación está alquilada a una empresa.
+     */
+    private void validateNotRented(FacilityDto facility, CourseSchedule schedule) throws ValidationException {
+        Optional<LocalDate> rented = rentalDao.findActiveDatesBetween(facility.id(), schedule.startDate(),
+                        schedule.endDate()).stream()
+                .filter(schedule::occursOn)
+                .findFirst();
+        if (rented.isPresent())
+            throw new ValidationException("course.facilityRented", rented.get());
     }
 
     private Map<Long, Set<LocalDate>> cancelledSessionsOf(List<Course> courses, CourseSchedule schedule) {

@@ -1273,6 +1273,7 @@ html:has(dialog[open]) {
 /* Formulario por tarjetas (equipos, cursos) y tarjetas de dev-tools */
 .team-form,
 .course-form,
+.rental-form,
 .devtools-cards {
     display: flex;
     flex-direction: column;
@@ -2455,7 +2456,8 @@ path.leaflet-interactive:focus {
     color: var(--color-warning);
 }
 
-.badge-ENDED {
+.badge-ENDED,
+.badge-FINISHED {
     background: var(--color-gray-100);
     color: var(--color-text-muted);
 }
@@ -3996,12 +3998,14 @@ path.leaflet-interactive:focus {
     /* Cada actividad con su color, filtre lo que se filtre */
     --chart-PASSES: var(--chart-series-0);
     --chart-COURSES: var(--chart-series-1);
+    --chart-RENTALS: var(--chart-series-2);
 
     /* Iconos de los KPI: colores del sistema, como los de Ajustes */
     --kpi-icon-REVENUE: #34c759;
     --kpi-icon-PASS_SALES: #007aff;
     --kpi-icon-PASS_USES: #007aff;
     --kpi-icon-COURSES: #5856d6;
+    --kpi-icon-RENTALS: #af52de;
     --kpi-icon-FACILITY_USAGE: #ff9500;
     --kpi-icon-INCIDENT_STATUS: #ff3b30;
     --kpi-icon-INCIDENT_RESOLUTION_TIME: #30b0c7;
@@ -4114,6 +4118,7 @@ path.leaflet-interactive:focus {
 .kpi-icon--PASS_SALES { --kpi-icon-tint: var(--kpi-icon-PASS_SALES); }
 .kpi-icon--PASS_USES { --kpi-icon-tint: var(--kpi-icon-PASS_USES); }
 .kpi-icon--COURSES { --kpi-icon-tint: var(--kpi-icon-COURSES); }
+.kpi-icon--RENTALS { --kpi-icon-tint: var(--kpi-icon-RENTALS); }
 .kpi-icon--FACILITY_USAGE { --kpi-icon-tint: var(--kpi-icon-FACILITY_USAGE); }
 .kpi-icon--INCIDENT_STATUS { --kpi-icon-tint: var(--kpi-icon-INCIDENT_STATUS); }
 .kpi-icon--INCIDENT_RESOLUTION_TIME { --kpi-icon-tint: var(--kpi-icon-INCIDENT_RESOLUTION_TIME); }
@@ -5257,7 +5262,6 @@ button.tab:disabled {
 .explorer .tab {
     white-space: nowrap;
 }
-
 
 /* ===================================================================
  * Espacio de trabajo del dashboard
@@ -6432,4 +6436,47 @@ button.tab:disabled {
 
 .issued-account .modal__actions .btn {
     flex: 1 1 0;
+}
+
+/* ===================================================================
+ * Empresa externa: alquileres de instalaciones y sus fianzas
+ * =================================================================== */
+.rental-new-company {
+    min-width: 0;
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.rental-new-company[hidden] {
+    display: none;
+}
+
+.rental-form .form-field .field-error {
+    margin: var(--space-1) 0 0;
+    font-weight: 400;
+}
+
+.form-card__help.is-error {
+    color: var(--color-danger);
+}
+
+.badge-deposit-WAITING,
+.badge-deposit-NONE {
+    background: var(--color-gray-100);
+    color: var(--color-text-muted);
+}
+
+.badge-deposit-PENDING {
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+
+.badge-deposit-RESOLVED {
+    background: var(--color-success-bg);
+    color: var(--color-success);
+}
+
+.deposit-form .form-field {
+    margin-top: var(--space-3);
 }

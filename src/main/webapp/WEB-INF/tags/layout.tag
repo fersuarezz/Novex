@@ -57,6 +57,7 @@
                 </c:if>
                 <c:if test="${isAdmin}">
                     <t:sidebar-link href="/dashboard" icon="fa-chart-pie" labelKey="nav.dashboard"/>
+                    <t:sidebar-link href="/rentals" icon="fa-building-user" labelKey="nav.rentals"/>
                 </c:if>
                 <c:if test="${isClient}">
                     <t:sidebar-link href="/my-profile" icon="fa-user" labelKey="nav.myProfile"/>

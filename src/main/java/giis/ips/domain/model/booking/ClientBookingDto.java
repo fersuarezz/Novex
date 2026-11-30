@@ -19,6 +19,7 @@ import java.util.List;
  * @param cancelRequestedAt cuándo pidió cancelarla, si su grupo no llegaba sin él al aforo mínimo y sigue activa
  * @param cancelRequestedBy resto de miembros del grupo que han pedido cancelarla, para que lo vean los demás
  * @param groupMinCapacity  aforo mínimo de la instalación, para saber qué pasará si cancela en grupo
+ * @param cancelledByRental si se canceló porque se alquiló la instalación a una empresa ese día
  */
 public record ClientBookingDto(
         long id,
@@ -36,8 +37,20 @@ public record ClientBookingDto(
         boolean passRefunded,
         @Nullable LocalDateTime cancelRequestedAt,
         List<String> cancelRequestedBy,
-        int groupMinCapacity
+        int groupMinCapacity,
+        boolean cancelledByRental
 ) {
+    public ClientBookingDto(long id, long facilityId, String facilityName, BookType usage, LocalDateTime start,
+                            BookingStatus status, @Nullable LocalDateTime cancelledAt,
+                            @Nullable String cancelledByCourse, @Nullable String bookedBy, List<String> groupMembers,
+                            int hours, boolean cancelledByClient, boolean passRefunded,
+                            @Nullable LocalDateTime cancelRequestedAt, List<String> cancelRequestedBy,
+                            int groupMinCapacity) {
+        this(id, facilityId, facilityName, usage, start, status, cancelledAt, cancelledByCourse, bookedBy,
+                groupMembers, hours, cancelledByClient, passRefunded, cancelRequestedAt, cancelRequestedBy,
+                groupMinCapacity, false);
+    }
+
     public ClientBookingDto(long id, long facilityId, String facilityName, BookType usage, LocalDateTime start,
                             BookingStatus status, @Nullable LocalDateTime cancelledAt,
                             @Nullable String cancelledByCourse, @Nullable String bookedBy, List<String> groupMembers,

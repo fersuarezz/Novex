@@ -29,6 +29,7 @@ import giis.ips.domain.model.facility.BookType;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.course.CourseDao;
 import giis.ips.service.facility.FacilityDao;
+import giis.ips.service.rental.RentalDao;
 import giis.ips.service.repair.RepairOrderDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -103,13 +104,16 @@ class BookingServiceImplTest {
     private ClientDao clientDao;
 
     @Mock
+    private RentalDao rentalDao;
+
+    @Mock
     private RepairOrderDao repairOrderDao;
 
     private BookingServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new BookingServiceImpl(bookingDao, facilityDao, courseDao, clientDao, repairOrderDao,
+        service = new BookingServiceImpl(bookingDao, facilityDao, courseDao, clientDao, rentalDao, repairOrderDao,
                 new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ, auditLog);
     }
 
@@ -302,6 +306,27 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void noSePuedeReservarUnDiaQueLaInstalacionEstaAlquiladaAUnaEmpresa() {
+        stubInstalacion(GIMNASIO);
+        stubSocioActivo();
+        when(rentalDao.existsActiveOn(GIMNASIO_ID, MANANA)).thenReturn(true);
+
+        assertError("booking.rented",
+                () -> service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
+        verify(bookingDao).lockFacility(GIMNASIO_ID);
+        verifyNoInsert();
+    }
+
+    @Test
+    void unDiaAlquiladoAUnaEmpresaNoTieneHorasLibres() throws ApplicationException {
+        stubInstalacion(GIMNASIO);
+        when(rentalDao.existsActiveOn(GIMNASIO_ID, MANANA)).thenReturn(true);
+
+        assertEquals(List.of(), service.availableSlots(GIMNASIO_ID, MANANA, 1));
+        verifyNoInteractions(courseDao);
+    }
+
+    @Test
     void noSePuedeReservarUnaFranjaConCurso() {
         stubInstalacion(GIMNASIO);
         stubSocioActivo();
@@ -319,7 +344,7 @@ class BookingServiceImplTest {
         stubSocioActivo();
         when(courseDao.findByFacilityBetween(GIMNASIO_ID, MANANA, MANANA))
                 .thenReturn(List.of(curso(GIMNASIO_ID, LocalTime.of(17, 30), 60)));
-        when(repairOrderDao.findBlockingBetween(GIMNASIO_ID, MANANA.atStartOfDay(), MANANA.plusDays(1).atStartOfDay()))
+        when(repairOrderDao.findBlockingOn(GIMNASIO_ID, MANANA))
                 .thenReturn(List.of(ordenDeReparacion(GIMNASIO_ID, MANANA.atTime(17, 0), INICIO)));
         stubBono(SOCIO_ID, "GYM", 50L);
         stubSinReservasCercanas(SOCIO_ID, "GYM");
@@ -337,7 +362,7 @@ class BookingServiceImplTest {
                 .thenReturn(List.of(curso(GIMNASIO_ID, LocalTime.of(17, 30), 60)));
         RepairOrderDto cerrada = new RepairOrderDto(1L, 3L, GIMNASIO_ID, 9L, "Cambiar el cristal", 4,
                 MANANA.atStartOfDay(), MANANA.atTime(8, 0), MANANA.atTime(12, 0), MANANA.atTime(9, 0), 9L);
-        when(repairOrderDao.findBlockingBetween(GIMNASIO_ID, MANANA.atStartOfDay(), MANANA.plusDays(1).atStartOfDay()))
+        when(repairOrderDao.findBlockingOn(GIMNASIO_ID, MANANA))
                 .thenReturn(List.of(cerrada));
 
         assertError("booking.courseClash",
@@ -762,7 +787,7 @@ class BookingServiceImplTest {
     void noSePuedeReservarUnaFranjaConOrdenDeReparacion() {
         stubInstalacion(GIMNASIO);
         stubSocioActivo();
-        when(repairOrderDao.findBlockingBetween(GIMNASIO_ID, MANANA.atStartOfDay(), MANANA.plusDays(1).atStartOfDay()))
+        when(repairOrderDao.findBlockingOn(GIMNASIO_ID, MANANA))
                 .thenReturn(List.of(ordenDeReparacion(GIMNASIO_ID, INICIO.minusHours(1), INICIO.plusHours(2))));
 
         assertError("booking.underRepair",
@@ -775,7 +800,7 @@ class BookingServiceImplTest {
         stubInstalacion(GIMNASIO);
         when(courseDao.findByFacilityBetween(GIMNASIO_ID, MANANA, MANANA)).thenReturn(List.of());
         when(bookingDao.findActiveByFacilityBetween(eq(GIMNASIO_ID), any(), any())).thenReturn(List.of());
-        when(repairOrderDao.findBlockingBetween(GIMNASIO_ID, MANANA.atStartOfDay(), MANANA.plusDays(1).atStartOfDay()))
+        when(repairOrderDao.findBlockingOn(GIMNASIO_ID, MANANA))
                 .thenReturn(List.of(ordenDeReparacion(GIMNASIO_ID, MANANA.atTime(10, 0), MANANA.atTime(12, 0))));
 
         List<Integer> horas = service.availableSlots(GIMNASIO_ID, MANANA, 1).stream()

@@ -11,6 +11,7 @@ public enum KpiKey {
     /** Los bonos de una instalación concreta: no se venden en ella, se gastan. */
     PASS_USES,
     COURSES,
+    RENTALS,
     FACILITY_USAGE,
     INCIDENT_STATUS,
     INCIDENT_RESOLUTION_TIME

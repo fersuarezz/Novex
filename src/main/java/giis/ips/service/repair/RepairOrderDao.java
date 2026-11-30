@@ -2,6 +2,7 @@ package giis.ips.service.repair;
 
 import giis.ips.domain.model.repair.RepairOrderDto;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -36,6 +37,10 @@ public interface RepairOrderDao {
      * Órdenes de la instalación que la bloquean en algún momento de {@code [from, to)}, ordenadas por inicio.
      */
     List<RepairOrderDto> findBlockingBetween(long facilityId, LocalDateTime from, LocalDateTime to);
+
+    default List<RepairOrderDto> findBlockingOn(long facilityId, LocalDate date) {
+        return findBlockingBetween(facilityId, date.atStartOfDay(), date.plusDays(1).atStartOfDay());
+    }
 
     /**
      * Incidencias con una orden en curso en {@code now}.

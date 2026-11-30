@@ -1,5 +1,22 @@
--- Datos para probar las órdenes de reparación y su historial en la incidencia.
--- D1 es el próximo día abierto (mañana, o el lunes si mañana es domingo) y D2 el siguiente.
+-- =====================================================================
+-- ÓRDENES DE REPARACIÓN  (D1 = próximo día abierto, D2 = el siguiente)
+-- Laura 12345678Z admin | Raúl 10101010P inc 14 Pádel | Diego 99999999R inc 19 Fútbol 7
+-- Carlos 11111111H inc 21 Gimnasio | Marta 22222222J inc 9 y 20 Piscina Norte | Hugo 91919191T socio
+-- Reservas de Hugo: Gimnasio D1 10:00 y D2 10:00 | Cursos: Gimnasio 12:00, Piscina Norte 19:00 (L-S)
+--
+-- Incidencia bloqueada         -> Diego · inc 19 · ya            => "En reparación" (4 h más)
+-- Orden que termina sola       -> Raúl · inc 14 · ~20 min        => vuelve a Asignado
+-- Cerrar orden                 -> Diego · inc 19                 => solo él (Laura no)
+-- Ampliar orden                -> Diego · inc 19 · más horas     => preview cuenta el tramo nuevo
+-- Orden cancela reserva        -> Carlos · inc 21 · D1 10:00 1 h => cancela Hugo D1 (D2 sigue)
+-- Orden reserva + curso        -> Carlos · inc 21 · D1 10:00 3 h => preview 2
+-- Orden cancela sesión         -> Marta · inc 9 · D1 18:00 2 h   => sesión de las 19:00
+-- Orden solapada               -> Marta · inc 20 · D1 18:00      => error (tras la anterior)
+-- Reservar con orden           -> Hugo · Gimnasio · D1 10:00     => no sale libre (tras orden de Carlos)
+-- Orden cancela alquiler       -> Laura alquila Gimnasio D2; Carlos · inc 21 · D2 10:00 => alquiler cancelado
+-- Alquilar con orden           -> Diego amplía inc 19 a 30 h; Laura alquila Fútbol 7 D1 => error
+-- Incidencia Mantenimiento     -> cualquiera reporta una         => ya NO cancela alquileres
+-- =====================================================================
 SET @d1 = IF(DAYOFWEEK(CURDATE() + INTERVAL 1 DAY) = 1, CURDATE() + INTERVAL 2 DAY, CURDATE() + INTERVAL 1 DAY);
 SET @d2 = IF(DAYOFWEEK(@d1 + INTERVAL 1 DAY) = 1, @d1 + INTERVAL 2 DAY, @d1 + INTERVAL 1 DAY);
 
