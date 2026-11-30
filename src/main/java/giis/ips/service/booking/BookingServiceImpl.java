@@ -15,7 +15,6 @@ import giis.ips.domain.model.booking.BookingFormData;
 import giis.ips.domain.model.booking.BookingSlot;
 import giis.ips.domain.model.booking.CancellableBooking;
 import giis.ips.domain.model.booking.CancellationPolicy;
-import giis.ips.domain.model.booking.CancellationReason;
 import giis.ips.domain.model.booking.CancellationStatus;
 import giis.ips.domain.model.booking.CancelledBookingDto;
 import giis.ips.domain.model.booking.ClientBookingDto;
@@ -287,30 +286,6 @@ public class BookingServiceImpl implements BookingService {
         logger.info("Course {} cancelled {} booking(s) in facility {}", courseId, clashing.size(), facilityId);
         String facilityName = auditCancelledBySystem(AuditAction.BOOKING_CANCELLED_BY_COURSE, facilityId, clashing,
                 AuditDetails.of("courseId", courseId));
-        return clashing.stream()
-                .map(b -> new CancelledBookingDto(b.clientName(), facilityName, b.start(), b.hours()))
-                .toList();
-    }
-
-    @Override
-    public List<CancelledBookingDto> cancelByClub(long facilityId, LocalDateTime from, LocalDateTime to,
-                                                  CancellationReason reason) {
-        if (reason == CancellationReason.COURSE)
-            throw new IllegalArgumentException("Los cursos cancelan con cancelForCourse");
-        bookingDao.lockFacility(facilityId);
-        LocalDateTime now = LocalDateTime.now(clock);
-        List<ActiveBooking> clashing = bookingDao.findActiveByFacilityBetween(facilityId,
-                        from.minus(BookingSlot.MAX_DURATION), to)
-                .stream()
-                .filter(b -> b.slot().end().isAfter(now))
-                .filter(b -> b.start().isBefore(to) && b.slot().end().isAfter(from))
-                .toList();
-        if (clashing.isEmpty())
-            return List.of();
-
-        bookingDao.cancelByClub(clashing.stream().map(ActiveBooking::id).toList(), reason);
-        logger.info("Club cancelled {} booking(s) in facility {} ({})", clashing.size(), facilityId, reason);
-        String facilityName = facilityDao.getById(facilityId).map(FacilityDto::name).orElse("");
         return clashing.stream()
                 .map(b -> new CancelledBookingDto(b.clientName(), facilityName, b.start(), b.hours()))
                 .toList();

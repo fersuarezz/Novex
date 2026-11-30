@@ -1,7 +1,7 @@
 -- =====================================================================
 -- Datos de Mateo: cancelar reservas (HU 36863) y compensar cuando el club cancela (HU 36879).
 -- Se cargan encima de data.sql (Herramientas de desarrollador -> Base de datos -> Datos del
--- desarrollador: data-mateo.sql). El plan de la 36863 está en docs/plan-pruebas-mateo.md.
+-- desarrollador: data-mateo.sql). El plan de pruebas está en docs/plan-pruebas-mateo.md.
 --
 -- Pensado para el miércoles 2 de diciembre de 2026 entre las 11:00 y las 13:00 (revisión del sprint):
 -- la aplicación tiene que arrancar con esa fecha y hora.
