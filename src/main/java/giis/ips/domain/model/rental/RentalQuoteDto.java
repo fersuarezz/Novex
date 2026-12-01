@@ -6,7 +6,8 @@ import java.math.BigDecimal;
  * Lo que cuesta alquilar una instalación un día, antes de confirmarlo.
  *
  * @param price            precio del alquiler
- * @param affectedBookings reservas de socios que se cancelarán (a cada socio se le devuelve el uso del bono)
+ * @param affectedBookings reservas de socios que se cancelarán (a cada socio se le devuelve el uso del bono y se le
+ *                         compensa con usos extra)
  * @param usePrice         precio de uso individual que paga la empresa por cada reserva cancelada
  * @param usesCharge       lo que paga la empresa por todas las reservas canceladas
  * @param deposit          fianza

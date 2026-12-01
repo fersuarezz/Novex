@@ -43,8 +43,8 @@ public interface RentalService {
 
     /**
      * Alquila la instalación para una empresa habitual o una nueva, que queda guardada: cancela las reservas de socios
-     * de ese día devolviéndoles el uso del bono, y registra el pago del alquiler, de esas reservas a precio de uso
-     * individual y de la fianza.
+     * de ese día devolviéndoles el uso del bono y compensándoles con usos extra, y registra el pago del alquiler, de
+     * esas reservas a precio de uso individual y de la fianza.
      *
      * @return el alquiler creado
      */
@@ -62,7 +62,7 @@ public interface RentalService {
     /**
      * El club cancela los alquileres activos de los días que coinciden en algún momento con {@code [from, to)}, por la
      * orden de reparación de la incidencia. A cada empresa se le devuelve todo lo que pagó, sin compensación; queda
-     * registrado en el alquiler y en la auditoría.
+     * registrado en el alquiler, en su pago ({@code payment.refunded_at}) y en la auditoría.
      *
      * @return alquileres cancelados
      */

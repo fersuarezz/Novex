@@ -108,7 +108,8 @@ public class RentalServiceImpl implements RentalService {
                 .orElseThrow(() -> new ValidationException("rental.companyNotFound"));
         FacilityDto facility = rentableFacility(rental.facilityId());
 
-        // Las reservas, los cursos y los alquileres de una instalación se atienden de uno en uno
+        // Las reservas, las órdenes de reparación y los alquileres de una instalación se atienden de uno en uno. Los
+        // cursos no: createCourse valida antes de bloquear la instalación
         bookingDao.lockFacility(facility.id());
         validateDay(facility, rental.date());
 

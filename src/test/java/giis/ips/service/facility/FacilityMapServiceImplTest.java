@@ -16,6 +16,7 @@ import giis.ips.domain.model.facility.map.FacilityMapItemDto;
 import giis.ips.domain.model.facility.map.FacilityStatus;
 import giis.ips.service.booking.BookingDao;
 import giis.ips.service.course.CourseDao;
+import giis.ips.service.rental.RentalDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -69,6 +70,9 @@ class FacilityMapServiceImplTest {
     @Mock
     private RepairOrderDao repairOrderDao;
 
+    @Mock
+    private RentalDao rentalDao;
+
     private FacilityMapServiceImpl service;
 
     private final FacilityMapDto piscina = new FacilityMapDto(1, "Piscina Centro", POOL, 43.531576, -5.638463, null, CAPACIDAD);
@@ -101,7 +105,7 @@ class FacilityMapServiceImplTest {
     private FacilityMapServiceImpl serviceAt(LocalDateTime instante) {
         ZoneId zona = ZoneId.systemDefault();
         Clock clock = Clock.fixed(instante.atZone(zona).toInstant(), zona);
-        return new FacilityMapServiceImpl(facilityDao, courseDao, bookingDao, repairOrderDao, HORARIO, clock);
+        return new FacilityMapServiceImpl(facilityDao, courseDao, bookingDao, repairOrderDao, rentalDao, HORARIO, clock);
     }
 
     @Test
@@ -134,7 +138,7 @@ class FacilityMapServiceImplTest {
     // ---------- Estado ----------
 
     @Test
-    void unaInstalacionConUnaOrdenDeReparacionEnCursoSaleCerradaAunqueTengaCursillo() {
+    void unaInstalacionConUnaOrdenDeReparacionEnCursoSaleEnReparacionAunqueTengaCursillo() {
         when(repairOrderDao.findBlockingBetween(anyLong(), eq(AHORA), eq(AHORA.plusSeconds(1)))).thenAnswer(
                 llamada -> llamada.<Long>getArgument(0) == 1L
                         ? List.of(new RepairOrderDto(7L, 3L, 1L, 21L, "Cambiar el filtro", 2, AHORA.minusHours(1),
@@ -144,8 +148,40 @@ class FacilityMapServiceImplTest {
         Map<Long, FacilityStatus> estados = service.getMap(CLIENTE, null, null, false, false).stream()
                 .collect(Collectors.toMap(item -> item.facility().id(), FacilityMapItemDto::status));
 
-        assertEquals(FacilityStatus.CLOSED, estados.get(1L));
+        assertEquals(FacilityStatus.REPAIR, estados.get(1L));
         assertEquals(FacilityStatus.OPEN, estados.get(5L));
+    }
+
+    @Test
+    void unaInstalacionAlquiladaHoySaleAlquiladaAunqueTengaCursillo() {
+        when(rentalDao.existsActiveOn(anyLong(), eq(AHORA.toLocalDate())))
+                .thenAnswer(llamada -> llamada.<Long>getArgument(0) == 1L);
+
+        Map<Long, FacilityStatus> estados = service.getMap(CLIENTE, null, null, false, false).stream()
+                .collect(Collectors.toMap(item -> item.facility().id(), FacilityMapItemDto::status));
+
+        assertEquals(FacilityStatus.RENTED, estados.get(1L));
+        assertEquals(FacilityStatus.OPEN, estados.get(5L));
+    }
+
+    @Test
+    void unaInstalacionAlquiladaEnReparacionSaleEnReparacion() {
+        lenient().when(rentalDao.existsActiveOn(anyLong(), any())).thenReturn(true);
+        when(repairOrderDao.findBlockingBetween(anyLong(), eq(AHORA), eq(AHORA.plusSeconds(1)))).thenReturn(
+                List.of(new RepairOrderDto(7L, 3L, 6L, 21L, "Cambiar la red", 2, AHORA.minusHours(1),
+                        AHORA.minusHours(1), AHORA.plusHours(1), null, null)));
+
+        assertEquals(FacilityStatus.REPAIR, service.getMap(CLIENTE, "PADEL", null, false, false).get(0).status());
+    }
+
+    @Test
+    void conElClubCerradoUnaInstalacionAlquiladaSaleCerrada() {
+        lenient().when(rentalDao.existsActiveOn(anyLong(), any())).thenReturn(true);
+
+        List<FacilityMapItemDto> mapa = serviceAt(LocalDateTime.of(2026, 11, 10, 23, 0))
+                .getMap(CLIENTE, null, null, false, false);
+
+        assertTrue(mapa.stream().allMatch(i -> i.status() == FacilityStatus.CLOSED));
     }
 
     @Test
