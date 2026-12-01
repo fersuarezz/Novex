@@ -29,6 +29,7 @@ import giis.ips.domain.model.invoice.ReceiptStatus;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.dashboard.CourseStatsDao;
 import giis.ips.service.dashboard.PassStatsDao;
+import giis.ips.service.dashboard.RentalStatsDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -89,6 +90,8 @@ class AuditServiceImplTest {
     @Mock
     private CourseStatsDao courseStatsDao;
     @Mock
+    private RentalStatsDao rentalStatsDao;
+    @Mock
     private AuditExporter exporter;
     @Mock
     private AuditLog auditLog;
@@ -98,7 +101,7 @@ class AuditServiceImplTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(TODAY.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneId.of("UTC"));
-        service = new AuditServiceImpl(auditDao, summaryDao, passStatsDao, courseStatsDao, exporter, PSEUDONYMS,
+        service = new AuditServiceImpl(auditDao, summaryDao, passStatsDao, courseStatsDao, rentalStatsDao, exporter, PSEUDONYMS,
                 auditLog, new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), clock);
     }
 
@@ -288,13 +291,31 @@ class AuditServiceImplTest {
             assertEquals(3, economic.passPurchases());
             assertEquals(5, economic.passesSold());
             assertEquals(List.of(
-                    new MonthlyRevenueDto(YearMonth.of(2026, 9), new BigDecimal("18.50"), new BigDecimal("0.00")),
-                    new MonthlyRevenueDto(YearMonth.of(2026, 10), new BigDecimal("0.00"), new BigDecimal("0.00")),
-                    new MonthlyRevenueDto(YearMonth.of(2026, 11), new BigDecimal("18.00"), new BigDecimal("30.00"))),
+                    new MonthlyRevenueDto(YearMonth.of(2026, 9), new BigDecimal("18.50"), new BigDecimal("0.00"),
+                            new BigDecimal("0.00")),
+                    new MonthlyRevenueDto(YearMonth.of(2026, 10), new BigDecimal("0.00"), new BigDecimal("0.00"),
+                            new BigDecimal("0.00")),
+                    new MonthlyRevenueDto(YearMonth.of(2026, 11), new BigDecimal("18.00"), new BigDecimal("30.00"),
+                            new BigDecimal("0.00"))),
                     economic.byMonth());
             // Las devueltas no son ingresos
             assertEquals(new BigDecimal("30.00"), economic.collectedFees());
             assertEquals(new BigDecimal("66.50"), economic.totalRevenue());
+        }
+
+        @Test
+        void losAlquileresSumanLosDiasPasadosYLasFianzasRetenidas() {
+            sinIngresos();
+            when(rentalStatsDao.incomeByDay(OTONO, DashboardFilter.NONE, TODAY))
+                    .thenReturn(Map.of(LocalDate.of(2026, 11, 7), new BigDecimal("480.00")));
+            when(rentalStatsDao.depositDeductionsByDay(OTONO, DashboardFilter.NONE))
+                    .thenReturn(Map.of(LocalDate.of(2026, 11, 7), new BigDecimal("75.00")));
+
+            EconomicSummaryDto economic = service.summary(OTONO).economic();
+
+            assertEquals(new BigDecimal("555.00"), economic.rentalsRevenue());
+            assertEquals(new BigDecimal("555.00"), economic.totalRevenue());
+            assertEquals(new BigDecimal("555.00"), economic.byMonth().get(2).rentals());
         }
 
         @Test

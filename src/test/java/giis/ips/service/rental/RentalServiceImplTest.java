@@ -10,6 +10,7 @@ import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.booking.ActiveBooking;
+import giis.ips.domain.model.booking.CancellationPolicy;
 import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.course.CourseSchedule;
 import giis.ips.domain.model.facility.BookType;
@@ -109,7 +110,7 @@ class RentalServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new RentalServiceImpl(rentalDao, companyDao, bookingDao, courseDao, repairOrderDao, facilityDao,
-                paymentDao, TARIFAS, new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ,
+                paymentDao, TARIFAS, CancellationPolicy.DEFAULT, new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ,
                 auditLog);
     }
 

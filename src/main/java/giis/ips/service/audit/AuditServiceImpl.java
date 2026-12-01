@@ -26,6 +26,7 @@ import giis.ips.domain.model.invoice.ReceiptStatus;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.dashboard.CourseStatsDao;
 import giis.ips.service.dashboard.PassStatsDao;
+import giis.ips.service.dashboard.RentalStatsDao;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +51,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -66,6 +68,7 @@ public class AuditServiceImpl implements AuditService {
     private final AuditSummaryDao summaryDao;
     private final PassStatsDao passStatsDao;
     private final CourseStatsDao courseStatsDao;
+    private final RentalStatsDao rentalStatsDao;
     private final AuditExporter exporter;
     private final Pseudonymizer pseudonymizer;
     private final AuditLog auditLog;
@@ -158,11 +161,14 @@ public class AuditServiceImpl implements AuditService {
 
         Map<YearMonth, BigDecimal> passesByMonth = byMonth(passesByDay);
         Map<YearMonth, BigDecimal> feesByMonth = byMonth(feesByDay);
+        Map<LocalDate, BigDecimal> rentalsByDay = rentalRevenueByDay(range);
+        Map<YearMonth, BigDecimal> rentalsByMonth = byMonth(rentalsByDay);
         List<MonthlyRevenueDto> months = new ArrayList<>();
         for (YearMonth month = YearMonth.from(range.from()); !month.isAfter(YearMonth.from(range.to())); month = month.plusMonths(1)) {
             months.add(new MonthlyRevenueDto(month,
                     euros(passesByMonth.getOrDefault(month, BigDecimal.ZERO)),
-                    euros(feesByMonth.getOrDefault(month, BigDecimal.ZERO))));
+                    euros(feesByMonth.getOrDefault(month, BigDecimal.ZERO)),
+                    euros(rentalsByMonth.getOrDefault(month, BigDecimal.ZERO))));
         }
 
         Map<ReceiptStatus, FeeStatusDto> fees = summaryDao.feesByReceiptStatus(range).stream()
@@ -174,7 +180,17 @@ public class AuditServiceImpl implements AuditService {
                 .map(fee -> new FeeStatusDto(fee.status(), fee.receipts(), euros(fee.amount())))
                 .toList();
 
-        return new EconomicSummaryDto(euros(sum(passesByDay)), sales.purchases(), sales.passes(), allStatuses, months);
+        return new EconomicSummaryDto(euros(sum(passesByDay)), sales.purchases(), sales.passes(), euros(sum(rentalsByDay)),
+                allStatuses, months);
+    }
+
+    /** Como en el dashboard: los días alquilados que ya han pasado y lo descontado de las fianzas, el día que se revisan. */
+    private Map<LocalDate, BigDecimal> rentalRevenueByDay(DateRange range) {
+        Map<LocalDate, BigDecimal> byDay = new TreeMap<>(
+                rentalStatsDao.incomeByDay(range, DashboardFilter.NONE, LocalDate.now(clock)));
+        rentalStatsDao.depositDeductionsByDay(range, DashboardFilter.NONE)
+                .forEach((day, amount) -> byDay.merge(day, amount, BigDecimal::add));
+        return byDay;
     }
 
     /** Los empleados, por su seudónimo y en su orden. */

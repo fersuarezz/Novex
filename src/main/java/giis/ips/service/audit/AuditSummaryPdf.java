@@ -145,12 +145,16 @@ final class AuditSummaryPdf {
     // ---------------------------------------------------------------- Resúmenes
 
     private void economic(EconomicSummaryDto eco) {
+        // En dos filas: los importes en la primera y las ventas de bonos en la segunda, para que no se partan
         figures(List.of(
                 figure("audit.summary.economic.total", texts.money(eco.totalRevenue()), "audit.summary.economic.total.hint"),
                 figure("audit.summary.economic.passes", texts.money(eco.passesRevenue()), null),
+                figure("audit.summary.economic.collectedFees", texts.money(eco.collectedFees()), null),
+                figure("audit.summary.economic.rentals", texts.money(eco.rentalsRevenue()),
+                        "audit.summary.economic.rentals.hint")));
+        figures(List.of(
                 figure("audit.summary.economic.passPurchases", texts.integer(eco.passPurchases()), null),
-                figure("audit.summary.economic.passesSold", texts.integer(eco.passesSold()), null),
-                figure("audit.summary.economic.collectedFees", texts.money(eco.collectedFees()), null)));
+                figure("audit.summary.economic.passesSold", texts.integer(eco.passesSold()), null)));
 
         h3("audit.summary.economic.fees");
         List<String[]> fees = new ArrayList<>();
@@ -166,13 +170,15 @@ final class AuditSummaryPdf {
         List<String[]> months = new ArrayList<>();
         for (MonthlyRevenueDto month : eco.byMonth()) {
             months.add(new String[]{escape(texts.month(month.firstDay())), texts.money(month.passes()),
-                    texts.money(month.fees()), texts.money(month.total())});
+                    texts.money(month.fees()), texts.money(month.rentals()), texts.money(month.total())});
         }
         table(new String[]{"audit.summary.economic.month", "audit.summary.economic.passes",
-                        "audit.summary.economic.collectedFees", "audit.summary.economic.monthTotal"},
-                new boolean[]{false, true, true, true}, months,
+                        "audit.summary.economic.collectedFees", "audit.summary.economic.rentals",
+                        "audit.summary.economic.monthTotal"},
+                new boolean[]{false, true, true, true, true}, months,
                 new String[]{texts.message("audit.summary.total"), texts.money(eco.passesRevenue()),
-                        texts.money(eco.collectedFees()), texts.money(eco.totalRevenue())});
+                        texts.money(eco.collectedFees()), texts.money(eco.rentalsRevenue()),
+                        texts.money(eco.totalRevenue())});
     }
 
     private void tickets(TicketSummaryDto tickets) {

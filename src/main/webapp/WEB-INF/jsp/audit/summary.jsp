@@ -71,6 +71,9 @@
             <a:stat labelKey="audit.summary.economic.collectedFees">
                 <t:money value="${eco.collectedFees()}"/>
             </a:stat>
+            <a:stat labelKey="audit.summary.economic.rentals" hintKey="audit.summary.economic.rentals.hint">
+                <t:money value="${eco.rentalsRevenue()}"/>
+            </a:stat>
         </dl>
 
         <div class="audit-columns">
@@ -110,6 +113,7 @@
                                 <th scope="col"><spring:message code="audit.summary.economic.month"/></th>
                                 <th scope="col" class="col-number"><spring:message code="audit.summary.economic.passes"/></th>
                                 <th scope="col" class="col-number"><spring:message code="audit.summary.economic.collectedFees"/></th>
+                                <th scope="col" class="col-number"><spring:message code="audit.summary.economic.rentals"/></th>
                                 <th scope="col" class="col-number"><spring:message code="audit.summary.economic.monthTotal"/></th>
                             </tr>
                         </thead>
@@ -119,6 +123,7 @@
                                     <th scope="row" class="nowrap audit-month">${DateTimeFormatter.ofPattern('LLLL yyyy', locale).format(m.firstDay())}</th>
                                     <td class="col-number"><t:money value="${m.passes()}"/></td>
                                     <td class="col-number"><t:money value="${m.fees()}"/></td>
+                                    <td class="col-number"><t:money value="${m.rentals()}"/></td>
                                     <td class="col-number"><strong><t:money value="${m.total()}"/></strong></td>
                                 </tr>
                             </c:forEach>
@@ -128,6 +133,7 @@
                                 <th scope="row"><spring:message code="audit.summary.total"/></th>
                                 <td class="col-number"><t:money value="${eco.passesRevenue()}"/></td>
                                 <td class="col-number"><t:money value="${eco.collectedFees()}"/></td>
+                                <td class="col-number"><t:money value="${eco.rentalsRevenue()}"/></td>
                                 <td class="col-number"><strong><t:money value="${eco.totalRevenue()}"/></strong></td>
                             </tr>
                         </tfoot>
