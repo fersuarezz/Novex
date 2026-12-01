@@ -1997,7 +1997,7 @@ main:has(> .facility-map) {
 }
 
 /* Estados: chips de radio que se rellenan con el color del estado al seleccionarlos */
-/* Rejilla de dos columnas iguales. Los dos estados de reserva tienen el texto largo:
+/* Rejilla de dos columnas iguales. El alquiler y los dos estados de reserva tienen el texto largo:
    ocupan cada uno una fila entera, uno debajo del otro */
 .facility-map__chips {
     display: grid;

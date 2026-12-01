@@ -54,20 +54,22 @@
 --    puede sumar como mucho 2 horas de un mismo tipo de instalacion en las
 --    24 h antes y despues de cada reserva. No puede haber cursos y reservas a la vez: al crear un
 --    curso, las reservas que coinciden con sus sesiones se cancelan
---    (`cancel_event_id`) y se devuelve el uso al bono. Todo ello lo garantiza
+--    (`cancel_event_id`) y se devuelve el uso al bono con los usos extra de
+--    compensacion (`booking.cancellation.club-extra-uses`). Todo ello lo garantiza
 --    la aplicacion.
 --  * Ordenes de reparacion (`repair_order`): las abre (`opened_at`) el
 --    empleado asignado a una incidencia no cerrada y bloquean su instalacion
 --    desde `starts_at` hasta `expected_end_at`, que es `starts_at` mas
 --    `estimated_hours` de tiempo habil (solo cuenta el horario del club). Al
 --    llegar a `expected_end_at` termina sola; cerrarla a mano antes
---    (`closed_at`) la termina en ese momento. Al abrirla se cancelan las
---    reservas de ese periodo y no se puede reservar en el. Las sesiones de
+--    (`closed_at`) la termina en ese momento. Al abrirla o ampliarla se
+--    cancelan las reservas de ese periodo y los alquileres de los dias que
+--    ocupa, y no se puede reservar en el. Las sesiones de
 --    cursos que coinciden con una orden se consideran canceladas mientras la
 --    orden bloquee la instalacion: se calcula, no se guarda, asi que si la
 --    orden se cierra antes esas sesiones vuelven a contar. Mientras este en
 --    curso (desde `starts_at`) la incidencia se muestra "En reparacion" sin
---    cambiar `ticket.status`. Mientras este en curso o programada la
+--    cambiar `ticket.status`, y la instalacion sale "En reparacion" en el mapa. Mientras este en curso o programada la
 --    incidencia no admite ningun cambio. Abrirla, ampliarla y cerrarla a mano
 --    se registra en `ticket_event` (REPAIR_OPENED, REPAIR_EXTENDED,
 --    REPAIR_CLOSED) con el periodo (`repair_starts_at`, `repair_ends_at`) y
@@ -95,11 +97,13 @@
 --    correo y CIF; se reutiliza en sus siguientes alquileres).
 --    Solo puede haber un alquiler activo por instalacion y dia (`is_active`). No
 --    se puede alquilar un dia con sesiones de cursos ni con una orden de
---    mantenimiento abierta en la instalacion, y no se pueden crear cursos que
---    caigan en un dia alquilado; lo garantiza la aplicacion. Al alquilar se
---    cancelan las reservas de socios de ese dia (`booking.cancel_rental_id`)
---    devolviendoles el uso del bono, y la empresa paga cada una a precio de uso
---    individual (`uses_charge`). Se paga a la vez el alquiler, esas reservas y la
+--    reparacion que ocupe ese dia en la instalacion, y no se pueden crear cursos
+--    que caigan en un dia alquilado; lo garantiza la aplicacion. Al alquilar se
+--    cancelan las reservas de socios de ese dia (`booking.cancel_rental_id`,
+--    `cancel_reason` THIRD_PARTY_RENTAL) devolviendoles el uso del bono con los
+--    usos extra de compensacion, y la empresa paga cada una a precio de uso
+--    individual (`uses_charge`); la compensacion la asume el club. El dia del
+--    alquiler la instalacion sale "Alquilada a una empresa" en el mapa. Se paga a la vez el alquiler, esas reservas y la
 --    fianza (`payment_id`). Pasado el dia, el
 --    administrador revisa la fianza: `deposit_deduction` es lo que se descuenta
 --    (0 si da el visto bueno) y NULL mientras no la revisa. Abrir o ampliar una

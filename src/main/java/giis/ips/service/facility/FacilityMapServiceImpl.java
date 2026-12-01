@@ -105,11 +105,18 @@ public class FacilityMapServiceImpl implements FacilityMapService {
                 .toList();
     }
 
-    /** Si hay una orden de reparación en curso en este momento; las programadas para más tarde aún no la cierran. */
+    /**
+     * Si hay una orden de reparación en curso en este momento; las programadas para más tarde aún no la ponen en
+     * reparación.
+     */
     private boolean isUnderRepair(long facilityId, LocalDateTime now) {
         return !repairOrderDao.findBlockingBetween(facilityId, now, now.plusSeconds(1)).isEmpty();
     }
 
+    /**
+     * Con el club abierto, la reparación va antes que el alquiler y el alquiler antes que los cursos y las reservas:
+     * una orden de reparación cancela el alquiler de ese día, y un alquiler no deja que haya cursos ni reservas.
+     */
     private FacilityStatus statusOf(LocalDateTime now, boolean underRepair, boolean rented, List<Course> todayCourses,
                                     boolean reservedByMe, boolean reservedByOthers) {
         if (!clubHours.isOpenAt(now))

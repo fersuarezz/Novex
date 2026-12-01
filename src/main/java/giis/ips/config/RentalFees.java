@@ -11,8 +11,9 @@ import java.math.BigDecimal;
  * @param price              precio del alquiler de un día
  * @param deposit            fianza, que se devuelve entera o en parte al revisarla
  * @param individualUsePrice precio de un uso suelto: lo que paga la empresa por cada reserva de socio que se cancela al
- *                           alquilar. Al socio se le devuelve el uso; como un uso suelto cuesta más que uno de bono,
- *                           el club no pierde dinero
+ *                           alquilar. Cubre el uso que se le devuelve al socio, porque un uso suelto cuesta más que
+ *                           uno de bono; los usos extra de compensación
+ *                           ({@code booking.cancellation.club-extra-uses}) los asume el club
  */
 @ConfigurationProperties(prefix = "rental")
 public record RentalFees(

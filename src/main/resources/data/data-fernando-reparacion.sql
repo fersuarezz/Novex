@@ -8,14 +8,18 @@
 -- Orden que termina sola       -> Raúl · inc 14 · ~20 min        => vuelve a Asignado
 -- Cerrar orden                 -> Diego · inc 19                 => solo él (Laura no)
 -- Ampliar orden                -> Diego · inc 19 · más horas     => preview cuenta el tramo nuevo
--- Orden cancela reserva        -> Carlos · inc 21 · D1 10:00 1 h => cancela Hugo D1 (D2 sigue)
+-- Orden cancela reserva        -> Carlos · inc 21 · D1 10:00 1 h => cancela Hugo D1 (D2 sigue); su bono +2 usos
+--                                                                   (1 devuelto + 1 de compensación)
 -- Orden reserva + curso        -> Carlos · inc 21 · D1 10:00 3 h => preview 2
 -- Orden cancela sesión         -> Marta · inc 9 · D1 18:00 2 h   => sesión de las 19:00
 -- Orden solapada               -> Marta · inc 20 · D1 18:00      => error (tras la anterior)
 -- Reservar con orden           -> Hugo · Gimnasio · D1 10:00     => no sale libre (tras orden de Carlos)
--- Orden cancela alquiler       -> Laura alquila Gimnasio D2; Carlos · inc 21 · D2 10:00 => alquiler cancelado
+-- Orden cancela alquiler       -> Laura alquila Gimnasio D2; Carlos · inc 21 · D2 10:00 => alquiler cancelado y su pago devuelto
 -- Alquilar con orden           -> Diego amplía inc 19 a 30 h; Laura alquila Fútbol 7 D1 => error
 -- Incidencia Mantenimiento     -> cualquiera reporta una         => ya NO cancela alquileres
+-- Mapa con orden en curso      -> Pádel (inc 14) y Fútbol 7 (inc 19) => "En reparación" (Pádel deja de estarlo
+--                                                                   unos 20 min después de cargar)
+-- Mapa con orden programada    -> Carlos · inc 21 · D1          => hoy el gimnasio sale con su estado normal
 -- =====================================================================
 SET @d1 = IF(DAYOFWEEK(CURDATE() + INTERVAL 1 DAY) = 1, CURDATE() + INTERVAL 2 DAY, CURDATE() + INTERVAL 1 DAY);
 SET @d2 = IF(DAYOFWEEK(@d1 + INTERVAL 1 DAY) = 1, @d1 + INTERVAL 2 DAY, @d1 + INTERVAL 1 DAY);
