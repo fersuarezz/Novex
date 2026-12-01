@@ -106,7 +106,7 @@
 		<dependency>
 			<groupId>io.github.openhtmltopdf</groupId>
 			<artifactId>openhtmltopdf-pdfbox</artifactId>
-			<version>1.1.24</version>
+			<version>1.2.0</version>
 		</dependency>
 
 		<!-- Exportacion del registro de auditoria a Excel (.xlsx), con una hoja por modulo -->
