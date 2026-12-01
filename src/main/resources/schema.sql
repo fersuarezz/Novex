@@ -104,7 +104,8 @@
 --    administrador revisa la fianza: `deposit_deduction` es lo que se descuenta
 --    (0 si da el visto bueno) y NULL mientras no la revisa. Abrir o ampliar una
 --    orden de reparacion cancela los alquileres activos de la instalacion de los
---    dias que ocupa (`cancel_ticket_id`) y no hace nada mas.
+--    dias que ocupa (`cancel_ticket_id`) y marca su pago como devuelto
+--    (`payment.refunded_at`).
 --  * Auditores (`auditor`): otro rol de la jerarquia de User. Solo leen el
 --    registro de auditoria y sus resumenes. La cuenta la crea un
 --    administrador con una fecha de caducidad (`expires_on`, ese dia incluido);
@@ -469,6 +470,7 @@ CREATE TABLE payment (
     id          BIGINT         NOT NULL AUTO_INCREMENT,
     amount      DECIMAL(10, 2) NOT NULL,
     created_at  TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    refunded_at TIMESTAMP      NULL DEFAULT NULL,
     PRIMARY KEY (id),
     CONSTRAINT chk_payment_amount CHECK (amount >= 0)
 ) ENGINE = InnoDB;

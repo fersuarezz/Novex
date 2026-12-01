@@ -49,7 +49,7 @@ public interface RentalDao {
 
     /**
      * Cancela por la orden de reparación de la incidencia los alquileres activos de la instalación en los días de
-     * {@code [from, to]}.
+     * {@code [from, to]} y marca su pago como devuelto.
      *
      * @return alquileres cancelados
      */

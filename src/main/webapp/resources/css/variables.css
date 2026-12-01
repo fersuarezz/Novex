@@ -118,7 +118,9 @@
        (p. ej. var(--color-green-800)) y comprobar que el texto blanco del chip seleccionado se sigue leyendo */
     --map-status-OPEN: #15803d;
     --map-status-CLOSED: #ff3b30;
+    --map-status-REPAIR: #a2845e;
     --map-status-COURSE: #ff9f0a;
+    --map-status-RENTED: #30b0c7;
     --map-status-RESERVED: #af52de;
     --map-status-MINE: var(--color-blue-600);
 }

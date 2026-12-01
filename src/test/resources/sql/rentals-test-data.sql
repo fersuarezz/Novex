@@ -19,8 +19,10 @@ INSERT INTO client (id, birth_date, iban, family_id) VALUES
 INSERT INTO payment (id, amount, created_at) VALUES
     (1,  20.00, '2026-11-01 10:00:00'),
     (2, 980.00, '2026-11-10 09:00:00'),
-    (3, 986.00, '2026-11-20 12:00:00'),
-    (4, 980.00, '2026-11-21 12:00:00');
+    (3, 986.00, '2026-11-20 12:00:00');
+
+INSERT INTO payment (id, amount, created_at, refunded_at) VALUES
+    (4, 980.00, '2026-11-21 12:00:00', '2026-11-22 09:00:00');
 
 INSERT INTO `pass` (id, remaining_uses, price, bought_at, facility_type, client_id, payment_id) VALUES
     (1, 3, 10.00, '2026-11-01 10:00:00', 'COURT', 20, 1),

@@ -17,7 +17,7 @@
 --
 -- DASHBOARD (Laura, periodo Año)
 -- Recaudación > Alquileres     => 1.560 € (3 x 480 + 120 descontado, sin fianzas)
--- Tarjeta Alquileres           => 6 confirmados · Ingresos 1.440 · Fianzas 2.500 · Sin revisar 2.000
+-- Tarjeta Alquileres           => 5 confirmados · Ingresos 1.440 · Fianzas 2.500 · Sin revisar 2.000
 -- Barra de fianzas             => En espera 1.000 · Por revisar 1.000 · Devuelto 380 · Descontado 120
 -- Revisar 3103 descontando 50  => Recaudación +50 · Por revisar -500 · Devuelto +450 · Descontado +50
 -- Confirmar alquiler nuevo     => Confirmados +1 · En espera +500 · Ingresos igual hasta pasar el día
@@ -40,6 +40,7 @@ INSERT INTO `payment` (`id`, `amount`, `created_at`) VALUES
 (3104, 980.00, @p1 - INTERVAL 5 DAY),
 (3105, 980.00, CURDATE() - INTERVAL 2 DAY + INTERVAL 11 HOUR),
 (3106, 980.00, CURDATE() - INTERVAL 1 DAY + INTERVAL 12 HOUR);
+UPDATE `payment` SET `refunded_at` = '2026-11-06 11:20:00' WHERE `id` = 3102;
 
 INSERT INTO `facility_rental` (`id`, `rental_date`, `facility_id`, `company_id`, `price`, `uses_charge`, `deposit`, `deposit_deduction`, `deposit_resolved_at`, `status`, `cancelled_at`, `cancel_ticket_id`, `payment_id`, `created_at`) VALUES
 (3101, @p2, 11, 3101, 480.00, 0.00, 500.00, 120.00, @p2 + INTERVAL 1 DAY + INTERVAL 10 HOUR, 'ACTIVE', NULL, NULL, 3101, @p2 - INTERVAL 10 DAY),

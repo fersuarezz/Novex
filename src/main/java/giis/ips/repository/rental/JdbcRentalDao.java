@@ -42,6 +42,10 @@ public class JdbcRentalDao implements RentalDao {
             "UPDATE facility_rental r SET r.status = '" + RentalStatus.CANCELLED + "', r.cancelled_at = ?,"
                     + " r.cancel_ticket_id = ? WHERE r.facility_id = ? AND r.rental_date BETWEEN ? AND ? AND" + ACTIVE;
 
+    private static final String REFUND_PAYMENTS =
+            "UPDATE payment p JOIN facility_rental r ON r.payment_id = p.id SET p.refunded_at = ?"
+                    + " WHERE r.facility_id = ? AND r.rental_date BETWEEN ? AND ? AND" + ACTIVE;
+
     private static final RowMapper<RentalEntity> ENTITY_MAPPER = (rs, rowNum) -> new RentalEntity(
             rs.getLong("id"),
             rs.getObject("rental_date", LocalDate.class),
@@ -114,6 +118,7 @@ public class JdbcRentalDao implements RentalDao {
 
     @Override
     public int cancelByTicket(long facilityId, LocalDate from, LocalDate to, long ticketId, LocalDateTime cancelledAt) {
+        jdbc.update(REFUND_PAYMENTS, cancelledAt, facilityId, from, to);
         return jdbc.update(CANCEL_BY_TICKET, cancelledAt, ticketId, facilityId, from, to);
     }
 }

@@ -1870,7 +1870,9 @@ html:has(dialog[open]) {
    Los colores están en variables.css. Para un estado nuevo: añadir su color allí y una regla aquí */
 .map-status--OPEN     { --status-color: var(--map-status-OPEN); }
 .map-status--CLOSED   { --status-color: var(--map-status-CLOSED); }
+.map-status--REPAIR   { --status-color: var(--map-status-REPAIR); }
 .map-status--COURSE   { --status-color: var(--map-status-COURSE); }
+.map-status--RENTED   { --status-color: var(--map-status-RENTED); }
 .map-status--RESERVED { --status-color: var(--map-status-RESERVED); }
 .map-status--MINE     { --status-color: var(--map-status-MINE); }
 
@@ -2008,6 +2010,7 @@ main:has(> .facility-map) {
     cursor: pointer;
 }
 
+.status-chip--RENTED,
 .status-chip--RESERVED,
 .status-chip--MINE {
     grid-column: 1 / -1;

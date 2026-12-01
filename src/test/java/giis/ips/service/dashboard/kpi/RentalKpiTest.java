@@ -68,7 +68,7 @@ class RentalKpiTest {
         List<KpiMetricDto> cifras = kpi.compute(NOVIEMBRE, DashboardFilter.NONE).metrics();
 
         assertEquals(List.of(
-                KpiMetricDto.count("dashboard.metric.rentalsConfirmed", 4),
+                KpiMetricDto.count("dashboard.metric.rentalsConfirmed", 3),
                 KpiMetricDto.euros("dashboard.metric.rentalIncome", new BigDecimal("966.00")),
                 KpiMetricDto.euros("dashboard.metric.depositsCollected", new BigDecimal("1500.00")),
                 KpiMetricDto.euros("dashboard.metric.depositsUnreviewed", new BigDecimal("1000.00"))), cifras);

@@ -11,6 +11,7 @@ import giis.ips.domain.model.dashboard.KpiKey;
 import giis.ips.domain.model.dashboard.KpiMetricDto;
 import giis.ips.domain.model.dashboard.KpiUnit;
 import giis.ips.domain.model.dashboard.RentalDepositDto;
+import giis.ips.domain.model.rental.RentalStatus;
 import giis.ips.service.dashboard.KpiProvider;
 import giis.ips.service.dashboard.RentalStatsDao;
 import lombok.RequiredArgsConstructor;
@@ -72,7 +73,8 @@ public class RentalKpi implements KpiProvider {
         BigDecimal unreviewed = bySegment.get(Segment.WAITING).add(bySegment.get(Segment.PENDING));
 
         return new KpiDto(key(),
-                List.of(KpiMetricDto.count("dashboard.metric.rentalsConfirmed", rentals.size()),
+                List.of(KpiMetricDto.count("dashboard.metric.rentalsConfirmed", rentals.stream()
+                                .filter(rental -> rental.status() == RentalStatus.ACTIVE).count()),
                         KpiMetricDto.euros("dashboard.metric.rentalIncome", income),
                         KpiMetricDto.euros("dashboard.metric.depositsCollected", collected),
                         KpiMetricDto.euros("dashboard.metric.depositsUnreviewed", unreviewed)),

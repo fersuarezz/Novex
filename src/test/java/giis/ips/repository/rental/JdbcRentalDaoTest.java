@@ -139,6 +139,12 @@ class JdbcRentalDaoTest {
         assertEquals(2L, cancelado.cancelTicketId());
         assertEquals(ahora, cancelado.cancelledAt());
         assertFalse(dao.existsActiveOn(6, MARTES_1));
+        assertEquals(ahora, refundedAt(3));
+        assertNull(refundedAt(2));
+    }
+
+    private LocalDateTime refundedAt(long paymentId) {
+        return jdbc.queryForObject("SELECT refunded_at FROM payment WHERE id = ?", LocalDateTime.class, paymentId);
     }
 
     @Test

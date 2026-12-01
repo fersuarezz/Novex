@@ -10,6 +10,7 @@ import giis.ips.domain.model.facility.map.FacilityMapItemDto;
 import giis.ips.domain.model.facility.map.FacilityStatus;
 import giis.ips.service.booking.BookingDao;
 import giis.ips.service.course.CourseDao;
+import giis.ips.service.rental.RentalDao;
 import giis.ips.service.repair.RepairOrderDao;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -37,6 +38,7 @@ public class FacilityMapServiceImpl implements FacilityMapService {
     private final CourseDao courseDao;
     private final BookingDao bookingDao;
     private final RepairOrderDao repairOrderDao;
+    private final RentalDao rentalDao;
     private final ClubHours clubHours;
 
     private final Clock clock;
@@ -91,8 +93,9 @@ public class FacilityMapServiceImpl implements FacilityMapService {
                     List<Course> courses = coursesByFacility.getOrDefault(f.id(), List.of());
                     return new FacilityMapItemDto(
                             f,
-                            statusOf(now, isUnderRepair(f.id(), now), courses, reservedByMeNow.contains(f.id()),
-                                    reservedByOthersNow.contains(f.id())),
+                            statusOf(now, isUnderRepair(f.id(), now),
+                                    rentalDao.existsActiveOn(f.id(), now.toLocalDate()), courses,
+                                    reservedByMeNow.contains(f.id()), reservedByOthersNow.contains(f.id())),
                             courses,
                             bookingsToday.getOrDefault(f.id(), List.of()),
                             myReservations.contains(f.id()));
@@ -107,10 +110,14 @@ public class FacilityMapServiceImpl implements FacilityMapService {
         return !repairOrderDao.findBlockingBetween(facilityId, now, now.plusSeconds(1)).isEmpty();
     }
 
-    private FacilityStatus statusOf(LocalDateTime now, boolean underRepair, List<Course> todayCourses,
+    private FacilityStatus statusOf(LocalDateTime now, boolean underRepair, boolean rented, List<Course> todayCourses,
                                     boolean reservedByMe, boolean reservedByOthers) {
-        if (!clubHours.isOpenAt(now) || underRepair)
+        if (!clubHours.isOpenAt(now))
             return FacilityStatus.CLOSED;
+        if (underRepair)
+            return FacilityStatus.REPAIR;
+        if (rented)
+            return FacilityStatus.RENTED;
         LocalTime time = now.toLocalTime();
         boolean courseInProgress = todayCourses.stream()
                 .anyMatch(c -> c.schedule().isRunningAt(time));
