@@ -6100,6 +6100,30 @@ SELECT b.cancelled_at, ps.client_id, 'BOOKINGS', 'BOOKING_CANCELLED', 'BOOKING',
 FROM booking b JOIN `pass` ps ON ps.id = b.pass_id JOIN facility f ON f.id = b.facility_id
 WHERE b.cancelled_by_client;
 
+-- Alquileres a empresas: al hacerlos, las reservas que cancelan y la revisión de la fianza
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT r.created_at, 1, 'ECONOMIC', 'RENTAL_CREATED', 'RENTAL', r.id,
+       JSON_OBJECT('facility', f.name, 'company', c.name, 'rentalDate', r.rental_date, 'price', r.price,
+                   'usesCharge', r.uses_charge, 'deposit', r.deposit, 'total', r.price + r.uses_charge + r.deposit,
+                   'cancelledBookings', (SELECT COUNT(*) FROM booking b WHERE b.cancel_rental_id = r.id))
+FROM facility_rental r JOIN facility f ON f.id = r.facility_id JOIN company c ON c.id = r.company_id;
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT b.cancelled_at, NULL, 'BOOKINGS', 'BOOKING_CANCELLED_BY_RENTAL', 'BOOKING', b.id,
+       JSON_OBJECT('rentalId', b.cancel_rental_id, 'clientId', u.id, 'client', CONCAT(u.name, ' ', u.surname),
+                   'facility', f.name, 'start', DATE_FORMAT(b.reserved_at, '%Y-%m-%dT%H:%i'),
+                   'hours', b.duration_hours, 'usesReturned', 2)
+FROM booking b JOIN `pass` ps ON ps.id = b.pass_id JOIN `user` u ON u.id = ps.client_id
+JOIN facility f ON f.id = b.facility_id
+WHERE b.cancel_rental_id IS NOT NULL;
+
+INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
+SELECT r.deposit_resolved_at, 1, 'ECONOMIC', 'RENTAL_DEPOSIT_RESOLVED', 'RENTAL', r.id,
+       JSON_OBJECT('facility', f.name, 'company', c.name, 'rentalDate', r.rental_date, 'deposit', r.deposit,
+                   'depositReturned', r.deposit - r.deposit_deduction, 'deduction', r.deposit_deduction)
+FROM facility_rental r JOIN facility f ON f.id = r.facility_id JOIN company c ON c.id = r.company_id
+WHERE r.deposit_resolved_at IS NOT NULL;
+
 -- Alquileres a empresas que canceló una reparación
 INSERT INTO tmp_audit (occurred_at, actor_id, module, action, entity_type, entity_id, details)
 SELECT r.cancelled_at, NULL, 'ECONOMIC', 'RENTAL_CANCELLED_BY_REPAIR', 'RENTAL', r.id,

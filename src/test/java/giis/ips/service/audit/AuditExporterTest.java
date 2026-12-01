@@ -71,10 +71,11 @@ class AuditExporterTest {
 
     private static final TicketStatsDto TOTAL = new TicketStatsDto(null, "", 5, 3, 2, Duration.ofMinutes(150));
     private static final AuditSummaryDto RESUMEN = new AuditSummaryDto(NOVIEMBRE,
-            new EconomicSummaryDto(new BigDecimal("120.00"), 3, 5,
+            new EconomicSummaryDto(new BigDecimal("120.00"), 3, 5, new BigDecimal("0.00"),
                     List.of(new FeeStatusDto(ReceiptStatus.COLLECTED, 2, new BigDecimal("60.00")),
                             new FeeStatusDto(ReceiptStatus.RETURNED, 1, new BigDecimal("30.00"))),
-                    List.of(new MonthlyRevenueDto(YearMonth.of(2026, 11), new BigDecimal("120.00"), new BigDecimal("60.00")))),
+                    List.of(new MonthlyRevenueDto(YearMonth.of(2026, 11), new BigDecimal("120.00"), new BigDecimal("60.00"),
+                            new BigDecimal("0.00")))),
             new TicketSummaryDto(TOTAL, List.of(new TicketStatsDto(null, "INCIDENT", 5, 3, 2, Duration.ofMinutes(150))),
                     List.of(new TicketStatsDto(1L, "Piscina Cubierta", 5, 3, 2, Duration.ofMinutes(150))),
                     List.of(new TicketStatsDto(2L, "U-0000BBBB", 0, 3, 2, Duration.ofMinutes(150)))),

@@ -230,13 +230,15 @@ final class AuditWorkbook {
     // ---------------------------------------------------------------- Resúmenes
 
     private void economic(EconomicSummaryDto eco) {
-        Cursor c = summarySheet(ExportSection.ECONOMIC, null, new int[]{34, 30, 16, 18});
+        Cursor c = summarySheet(ExportSection.ECONOMIC, null, new int[]{34, 30, 18, 18, 18});
         heading(c, texts.message("audit.export.figures"), 4);
         figure(c, "audit.summary.economic.total", eco.totalRevenue(), Kind.MONEY, "audit.summary.economic.total.hint");
         figure(c, "audit.summary.economic.passes", eco.passesRevenue(), Kind.MONEY, null);
         figure(c, "audit.summary.economic.passPurchases", eco.passPurchases(), Kind.INTEGER, null);
         figure(c, "audit.summary.economic.passesSold", eco.passesSold(), Kind.INTEGER, null);
         figure(c, "audit.summary.economic.collectedFees", eco.collectedFees(), Kind.MONEY, null);
+        figure(c, "audit.summary.economic.rentals", eco.rentalsRevenue(), Kind.MONEY,
+                "audit.summary.economic.rentals.hint");
         c.skip();
 
         heading(c, texts.message("audit.summary.economic.fees"), 4);
@@ -255,16 +257,18 @@ final class AuditWorkbook {
                 new Object[]{texts.message("audit.summary.total"), "", receipts, amount});
         c.skip();
 
-        heading(c, texts.message("audit.summary.economic.byMonth"), 4);
+        heading(c, texts.message("audit.summary.economic.byMonth"), 5);
         List<Object[]> months = new ArrayList<>();
         for (MonthlyRevenueDto month : eco.byMonth()) {
-            months.add(new Object[]{texts.month(month.firstDay()), month.passes(), month.fees(), month.total()});
+            months.add(new Object[]{texts.month(month.firstDay()), month.passes(), month.fees(), month.rentals(),
+                    month.total()});
         }
         table(c, headers("audit.summary.economic.month", "audit.summary.economic.passes",
-                        "audit.summary.economic.collectedFees", "audit.summary.economic.monthTotal"),
-                new Kind[]{Kind.TEXT, Kind.MONEY, Kind.MONEY, Kind.MONEY}, months,
+                        "audit.summary.economic.collectedFees", "audit.summary.economic.rentals",
+                        "audit.summary.economic.monthTotal"),
+                new Kind[]{Kind.TEXT, Kind.MONEY, Kind.MONEY, Kind.MONEY, Kind.MONEY}, months,
                 new Object[]{texts.message("audit.summary.total"), eco.passesRevenue(), eco.collectedFees(),
-                        eco.totalRevenue()});
+                        eco.rentalsRevenue(), eco.totalRevenue()});
     }
 
     private void tickets(TicketSummaryDto tickets) {

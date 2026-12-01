@@ -10,6 +10,7 @@ import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.booking.ActiveBooking;
+import giis.ips.domain.model.booking.CancellationPolicy;
 import giis.ips.domain.model.course.Course;
 import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.domain.model.rental.CompanyDto;
@@ -54,6 +55,7 @@ public class RentalServiceImpl implements RentalService {
     private final FacilityDao facilityDao;
     private final PaymentDao paymentDao;
     private final RentalFees fees;
+    private final CancellationPolicy cancellationPolicy;
     private final ClubHours clubHours;
     private final Clock clock;
     private final AuditLog auditLog;
@@ -102,8 +104,8 @@ public class RentalServiceImpl implements RentalService {
                         : "new company '" + rental.companyName() + "' (" + rental.companyCif() + ")");
 
         NewCompany newCompany = rental.companyId() == null ? validateNewCompany(rental) : null;
-        if (newCompany == null && companyDao.findById(rental.companyId()).isEmpty())
-            throw new ValidationException("rental.companyNotFound");
+        CompanyDto company = newCompany != null ? null : companyDao.findById(rental.companyId())
+                .orElseThrow(() -> new ValidationException("rental.companyNotFound"));
         FacilityDto facility = rentableFacility(rental.facilityId());
 
         // Las reservas, los cursos y los alquileres de una instalación se atienden de uno en uno
@@ -120,6 +122,24 @@ public class RentalServiceImpl implements RentalService {
 
         logger.info("Rental {} of facility {} on {} to company {} cancelled {} booking(s); paid {}",
                 rentalId, facility.id(), rental.date(), companyId, cancelled.size(), quote.total());
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.RENTAL_CREATED, rentalId, AuditDetails.of(
+                "facility", facility.name(),
+                "company", newCompany == null ? company.name() : newCompany.name(),
+                "rentalDate", rental.date(),
+                "price", quote.price(),
+                "usesCharge", quote.usesCharge(),
+                "deposit", quote.deposit(),
+                "total", quote.total(),
+                "cancelledBookings", cancelled.size()));
+        cancelled.forEach(booking -> auditLog.record(AuditActor.SYSTEM, AuditAction.BOOKING_CANCELLED_BY_RENTAL,
+                booking.id(), AuditDetails.of(
+                        "rentalId", rentalId,
+                        "clientId", booking.clientId(),
+                        "client", booking.clientName(),
+                        "facility", facility.name(),
+                        "start", booking.start(),
+                        "hours", booking.hours(),
+                        "usesReturned", cancellationPolicy.clubReturnedUses())));
         return rentalDao.findById(rentalId)
                 .orElseThrow(() -> new IllegalStateException("Alquiler " + rentalId + " recién creado no encontrado"));
     }
@@ -145,6 +165,13 @@ public class RentalServiceImpl implements RentalService {
         BigDecimal deduction = rental.deposit().subtract(returned).setScale(2, RoundingMode.UNNECESSARY);
         if (!rentalDao.resolveDeposit(rentalId, deduction, LocalDateTime.now(clock)))
             throw new ValidationException("rental.depositNotPending");
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.RENTAL_DEPOSIT_RESOLVED, rentalId, AuditDetails.of(
+                "facility", rental.facilityName(),
+                "company", rental.companyName(),
+                "rentalDate", rental.date(),
+                "deposit", rental.deposit(),
+                "depositReturned", returned,
+                "deduction", deduction));
         return rentalDao.findById(rentalId)
                 .orElseThrow(() -> new IllegalStateException("Alquiler " + rentalId + " recién revisado no encontrado"));
     }

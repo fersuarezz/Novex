@@ -17,6 +17,8 @@ public enum AuditAction {
     RECEIPT_REISSUED(AuditModule.ECONOMIC, AuditEntity.RECEIPT),
     /** Automática: pasado el plazo, se borra el nombre y NIF que conservan los recibos de socios dados de baja. */
     PAYER_DATA_PURGED(AuditModule.ECONOMIC, AuditEntity.RECEIPT),
+    RENTAL_CREATED(AuditModule.ECONOMIC, AuditEntity.RENTAL),
+    RENTAL_DEPOSIT_RESOLVED(AuditModule.ECONOMIC, AuditEntity.RENTAL),
     /** Automática: una orden de reparación cancela el alquiler y se devuelve a la empresa lo que pagó. */
     RENTAL_CANCELLED_BY_REPAIR(AuditModule.ECONOMIC, AuditEntity.RENTAL),
 
@@ -30,6 +32,8 @@ public enum AuditAction {
     BOOKING_CANCELLED_BY_GROUP(AuditModule.BOOKINGS, AuditEntity.BOOKING),
     /** Automática: al abrir o ampliar una orden de reparación se cancelan las reservas de ese periodo. */
     BOOKING_CANCELLED_BY_REPAIR(AuditModule.BOOKINGS, AuditEntity.BOOKING),
+    /** Automática: al alquilar una instalación a una empresa se cancelan las reservas de ese día. */
+    BOOKING_CANCELLED_BY_RENTAL(AuditModule.BOOKINGS, AuditEntity.BOOKING),
     /** Automática: por cancelar demasiadas veces, el socio no puede cancelar durante un tiempo. */
     BOOKING_CANCELLATIONS_BLOCKED(AuditModule.BOOKINGS, AuditEntity.CLIENT),
 
