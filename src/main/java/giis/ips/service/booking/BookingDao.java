@@ -3,6 +3,8 @@ package giis.ips.service.booking;
 import giis.ips.domain.model.booking.ActiveBooking;
 import giis.ips.domain.model.booking.BookingSlot;
 import giis.ips.domain.model.booking.BookingSlotDto;
+import giis.ips.domain.model.booking.CancellableBooking;
+import giis.ips.domain.model.booking.CancellationReason;
 import giis.ips.domain.model.booking.ClientBookingDto;
 
 import java.time.LocalDate;
@@ -55,6 +57,18 @@ public interface BookingDao {
     void cancelByCourse(Collection<Long> bookingIds, long courseId);
 
     /**
+     * Cancela las reservas por un motivo del club que no guarda referencia propia, como una reparación, y
+     * compensa a cada bono: devuelve el uso que gastó y suma un uso extra.
+     */
+    void cancelByClub(Collection<Long> bookingIds, CancellationReason reason);
+
+    /**
+     * Cancela las reservas por el alquiler de la instalación a una empresa y compensa a cada socio: devuelve el uso del
+     * bono y suma un uso extra. La empresa paga un uso por reserva a precio de uso individual.
+     */
+    void cancelByRental(Collection<Long> bookingIds, long rentalId);
+
+    /**
      * Reservas del cliente, activas y canceladas, de la más reciente a la más antigua.
      */
     List<ClientBookingDto> findByClient(long clientId);
@@ -63,4 +77,41 @@ public interface BookingDao {
      * Reservas activas de cualquier cliente en ese día, ordenadas por hora.
      */
     List<BookingSlotDto> getBookingsOn(LocalDate day);
+
+    /**
+     * La reserva, activa o cancelada, con lo que hace falta para cancelarla.
+     */
+    Optional<CancellableBooking> findCancellable(long bookingId);
+
+    /**
+     * Reservas activas del grupo: misma instalación, misma hora de inicio y mismo socio que reservó. Incluye las
+     * que tienen la cancelación pedida.
+     */
+    List<CancellableBooking> findActiveGroup(long facilityId, LocalDateTime start, Long bookedBy);
+
+    /**
+     * Cancela la reserva a petición del socio y, si {@code refund}, devuelve el uso al bono que gastó.
+     */
+    void cancelByClient(long bookingId, LocalDateTime cancelledAt, boolean refund);
+
+    /**
+     * Apunta que el socio quiere cancelar la reserva; sigue activa hasta que cancele el resto del grupo.
+     */
+    void requestCancel(long bookingId, LocalDateTime requestedAt);
+
+    /**
+     * Cancelaciones del socio desde {@code since} (incluido): las que canceló él y las que pidió cancelar en grupo,
+     * contadas desde que lo pidió, aunque sigan pendientes. Las canceladas por un curso no cuentan.
+     */
+    int countCancelledByClientSince(long clientId, LocalDateTime since);
+
+    /**
+     * Hasta cuándo se le prohibió cancelar al socio la última vez que se le penalizó, aunque ya haya pasado.
+     */
+    Optional<LocalDateTime> findBlockedUntil(long clientId);
+
+    /**
+     * Prohíbe cancelar al socio hasta ese momento.
+     */
+    void blockUntil(long clientId, LocalDateTime until);
 }

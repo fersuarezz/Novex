@@ -41,6 +41,12 @@ public class PassSalesKpi implements KpiProvider {
         return DashboardActivity.PASSES;
     }
 
+    /** Un bono se vende por tipo de instalación, no por instalación: para una concreta sale {@link PassUsageKpi}. */
+    @Override
+    public boolean appliesTo(DashboardFilter filter) {
+        return KpiProvider.super.appliesTo(filter) && filter.facilityId() == null;
+    }
+
     @Override
     public KpiDto compute(DateRange range, DashboardFilter filter) {
         PassSalesDto sales = passStatsDao.salesIn(range, filter);

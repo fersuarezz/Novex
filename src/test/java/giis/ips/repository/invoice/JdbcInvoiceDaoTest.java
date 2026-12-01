@@ -119,6 +119,51 @@ class JdbcInvoiceDaoTest {
     }
 
     @Test
+    void copyToReceiptCopiaLasFacturasConLaNuevaEmisionYLaMismaFechaDeValor() {
+        reemision(5L, 1L);
+
+        assertEquals(1, dao.copyToReceipt(1L, 5L, LocalDate.of(2026, 11, 17)));
+
+        InvoiceDto copia = dao.findByReceipts(List.of(5L)).get(0);
+        assertEquals(new InvoiceDto(copia.id(), LocalDate.of(2026, 11, 17), LocalDate.of(2026, 9, 1),
+                YearMonth.of(2026, 9), "Natacion septiembre", new BigDecimal("30.00"),
+                Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), BRUNO, NATACION, 5L, null), copia);
+        assertEquals(List.of(1L), ids(dao.findByReceipts(List.of(1L))));
+    }
+
+    @Test
+    void copyToReceiptNoCopiaDosVecesLasCuotasDeUnRecibo() {
+        reemision(5L, 1L);
+        dao.copyToReceipt(1L, 5L, LocalDate.of(2026, 11, 17));
+        reemision(6L, 2L);
+
+        assertThrows(DuplicateKeyException.class, () -> dao.copyToReceipt(1L, 6L, LocalDate.of(2026, 11, 18)));
+    }
+
+    @Test
+    void laCopiaDeUnaCopiaEsOtroCobroDeLaCuota() {
+        reemision(5L, 1L);
+        dao.copyToReceipt(1L, 5L, LocalDate.of(2026, 11, 17));
+        reemision(6L, 5L);
+
+        assertEquals(1, dao.copyToReceipt(5L, 6L, LocalDate.of(2026, 12, 1)));
+        assertEquals(3, dao.findByClient(BRUNO).stream()
+                .filter(factura -> factura.period().equals(YearMonth.of(2026, 9))).count());
+    }
+
+    @Test
+    void copyToReceiptDeUnReciboSinFacturasNoCopiaNada() {
+        reemision(5L, 1L);
+
+        assertEquals(0, dao.copyToReceipt(99L, 5L, LocalDate.of(2026, 11, 17)));
+    }
+
+    private void reemision(long id, long reissueOfId) {
+        jdbc.update("INSERT INTO receipt (id, client_id, status, reissue_of_id, surcharge) VALUES (?, ?, 'GENERATED', ?,"
+                + " 1.50)", id, BRUNO, reissueOfId);
+    }
+
+    @Test
     void markRejectedSinRecibosNoHaceNada() {
         assertEquals(0, dao.markRejected(List.of(), 5L));
     }

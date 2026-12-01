@@ -1,5 +1,6 @@
 package giis.ips.controller.ticket;
 
+import giis.ips.config.ClockConfig;
 import giis.ips.config.WebConfig;
 import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.exception.ForbiddenException;
@@ -13,6 +14,8 @@ import giis.ips.domain.model.ticket.TicketType;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
+import giis.ips.security.LoginInterceptor;
+import giis.ips.security.LoginSettings;
 import giis.ips.security.RoleInterceptor;
 import giis.ips.service.employee.EmployeeService;
 import giis.ips.service.facility.FacilityService;
@@ -31,6 +34,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -45,13 +49,14 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(controllers = {TicketController.class, ProfileController.class})
-@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class})
+@Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class, ClockConfig.class})
 class TicketControllerTest {
 
     @Autowired
@@ -366,5 +371,118 @@ class TicketControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(ticketService, never()).adminChangeStatus(anyLong(), anyLong(), any());
+    }
+
+    // --- Órdenes de reparación ---
+
+    @Test
+    void abrirOrdenVuelveAlDetalleSinMensaje() throws Exception {
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 10, 10, 0);
+        when(ticketService.openRepairOrder(1L, 3L, inicio, 4, "Cambiar el cristal")).thenReturn(2);
+
+        mockMvc.perform(post("/tickets/3/repair")
+                        .param("startsAt", "2026-11-10T10:00")
+                        .param("estimatedHours", "4")
+                        .param("actions", "Cambiar el cristal"))
+                .andExpect(redirectedUrl("/tickets/3"))
+                .andExpect(flash().attributeCount(0));
+    }
+
+    @Test
+    void abrirOrdenConErrorDeNegocioMuestraElErrorEnElDetalle() throws Exception {
+        when(ticketService.openRepairOrder(anyLong(), anyLong(), any(), any(), any()))
+                .thenThrow(new ValidationException("repair.alreadyOpen"));
+
+        mockMvc.perform(post("/tickets/3/repair")
+                        .param("startsAt", "2026-11-10T10:00")
+                        .param("estimatedHours", "4")
+                        .param("actions", "Cambiar el cristal"))
+                .andExpect(redirectedUrl("/tickets/3"))
+                .andExpect(flash().attribute("errorKey", "error.repair.alreadyOpen"));
+    }
+
+    @Test
+    void ampliarOrdenVuelveAlDetalleSinMensaje() throws Exception {
+        when(ticketService.extendRepairOrder(1L, 3L, 6)).thenReturn(3);
+
+        mockMvc.perform(post("/tickets/3/repair/extend").param("estimatedHours", "6"))
+                .andExpect(redirectedUrl("/tickets/3"))
+                .andExpect(flash().attributeCount(0));
+    }
+
+    @Test
+    void previsualizarAbrirOrdenDevuelveCuantasSeCancelan() throws Exception {
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 10, 10, 0);
+        when(ticketService.previewOpenRepairOrder(1L, 3L, inicio, 4, "Cambiar el cristal")).thenReturn(5);
+
+        mockMvc.perform(post("/tickets/3/repair/preview")
+                        .param("startsAt", "2026-11-10T10:00")
+                        .param("estimatedHours", "4")
+                        .param("actions", "Cambiar el cristal"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelled").value(5));
+    }
+
+    @Test
+    void previsualizarAbrirOrdenConErrorDeNegocioDa422() throws Exception {
+        when(ticketService.previewOpenRepairOrder(anyLong(), anyLong(), any(), any(), any()))
+                .thenThrow(new ValidationException("repair.alreadyOpen"));
+
+        mockMvc.perform(post("/tickets/3/repair/preview")
+                        .param("startsAt", "2026-11-10T10:00")
+                        .param("estimatedHours", "4")
+                        .param("actions", "Cambiar el cristal"))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void previsualizarAmpliarOrdenDevuelveCuantasSeCancelan() throws Exception {
+        when(ticketService.previewExtendRepairOrder(1L, 3L, 6)).thenReturn(2);
+
+        mockMvc.perform(post("/tickets/3/repair/extend/preview").param("estimatedHours", "6"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelled").value(2));
+    }
+
+    @Test
+    void previsualizarAmpliarOrdenConErrorDeNegocioDa422() throws Exception {
+        when(ticketService.previewExtendRepairOrder(1L, 3L, 2)).thenThrow(new ValidationException("repair.mustExtend"));
+
+        mockMvc.perform(post("/tickets/3/repair/extend/preview").param("estimatedHours", "2"))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void ampliarOrdenConErrorDeNegocioMuestraElErrorEnElDetalle() throws Exception {
+        when(ticketService.extendRepairOrder(1L, 3L, 2)).thenThrow(new ValidationException("repair.mustExtend"));
+
+        mockMvc.perform(post("/tickets/3/repair/extend").param("estimatedHours", "2"))
+                .andExpect(redirectedUrl("/tickets/3"))
+                .andExpect(flash().attribute("errorKey", "error.repair.mustExtend"));
+    }
+
+    @Test
+    void ampliarOrdenSinHorasDa400() throws Exception {
+        mockMvc.perform(post("/tickets/3/repair/extend"))
+                .andExpect(status().isBadRequest());
+
+        verify(ticketService, never()).extendRepairOrder(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void cerrarOrdenVuelveAlDetalle() throws Exception {
+        mockMvc.perform(post("/tickets/3/repair/close"))
+                .andExpect(redirectedUrl("/tickets/3"));
+
+        verify(ticketService).closeRepairOrder(1L, 3L);
+    }
+
+    @Test
+    void cerrarOrdenConErrorDeNegocioMuestraElErrorEnElDetalle() throws Exception {
+        doThrow(new ValidationException("repair.notOpen")).when(ticketService).closeRepairOrder(1L, 3L);
+
+        mockMvc.perform(post("/tickets/3/repair/close"))
+                .andExpect(redirectedUrl("/tickets/3"))
+                .andExpect(flash().attribute("errorKey", "error.repair.notOpen"));
     }
 }

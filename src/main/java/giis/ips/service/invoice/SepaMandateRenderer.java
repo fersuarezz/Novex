@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 
 @Component
@@ -32,6 +33,7 @@ public class SepaMandateRenderer {
     private static final int BIC_LENGTH = 11;
     private static final int SPANISH_IBAN_LENGTH = 24;
     private static final int IBAN_GROUP = 4;
+    private static final String SURCHARGE_CONCEPT = "Recargo por devolución";
 
     private final SepaCreditor creditor;
     private final String template;
@@ -86,10 +88,15 @@ public class SepaMandateRenderer {
     }
 
     private static String lines(ReceiptDto receipt) {
-        return receipt.lines().stream()
-                .map(line -> "    <tr><td>" + escape(line.concept()) + "</td><td class=\"amount\">"
-                        + escape(money(line.amount())) + "</td></tr>")
-                .collect(Collectors.joining("\n"));
+        Stream<String> lines = receipt.lines().stream().map(line -> line(line.concept(), line.amount()));
+        if (receipt.surcharge() != null) {
+            lines = Stream.concat(lines, Stream.of(line(SURCHARGE_CONCEPT, receipt.surcharge())));
+        }
+        return lines.collect(Collectors.joining("\n"));
+    }
+
+    private static String line(String concept, BigDecimal amount) {
+        return "    <tr><td>" + escape(concept) + "</td><td class=\"amount\">" + escape(money(amount)) + "</td></tr>";
     }
 
     private static String boxes(String text, int length, int groupEvery) {

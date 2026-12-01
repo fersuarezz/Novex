@@ -15,14 +15,25 @@
 --  * Recibos: los no generados se calculan a partir de las cuotas sin cobrar y
 --    no se guardan. Se guardan al generarlos (GENERATED, sin lote); al exportarlos
 --    en un lote pasan a ISSUED y despues, segun la respuesta del banco, a
---    COLLECTED o RETURNED. Solo los ISSUED, COLLECTED y RETURNED tienen lote;
+--    COLLECTED o RETURNED. Solo los ISSUED, COLLECTED, RETURNED y RECLAIMED tienen lote;
 --    MariaDB no permite un CHECK sobre `receipt_batch_id` por su clave foranea,
 --    asi que lo garantiza la aplicacion, igual que que todos los recibos de un
 --    lote sean de clientes de la entidad `receipt_batch.bank_code`. El banco
 --    responde una sola vez a cada lote (`intake`, con el fichero recibido):
 --    los recibos que aparecen en la respuesta pasan a RETURNED con su motivo
 --    y sus facturas apuntan al `intake` (`rejected_intake_id`); el resto, a
---    COLLECTED.
+--    COLLECTED. Un recibo RETURNED se puede reclamar una vez: pasa a RECLAIMED
+--    (conserva su motivo) y su reemision queda sin generar. Al generarla se
+--    guarda GENERATED, apuntando al reclamado (`reissue_of_id`), con un
+--    recargo (`surcharge`) y una copia de sus
+--    facturas con la misma fecha de valor, la fecha de emision del dia y un
+--    `attempt` mas, para que la cuota se pueda volver a cobrar sin duplicar
+--    un cobro en curso. `claim` cuenta las reclamaciones: 1 si reemite un
+--    recibo que no era una reemision y una mas que el que reemite si lo era.
+--    Solo las reemisiones tienen `reissue_of_id`, `surcharge` y `claim` > 0;
+--    por la clave foranea, tambien lo garantiza la aplicacion. Entre que se
+--    reclama y se genera, la reemision no se guarda: se calcula, como los
+--    recibos no generados.
 --  * Cursos (`event` de tipo COURSE): las plazas ocupadas (inscripciones
 --    ACTIVE) no pueden superar `event.capacity`, y esta no puede superar
 --    `facility.capacity`; lo garantiza la aplicacion. Varios cursos solo
@@ -43,20 +54,85 @@
 --    puede sumar como mucho 2 horas de un mismo tipo de instalacion en las
 --    24 h antes y despues de cada reserva. No puede haber cursos y reservas a la vez: al crear un
 --    curso, las reservas que coinciden con sus sesiones se cancelan
---    (`cancel_event_id`) y se devuelve el uso al bono. Todo ello lo garantiza
+--    (`cancel_event_id`) y se devuelve el uso al bono con los usos extra de
+--    compensacion (`booking.cancellation.club-extra-uses`). Todo ello lo garantiza
 --    la aplicacion.
+--  * Ordenes de reparacion (`repair_order`): las abre (`opened_at`) el
+--    empleado asignado a una incidencia no cerrada y bloquean su instalacion
+--    desde `starts_at` hasta `expected_end_at`, que es `starts_at` mas
+--    `estimated_hours` de tiempo habil (solo cuenta el horario del club). Al
+--    llegar a `expected_end_at` termina sola; cerrarla a mano antes
+--    (`closed_at`) la termina en ese momento. Al abrirla o ampliarla se
+--    cancelan las reservas de ese periodo y los alquileres de los dias que
+--    ocupa, y no se puede reservar en el. Las sesiones de
+--    cursos que coinciden con una orden se consideran canceladas mientras la
+--    orden bloquee la instalacion: se calcula, no se guarda, asi que si la
+--    orden se cierra antes esas sesiones vuelven a contar. Mientras este en
+--    curso (desde `starts_at`) la incidencia se muestra "En reparacion" sin
+--    cambiar `ticket.status`, y la instalacion sale "En reparacion" en el mapa. Mientras este en curso o programada la
+--    incidencia no admite ningun cambio. Abrirla, ampliarla y cerrarla a mano
+--    se registra en `ticket_event` (REPAIR_OPENED, REPAIR_EXTENDED,
+--    REPAIR_CLOSED) con el periodo (`repair_starts_at`, `repair_ends_at`) y
+--    las horas (`repair_hours`) de ese momento; su inicio y su fin sin
+--    cerrarla a mano no se guardan, se calculan de `repair_order`.
+--    Que no se solapen dos ordenes de una instalacion ni haya mas de una sin
+--    terminar por incidencia lo garantiza la aplicacion.
+--  * Baja de un socio (derecho de supresion): la fila de `client` se conserva
+--    porque los recibos, facturas y bonos la referencian, pero se vacian sus
+--    datos personales y se marca `deleted_at`; deja de ser socio aunque la fila
+--    siga. Si solo era socio, su `user` se anonimiza y se desactiva; si ademas
+--    es empleado o administrador, su `user` no se toca. Para que sus recibos
+--    sigan siendo documentos validos, antes de anonimizarlo se copian su nombre
+--    y NIF a `receipt.payer_name` y `receipt.payer_nif`, solo en los recibos que
+--    aun no han cumplido el plazo de conservacion (`retention.invoices-years`);
+--    una tarea diaria los borra al cumplirse. El IBAN no se conserva. Para que un socio se
+--    pueda dar de baja no debe tener recibos pendientes ni reservas por venir.
+--    Todo ello lo garantiza la aplicacion.
 --  * Un entrenador (`employee.is_instructor`) no puede pertenecer a un
 --    equipo; MariaDB no permite un CHECK sobre `team_id` por su clave
 --    foranea, asi que lo garantiza la aplicacion.
+--  * Alquileres a empresas externas (`facility_rental`): el administrador alquila
+--    una instalacion reservable un dia entero de apertura, a partir del dia
+--    siguiente, para una empresa (`company`, de la que solo se guardan nombre,
+--    correo y CIF; se reutiliza en sus siguientes alquileres).
+--    Solo puede haber un alquiler activo por instalacion y dia (`is_active`). No
+--    se puede alquilar un dia con sesiones de cursos ni con una orden de
+--    reparacion que ocupe ese dia en la instalacion, y no se pueden crear cursos
+--    que caigan en un dia alquilado; lo garantiza la aplicacion. Al alquilar se
+--    cancelan las reservas de socios de ese dia (`booking.cancel_rental_id`,
+--    `cancel_reason` THIRD_PARTY_RENTAL) devolviendoles el uso del bono con los
+--    usos extra de compensacion, y la empresa paga cada una a precio de uso
+--    individual (`uses_charge`); la compensacion la asume el club. El dia del
+--    alquiler la instalacion sale "Alquilada a una empresa" en el mapa. Se paga a la vez el alquiler, esas reservas y la
+--    fianza (`payment_id`). Pasado el dia, el
+--    administrador revisa la fianza: `deposit_deduction` es lo que se descuenta
+--    (0 si da el visto bueno) y NULL mientras no la revisa. Abrir o ampliar una
+--    orden de reparacion cancela los alquileres activos de la instalacion de los
+--    dias que ocupa (`cancel_ticket_id`) y marca su pago como devuelto
+--    (`payment.refunded_at`).
+--  * Auditores (`auditor`): otro rol de la jerarquia de User. Solo leen el
+--    registro de auditoria y sus resumenes. La cuenta la crea un
+--    administrador con una fecha de caducidad (`expires_on`, ese dia incluido);
+--    pasada la fecha ya no tiene el rol ni puede entrar. Sin contrasena no se
+--    puede iniciar sesion con ella. Una cuenta caducada o sin contrasena se
+--    puede volver a emitir. Todo ello lo garantiza la aplicacion.
+--  * Registro de auditoria (`audit_log`): una fila por cada accion que cambia
+--    datos, con quien la hizo tal como era en ese momento (nombre y roles se
+--    copian, por si luego cambian). `actor_id` NULL es el sistema (acciones
+--    automaticas). Es inmutable: los disparadores impiden modificar o borrar
+--    filas, solo se pueden insertar.
 -- =====================================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS audit_log;
 DROP TABLE IF EXISTS intake;
 DROP TABLE IF EXISTS invoice;
 DROP TABLE IF EXISTS receipt;
 DROP TABLE IF EXISTS receipt_batch;
 DROP TABLE IF EXISTS booking;
+DROP TABLE IF EXISTS facility_rental;
+DROP TABLE IF EXISTS company;
 DROP TABLE IF EXISTS `pass`;
 DROP TABLE IF EXISTS payment;
 DROP TABLE IF EXISTS event_subscription;
@@ -64,11 +140,13 @@ DROP TABLE IF EXISTS `event`;
 DROP TABLE IF EXISTS workday;
 DROP TABLE IF EXISTS absence_request;
 DROP TABLE IF EXISTS pool_measurement;
+DROP TABLE IF EXISTS repair_order;
 DROP TABLE IF EXISTS ticket_event;
 DROP TABLE IF EXISTS ticket;
 DROP TABLE IF EXISTS facility;
 DROP TABLE IF EXISTS facility_type;
 DROP TABLE IF EXISTS client;
+DROP TABLE IF EXISTS auditor;
 DROP TABLE IF EXISTS admin;
 DROP TABLE IF EXISTS employee;
 DROP TABLE IF EXISTS `user`;
@@ -121,11 +199,31 @@ CREATE TABLE admin (
             ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE = InnoDB;
 
+CREATE TABLE auditor (
+    id             BIGINT        NOT NULL,
+    password_hash  VARCHAR(255)  NULL COMMENT 'Contrasena de la cuenta (PBKDF2); NULL si no se ha emitido',
+    expires_on     DATE          NOT NULL COMMENT 'Ultimo dia en que la cuenta se puede usar',
+    deleted_at     TIMESTAMP     NULL DEFAULT NULL
+        COMMENT 'Cuando se elimino la cuenta: la fila se conserva y se recupera si se vuelve a dar de alta',
+    PRIMARY KEY (id),
+    CONSTRAINT fk_auditor_user
+        FOREIGN KEY (id) REFERENCES `user` (id)
+            ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
 CREATE TABLE client (
     id          BIGINT       NOT NULL,
-    birth_date  DATE         NOT NULL,
-    iban        VARCHAR(34)  NOT NULL,
+    birth_date  DATE         NULL COMMENT 'NULL solo si el socio se dio de baja',
+    iban        VARCHAR(34)  NULL COMMENT 'NULL solo si el socio se dio de baja',
     family_id   BIGINT       NULL,
+    password_hash      VARCHAR(255) NULL COMMENT 'Contrasena del socio (PBKDF2); NULL si no se registro en la aplicacion',
+    terms_accepted_at  TIMESTAMP    NULL DEFAULT NULL COMMENT 'Cuando acepto los terminos y condiciones al registrarse',
+    accepts_communications BOOLEAN NOT NULL DEFAULT FALSE
+        COMMENT 'Consentimiento opcional para comunicaciones del club; el socio lo puede retirar cuando quiera (oposicion)',
+    deleted_at         TIMESTAMP    NULL DEFAULT NULL
+        COMMENT 'Cuando se dio de baja: la fila se conserva por sus recibos, sin datos personales y sin ser ya socio',
+    booking_blocked_until TIMESTAMP NULL DEFAULT NULL
+        COMMENT 'Hasta cuando no puede cancelar reservas por cancelar demasiadas veces; NULL = puede cancelar',
     PRIMARY KEY (id),
     CONSTRAINT fk_client_user
         FOREIGN KEY (id) REFERENCES `user` (id)
@@ -189,7 +287,8 @@ CREATE TABLE ticket (
 
 CREATE TABLE ticket_event (
                               id                    BIGINT     NOT NULL AUTO_INCREMENT,
-                              type                  ENUM('CREATED', 'STATUS_CHANGED', 'ASSIGNED', 'COMMENTED', 'REPORTED', 'CLOSED') NOT NULL,
+                              type                  ENUM('CREATED', 'STATUS_CHANGED', 'ASSIGNED', 'COMMENTED', 'REPORTED', 'CLOSED',
+                                                         'REPAIR_OPENED', 'REPAIR_EXTENDED', 'REPAIR_CLOSED') NOT NULL,
                               from_status           ENUM('OPEN', 'ASSIGNED', 'PENDING_RESPONSE', 'CLOSED') NULL,
                               to_status             ENUM('OPEN', 'ASSIGNED', 'PENDING_RESPONSE', 'CLOSED') NULL,
                               comment               TEXT       NULL,
@@ -199,6 +298,9 @@ CREATE TABLE ticket_event (
                               previous_assignee_id  BIGINT     NULL,
                               new_assignee_id       BIGINT     NULL,
                               pool_measurement_id   BIGINT     NULL,
+                              repair_starts_at      DATETIME   NULL,
+                              repair_ends_at        DATETIME   NULL,
+                              repair_hours          INTEGER    NULL,
                               PRIMARY KEY (id),
                               CONSTRAINT uq_ticket_event_measurement UNIQUE (pool_measurement_id),
                               CONSTRAINT fk_ticket_event_ticket
@@ -216,6 +318,37 @@ CREATE TABLE ticket_event (
                               CONSTRAINT fk_ticket_event_measurement
                                   FOREIGN KEY (pool_measurement_id) REFERENCES pool_measurement (id)
                                       ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE repair_order (
+    id               BIGINT    NOT NULL AUTO_INCREMENT,
+    ticket_id        BIGINT    NOT NULL,
+    facility_id      BIGINT    NOT NULL,
+    opened_by        BIGINT    NULL,
+    actions          TEXT      NOT NULL,
+    estimated_hours  INTEGER   NOT NULL,
+    opened_at        DATETIME  NOT NULL,
+    starts_at        DATETIME  NOT NULL,
+    expected_end_at  DATETIME  NOT NULL,
+    closed_at        DATETIME  NULL,
+    closed_by        BIGINT    NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_repair_order_ticket
+        FOREIGN KEY (ticket_id) REFERENCES ticket (id)
+            ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_repair_order_facility
+        FOREIGN KEY (facility_id) REFERENCES facility (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_repair_order_opened_by
+        FOREIGN KEY (opened_by) REFERENCES employee (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_repair_order_closed_by
+        FOREIGN KEY (closed_by) REFERENCES `user` (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT chk_repair_order_hours CHECK (estimated_hours > 0),
+    CONSTRAINT chk_repair_order_end CHECK (expected_end_at > starts_at),
+    CONSTRAINT chk_repair_order_closed CHECK (closed_at IS NULL OR closed_at >= opened_at),
+    INDEX idx_repair_order_facility_time (facility_id, starts_at, expected_end_at)
 ) ENGINE = InnoDB;
 
 CREATE TABLE pool_measurement (
@@ -341,6 +474,7 @@ CREATE TABLE payment (
     id          BIGINT         NOT NULL AUTO_INCREMENT,
     amount      DECIMAL(10, 2) NOT NULL,
     created_at  TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    refunded_at TIMESTAMP      NULL DEFAULT NULL,
     PRIMARY KEY (id),
     CONSTRAINT chk_payment_amount CHECK (amount >= 0)
 ) ENGINE = InnoDB;
@@ -367,6 +501,54 @@ CREATE TABLE `pass` (
     CONSTRAINT chk_pass_price CHECK (price >= 0)
 ) ENGINE = InnoDB;
 
+CREATE TABLE company (
+    id          BIGINT        NOT NULL AUTO_INCREMENT,
+    name        VARCHAR(150)  NOT NULL,
+    email       VARCHAR(255)  NOT NULL,
+    cif         VARCHAR(16)   NOT NULL,
+    created_at  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_company_cif UNIQUE (cif)
+) ENGINE = InnoDB;
+
+CREATE TABLE facility_rental (
+    id                   BIGINT          NOT NULL AUTO_INCREMENT,
+    rental_date          DATE            NOT NULL COMMENT 'Dia alquilado, entero',
+    facility_id          BIGINT          NOT NULL,
+    company_id           BIGINT          NOT NULL,
+    price                DECIMAL(10, 2)  NOT NULL COMMENT 'Precio del alquiler del dia, sin las reservas canceladas',
+    uses_charge          DECIMAL(10, 2)  NOT NULL COMMENT 'Reservas de socios canceladas, a precio de uso individual',
+    deposit              DECIMAL(10, 2)  NOT NULL COMMENT 'Fianza',
+    deposit_deduction    DECIMAL(10, 2)  NULL COMMENT 'Lo que se descuenta de la fianza; NULL mientras no se revisa',
+    deposit_resolved_at  TIMESTAMP       NULL DEFAULT NULL,
+    status               ENUM('ACTIVE', 'CANCELLED') NOT NULL DEFAULT 'ACTIVE',
+    cancelled_at         TIMESTAMP       NULL DEFAULT NULL,
+    cancel_ticket_id     BIGINT          NULL COMMENT 'Incidencia cuya orden de reparacion provoco la cancelacion',
+    payment_id           BIGINT          NOT NULL,
+    created_at           TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    is_active            TINYINT AS (IF(status = 'ACTIVE', 1, NULL)) PERSISTENT,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_facility_rental_active_day UNIQUE (facility_id, rental_date, is_active),
+    CONSTRAINT fk_facility_rental_facility
+        FOREIGN KEY (facility_id) REFERENCES facility (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_facility_rental_company
+        FOREIGN KEY (company_id) REFERENCES company (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_facility_rental_ticket
+        FOREIGN KEY (cancel_ticket_id) REFERENCES ticket (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_facility_rental_payment
+        FOREIGN KEY (payment_id) REFERENCES payment (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT chk_facility_rental_amounts CHECK (price >= 0 AND uses_charge >= 0 AND deposit >= 0),
+    CONSTRAINT chk_facility_rental_deduction
+        CHECK (deposit_deduction IS NULL OR (deposit_deduction >= 0 AND deposit_deduction <= deposit)),
+    CONSTRAINT chk_facility_rental_resolved CHECK ((deposit_deduction IS NULL) = (deposit_resolved_at IS NULL)),
+    CONSTRAINT chk_facility_rental_cancelled CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL)),
+    INDEX idx_facility_rental_facility_date (facility_id, status, rental_date)
+) ENGINE = InnoDB;
+
 CREATE TABLE booking (
     id               BIGINT     NOT NULL AUTO_INCREMENT,
     reserved_at      TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Inicio de la franja reservada',
@@ -377,6 +559,13 @@ CREATE TABLE booking (
     status           ENUM('ACTIVE', 'CANCELLED') NOT NULL DEFAULT 'ACTIVE',
     cancelled_at     TIMESTAMP  NULL DEFAULT NULL,
     cancel_event_id  BIGINT     NULL COMMENT 'Curso que provoco la cancelacion',
+    cancel_reason    ENUM('COURSE', 'REPAIR', 'THIRD_PARTY_RENTAL') NULL
+        COMMENT 'Motivo por el que la cancelo el club; NULL si no la cancelo el club',
+    cancelled_by_client BOOLEAN NOT NULL DEFAULT FALSE COMMENT 'Si la cancelo el propio socio; cuenta para la penalizacion',
+    pass_refunded    BOOLEAN    NOT NULL DEFAULT FALSE COMMENT 'Si al cancelarla se devolvio el uso del bono',
+    cancel_requested_at TIMESTAMP NULL DEFAULT NULL
+        COMMENT 'En grupo: el socio pidio cancelar, pero sin el el grupo no llega al aforo minimo. Sigue activa',
+    cancel_rental_id BIGINT     NULL COMMENT 'Alquiler a una empresa que provoco la cancelacion',
     PRIMARY KEY (id),
     CONSTRAINT fk_booking_pass
         FOREIGN KEY (pass_id) REFERENCES `pass` (id)
@@ -389,6 +578,9 @@ CREATE TABLE booking (
             ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT fk_booking_cancel_event
         FOREIGN KEY (cancel_event_id) REFERENCES `event` (id)
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_booking_cancel_rental
+        FOREIGN KEY (cancel_rental_id) REFERENCES facility_rental (id)
             ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT chk_booking_cancelled CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL)),
     CONSTRAINT chk_booking_duration CHECK (duration_hours BETWEEN 1 AND 2),
@@ -407,17 +599,30 @@ CREATE TABLE receipt (
     created_at        TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP,
     client_id         BIGINT     NOT NULL,
     receipt_batch_id  BIGINT     NULL COMMENT 'Lote con el que se exporto; NULL mientras no se haya exportado',
-    status            ENUM('GENERATED', 'ISSUED', 'COLLECTED', 'RETURNED') NOT NULL
+    status            ENUM('GENERATED', 'ISSUED', 'COLLECTED', 'RETURNED', 'RECLAIMED') NOT NULL
                       DEFAULT 'GENERATED',
     return_reason     VARCHAR(255) NULL COMMENT 'Motivo por el que el banco no pudo cobrarlo',
+    reissue_of_id     BIGINT     NULL COMMENT 'Recibo devuelto que reemite; NULL si no es una reemision',
+    claim             TINYINT UNSIGNED NOT NULL DEFAULT 0
+                      COMMENT 'Reclamacion: 0 si no es una reemision, 1 la primera y una mas si reemite una reemision',
+    surcharge         DECIMAL(10, 2) NULL COMMENT 'Recargo por devolucion de la reemision; NULL si no es una reemision',
+    payer_name        VARCHAR(255) NULL
+                      COMMENT 'Nombre del pagador al darse de baja el socio: es lo unico que identifica el recibo conservado',
+    payer_nif         VARCHAR(16)  NULL COMMENT 'NIF del pagador al darse de baja el socio',
     PRIMARY KEY (id),
-    CONSTRAINT chk_receipt_return_reason CHECK ((status = 'RETURNED') = (return_reason IS NOT NULL)),
+    CONSTRAINT uq_receipt_reissue_of UNIQUE (reissue_of_id),
+    CONSTRAINT chk_receipt_return_reason
+        CHECK ((status IN ('RETURNED', 'RECLAIMED')) = (return_reason IS NOT NULL)),
+    CONSTRAINT chk_receipt_surcharge CHECK (surcharge >= 0),
     CONSTRAINT fk_receipt_client
         FOREIGN KEY (client_id) REFERENCES client (id)
             ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_receipt_receipt_batch
         FOREIGN KEY (receipt_batch_id) REFERENCES receipt_batch (id)
-            ON DELETE SET NULL ON UPDATE CASCADE
+            ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_receipt_reissue_of
+        FOREIGN KEY (reissue_of_id) REFERENCES receipt (id)
+            ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE = InnoDB;
 
 CREATE TABLE intake (
@@ -447,8 +652,10 @@ CREATE TABLE invoice (
     event_id            BIGINT            NOT NULL,
     receipt_id          BIGINT            NOT NULL,
     rejected_intake_id  BIGINT            NULL COMMENT 'Intake que rechaza la factura',
+    attempt             TINYINT UNSIGNED  NOT NULL DEFAULT 1
+                        COMMENT 'Vez que se cobra la cuota: 1 al generarla y una mas en cada reemision',
     PRIMARY KEY (id),
-    CONSTRAINT uq_invoice_period UNIQUE (client_id, event_id, period),
+    CONSTRAINT uq_invoice_period UNIQUE (client_id, event_id, period, attempt),
     CONSTRAINT fk_invoice_client
         FOREIGN KEY (client_id) REFERENCES client (id)
             ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -463,5 +670,35 @@ CREATE TABLE invoice (
             ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT chk_invoice_active_days CHECK (activeDays <= 127)
 ) ENGINE = InnoDB;
+
+CREATE TABLE audit_log (
+    id           BIGINT        NOT NULL AUTO_INCREMENT,
+    occurred_at  DATETIME      NOT NULL,
+    actor_id     BIGINT        NULL COMMENT 'Usuario que hizo la accion; NULL = sistema',
+    actor_name   VARCHAR(255)  NULL COMMENT 'Nombre y apellidos del usuario al hacerla; NULL = sistema',
+    actor_roles  VARCHAR(100)  NOT NULL COMMENT 'Roles del usuario al hacerla, separados por comas, o SYSTEM',
+    module       ENUM('ECONOMIC', 'BOOKINGS', 'COURSES', 'INCIDENTS', 'FACILITIES', 'STAFF', 'CLIENTS', 'AUDIT') NOT NULL,
+    action       VARCHAR(50)   NOT NULL,
+    entity_type  VARCHAR(50)   NOT NULL,
+    entity_id    BIGINT        NULL COMMENT 'NULL si la entidad no tiene id numerico (p. ej. un tipo de instalacion)',
+    details      JSON          NULL COMMENT 'Datos de la accion: {clave: valor}',
+    PRIMARY KEY (id),
+    -- RESTRICT tambien al actualizar: el registro no cambia nunca (y MariaDB no admite el CHECK con CASCADE)
+    CONSTRAINT fk_audit_log_actor
+        FOREIGN KEY (actor_id) REFERENCES `user` (id)
+            ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT chk_audit_log_system
+        CHECK ((actor_id IS NULL) = (actor_roles = 'SYSTEM')),
+    INDEX idx_audit_log_occurred (occurred_at, id),
+    INDEX idx_audit_log_actor (actor_id, occurred_at),
+    INDEX idx_audit_log_module (module, occurred_at)
+) ENGINE = InnoDB;
+
+-- Cada disparador es una sola sentencia (sin BEGIN ... END) porque los scripts se ejecutan separando por ";"
+CREATE TRIGGER trg_audit_log_no_update BEFORE UPDATE ON audit_log FOR EACH ROW
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El registro de auditoria no se puede modificar';
+
+CREATE TRIGGER trg_audit_log_no_delete BEFORE DELETE ON audit_log FOR EACH ROW
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El registro de auditoria no se puede borrar';
 
 SET FOREIGN_KEY_CHECKS = 1;

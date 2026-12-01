@@ -9,6 +9,8 @@ import giis.ips.domain.model.invoice.ReceiptStatus;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
+import giis.ips.security.LoginInterceptor;
+import giis.ips.security.LoginSettings;
 import giis.ips.security.RoleInterceptor;
 import giis.ips.service.invoice.InvoiceService;
 import giis.ips.service.invoice.ReceiptBatchService;
@@ -24,6 +26,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -43,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(controllers = {ReceiptController.class, ProfileController.class})
-@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class, ReceiptControllerTest.FixedClock.class})
+@Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class, ReceiptControllerTest.FixedClock.class})
 class ReceiptControllerTest {
 
     private static final LocalDate HOY = LocalDate.of(2026, 10, 29);
@@ -85,6 +88,7 @@ class ReceiptControllerTest {
         when(invoiceService.listClients()).thenReturn(List.of(antiguo, cliente));
         when(invoiceService.listActiveClients()).thenReturn(List.of(cliente));
         when(batchService.bankCodes(List.of(4L, 3L))).thenReturn(Map.of(4L, "0049", 3L, "2100"));
+        when(invoiceService.returnSurcharge()).thenReturn(new BigDecimal("0.05"));
     }
 
     @Test
@@ -105,6 +109,13 @@ class ReceiptControllerTest {
     }
 
     @Test
+    void elRecargoPorDevolucionSePasaEnPorcentaje() throws Exception {
+        mockMvc.perform(get("/receipts"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("returnSurchargePercent", "5"));
+    }
+
+    @Test
     void agrupaPorEntidadLosRecibosGeneradosParaExportarLotes() throws Exception {
         ReceiptDto deAna = recibo(7L, 4L);
         ReceiptDto deSergio = recibo(8L, 3L);
@@ -118,9 +129,33 @@ class ReceiptControllerTest {
     }
 
     @Test
+    void pasaLasReemisionesSinGenerarParaGenerarlasEnGenerarRecibos() throws Exception {
+        NotGeneratedReceiptDto reemision = new NotGeneratedReceiptDto(3L, HOY, LocalDate.of(2026, 9, 1), 6L, 1,
+                new BigDecimal("1.50"), List.of());
+        when(invoiceService.listPendingReissues()).thenReturn(List.of(reemision));
+
+        mockMvc.perform(get("/receipts"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("pendingReissues", List.of(reemision)));
+    }
+
+    @Test
+    void pasaTodosLosDevueltosDelSistemaParaReclamarlosEnRecibosIncorrientes() throws Exception {
+        ReceiptDto deAna = recibo(8L, 4L);
+        ReceiptDto deSergio = recibo(9L, 3L);
+        when(invoiceService.listByStatus(ReceiptStatus.RETURNED)).thenReturn(List.of(deAna, deSergio));
+
+        mockMvc.perform(get("/receipts"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("returnedReceipts", List.of(deAna, deSergio)));
+    }
+
+    @Test
     void delegaEnElServicioLaBusquedaDeRecibosNoGenerados() throws Exception {
-        NotGeneratedReceiptDto deSergio = new NotGeneratedReceiptDto(3L, HOY, HOY.withDayOfMonth(1), List.of());
-        NotGeneratedReceiptDto deAna = new NotGeneratedReceiptDto(4L, HOY, HOY.withDayOfMonth(1), List.of());
+        NotGeneratedReceiptDto deSergio = new NotGeneratedReceiptDto(3L, HOY, HOY.withDayOfMonth(1), null, 0, null,
+                List.of());
+        NotGeneratedReceiptDto deAna = new NotGeneratedReceiptDto(4L, HOY, HOY.withDayOfMonth(1), null, 0, null,
+                List.of());
         when(invoiceService.listNotGenerated()).thenReturn(List.of(deSergio, deAna));
         when(invoiceService.searchNotGenerated(YearMonth.of(2026, 10), 4L)).thenReturn(List.of(deAna));
 
@@ -157,10 +192,11 @@ class ReceiptControllerTest {
             mockMvc.perform(get("/receipts").session(session)).andExpect(status().isForbidden());
         }
         verify(invoiceService, never()).search(any(), any());
+        verify(invoiceService, never()).listByStatus(ReceiptStatus.RETURNED);
     }
 
     private static ReceiptDto recibo(long id, long clienteId) {
         return new ReceiptDto(id, clienteId, HOY, HOY.withDayOfMonth(1), null, ReceiptStatus.GENERATED, null,
-                List.of());
+                null, 0, null, List.of());
     }
 }

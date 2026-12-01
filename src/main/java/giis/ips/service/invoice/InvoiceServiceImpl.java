@@ -1,5 +1,9 @@
 package giis.ips.service.invoice;
 
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.config.InvoiceFees;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.NotFoundException;
@@ -13,6 +17,7 @@ import giis.ips.domain.model.invoice.NotGeneratedReceiptDto;
 import giis.ips.domain.model.invoice.Receipt;
 import giis.ips.domain.model.invoice.ReceiptDto;
 import giis.ips.domain.model.invoice.ReceiptStatus;
+import giis.ips.domain.model.invoice.PayerDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.service.client.ClientDao;
 import giis.ips.service.course.CourseDao;
@@ -24,6 +29,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -37,6 +44,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -56,6 +64,7 @@ public class InvoiceServiceImpl implements InvoiceService {
     private final ClientDao clientDao;
     private final InvoiceFees fees;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     @Override
     @Transactional(readOnly = true)
@@ -95,7 +104,15 @@ public class InvoiceServiceImpl implements InvoiceService {
     @Override
     @Transactional(readOnly = true)
     public List<UserDto> listClients() {
-        return clientDao.findAll();
+        List<UserDto> clients = clientDao.findAll();
+        // Los socios dados de baja ya no tienen nombre: sus recibos conservan el que tenían al darse de baja
+        Map<Long, PayerDto> payers = receiptDao.findPayers(clients.stream()
+                .filter(client -> !client.active()).map(UserDto::id).toList());
+        return clients.stream()
+                .map(client -> payers.containsKey(client.id())
+                        ? new UserDto(client.id(), payers.get(client.id()).name(), "", false)
+                        : client)
+                .toList();
     }
 
     @Override
@@ -119,9 +136,24 @@ public class InvoiceServiceImpl implements InvoiceService {
         if (month == null && clientId == null) {
             return List.of();
         }
-        return listNotGenerated().stream()
+        return Stream.concat(listNotGenerated().stream(), listPendingReissues().stream())
                 .filter(receipt -> month == null || YearMonth.from(receipt.issueDate()).equals(month))
                 .filter(receipt -> clientId == null || receipt.clientId() == clientId)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<NotGeneratedReceiptDto> listPendingReissues() {
+        List<Receipt> reclaimed = receiptDao.findReclaimedWithoutReissue();
+        if (reclaimed.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<InvoiceDto>> lines = invoiceDao.findByReceipts(reclaimed.stream().map(Receipt::id).toList())
+                .stream()
+                .collect(Collectors.groupingBy(InvoiceDto::receiptId));
+        return reclaimed.stream()
+                .map(receipt -> calculateReissue(receipt, lines.getOrDefault(receipt.id(), List.of())))
                 .toList();
     }
 
@@ -142,8 +174,70 @@ public class InvoiceServiceImpl implements InvoiceService {
                         line.period(), line.concept(), line.amount(), line.activeDays(), clientId, line.eventId(),
                         receiptId, null))
                 .toList();
-        return new ReceiptDto(receiptId, clientId, calculated.issueDate(), calculated.valueDate(), null,
-                ReceiptStatus.GENERATED, null, invoices);
+        ReceiptDto receipt = new ReceiptDto(receiptId, clientId, calculated.issueDate(), calculated.valueDate(), null,
+                ReceiptStatus.GENERATED, null, null, 0, null, invoices);
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.RECEIPT_GENERATED, receiptId, AuditDetails.of(
+                "clientId", clientId,
+                "invoiceIds", invoices.stream().map(InvoiceDto::id).toList(),
+                "concepts", invoices.stream().map(InvoiceDto::concept).toList(),
+                "valueDate", calculated.valueDate(),
+                "total", receipt.total()));
+        return receipt;
+    }
+
+    @Override
+    public NotGeneratedReceiptDto reclaimReceipt(long receiptId) throws ApplicationException {
+        logger.info("Reclaiming returned receipt {}", receiptId);
+
+        Receipt returned = findReceipt(receiptId);
+        if (returned.status() != ReceiptStatus.RETURNED)
+            throw new ValidationException("receipt.reclaim.notReturned", receiptId);
+        // Si otro administrador lo ha reclamado entretanto ya no está devuelto
+        if (!receiptDao.reclaim(receiptId))
+            throw new ValidationException("receipt.reclaim.notReturned", receiptId);
+
+        NotGeneratedReceiptDto reissue = calculateReissue(returned, invoiceDao.findByReceipts(List.of(receiptId)));
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.RECEIPT_RECLAIMED, receiptId, AuditDetails.of(
+                "clientId", returned.clientId(),
+                "reason", returned.returnReason(),
+                "claim", reissue.claim(),
+                "surcharge", reissue.surcharge(),
+                "total", reissue.total()));
+        return reissue;
+    }
+
+    @Override
+    public ReceiptDto generateReissue(long reclaimedReceiptId) throws ApplicationException {
+        logger.info("Generating the reissue of reclaimed receipt {}", reclaimedReceiptId);
+
+        Receipt reclaimed = findReceipt(reclaimedReceiptId);
+        if (reclaimed.status() != ReceiptStatus.RECLAIMED)
+            throw new ValidationException("receipt.reissue.notReclaimed", reclaimedReceiptId);
+        // Si otro administrador la genera a la vez, la restricción única sobre reissue_of_id impide la segunda
+        if (receiptDao.existsReissueOf(reclaimedReceiptId))
+            throw new ValidationException("receipt.reissue.alreadyGenerated", reclaimedReceiptId);
+
+        NotGeneratedReceiptDto calculated =
+                calculateReissue(reclaimed, invoiceDao.findByReceipts(List.of(reclaimedReceiptId)));
+        long reissueId = receiptDao.insertReissue(reclaimed.clientId(), reclaimedReceiptId, calculated.claim(),
+                calculated.surcharge());
+        invoiceDao.copyToReceipt(reclaimedReceiptId, reissueId, calculated.issueDate());
+        ReceiptDto reissue = listByIds(List.of(reissueId)).get(0);
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.RECEIPT_REISSUED, reissueId, AuditDetails.of(
+                "clientId", reclaimed.clientId(),
+                "reclaimedReceiptId", reclaimedReceiptId,
+                "claim", calculated.claim(),
+                "invoiceIds", reissue.lines().stream().map(InvoiceDto::id).toList(),
+                "concepts", reissue.lines().stream().map(InvoiceDto::concept).toList(),
+                "valueDate", reissue.valueDate(),
+                "surcharge", calculated.surcharge(),
+                "total", reissue.total()));
+        return reissue;
+    }
+
+    @Override
+    public BigDecimal returnSurcharge() {
+        return fees.returnSurcharge();
     }
 
     private NotGeneratedReceiptDto calculateReceipt(long clientId) {
@@ -171,7 +265,35 @@ public class InvoiceServiceImpl implements InvoiceService {
                         course.schedule().days(), clientId, course.id()));
             }
         }
-        return new NotGeneratedReceiptDto(clientId, issueDate, valueDate, lines);
+        return new NotGeneratedReceiptDto(clientId, issueDate, valueDate, null, 0, null, lines);
+    }
+
+    /**
+     * Reemisión que se generaría hoy de un recibo devuelto o reclamado: sus cuotas con la misma fecha de valor y un
+     * recargo del porcentaje configurado sobre el importe devuelto, que se suma al que tuviera.
+     */
+    private NotGeneratedReceiptDto calculateReissue(Receipt reclaimed, List<InvoiceDto> reclaimedLines) {
+        LocalDate issueDate = LocalDate.now(clock);
+        BigDecimal previousSurcharge = reclaimed.surcharge() == null ? BigDecimal.ZERO : reclaimed.surcharge();
+        BigDecimal returnedAmount = reclaimedLines.stream()
+                .map(InvoiceDto::amount)
+                .reduce(previousSurcharge, BigDecimal::add);
+        BigDecimal surcharge = previousSurcharge.add(
+                returnedAmount.multiply(fees.returnSurcharge()).setScale(2, RoundingMode.HALF_UP));
+        List<NewInvoiceDto> lines = reclaimedLines.stream()
+                .map(line -> new NewInvoiceDto(issueDate, line.valueDate(), line.period(), line.concept(),
+                        line.amount(), line.activeDays(), line.clientId(), line.eventId()))
+                .toList();
+        LocalDate valueDate = reclaimedLines.isEmpty()
+                ? issueDate.withDayOfMonth(1)
+                : reclaimedLines.get(0).valueDate();
+        return new NotGeneratedReceiptDto(reclaimed.clientId(), issueDate, valueDate, reclaimed.id(),
+                reclaimed.claim() + 1, surcharge, lines);
+    }
+
+    private Receipt findReceipt(long receiptId) throws NotFoundException {
+        return receiptDao.findByIds(List.of(receiptId)).stream().findFirst()
+                .orElseThrow(() -> new NotFoundException("receipt.reissue.notFound", receiptId));
     }
 
     private static List<YearMonth> unbilledPeriods(CourseSubscriptionDto subscription, Course course,
@@ -201,7 +323,8 @@ public class InvoiceServiceImpl implements InvoiceService {
                     InvoiceDto first = entry.getValue().get(0);
                     Receipt receipt = receipts.get(entry.getKey());
                     return new ReceiptDto(entry.getKey(), first.clientId(), first.issueDate(), first.valueDate(),
-                            receipt.batchId(), receipt.status(), receipt.returnReason(), entry.getValue());
+                            receipt.batchId(), receipt.status(), receipt.returnReason(), receipt.reissueOfId(),
+                            receipt.claim(), receipt.surcharge(), entry.getValue());
                 })
                 .toList();
     }

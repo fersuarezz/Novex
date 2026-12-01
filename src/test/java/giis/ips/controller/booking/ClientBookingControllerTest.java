@@ -1,11 +1,14 @@
 package giis.ips.controller.booking;
 
+import giis.ips.domain.model.booking.CancellationPolicy;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import giis.ips.config.ClockConfig;
 import giis.ips.config.WebConfig;
 import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.exception.BookingMembersException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.booking.AvailableSlotDto;
+import giis.ips.domain.model.booking.BookingCancellation;
 import giis.ips.domain.model.booking.BookingFormData;
 import giis.ips.domain.model.booking.MemberProblem;
 import giis.ips.domain.model.booking.NewBookingDto;
@@ -16,6 +19,8 @@ import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.security.ProfileSession;
+import giis.ips.security.LoginInterceptor;
+import giis.ips.security.LoginSettings;
 import giis.ips.security.RoleInterceptor;
 import giis.ips.service.booking.BookingService;
 import giis.ips.service.user.UserService;
@@ -50,7 +55,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(controllers = {ClientBookingController.class, ProfileController.class})
-@Import({WebConfig.class, RoleInterceptor.class, ProfileSession.class, ClockConfig.class})
+@EnableConfigurationProperties(CancellationPolicy.class)
+@Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class, ClockConfig.class})
 class ClientBookingControllerTest {
 
     private static final long CLIENT_ID = 3L;
@@ -85,6 +91,39 @@ class ClientBookingControllerTest {
         when(bookingService.listMine(CLIENT_ID)).thenReturn(List.of());
 
         sesionCliente = sesionDe(CLIENT_ID);
+    }
+
+    @Test
+    void cancelarRedirigeALaListaConElResultado() throws Exception {
+        when(bookingService.cancel(CLIENT_ID, 40L)).thenReturn(
+                new BookingCancellation(BookingCancellation.Outcome.CANCELLED, true, null));
+
+        mockMvc.perform(post("/my-bookings/40/cancel").session(sesionCliente).header("Accept-Language", "es"))
+                .andExpect(redirectedUrl("/my-bookings"))
+                .andExpect(flash().attribute("mensajeOk", "Reserva cancelada. Se te ha devuelto el uso del bono."))
+                .andExpect(flash().attributeCount(1));
+    }
+
+    @Test
+    void siLaCancelacionLePenalizaSoloSeAvisaDeLaCancelacion() throws Exception {
+        when(bookingService.cancel(CLIENT_ID, 40L)).thenReturn(new BookingCancellation(
+                BookingCancellation.Outcome.CANCELLED, false, LocalDateTime.of(2026, 11, 27, 10, 0)));
+
+        mockMvc.perform(post("/my-bookings/40/cancel").session(sesionCliente).header("Accept-Language", "es"))
+                .andExpect(redirectedUrl("/my-bookings"))
+                .andExpect(flash().attribute("mensajeOk",
+                        "Reserva cancelada. Como faltaban menos de 12 horas, no se te devuelve el uso del bono."))
+                .andExpect(flash().attributeCount(1));
+    }
+
+    @Test
+    void siNoSePuedeCancelarSeVuelveConElError() throws Exception {
+        when(bookingService.cancel(CLIENT_ID, 40L)).thenThrow(new ValidationException("booking.cancel.tooLate", 1L));
+
+        mockMvc.perform(post("/my-bookings/40/cancel").session(sesionCliente).header("Accept-Language", "es"))
+                .andExpect(redirectedUrl("/my-bookings"))
+                .andExpect(flash().attribute("mensajeError",
+                        "Solo se puede cancelar una reserva hasta 1 hora antes de que empiece"));
     }
 
     private static BookingFormData formulario(Long facilityId, LocalDate date, Integer hours,

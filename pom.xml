@@ -8,7 +8,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.2</version>
+		<version>4.2.0</version>
 		<relativePath />
 	</parent>
 
@@ -106,7 +106,14 @@
 		<dependency>
 			<groupId>io.github.openhtmltopdf</groupId>
 			<artifactId>openhtmltopdf-pdfbox</artifactId>
-			<version>1.1.24</version>
+			<version>1.2.0</version>
+		</dependency>
+
+		<!-- Exportacion del registro de auditoria a Excel (.xlsx), con una hoja por modulo -->
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml</artifactId>
+			<version>6.0.0</version>
 		</dependency>
 
 		<!-- Pruebas: incluye JUnit 6 (con tests parametrizados), AssertJ y Mockito -->

@@ -191,9 +191,84 @@ Ficheros de [`correctos/`](prueba-sprint2-pablo/correctos/). Cárgalos en este o
 | 5.8.3 | Mirar el lote 7 | Sigue en *Pendiente*, sin fichero que descargar. |
 | 5.8.4 | **Generar recibos** | Hugo Menéndez y Paula Núñez, devueltos en octubre, **no** tienen octubre otra vez pendiente: solo noviembre. |
 
+## 6. Reclamar recibos devueltos (Recibos incorrientes)
+
+Se reclama desde el botón **Recibos incorrientes**, en la cabecera de la lista de recibos. El diálogo lista **todos** los recibos devueltos del sistema, de cualquier entidad, **ya marcados**, con su casilla, su cliente y entidad, el motivo de la devolución y el importe. Arriba, **Marcar todos** y **Reclamar los marcados**. Al cerrar el diálogo, si se ha reclamado algo, se recarga la lista.
+
+Al reclamar un recibo:
+
+- **El devuelto pasa a *Reclamado*.** Su fila queda con la marca *Reclamado* y ya no se puede marcar.
+- **Su reemisión queda *No generada*.** Se calcula como el resto de recibos pendientes, no se guarda. Lleva las mismas cuotas, la misma fecha de valor, la fecha de emisión de hoy y una línea "Recargo por devolución" del 5 % (se configura en `invoice.return-surcharge`).
+- **La reemisión no se genera en Generar recibos, sino al crear un lote.** En el diálogo **Exportar lote** hay una casilla **Incluir los recibos reclamados (N)**. Al exportar con ella marcada, se genera la reemisión de **todos** los recibos reclamados y va en el lote, sea cual sea su entidad bancaria. Su orden SEPA lleva el nombre y el IBAN de su cliente, la línea del recargo y la fecha de valor original. La entidad del lote es la de los demás recibos marcados o, si solo van reemisiones, la menor de las suyas.
+- **La reemisión se destaca como reclamación.** En la lista de recibos, en el lote y en el diálogo de exportar lleva la etiqueta "Reclamación" y debajo "Reemite el nº X". No se cuenta cuántas veces se ha reclamado; no hay máximo.
+- **En la lista de recibos no hay botones de reclamar.** Las reemisiones sin generar sí salen en la lista, como *No generado*.
+
+Haz esta sección después de la 5. En ese punto están devueltos el 2 (Hugo Peña), el 5 (Hugo Peña), el 11 (Hugo Menéndez) y el 12 (Paula Núñez).
+
+### 6.1 Reclamar
+
+| # | Acción | Resultado esperado |
+|---|---|---|
+| 6.1.1 | Lista de recibos, mes vacío y cliente **Hugo Peña** | El 2 y el 5 salen *Devueltos*, sin ningún botón de reclamar: solo el de ver el desglose. |
+| 6.1.2 | Botón **Recibos incorrientes** | Se abre un diálogo. Salen el 2, el 5, el 11 y el 12, todos marcados, con su cliente, su entidad, el motivo y el importe. **Marcar todos** está marcado. |
+| 6.1.3 | **Exportar lote** | No hay casilla de reclamados: todavía no hay ninguno. Cerrar el diálogo. |
+| 6.1.4 | En Recibos incorrientes, desmarcar el 12 y pulsar **Reclamar los marcados** → **Cancelar** | "¿Reclamar los recibos devueltos marcados (3)? Pasarán a reclamados y sus reemisiones, con las mismas cuotas, la misma fecha de valor y un recargo del 5 %, quedarán sin generar hasta que las incluyas en un lote." Al cancelar no cambia nada. |
+| 6.1.5 | Repetir y **Confirmar** | En cada fila (2, 5 y 11), la marca *Reclamado*, sin ningún texto más. Las tres casillas se desactivan. El 12 sigue sin reclamar. |
+| 6.1.6 | Cerrar el diálogo y mirar la lista (mes vacío, cliente **Hugo Peña**) | El 2 está *Reclamado* y conserva "Saldo insuficiente" y el lote 1. Hay una fila nueva **sin número** y *No generado*: Hugo Peña, emisión hoy, fecha de valor **01/09/2026** (la del 2), 31,50 €, con la etiqueta azul "Reclamación" y debajo "Reemite el nº 2". **Ver desglose**: "Spinning - septiembre 2026" 30,00 € y "Recargo por devolución" 1,50 €. |
+| 6.1.7 | **Generar recibos** | Las reemisiones no salen: solo las cuotas de los socios. Reclamar no genera nada. |
+
+### 6.2 Generar la reemisión al exportar un lote
+
+| # | Acción | Resultado esperado |
+|---|---|---|
+| 6.2.1 | **Exportar lote** | Arriba sale la casilla **Incluir los recibos reclamados (3)** con su ayuda: "Se genera la reemisión de cada recibo reclamado, con su recargo del 5 %, y se envía en este lote, sea cual sea su entidad bancaria…". **Exportar lote** sigue desactivado y el contador, a 0. |
+| 6.2.2 | Marcar la casilla | **Exportar lote** se activa, aunque no haya ningún recibo marcado, y el contador pone "3 seleccionados". |
+| 6.2.3 | Marcar además un recibo de una entidad y mirar las demás | Las casillas de las otras entidades se desactivan, pero la casilla de reclamados sigue activa: las reemisiones van sea cual sea la entidad. Desmarcar ese recibo. |
+| 6.2.4 | **Exportar lote** | Se descarga `lote-8.zip` con tres PDF, uno por cada reemisión, aunque sean de entidades distintas. Aviso: "Lote nº 8 exportado con 3 recibos". |
+| 6.2.5 | Abrir los PDF | Cada orden SEPA lleva el nombre y el IBAN de **su** cliente, la fecha de valor 01/09/2026 (la del recibo reclamado), la línea "Recargo por devolución" de 1,50 € y el total de 31,50 €. |
+| 6.2.6 | Mirar la lista | Las tres reemisiones tienen número (18, 19 y 20), están *Emitidas* con "Lote 8", llevan la etiqueta "Reclamación" con "Reemite el nº 2 / 5 / 11" y ya no sale ninguna fila *No generado* de reclamación. El lote 8 sale en **Lotes exportados** con la entidad correspondiente y la respuesta en *Pendiente*. |
+| 6.2.7 | Abrir de nuevo **Exportar lote** | Ya no sale la casilla de reclamados. |
+| 6.2.8 | Cargar `correctos/lote-8-devuelve-18.csv` | "… lote nº 8 registrada: 2 recibos cobrados y 1 devuelto". El 18 pasa a *Devuelto* y sale en **Recibos incorrientes**, marcado y con su etiqueta "Reclamación". |
+
+### 6.3 Reclamar un recibo que ya era una reclamación
+
+| # | Acción | Resultado esperado |
+|---|---|---|
+| 6.3.1 | **Recibos incorrientes** | Salen el 18 y el 12, marcados. El 18 lleva la etiqueta "Reclamación" y debajo "Reemite el nº 2". Como no hay máximo, se puede reclamar igual. |
+| 6.3.2 | Desmarcar el 12 y **Reclamar los marcados** → **Confirmar** | El 18 pasa a *Reclamado*; su reemisión será de 33,08 €, con un recargo de 3,08 €. Al recargo de 1,50 € se suma el 5 % de los 31,50 € devueltos (1,575, que se redondea a 1,58). |
+| 6.3.3 | Cerrar, **Exportar lote**, marcar **Incluir los recibos reclamados (1)** y exportar | `lote-9.zip` con el recibo 21 (33,08 €). Tiene la fecha de valor 01/09/2026, la etiqueta "Reclamación" y debajo "Reemite el nº 18". |
+
+### 6.4 Otros casos
+
+Carga otra vez los datos (`pablo`) para empezar con los cuatro devueltos y sin nada generado en noviembre.
+
+| # | Acción | Resultado esperado |
+|---|---|---|
+| 6.4.1 | Reclamar el **11** (Hugo Menéndez) y el **5** (Hugo Peña) y cerrar | La lista se recarga. |
+| 6.4.2 | Lista, mes vacío y cliente **Hugo Menéndez** | Dos filas *No generado* distintas, cada una con su desglose: su cuota de noviembre (Entrenamiento funcional, 30,00 €) y la reclamación del 11 (31,50 €, "Reclamación", "Reemite el nº 11"). En **Generar recibos** solo sale la cuota, con su botón **Generar**. |
+| 6.4.3 | **Generar recibos** → **Generar** la cuota de Hugo Menéndez, y **Exportar lote** | La cuota sale como recibo generado en su entidad, y la casilla **Incluir los recibos reclamados (2)** sigue activa. |
+| 6.4.4 | Marcar ese recibo y la casilla de reclamados, y exportar | Un solo lote con el recibo de la cuota y las dos reemisiones, aunque las reemisiones sean de otra entidad. La entidad del lote es la del recibo marcado. |
+| 6.4.5 | Cambiar a **Carlos** | No puede entrar en Recibos, así que no puede reclamar ni exportar. |
+| 6.4.6 | Reclamar todos, sin que quede ninguno devuelto, y cerrar el diálogo | La lista se recarga. Al volver a abrir **Recibos incorrientes** sale "No hay recibos devueltos". |
+
+### 6.5 Marcar todos y solo reemisiones
+
+Carga otra vez los datos (`pablo`) para empezar con los cuatro devueltos y sin nada generado en noviembre.
+
+| # | Acción | Resultado esperado |
+|---|---|---|
+| 6.5.1 | Botón **Recibos incorrientes** | Los cuatro salen marcados y **Reclamar los marcados** está activo. |
+| 6.5.2 | Desmarcar dos | **Reclamar los marcados** sigue activo y **Marcar todos** queda a medias (guion). |
+| 6.5.3 | Desmarcar todos con **Marcar todos** | **Reclamar los marcados** se desactiva. |
+| 6.5.4 | **Marcar todos** y **Reclamar los marcados** → **Cancelar** | "¿Reclamar los recibos devueltos marcados (4)? …". No se reclama ninguno. |
+| 6.5.5 | Repetir y **Confirmar** | Cada fila muestra la marca *Reclamado*. **Marcar todos** y el botón se desactivan porque no queda nada. |
+| 6.5.6 | Cerrar, **Exportar lote**, marcar solo **Incluir los recibos reclamados (4)** y exportar | Un lote con las cuatro reemisiones, solo por la casilla, sin marcar ningún recibo. Aviso: "Lote nº … exportado con 4 recibos". La entidad del lote es la menor de las de sus clientes. |
+
 ## Comportamientos a comentar
 
-- **Un recibo devuelto no se vuelve a facturar.** Sus cuotas cuentan como ya facturadas (casos 1.4, 2.2.5 y 5.8.4).
+- **Un recibo devuelto no se vuelve a facturar solo.** Sus cuotas cuentan como ya facturadas (casos 1.4, 2.2.5 y 5.8.4). Para volver a cobrarlas, el administrador lo reclama en Recibos incorrientes y después envía su reemisión con la casilla "Incluir los recibos reclamados" al exportar un lote (sección 6).
+- **Reclamar no guarda nada nuevo:** la reemisión se calcula, como los recibos no generados, hasta que se genera. Se genera al exportar un lote con la casilla de los reclamados, nunca desde Generar recibos, y entra en el lote sea cual sea su entidad.
+- **El recargo se acumula.** Si una reemisión vuelve a devolverse y se reclama, la nueva lleva el recargo anterior más el 5 % del importe devuelto. La reemisión solo se destaca como "Reclamación", sin contar las veces: no hay máximo (casos 6.1.7 y 6.3.3).
 - **Una baja de un curso pierde las cuotas sin facturar.** Carmen estuvo inscrita en Spinning de septiembre al 20 de octubre y no se le cobra nada.
 - **Un curso que empieza a mitad de mes cobra el mes entero.** Mateo paga noviembre aunque Pádel adultos empiece el 17.
 - La **fecha de la respuesta** es el día en que se carga el fichero, no una fecha que venga en él.

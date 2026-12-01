@@ -57,6 +57,25 @@ public record ChartDto(
         return unit == KpiUnit.PERCENT ? Math.min(100, point.value().doubleValue()) : percentOfMax(point);
     }
 
+    /**
+     * Lo más grande que dibuja la gráfica: el mayor punto de las barras o el mayor total de una columna. Es su escala
+     * propia; al comparar, las gráficas de un mismo KPI toman la mayor de todas para que no engañen.
+     */
+    public BigDecimal peak() {
+        return type == ChartType.COLUMNS ? maxColumnTotal()
+                : points.stream().map(ChartPointDto::value).reduce(BigDecimal.ZERO, BigDecimal::max);
+    }
+
+    /** Como {@link #barPercent(ChartPointDto)}, pero sobre una escala común; nula usa la propia. */
+    public double barPercentOn(ChartPointDto point, @Nullable BigDecimal scale) {
+        return unit == KpiUnit.PERCENT ? barPercent(point) : percent(point.value(), scale == null ? peak() : scale);
+    }
+
+    /** Como {@link #percentOfMaxColumn(ChartColumnDto)}, pero sobre una escala común; nula usa la propia. */
+    public double percentOfColumnOn(ChartColumnDto column, @Nullable BigDecimal scale) {
+        return percent(column.total(), scale == null ? maxColumnTotal() : scale);
+    }
+
     /** Mayor total de una columna: marca la altura de la gráfica. */
     public BigDecimal maxColumnTotal() {
         return columns.stream().map(ChartColumnDto::total).reduce(BigDecimal.ZERO, BigDecimal::max);

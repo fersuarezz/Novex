@@ -43,6 +43,7 @@
             <a class="btn" href="<c:url value='/my-bookings'/>"><spring:message code="booking.back"/></a>
         </div>
     </div>
+    <t:booking-blocked status="${form.cancellations()}"/>
 
     <%-- Día y duración se eligen con este formulario: al cambiar cualquiera se vuelve a pedir la página con las horas
          libres. Sus radios están en la tarjeta de fecha y hora, pero pertenecen a este formulario por su atributo form. --%>

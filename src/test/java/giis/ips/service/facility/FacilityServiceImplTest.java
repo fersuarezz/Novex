@@ -1,5 +1,6 @@
 package giis.ips.service.facility;
 
+import giis.ips.service.audit.AuditLog;
 import giis.ips.domain.model.facility.NewFacilityDto;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.ForbiddenException;
@@ -60,6 +61,9 @@ class FacilityServiceImplTest {
     private static final LocalDateTime AHORA = LocalDateTime.of(2026, 10, 14, 9, 30);
 
     @Mock
+    private AuditLog auditLog;
+
+    @Mock
     private FacilityDao facilityDao;
 
     @Mock
@@ -87,7 +91,7 @@ class FacilityServiceImplTest {
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
         messageSource.setFallbackToSystemLocale(false);
-        service = new FacilityServiceImpl(facilityDao, userDao, employeeDao, ticketService, ticketDao, messageSource, clock);
+        service = new FacilityServiceImpl(facilityDao, userDao, employeeDao, ticketService, ticketDao, messageSource, clock, auditLog);
         lenient().when(employeeDao.getActiveById(2)).thenReturn(Optional.of(empleadoDelEquipo(2, 1L)));
     }
 

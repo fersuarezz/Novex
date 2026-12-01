@@ -1,5 +1,9 @@
 package giis.ips.service.facility;
 
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
+import giis.ips.service.audit.AuditLog;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.ForbiddenException;
 import giis.ips.domain.exception.NotFoundException;
@@ -74,6 +78,7 @@ public class FacilityServiceImpl implements FacilityService {
     private final MessageSource messageSource;
 
     private final Clock clock;
+    private final AuditLog auditLog;
 
     @Override
     @Transactional(readOnly = true)
@@ -115,6 +120,10 @@ public class FacilityServiceImpl implements FacilityService {
             throw new ValidationException("facilityType.nameTaken", type.name());
 
         facilityDao.insertType(type);
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.FACILITY_TYPE_CREATED, null, AuditDetails.of(
+                "name", type.name(),
+                "bookType", type.bookType(),
+                "allowsConcurrentCourses", type.allowsConcurrentCourses()));
     }
 
     @Override
@@ -135,7 +144,13 @@ public class FacilityServiceImpl implements FacilityService {
         if (facilityDao.existsByName(facility.name()))
             throw new ValidationException("facility.nameTaken", facility.name());
 
-        return facilityDao.insert(facility);
+        long id = facilityDao.insert(facility);
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.FACILITY_CREATED, id, AuditDetails.of(
+                "name", facility.name(),
+                "type", facility.type(),
+                "capacity", facility.capacity(),
+                "minCapacity", facility.minCapacity()));
+        return id;
     }
 
     @Override
@@ -158,6 +173,13 @@ public class FacilityServiceImpl implements FacilityService {
                 facilityId,
                 userId
         ));
+        auditLog.record(AuditActor.user(userId), AuditAction.POOL_MEASURED, id, AuditDetails.of(
+                "facility", pool.name(),
+                "ph", measurement.ph(),
+                "freeChlorine", measurement.freeChlorine(),
+                "alcalinity", measurement.alcalinity(),
+                "cyanuricAcid", measurement.cyanuricAcid(),
+                "calciumHardness", measurement.calciumHardness()));
 
         return checkIfTicketIsRequired(measurement, facilityId, id, userId);
     }

@@ -1,5 +1,6 @@
 package giis.ips.service.employee;
 
+import giis.ips.service.audit.AuditLog;
 import giis.ips.config.ClubHours;
 import giis.ips.domain.exception.ApplicationException;
 import giis.ips.domain.exception.DuplicateEmailException;
@@ -64,6 +65,9 @@ class EmployeeServiceImplTest {
     private static final LocalDate FIN_CONTRATO = INICIO_CONTRATO.plusYears(2);
 
     @Mock
+    private AuditLog auditLog;
+
+    @Mock
     private UserDao userDao;
 
     @Mock
@@ -86,7 +90,7 @@ class EmployeeServiceImplTest {
     @BeforeEach
     void setUp() {
         ClubHours club = new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0));
-        service = new EmployeeServiceImpl(userDao, employeeDao, workdayDao, new WorkdayValidator(club), workdayService, teamService, ticketService);
+        service = new EmployeeServiceImpl(userDao, employeeDao, workdayDao, new WorkdayValidator(club), workdayService, teamService, ticketService, auditLog);
     }
 
     @Test

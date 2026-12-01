@@ -3,6 +3,7 @@ package giis.ips.service.dashboard;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.PassSalesDto;
+import giis.ips.domain.model.dashboard.PassUsageDto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -26,4 +27,14 @@ public interface PassStatsDao {
 
     /** Bonos vendidos dentro del rango por tipo de instalación, incluidos los tipos sin ventas. Ordenado por tipo. */
     Map<String, Long> passesByFacilityType(DateRange range, DashboardFilter filter);
+
+    /**
+     * Bonos gastados en una instalación dentro del rango, con la fecha de la reserva (no la de la compra). Un uso vale
+     * lo que se pagó por su bono (con descuentos, repartido por precio base como en {@link #revenueByDay}) entre
+     * todos los usos que tuvo, los gastados y los que le quedan. No cuentan las reservas canceladas, que devuelven el uso.
+     */
+    PassUsageDto usageIn(DateRange range, long facilityId);
+
+    /** Lo que valen los usos gastados en la instalación cada día del rango con reservas, sin redondear. */
+    Map<LocalDate, BigDecimal> usageRevenueByDay(DateRange range, long facilityId);
 }

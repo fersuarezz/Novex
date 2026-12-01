@@ -1,5 +1,9 @@
 package giis.ips.service.facility;
 
+import java.util.stream.Collectors;
+import java.util.Map;
+import giis.ips.service.repair.RepairOrderDao;
+import giis.ips.domain.model.repair.RepairOrderDto;
 import giis.ips.config.ClubHours;
 import giis.ips.domain.model.booking.BookingSlotDto;
 import giis.ips.domain.model.course.Course;
@@ -12,6 +16,7 @@ import giis.ips.domain.model.facility.map.FacilityMapItemDto;
 import giis.ips.domain.model.facility.map.FacilityStatus;
 import giis.ips.service.booking.BookingDao;
 import giis.ips.service.course.CourseDao;
+import giis.ips.service.rental.RentalDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,6 +33,9 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
+import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -58,6 +66,12 @@ class FacilityMapServiceImplTest {
 
     @Mock
     private BookingDao bookingDao;
+
+    @Mock
+    private RepairOrderDao repairOrderDao;
+
+    @Mock
+    private RentalDao rentalDao;
 
     private FacilityMapServiceImpl service;
 
@@ -91,7 +105,7 @@ class FacilityMapServiceImplTest {
     private FacilityMapServiceImpl serviceAt(LocalDateTime instante) {
         ZoneId zona = ZoneId.systemDefault();
         Clock clock = Clock.fixed(instante.atZone(zona).toInstant(), zona);
-        return new FacilityMapServiceImpl(facilityDao, courseDao, bookingDao, HORARIO, clock);
+        return new FacilityMapServiceImpl(facilityDao, courseDao, bookingDao, repairOrderDao, rentalDao, HORARIO, clock);
     }
 
     @Test
@@ -122,6 +136,53 @@ class FacilityMapServiceImplTest {
     }
 
     // ---------- Estado ----------
+
+    @Test
+    void unaInstalacionConUnaOrdenDeReparacionEnCursoSaleEnReparacionAunqueTengaCursillo() {
+        when(repairOrderDao.findBlockingBetween(anyLong(), eq(AHORA), eq(AHORA.plusSeconds(1)))).thenAnswer(
+                llamada -> llamada.<Long>getArgument(0) == 1L
+                        ? List.of(new RepairOrderDto(7L, 3L, 1L, 21L, "Cambiar el filtro", 2, AHORA.minusHours(1),
+                        AHORA.minusHours(1), AHORA.plusHours(1), null, null))
+                        : List.of());
+
+        Map<Long, FacilityStatus> estados = service.getMap(CLIENTE, null, null, false, false).stream()
+                .collect(Collectors.toMap(item -> item.facility().id(), FacilityMapItemDto::status));
+
+        assertEquals(FacilityStatus.REPAIR, estados.get(1L));
+        assertEquals(FacilityStatus.OPEN, estados.get(5L));
+    }
+
+    @Test
+    void unaInstalacionAlquiladaHoySaleAlquiladaAunqueTengaCursillo() {
+        when(rentalDao.existsActiveOn(anyLong(), eq(AHORA.toLocalDate())))
+                .thenAnswer(llamada -> llamada.<Long>getArgument(0) == 1L);
+
+        Map<Long, FacilityStatus> estados = service.getMap(CLIENTE, null, null, false, false).stream()
+                .collect(Collectors.toMap(item -> item.facility().id(), FacilityMapItemDto::status));
+
+        assertEquals(FacilityStatus.RENTED, estados.get(1L));
+        assertEquals(FacilityStatus.OPEN, estados.get(5L));
+    }
+
+    @Test
+    void unaInstalacionAlquiladaEnReparacionSaleEnReparacion() {
+        lenient().when(rentalDao.existsActiveOn(anyLong(), any())).thenReturn(true);
+        when(repairOrderDao.findBlockingBetween(anyLong(), eq(AHORA), eq(AHORA.plusSeconds(1)))).thenReturn(
+                List.of(new RepairOrderDto(7L, 3L, 6L, 21L, "Cambiar la red", 2, AHORA.minusHours(1),
+                        AHORA.minusHours(1), AHORA.plusHours(1), null, null)));
+
+        assertEquals(FacilityStatus.REPAIR, service.getMap(CLIENTE, "PADEL", null, false, false).get(0).status());
+    }
+
+    @Test
+    void conElClubCerradoUnaInstalacionAlquiladaSaleCerrada() {
+        lenient().when(rentalDao.existsActiveOn(anyLong(), any())).thenReturn(true);
+
+        List<FacilityMapItemDto> mapa = serviceAt(LocalDateTime.of(2026, 11, 10, 23, 0))
+                .getMap(CLIENTE, null, null, false, false);
+
+        assertTrue(mapa.stream().allMatch(i -> i.status() == FacilityStatus.CLOSED));
+    }
 
     @Test
     void fueraDelHorarioDelClubTodasEstanCerradas() {

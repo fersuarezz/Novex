@@ -4,6 +4,7 @@ import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.dashboard.DashboardFilter;
 import giis.ips.domain.model.dashboard.DateRange;
 import giis.ips.domain.model.dashboard.PassSalesDto;
+import giis.ips.domain.model.dashboard.PassUsageDto;
 import giis.ips.service.dashboard.PassStatsDao;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -80,6 +81,47 @@ class JdbcPassStatsDaoTest {
     @Test
     void conFiltroDeTipoSoloApareceEseTipo() {
         assertEquals(Map.of("POOL", 1L), dao.passesByFacilityType(OCTUBRE, new DashboardFilter(1L, "POOL", null)));
+    }
+
+    // --- Bonos gastados en una instalación ---
+    // Pago 1: 33,60 € por dos bonos; al de piscina (10 € de 42) le tocan 8,00 € y tiene 5 usos: 1,60 € cada uno.
+    // El bono de OTHER (25,60 €) tiene 20 usos (19 restantes más la reserva activa): 1,28 € cada uno
+
+    @Test
+    void cadaUsoValeLoQueSePagoPorSuBonoEntreSusUsos() {
+        // La piscina (1) tuvo en octubre dos reservas del mismo bono; la del 1 de noviembre queda fuera
+        PassUsageDto usage = dao.usageIn(OCTUBRE, 1);
+
+        assertEquals(2, usage.uses());
+        assertEquals(1, usage.passes());
+        assertEquals(new BigDecimal("3.20"), usage.revenue().setScale(2, RoundingMode.HALF_UP));
+    }
+
+    @Test
+    void lasReservasCanceladasNoGastanBonoNiSumanImporte() {
+        // El pádel (2) tiene una reserva activa y otra cancelada del mismo bono
+        PassUsageDto usage = dao.usageIn(OCTUBRE, 2);
+
+        assertEquals(1, usage.uses());
+        assertEquals(new BigDecimal("1.28"), usage.revenue().setScale(2, RoundingMode.HALF_UP));
+    }
+
+    @Test
+    void unaInstalacionSinReservasNoGastaBonos() {
+        PassUsageDto usage = dao.usageIn(OCTUBRE, 3);
+
+        assertEquals(0, usage.uses());
+        assertEquals(0, usage.revenue().signum());
+    }
+
+    @Test
+    void elImporteDeLosUsosVaPorElDiaDeLaReservaYNoPorElDeLaCompra() {
+        assertEquals(Map.of(
+                        LocalDate.of(2026, 10, 5), new BigDecimal("1.60"),
+                        LocalDate.of(2026, 10, 31), new BigDecimal("1.60")),
+                inCents(dao.usageRevenueByDay(OCTUBRE, 1)));
+        assertEquals(Map.of(LocalDate.of(2026, 10, 15), new BigDecimal("1.28")),
+                inCents(dao.usageRevenueByDay(OCTUBRE, 2)));
     }
 
     /** El DAO no redondea cada día para que la suma cuadre con el total; aquí se compara al céntimo. */
