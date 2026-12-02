@@ -6,6 +6,7 @@ import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.booking.CancellableBooking;
 import giis.ips.domain.model.booking.ClientBookingDto;
 import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.FacilityDto;
 import giis.ips.service.booking.BookingDao;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -45,7 +46,7 @@ public class JdbcBookingDao implements BookingDao {
     private static final String SELECT_CLIENT_BOOKINGS =
             "SELECT b.id, b.facility_id, f.name AS facility_name, ft.book_type, b.reserved_at, b.duration_hours, b.status,"
                     + " b.cancelled_at, e.name AS course_name, b.booked_by, b.cancelled_by_client, b.pass_refunded,"
-                    + " b.cancel_requested_at,"
+                    + " b.cancel_requested_at, COALESCE(f.min_capacity, " + FacilityDto.DEFAULT_MIN_CAPACITY + ") AS min_capacity,"
                     + " CONCAT(bu.name, ' ', bu.surname) AS booked_by_name"
                     + " FROM booking b JOIN `pass` p ON p.id = b.pass_id"
                     + " JOIN facility f ON f.id = b.facility_id JOIN facility_type ft ON ft.name = f.type"
@@ -217,7 +218,8 @@ public class JdbcBookingDao implements BookingDao {
                     rs.getBoolean("cancelled_by_client"),
                     rs.getBoolean("pass_refunded"),
                     rs.getObject("cancel_requested_at", LocalDateTime.class),
-                    requesting.getOrDefault(id, List.of()));
+                    requesting.getOrDefault(id, List.of()),
+                    rs.getInt("min_capacity"));
         }, clientId);
     }
 

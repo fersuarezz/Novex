@@ -1,6 +1,7 @@
 package giis.ips.domain.model.booking;
 
 import giis.ips.domain.model.facility.BookType;
+import giis.ips.domain.model.facility.FacilityDto;
 import jakarta.annotation.Nullable;
 
 import java.time.LocalDateTime;
@@ -17,6 +18,7 @@ import java.util.List;
  * @param passRefunded      si al cancelarla se le devolvió el uso del bono
  * @param cancelRequestedAt cuándo pidió cancelarla, si su grupo no llegaba sin él al aforo mínimo y sigue activa
  * @param cancelRequestedBy resto de miembros del grupo que han pedido cancelarla, para que lo vean los demás
+ * @param groupMinCapacity  aforo mínimo de la instalación, para saber qué pasará si cancela en grupo
  */
 public record ClientBookingDto(
         long id,
@@ -33,7 +35,8 @@ public record ClientBookingDto(
         boolean cancelledByClient,
         boolean passRefunded,
         @Nullable LocalDateTime cancelRequestedAt,
-        List<String> cancelRequestedBy
+        List<String> cancelRequestedBy,
+        int groupMinCapacity
 ) {
     public ClientBookingDto(long id, long facilityId, String facilityName, BookType usage, LocalDateTime start,
                             BookingStatus status, @Nullable LocalDateTime cancelledAt,
@@ -41,7 +44,30 @@ public record ClientBookingDto(
                             int hours, boolean cancelledByClient, boolean passRefunded,
                             @Nullable LocalDateTime cancelRequestedAt) {
         this(id, facilityId, facilityName, usage, start, status, cancelledAt, cancelledByCourse, bookedBy,
-                groupMembers, hours, cancelledByClient, passRefunded, cancelRequestedAt, List.of());
+                groupMembers, hours, cancelledByClient, passRefunded, cancelRequestedAt, List.of(),
+                FacilityDto.DEFAULT_MIN_CAPACITY);
+    }
+
+    /**
+     * Miembros del grupo que seguirían si cancelase: el resto menos los que ya han pedido cancelar.
+     */
+    private int stayingIfCancelled() {
+        return groupMembers.size() - cancelRequestedBy.size();
+    }
+
+    /**
+     * Si al cancelar solo quedaría pedida: sin él el resto no llega al aforo mínimo.
+     */
+    public boolean cancelWouldBeRequest() {
+        int staying = stayingIfCancelled();
+        return usage == BookType.COLLECTIVE && staying > 0 && staying < groupMinCapacity;
+    }
+
+    /**
+     * Si al cancelar se cancelaría la de todo el grupo: es el último que no la ha pedido.
+     */
+    public boolean cancelWouldCancelGroup() {
+        return usage == BookType.COLLECTIVE && !groupMembers.isEmpty() && stayingIfCancelled() == 0;
     }
 
 

@@ -275,6 +275,9 @@ class JdbcBookingDaoTest {
         ClientBookingDto vistaDeHugo = dao.findByClient(22).stream().filter(b -> b.id() == deHugo).findFirst().orElseThrow();
         assertEquals(List.of(), vistaDeHugo.cancelRequestedBy());
         assertTrue(vistaDeHugo.isCancelRequested());
+        // Pistas de Pádel tiene aforo mínimo 2 (sin indicar en los datos de prueba): Alberto es el último
+        assertEquals(2, vistaDeAlberto.groupMinCapacity());
+        assertTrue(vistaDeAlberto.cancelWouldCancelGroup());
     }
 
     @Test
