@@ -138,9 +138,16 @@ The same operations are available as REST endpoints: `POST /api/dev-tools/reset`
 There is a single data set, `src/main/resources/data.sql`, with a few users with descriptive e-mails and one of
 everything: map, bookings, passes, courses, staff, incidents, fees, company rentals, dashboard and audit log.
 
-By default the application starts in **dropdown mode**: there is no password, and you pick the user from the profile
-selector of the side menu; without choosing one, the first administrator is used. In **login mode** (switched from the
-developer tools) users sign in with their e-mail and the password `password123`.
+The application has two ways of choosing the user, set with the `app.login.mode` property or the `APP_LOGIN_MODE`
+environment variable (`DROPDOWN` by default):
+
+- **`DROPDOWN`**: there is no password, and you pick the user from the profile selector of the side menu; without
+  choosing one, the first administrator is used. Meant for development: anyone can act as anyone.
+- **`LOGIN`**: users sign in at `/login` with their e-mail and the password `password123`. **Use this one for any
+  deployment that is not a development machine.**
+
+With the [developer tools](#developer-tools) on, the mode can also be switched while the application is running; it
+goes back to the configured one on restart.
 
 | Role | E-mail | Notes |
 |---|---|---|

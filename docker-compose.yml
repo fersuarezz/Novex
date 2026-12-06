@@ -32,6 +32,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: ips
       # Herramientas de desarrollo (/dev-tools): apagadas. Para activarlas, "true"
       APP_DEVTOOLS_ENABLED: "false"
+      # Cómo se elige el usuario: DROPDOWN (desplegable, sin contraseña, para desarrollo) o LOGIN (correo y contraseña)
+      APP_LOGIN_MODE: "DROPDOWN"
     volumes:
       - ./config/passes.yml:/app/config/passes.yml:ro
     ports:
