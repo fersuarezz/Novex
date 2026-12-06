@@ -9,7 +9,6 @@ import giis.ips.domain.model.audit.AuditAction;
 import giis.ips.domain.model.audit.AuditActor;
 import giis.ips.domain.model.audit.AuditDetails;
 import giis.ips.domain.model.auditor.AuditorAccountDto;
-import giis.ips.domain.model.auditor.AuditorCredentials;
 import giis.ips.domain.model.auditor.IssuedAuditorAccount;
 import giis.ips.domain.model.auditor.NewAuditorAccountDto;
 import giis.ips.domain.model.auditor.UpdateAuditorAccountDto;
@@ -68,7 +67,8 @@ public class AuditorAccountServiceImpl implements AuditorAccountService {
         long userId;
         if (existing.isEmpty()) {
             userId = createUser(person);
-            auditorAccountDao.insert(userId, hash, expiresOn);
+            userDao.setPassword(userId, hash);
+            auditorAccountDao.insert(userId, expiresOn);
         } else {
             userId = existing.get().id();
             checkCanBeRestored(userId);
@@ -76,7 +76,8 @@ public class AuditorAccountServiceImpl implements AuditorAccountService {
                 checkEmailIsFree(person.email());
             updateUser(userId, person);
             userDao.activate(userId);
-            auditorAccountDao.restore(userId, hash, expiresOn);
+            userDao.setPassword(userId, hash);
+            auditorAccountDao.restore(userId, expiresOn);
         }
         logger.info("Auditor account created for user {}, valid until {}", userId, expiresOn);
         record(AuditAction.AUDITOR_ACCOUNT_CREATED, userId,
@@ -117,7 +118,7 @@ public class AuditorAccountServiceImpl implements AuditorAccountService {
             throw new ValidationException("auditor.expiredPassword");
 
         String password = passwordGenerator.generate();
-        auditorAccountDao.updatePassword(auditorId, passwordHasher.hash(password));
+        userDao.setPassword(auditorId, passwordHasher.hash(password));
         logger.info("New password for auditor {}", auditorId);
         record(AuditAction.AUDITOR_PASSWORD_RESET, auditorId, AuditDetails.of("auditorId", auditorId));
         return new IssuedAuditorAccount(account.name(), account.surname(), account.email(), password,
@@ -130,22 +131,17 @@ public class AuditorAccountServiceImpl implements AuditorAccountService {
         logger.info("Deleting the account of auditor {}", auditorId);
         auditorAccountDao.delete(auditorId);
         // Si además es socio o personal, su usuario sigue siéndolo
-        if (userDao.getRoles(auditorId).isEmpty())
+        if (userDao.getRoles(auditorId).isEmpty()) {
             userDao.deactivate(auditorId);
+            userDao.setPassword(auditorId, null);
+        }
         record(AuditAction.AUDITOR_ACCOUNT_DELETED, auditorId, AuditDetails.of("auditorId", auditorId));
     }
 
     @Override
-    @Transactional(readOnly = true, noRollbackFor = ApplicationException.class)
-    public Optional<Long> authenticate(String email, String password) throws ApplicationException {
-        Optional<AuditorCredentials> credentials = auditorAccountDao.findCredentialsByEmail(trim(email))
-                .filter(c -> passwordHasher.matches(password, c.passwordHash()));
-        if (credentials.isEmpty())
-            return Optional.empty();
-        // Solo se dice que ha caducado a quien sabe la contraseña
-        if (credentials.get().expiresOn().isBefore(today()))
-            throw new ValidationException("auditor.expired");
-        return Optional.of(credentials.get().auditorId());
+    @Transactional(readOnly = true)
+    public boolean hasExpiredAccount(long userId) {
+        return auditorAccountDao.findById(userId).map(account -> account.expiredOn(today())).orElse(false);
     }
 
     /** El registro de auditoría no se puede borrar: los detalles no llevan datos personales ni contraseñas. */

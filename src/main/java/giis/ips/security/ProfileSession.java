@@ -17,11 +17,8 @@ public class ProfileSession {
     private final UserService userService;
     private final LoginSettings loginSettings;
     private Long userId;
-    /**
-     * Con qué rol entró con correo y contraseña (socio o auditor): solo actúa con él, aunque tenga más. Nulo si no ha
-     * entrado así.
-     */
-    private Role loginRole;
+    /** Si ha entrado con correo y contraseña; falso si el usuario se ha elegido con el desplegable. */
+    private boolean signedIn;
 
     public ProfileSession(UserService userService, LoginSettings loginSettings) {
         this.userService = userService;
@@ -34,26 +31,22 @@ public class ProfileSession {
     public void changeProfileSession(long id) throws NotFoundException {
         userService.changeToUser(id);
         this.userId = id;
-        this.loginRole = null;
+        this.signedIn = false;
     }
 
     /**
-     * El socio ha iniciado sesión: a partir de ahora la sesión es suya y solo como socio.
+     * El usuario ha iniciado sesión con su correo y su contraseña: a partir de ahora la sesión es suya, con todos los
+     * roles que tenga (socio, administrador, empleado, auditor).
      */
     public void login(long id) throws NotFoundException {
-        enter(id, Role.CLIENT);
-    }
-
-    /**
-     * El auditor ha iniciado sesión con la cuenta que le han dado: la sesión dura, como mucho, hasta que caduque.
-     */
-    public void loginAsAuditor(long id) throws NotFoundException {
-        enter(id, Role.AUDITOR);
+        userService.changeToUser(id);
+        this.userId = id;
+        this.signedIn = true;
     }
 
     public void logout() {
         this.userId = null;
-        this.loginRole = null;
+        this.signedIn = false;
     }
 
     /**
@@ -65,11 +58,11 @@ public class ProfileSession {
     }
 
     public Optional<UserDto> getCurrentUser() {
-        // La cuenta de auditor puede caducar con la sesión abierta
-        if (loginRole == Role.AUDITOR && !userService.getRoles(userId).contains(Role.AUDITOR))
+        // Quien ha entrado se queda sin ningún rol si, por ejemplo, su cuenta de auditor caduca con la sesión abierta
+        if (signedIn && userService.getRoles(userId).isEmpty())
             logout();
 
-        if (userId != null && (loginRole != null || !loginSettings.isLoginRequired())) {
+        if (userId != null && (signedIn || !loginSettings.isLoginRequired())) {
             try {
                 return Optional.of(userService.changeToUser(userId));
             } catch (NotFoundException e) {
@@ -85,17 +78,8 @@ public class ProfileSession {
     }
 
     public Set<Role> getCurrentRoles() {
-        Set<Role> roles = getCurrentUser()
+        return getCurrentUser()
                 .map(u -> userService.getRoles(u.id()))
                 .orElse(Set.of());
-        if (loginRole != null)
-            return roles.contains(loginRole) ? Set.of(loginRole) : Set.of();
-        return roles;
-    }
-
-    private void enter(long id, Role role) throws NotFoundException {
-        userService.changeToUser(id);
-        this.userId = id;
-        this.loginRole = role;
     }
 }

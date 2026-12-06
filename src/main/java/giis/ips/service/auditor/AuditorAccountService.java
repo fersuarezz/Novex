@@ -7,7 +7,6 @@ import giis.ips.domain.model.auditor.NewAuditorAccountDto;
 import giis.ips.domain.model.auditor.UpdateAuditorAccountDto;
 
 import java.util.List;
-import java.util.Optional;
 
 public interface AuditorAccountService {
     List<AuditorAccountDto> list();
@@ -31,9 +30,7 @@ public interface AuditorAccountService {
     void delete(long auditorId) throws ApplicationException;
 
     /**
-     * El id del auditor que tiene ese correo y esa contraseña. Vacío si no son de ningún auditor.
-     *
-     * @throws ApplicationException si lo son, pero la cuenta ha caducado
+     * Si el usuario tiene una cuenta de auditor, y ha caducado.
      */
-    Optional<Long> authenticate(String email, String password) throws ApplicationException;
+    boolean hasExpiredAccount(long userId);
 }

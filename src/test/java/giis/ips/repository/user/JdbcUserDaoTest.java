@@ -300,4 +300,46 @@ class JdbcUserDaoTest {
         assertEquals(Set.of(Role.EMPLOYEE), dao.getRoles(2));
         assertTrue(dao.getById(2).orElseThrow().active());
     }
+
+    @Test
+    void sinContrasenaNoHayCredenciales() {
+        assertTrue(dao.findCredentialsByEmail("laura@example.com").isEmpty());
+        assertTrue(dao.findPasswordHash(1).isEmpty());
+    }
+
+    @Test
+    void laContrasenaSeGuardaYSeBuscaPorCorreoParaCualquierRol() {
+        dao.setPassword(1, "hash-laura");
+        dao.setPassword(2, "hash-carlos");
+
+        assertEquals("hash-laura", dao.findCredentialsByEmail("laura@example.com").orElseThrow().passwordHash());
+        assertEquals(1, dao.findCredentialsByEmail("laura@example.com").orElseThrow().userId());
+        assertEquals(2, dao.findCredentialsByEmail("carlos@example.com").orElseThrow().userId());
+        assertEquals("hash-laura", dao.findPasswordHash(1).orElseThrow());
+    }
+
+    @Test
+    void unUsuarioInactivoNoTieneCredenciales() {
+        dao.setPassword(8, "hash-sergio");
+
+        assertTrue(dao.findCredentialsByEmail("sergio@example.com").isEmpty());
+    }
+
+    @Test
+    void desactivarAUnEmpleadoLeQuitaLaPosibilidadDeEntrar() {
+        dao.setPassword(2, "hash-carlos");
+        dao.deactivate(2);
+
+        assertTrue(dao.findCredentialsByEmail("carlos@example.com").isEmpty());
+    }
+
+    @Test
+    void sePuedeQuitarLaContrasena() {
+        dao.setPassword(1, "hash-laura");
+
+        dao.setPassword(1, null);
+
+        assertTrue(dao.findCredentialsByEmail("laura@example.com").isEmpty());
+        assertTrue(dao.findPasswordHash(1).isEmpty());
+    }
 }

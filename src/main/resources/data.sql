@@ -13,7 +13,7 @@
 -- docker-compose.screenshots.yml. Nada está registrado después de las 10:30 de ese día.
 --
 -- Usuarios. Se entra con el desplegable de usuarios (sin contraseña) o, en modo de inicio de sesión, con el correo y
--- la contraseña password123 (todos la tienen salvo el personal que no es socio, que no inicia sesión).
+-- la contraseña password123 (todos la tienen).
 --
 --   Administración
 --     administrador@admin.com                 Administrador Principal: administrador y socio. Es el perfil por defecto
@@ -116,25 +116,29 @@ INSERT INTO `admin` (`id`) VALUES
 (1),
 (37);
 
+-- Contraseña de los usuarios: una sola por persona, con la que entra con todos los roles que tiene (socio,
+-- administrador, empleado, auditor). En los datos de ejemplo es password123 para todos.
+UPDATE `user` SET `password_hash` = '120000$T/AhdGs0rRbbko6nE3bm7g==$N/5FNnxndfc6DoyhYoi+cR63BC5GXQKI17WAzinIQkU=' WHERE `active` = 1;
+
 -- ---------------------------------------------------------------------
 -- Auditores externos
 -- ---------------------------------------------------------------------
-INSERT INTO `auditor` (`id`, `password_hash`, `expires_on`, `deleted_at`) VALUES
-(38,'120000$CkB0qtQ5F8hiHKkZQtBpGQ==$1sOG6958AhxsgR+yTpcyLvwPuy/VpNdc6cOV9jjwomc=','2027-12-31',NULL),
-(39,'120000$tdzc6MVMSPIjWUnGIa/6Pw==$y9Nzfz/8eKQbUI/2yYZcuuGsLJQIBkRBIhR5/5lqULs=','2026-11-30',NULL);
+INSERT INTO `auditor` (`id`, `expires_on`, `deleted_at`) VALUES
+(38,'2027-12-31',NULL),
+(39,'2026-11-30',NULL);
 
 -- ---------------------------------------------------------------------
 -- Socios
 -- ---------------------------------------------------------------------
-INSERT INTO `client` (`id`, `birth_date`, `iban`, `family_id`, `password_hash`, `terms_accepted_at`, `accepts_communications`, `deleted_at`, `booking_blocked_until`) VALUES
-(1,'1980-09-23','ES1121000418450200051336',NULL,'120000$T/AhdGs0rRbbko6nE3bm7g==$N/5FNnxndfc6DoyhYoi+cR63BC5GXQKI17WAzinIQkU=','2026-09-01 10:07:00',0,NULL,NULL),
-(3,'1985-03-02','ES7921000813610123456789',NULL,'120000$xYYiGgsv+pnh8UeqwW3FUA==$Hsvs/o+EEsNOoE3GjYpZF4NDe1iVmtYKJ1pF+AZiobk=','2026-09-01 10:21:00',0,NULL,NULL),
-(4,'2010-04-12','ES6621000418401234567891',NULL,'120000$RY5H2ywtBkfTdo9h1CXphg==$0CZo7+J211DZlfi35S6DHP6oSHy6FlSDoUQTkrOe/Lg=','2026-09-01 10:28:00',0,NULL,NULL),
-(5,'1955-02-20','ES1720852066623456789011',NULL,'120000$Xik+rn7nA4HiMhWT/it4Fg==$s1I5IyHf4knqasIPUaScQQdoxA3wUGd9KQZeUz37xhU=','2026-09-01 10:35:00',0,NULL,NULL),
-(6,'1978-01-30','ES1000492352082414205416',1,'120000$HXChCQs7XLEeqpLH4EnIVA==$gd4gTCfCknuTGj7LtjISRjlRbspExwfjMrHh0vfvH70=','2026-09-01 10:42:00',0,NULL,NULL),
-(7,'2012-06-15','ES4721000418450200051333',1,'120000$+qs3jIcg3aH2g2/cCzRK1Q==$DqxqLiEeL5Si5n7S53UxTlPP+D2PBOyd+qMeoeBfUjk=','2026-09-01 10:49:00',0,NULL,NULL),
-(9,'2008-11-11','ES9921000418450200051335',NULL,'120000$oqlANgUNxI7U65lnNeMMSQ==$TNf0PrEId/0vyxzMOSM7KJ8I34uiWt1UfbZf8BLf1Ec=','2026-09-01 11:03:00',0,NULL,NULL),
-(33,'1994-02-11','ES3321000418450200051337',NULL,'120000$ybCmuJbpyJ2NK3wiNFM0eA==$J37lRAV8l8oV1+CYGeqq/1be/xqwcwvOQmhOMb6qI2c=','2026-09-01 13:51:00',0,NULL,NULL);
+INSERT INTO `client` (`id`, `birth_date`, `iban`, `family_id`, `terms_accepted_at`, `accepts_communications`, `deleted_at`, `booking_blocked_until`) VALUES
+(1,'1980-09-23','ES1121000418450200051336',NULL,'2026-09-01 10:07:00',0,NULL,NULL),
+(3,'1985-03-02','ES7921000813610123456789',NULL,'2026-09-01 10:21:00',0,NULL,NULL),
+(4,'2010-04-12','ES6621000418401234567891',NULL,'2026-09-01 10:28:00',0,NULL,NULL),
+(5,'1955-02-20','ES1720852066623456789011',NULL,'2026-09-01 10:35:00',0,NULL,NULL),
+(6,'1978-01-30','ES1000492352082414205416',1,'2026-09-01 10:42:00',0,NULL,NULL),
+(7,'2012-06-15','ES4721000418450200051333',1,'2026-09-01 10:49:00',0,NULL,NULL),
+(9,'2008-11-11','ES9921000418450200051335',NULL,'2026-09-01 11:03:00',0,NULL,NULL),
+(33,'1994-02-11','ES3321000418450200051337',NULL,'2026-09-01 13:51:00',0,NULL,NULL);
 
 -- ---------------------------------------------------------------------
 -- Tipos de instalación

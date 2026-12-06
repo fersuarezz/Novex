@@ -134,24 +134,26 @@ class ProfileSessionTest {
     }
 
     @Test
-    void entrarComoSocioDaSoloElRolDeSocioAunqueTambienSeaPersonal() throws NotFoundException {
+    void entrarDaTodosLosRolesDelUsuario() throws NotFoundException {
         loginSettings.setMode(LoginMode.LOGIN);
         when(userService.changeToUser(2)).thenReturn(empleado);
-        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE, Role.CLIENT));
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.ADMIN, Role.EMPLOYEE, Role.CLIENT));
 
         profileSession.login(2);
 
         assertEquals(Optional.of(empleado), profileSession.getCurrentUser());
-        assertEquals(Set.of(Role.CLIENT), profileSession.getCurrentRoles());
+        assertEquals(Set.of(Role.ADMIN, Role.EMPLOYEE, Role.CLIENT), profileSession.getCurrentRoles());
     }
 
     @Test
-    void siYaNoEsSocioNoTieneNingunRolAunqueSigaSiendoPersonal() throws NotFoundException {
+    void siSeQuedaSinNingunRolSeSale() throws NotFoundException {
+        loginSettings.setMode(LoginMode.LOGIN);
         when(userService.changeToUser(2)).thenReturn(empleado);
-        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE));
-
+        when(userService.getRoles(2)).thenReturn(Set.of(Role.CLIENT), Set.of());
         profileSession.login(2);
+        assertTrue(profileSession.isAuthenticated());
 
+        assertFalse(profileSession.isAuthenticated());
         assertTrue(profileSession.getCurrentRoles().isEmpty());
     }
 
@@ -178,26 +180,26 @@ class ProfileSessionTest {
     }
 
     @Test
-    void entrarComoAuditorDaSoloElRolDeAuditor() throws NotFoundException {
-        loginSettings.setMode(LoginMode.LOGIN);
-        when(userService.changeToUser(2)).thenReturn(empleado);
-        when(userService.getRoles(2)).thenReturn(Set.of(Role.AUDITOR, Role.CLIENT));
-
-        profileSession.loginAsAuditor(2);
-
-        assertEquals(Optional.of(empleado), profileSession.getCurrentUser());
-        assertEquals(Set.of(Role.AUDITOR), profileSession.getCurrentRoles());
-    }
-
-    @Test
     void siLaCuentaDeAuditorCaducaConLaSesionAbiertaSeSale() throws NotFoundException {
         loginSettings.setMode(LoginMode.LOGIN);
         when(userService.changeToUser(2)).thenReturn(empleado);
         when(userService.getRoles(2)).thenReturn(Set.of(Role.AUDITOR), Set.of());
-        profileSession.loginAsAuditor(2);
+        profileSession.login(2);
         assertTrue(profileSession.isAuthenticated());
 
         assertFalse(profileSession.isAuthenticated());
         assertTrue(profileSession.getCurrentRoles().isEmpty());
+    }
+
+    @Test
+    void siCaducaLaCuentaDeAuditorConservaLosDemasRoles() throws NotFoundException {
+        loginSettings.setMode(LoginMode.LOGIN);
+        when(userService.changeToUser(2)).thenReturn(empleado);
+        when(userService.getRoles(2)).thenReturn(
+                Set.of(Role.AUDITOR, Role.CLIENT), Set.of(Role.AUDITOR, Role.CLIENT), Set.of(Role.CLIENT));
+        profileSession.login(2);
+        assertEquals(Set.of(Role.AUDITOR, Role.CLIENT), profileSession.getCurrentRoles());
+
+        assertEquals(Set.of(Role.CLIENT), profileSession.getCurrentRoles());
     }
 }

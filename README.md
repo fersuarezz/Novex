@@ -143,15 +143,28 @@ environment variable (`DROPDOWN` by default):
 
 - **`DROPDOWN`**: there is no password, and you pick the user from the profile selector of the side menu; without
   choosing one, the first administrator is used. Meant for development: anyone can act as anyone.
-- **`LOGIN`**: users sign in at `/login` with their e-mail and the password `password123`. **Use this one for any
-  deployment that is not a development machine.**
+- **`LOGIN`**: users sign in at `/login` with their e-mail and password. Members, staff (administrators and
+  employees) and external auditors can all sign in. Each user has **one password**, and signing in gives them **all the
+  roles they have** (an administrator who is also a member sees the management screens and the member ones). In the
+  sample data everyone uses `password123`. **Use this one for any deployment that is not a development machine.**
 
 With the [developer tools](#developer-tools) on, the mode can also be switched while the application is running; it
 goes back to the configured one on restart.
 
+> **To try the sign-in with e-mail and password, start with the administrator:** start the application with
+> `APP_LOGIN_MODE=LOGIN` (or `app.login.mode=LOGIN`), open http://localhost:8080 and sign in with
+>
+> | E-mail | Password |
+> |---|---|
+> | `administrador@admin.com` | `password123` |
+>
+> This account is both administrator and member, so it sees every management screen and also the member ones (passes,
+> bookings). From there, *Employees* lets you create more staff accounts, each with its own password, and *Auditors*
+> issues accounts for external auditors.
+
 | Role | E-mail | Notes |
 |---|---|---|
-| Administrator and member (default profile) | `administrador@admin.com` | Sees every management screen and also has passes and bookings |
+| Administrator and member (default profile) | `administrador@admin.com` | **Start here** to try the e-mail and password sign-in. Sees every management screen and also has passes and bookings |
 | Administrator only | `administrador.secundario@admin.com` | Not a member, so no passes or bookings |
 | Member | `socio.adulto@club.com` | Adult with passes of every type |
 | Member | `socio.menor@club.com` | Minor, no family |
@@ -166,8 +179,12 @@ goes back to the configured one on restart.
 | External auditor (sees only *Audit*) | `auditor@auditoria.com` | Account valid until 31 December 2027 |
 | External auditor, expired | `auditor.caducado@auditoria.com` | Signing in says the account has expired |
 
-In login mode only members and auditors can sign in (the staff who are not members have no password): members act as
-members, even if they are also administrators or employees.
+In login mode a user acts with every role they have, so `administrador@admin.com` signs in as administrator and member
+at once. An external auditor whose account has expired cannot sign in, unless they have another role.
+
+The password belongs to the user, not to a role: registering as a member never changes the password of someone who
+already has one (they have to give the current one), and an administrator or employee who is also a member uses the same
+password for everything.
 
 The sample data uses fixed dates, not relative to today, so what depends on "now" (the map, bookings, who is on shift,
 the dashboard's *This month*) only looks right around **Wednesday 2 December 2026, 11:00–13:00**, which is when it was

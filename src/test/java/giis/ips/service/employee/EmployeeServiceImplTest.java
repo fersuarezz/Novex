@@ -24,6 +24,7 @@ import giis.ips.service.workday.WorkdayValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import giis.ips.security.PasswordHasher;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -85,12 +86,14 @@ class EmployeeServiceImplTest {
     @Mock
     private TicketService ticketService;
 
+    private final PasswordHasher passwordHasher = new PasswordHasher();
+
     private EmployeeServiceImpl service;
 
     @BeforeEach
     void setUp() {
         ClubHours club = new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0));
-        service = new EmployeeServiceImpl(userDao, employeeDao, workdayDao, new WorkdayValidator(club), workdayService, teamService, ticketService, auditLog);
+        service = new EmployeeServiceImpl(userDao, employeeDao, workdayDao, new WorkdayValidator(club), workdayService, teamService, ticketService, auditLog, passwordHasher);
     }
 
     @Test
@@ -127,7 +130,7 @@ class EmployeeServiceImplTest {
         NewEmployeeDto base = empleadoValido();
         NewEmployeeDto entrenador = new NewEmployeeDto(base.nif(), base.name(), base.surname(), base.email(),
                 base.startTime(), base.activeDays(), base.contractStartDate(), base.contractEndDate(),
-                base.workdayType(), true);
+                base.workdayType(), true, null);
 
         service.createEmployee(entrenador);
 
@@ -153,10 +156,44 @@ class EmployeeServiceImplTest {
     }
 
     @Test
+    void conContrasenaSeGuardaHasheadaParaQuePuedaEntrar() throws ApplicationException {
+        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
+        NewEmployeeDto base = empleadoValido();
+        NewEmployeeDto conContrasena = new NewEmployeeDto(base.nif(), base.name(), base.surname(), base.email(),
+                base.startTime(), base.activeDays(), base.contractStartDate(), base.contractEndDate(),
+                base.workdayType(), false, "contrasena-larga");
+
+        service.createEmployee(conContrasena);
+
+        ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
+        verify(userDao).setPassword(eq(7L), hash.capture());
+        assertTrue(passwordHasher.matches("contrasena-larga", hash.getValue()));
+    }
+
+    @Test
+    void sinContrasenaNoSeGuardaNingunaYNoPuedeEntrar() throws ApplicationException {
+        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
+
+        service.createEmployee(empleadoValido());
+
+        verify(userDao, never()).setPassword(anyLong(), any());
+    }
+
+    @Test
+    void unaContrasenaDeMenosDeOchoCaracteresEsInvalida() {
+        NewEmployeeDto base = empleadoValido();
+        NewEmployeeDto corta = new NewEmployeeDto(base.nif(), base.name(), base.surname(), base.email(),
+                base.startTime(), base.activeDays(), base.contractStartDate(), base.contractEndDate(),
+                base.workdayType(), false, "corta");
+
+        assertErrorSinInteracciones("employee.passwordTooShort", corta);
+    }
+
+    @Test
     void nifConFormatoInvalidoEsInvalido() {
         NewEmployeeDto dto = new NewEmployeeDto(
                 "1234", "Ana", "López", "ana@example.com",
-                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, false);
+                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, false, null);
 
         assertErrorSinInteracciones("employee.invalidNif", dto);
     }
@@ -194,7 +231,7 @@ class EmployeeServiceImplTest {
         when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
         NewEmployeeDto dto = new NewEmployeeDto(
                 "12345678Z", "Ana", "López", "ana@example.com", LocalTime.of(8, 0), LUNES_A_VIERNES,
-                LocalDate.now().minusMonths(6), FIN_CONTRATO, WorkdayType.FULL_TIME, false);
+                LocalDate.now().minusMonths(6), FIN_CONTRATO, WorkdayType.FULL_TIME, false, null);
 
         assertEquals(7L, service.createEmployee(dto));
     }
@@ -204,7 +241,7 @@ class EmployeeServiceImplTest {
         when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
         NewEmployeeDto dto = new NewEmployeeDto(
                 "12345678Z", "Ana", "López", "ana@example.com", LocalTime.of(8, 0), LUNES_A_VIERNES,
-                LocalDate.now().plusMonths(6), FIN_CONTRATO.plusMonths(6), WorkdayType.FULL_TIME, false);
+                LocalDate.now().plusMonths(6), FIN_CONTRATO.plusMonths(6), WorkdayType.FULL_TIME, false, null);
 
         assertEquals(7L, service.createEmployee(dto));
     }
@@ -822,14 +859,14 @@ class EmployeeServiceImplTest {
     private NewEmployeeDto empleadoValido() {
         return new NewEmployeeDto(
                 "12345678Z", "Ana", "López", "ana@example.com",
-                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, false);
+                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, false, null);
     }
 
     private NewEmployeeDto conCambios(NewEmployeeDto base, Set<DayOfWeek> dias, LocalTime entrada,
                                       WorkdayType tipo, LocalDate fechaFin) {
         return new NewEmployeeDto(
                 base.nif(), base.name(), base.surname(), base.email(),
-                entrada, dias, base.contractStartDate(), fechaFin, tipo, base.instructor());
+                entrada, dias, base.contractStartDate(), fechaFin, tipo, base.instructor(), base.password());
     }
 
     private void assertErrorSinInteracciones(String clave, NewEmployeeDto dto) {

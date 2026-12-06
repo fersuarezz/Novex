@@ -1,7 +1,6 @@
 package giis.ips.repository.client;
 
 import giis.ips.domain.model.booking.PartnerDto;
-import giis.ips.domain.model.client.ClientCredentials;
 import giis.ips.domain.model.client.ClientDto;
 import giis.ips.domain.model.client.ClientProfileDto;
 import giis.ips.domain.model.client.MemberRegistration;
@@ -57,19 +56,16 @@ public class JdbcClientDao implements ClientDao {
     private static final String SELECT_PROFILE =
             "SELECT u.id, u.nif, u.name, u.surname, u.email, c.birth_date, c.iban, c.accepts_communications"
                     + " FROM `user` u JOIN client c ON c.id = u.id WHERE u.id = ? AND c.deleted_at IS NULL";
-    private static final String SELECT_CREDENTIALS_BY_EMAIL =
-            "SELECT c.id, c.password_hash FROM `user` u JOIN client c ON c.id = u.id"
-                    + " WHERE u.email = ? AND u.active = TRUE AND c.deleted_at IS NULL AND c.password_hash IS NOT NULL";
     private static final String INSERT_CLIENT =
-            "INSERT INTO client (id, birth_date, iban, password_hash, terms_accepted_at, accepts_communications)"
-                    + " VALUES (?, ?, ?, ?, ?, ?)";
+            "INSERT INTO client (id, birth_date, iban, terms_accepted_at, accepts_communications)"
+                    + " VALUES (?, ?, ?, ?, ?)";
     private static final String REACTIVATE_CLIENT =
-            "UPDATE client SET birth_date = ?, iban = ?, password_hash = ?, terms_accepted_at = ?,"
+            "UPDATE client SET birth_date = ?, iban = ?, terms_accepted_at = ?,"
                     + " accepts_communications = ?, deleted_at = NULL"
                     + " WHERE id = ?";
     private static final String UPDATE_DETAILS = "UPDATE client SET birth_date = ?, iban = ?, accepts_communications = ? WHERE id = ?";
     private static final String MARK_DELETED =
-            "UPDATE client SET birth_date = NULL, iban = NULL, password_hash = NULL, terms_accepted_at = NULL,"
+            "UPDATE client SET birth_date = NULL, iban = NULL, terms_accepted_at = NULL,"
                     + " accepts_communications = FALSE,"
                     + " family_id = NULL, booking_blocked_until = NULL, deleted_at = CURRENT_TIMESTAMP WHERE id = ?";
     private static final String SELECT_IBANS = "SELECT id, iban FROM client WHERE id IN (:ids) AND iban IS NOT NULL";
@@ -165,23 +161,15 @@ public class JdbcClientDao implements ClientDao {
     }
 
     @Override
-    public Optional<ClientCredentials> findCredentialsByEmail(String email) {
-        return jdbc.query(SELECT_CREDENTIALS_BY_EMAIL,
-                        (rs, rowNum) -> new ClientCredentials(rs.getLong("id"), rs.getString("password_hash")), email)
-                .stream()
-                .findFirst();
-    }
-
-    @Override
     public void insert(long userId, MemberRegistration registration) {
         jdbc.update(INSERT_CLIENT, userId, registration.birthDate(), registration.iban(),
-                registration.passwordHash(), Timestamp.from(registration.termsAcceptedAt()),
+                Timestamp.from(registration.termsAcceptedAt()),
                 registration.acceptsCommunications());
     }
 
     @Override
     public void reactivate(long userId, MemberRegistration registration) {
-        jdbc.update(REACTIVATE_CLIENT, registration.birthDate(), registration.iban(), registration.passwordHash(),
+        jdbc.update(REACTIVATE_CLIENT, registration.birthDate(), registration.iban(),
                 Timestamp.from(registration.termsAcceptedAt()), registration.acceptsCommunications(), userId);
     }
 

@@ -2,7 +2,6 @@ package giis.ips.repository.client;
 
 import giis.ips.config.ClockConfig;
 import giis.ips.config.MariaDbTestConfig;
-import giis.ips.domain.model.client.ClientCredentials;
 import giis.ips.domain.model.client.ClientProfileDto;
 import giis.ips.domain.model.client.MemberRegistration;
 import giis.ips.domain.model.user.Role;
@@ -43,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class JdbcClientDaoAccountTest {
 
     private static final MemberRegistration REGISTRATION = new MemberRegistration(
-            LocalDate.of(1990, 5, 1), "ES1121000418450200051336", "hash", Instant.parse("2026-11-23T10:00:00Z"), true);
+            LocalDate.of(1990, 5, 1), "ES1121000418450200051336", Instant.parse("2026-11-23T10:00:00Z"), true);
 
     @Autowired
     private ClientDao clientDao;
@@ -78,26 +77,6 @@ class JdbcClientDaoAccountTest {
     }
 
     @Test
-    void lasCredencialesSonLasDelSocioActivoConContrasena() {
-        long id = newUser("99999999R", "nuevo@example.com");
-        clientDao.insert(id, REGISTRATION);
-
-        assertEquals(Optional.of(new ClientCredentials(id, "hash")), clientDao.findCredentialsByEmail("nuevo@example.com"));
-        // Sin contraseña (cargado por las herramientas de desarrollo) no se puede entrar
-        assertTrue(clientDao.findCredentialsByEmail("carla@example.com").isEmpty());
-        assertTrue(clientDao.findCredentialsByEmail("nadie@example.com").isEmpty());
-    }
-
-    @Test
-    void unSocioInactivoNoPuedeEntrar() {
-        long id = newUser("99999999R", "nuevo@example.com");
-        clientDao.insert(id, REGISTRATION);
-        jdbc.update("UPDATE `user` SET active = FALSE WHERE id = ?", id);
-
-        assertTrue(clientDao.findCredentialsByEmail("nuevo@example.com").isEmpty());
-    }
-
-    @Test
     void laBajaVaciaLosDatosPersonalesPeroConservaLaFilaYLosRecibos() {
         long id = newUser("99999999R", "nuevo@example.com");
         clientDao.insert(id, REGISTRATION);
@@ -108,13 +87,11 @@ class JdbcClientDaoAccountTest {
         assertFalse(clientDao.isMember(id));
         assertTrue(clientDao.hasRow(id));
         assertTrue(clientDao.findProfile(id).isEmpty());
-        assertTrue(clientDao.findCredentialsByEmail("nuevo@example.com").isEmpty());
         assertFalse(clientDao.existsActive(id));
         assertTrue(clientDao.getById(id).isEmpty());
         assertEquals(Set.of(), userDao.getRoles(id));
         assertNull(jdbc.queryForObject("SELECT iban FROM client WHERE id = ?", String.class, id));
         assertNull(jdbc.queryForObject("SELECT birth_date FROM client WHERE id = ?", java.sql.Date.class, id));
-        assertNull(jdbc.queryForObject("SELECT password_hash FROM client WHERE id = ?", String.class, id));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM receipt WHERE client_id = ?", Integer.class, id));
     }
 
@@ -133,8 +110,11 @@ class JdbcClientDaoAccountTest {
     void anonimizarAlUsuarioConservaLaFilaSinSusDatosYLoDesactiva() {
         long id = newUser("99999999R", "nuevo@example.com");
         clientDao.insert(id, REGISTRATION);
+        userDao.setPassword(id, "hash");
 
         userDao.anonymize(id);
+
+        assertTrue(userDao.findPasswordHash(id).isEmpty());
 
         assertFalse(userDao.existsByNif("99999999R"));
         assertFalse(userDao.existsByEmail("nuevo@example.com"));
@@ -149,12 +129,11 @@ class JdbcClientDaoAccountTest {
         clientDao.insert(id, REGISTRATION);
         clientDao.markDeleted(id);
 
-        clientDao.reactivate(id, new MemberRegistration(LocalDate.of(1991, 1, 2), "ES9121000418450200051332", "otro",
+        clientDao.reactivate(id, new MemberRegistration(LocalDate.of(1991, 1, 2), "ES9121000418450200051332",
                 Instant.parse("2026-12-01T10:00:00Z"), false));
 
         assertTrue(clientDao.isMember(id));
         assertEquals(LocalDate.of(1991, 1, 2), clientDao.findProfile(id).orElseThrow().birthDate());
-        assertEquals(Optional.of(new ClientCredentials(id, "otro")), clientDao.findCredentialsByEmail("nuevo@example.com"));
         assertEquals(Set.of(Role.CLIENT), userDao.getRoles(id));
     }
 

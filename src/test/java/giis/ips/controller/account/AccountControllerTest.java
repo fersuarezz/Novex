@@ -11,7 +11,7 @@ import giis.ips.security.LoginInterceptor;
 import giis.ips.security.LoginSettings;
 import giis.ips.security.ProfileSession;
 import giis.ips.security.RoleInterceptor;
-import giis.ips.service.auditor.AuditorAccountService;
+import giis.ips.service.account.LoginService;
 import giis.ips.service.client.ClientService;
 import giis.ips.service.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,7 +58,7 @@ class AccountControllerTest {
     private ClientService clientService;
 
     @MockitoBean
-    private AuditorAccountService auditorAccountService;
+    private LoginService loginService;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -143,28 +143,26 @@ class AccountControllerTest {
 
     @Test
     void entrarConCorreoYContrasenaLlevaAlInicio() throws Exception {
-        when(clientService.authenticate("ana@example.com", "secreta123")).thenReturn(ANA);
+        when(loginService.authenticate("ana@example.com", "secreta123")).thenReturn(7L);
 
         mockMvc.perform(post("/login").param("email", "ana@example.com").param("password", "secreta123"))
                 .andExpect(redirectedUrl("/home"));
     }
 
     @Test
-    void conUnaCuentaDeAuditorSeEntraComoAuditorSinMirarSiEsSocio() throws Exception {
-        when(auditorAccountService.authenticate("elisa@auditores.es", "clave")).thenReturn(Optional.of(7L));
+    void conUnaCuentaDeAuditorSeEntraComoAuditor() throws Exception {
+        when(loginService.authenticate("elisa@auditores.es", "clave")).thenReturn(7L);
         when(userService.getRoles(7)).thenReturn(Set.of(Role.AUDITOR));
         MockHttpSession session = new MockHttpSession();
 
         mockMvc.perform(post("/login").session(session)
                         .param("email", "elisa@auditores.es").param("password", "clave"))
                 .andExpect(redirectedUrl("/home"));
-
-        verify(clientService, never()).authenticate(any(), any());
     }
 
     @Test
     void conLaCuentaDeAuditorCaducadaSeAvisaYNoSeEntra() throws Exception {
-        when(auditorAccountService.authenticate("elisa@auditores.es", "clave"))
+        when(loginService.authenticate("elisa@auditores.es", "clave"))
                 .thenThrow(new ValidationException("auditor.expired"));
 
         mockMvc.perform(post("/login").header("Accept-Language", "es")

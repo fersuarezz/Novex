@@ -2,7 +2,6 @@ package giis.ips.repository.auditor;
 
 import giis.ips.config.MariaDbTestConfig;
 import giis.ips.domain.model.auditor.AuditorAccountDto;
-import giis.ips.domain.model.auditor.AuditorCredentials;
 import giis.ips.service.auditor.AuditorAccountDao;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,7 +35,8 @@ class JdbcAuditorAccountDaoTest {
 
     @Test
     void unaCuentaNuevaSeListaConLosDatosDeSuUsuario() {
-        dao.insert(1, "hash", DECEMBER);
+        jdbc.update("UPDATE `user` SET password_hash = 'hash' WHERE id = 1");
+        dao.insert(1, DECEMBER);
 
         assertEquals(List.of(new AuditorAccountDto(1, "12345678Z", "Laura", "Garcia Lopez", "laura@example.com",
                 DECEMBER, true)), dao.getAll());
@@ -45,45 +45,32 @@ class JdbcAuditorAccountDaoTest {
     }
 
     @Test
+    void sinContrasenaDeUsuarioLaCuentaNoPuedeIniciarSesion() {
+        dao.insert(1, DECEMBER);
+
+        assertFalse(dao.findById(1).orElseThrow().hasPassword());
+    }
+
+    @Test
     void primeroLasQueMasTardeCaducan() {
-        dao.insert(1, "hash", DECEMBER.minusDays(1));
-        dao.insert(2, "hash", DECEMBER);
+        dao.insert(1, DECEMBER.minusDays(1));
+        dao.insert(2, DECEMBER);
 
         assertEquals(List.of(2L, 1L), dao.getAll().stream().map(AuditorAccountDto::userId).toList());
     }
 
     @Test
-    void lasCredencialesSeBuscanPorElCorreo() {
-        dao.insert(1, "hash", DECEMBER);
-
-        assertEquals(Optional.of(new AuditorCredentials(1, "hash", DECEMBER)),
-                dao.findCredentialsByEmail("laura@example.com"));
-        assertTrue(dao.findCredentialsByEmail("carlos@example.com").isEmpty());
-    }
-
-    @Test
-    void sinContrasenaOConElUsuarioInactivoNoHayCredenciales() {
-        jdbc.update("INSERT INTO auditor (id, expires_on) VALUES (1, '2026-12-31')");
-        dao.insert(8, "hash", DECEMBER);
-
-        assertTrue(dao.findCredentialsByEmail("laura@example.com").isEmpty());
-        assertTrue(dao.findCredentialsByEmail("sergio@example.com").isEmpty());
-    }
-
-    @Test
-    void laCaducidadYLaContrasenaSeCambianPorSeparado() {
-        dao.insert(1, "hash", DECEMBER);
+    void laCaducidadSeCambia() {
+        dao.insert(1, DECEMBER);
 
         dao.updateExpiry(1, DECEMBER.plusYears(1));
-        dao.updatePassword(1, "otro");
 
-        assertEquals(Optional.of(new AuditorCredentials(1, "otro", DECEMBER.plusYears(1))),
-                dao.findCredentialsByEmail("laura@example.com"));
+        assertEquals(DECEMBER.plusYears(1), dao.findById(1).orElseThrow().expiresOn());
     }
 
     @Test
-    void unaCuentaEliminadaNoSeListaNiDejaEntrar() {
-        dao.insert(1, "hash", DECEMBER);
+    void unaCuentaEliminadaNoSeLista() {
+        dao.insert(1, DECEMBER);
         assertFalse(dao.isDeleted(1));
 
         dao.delete(1);
@@ -91,19 +78,17 @@ class JdbcAuditorAccountDaoTest {
         assertTrue(dao.isDeleted(1));
         assertTrue(dao.getAll().isEmpty());
         assertTrue(dao.findById(1).isEmpty());
-        assertTrue(dao.findCredentialsByEmail("laura@example.com").isEmpty());
         assertFalse(dao.isDeleted(2));
     }
 
     @Test
     void unaCuentaEliminadaSePuedeRecuperar() {
-        dao.insert(1, "hash", DECEMBER);
+        dao.insert(1, DECEMBER);
         dao.delete(1);
 
-        dao.restore(1, "otro", DECEMBER.plusYears(1));
+        dao.restore(1, DECEMBER.plusYears(1));
 
         assertFalse(dao.isDeleted(1));
-        assertEquals(Optional.of(new AuditorCredentials(1, "otro", DECEMBER.plusYears(1))),
-                dao.findCredentialsByEmail("laura@example.com"));
+        assertEquals(DECEMBER.plusYears(1), dao.findById(1).orElseThrow().expiresOn());
     }
 }

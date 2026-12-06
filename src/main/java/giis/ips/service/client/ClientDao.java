@@ -1,7 +1,6 @@
 package giis.ips.service.client;
 
 import giis.ips.domain.model.booking.PartnerDto;
-import giis.ips.domain.model.client.ClientCredentials;
 import giis.ips.domain.model.client.ClientProfileDto;
 import giis.ips.domain.model.client.MemberRegistration;
 import giis.ips.domain.model.user.UserDto;
@@ -54,12 +53,6 @@ public interface ClientDao {
      * Los datos personales del socio, o vacío si no es socio.
      */
     Optional<ClientProfileDto> findProfile(long clientId);
-
-    /**
-     * Con qué se comprueba la contraseña del socio activo con ese correo; vacío si no existe, se dio de baja o no se
-     * registró con contraseña.
-     */
-    Optional<ClientCredentials> findCredentialsByEmail(String email);
 
     /**
      * Convierte en socio a un usuario que todavía no tiene fila de cliente.

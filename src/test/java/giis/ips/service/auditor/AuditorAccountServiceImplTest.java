@@ -7,7 +7,6 @@ import giis.ips.domain.model.audit.AuditAction;
 import giis.ips.domain.model.audit.AuditActor;
 import giis.ips.domain.model.audit.AuditDetails;
 import giis.ips.domain.model.auditor.AuditorAccountDto;
-import giis.ips.domain.model.auditor.AuditorCredentials;
 import giis.ips.domain.model.auditor.IssuedAuditorAccount;
 import giis.ips.domain.model.auditor.NewAuditorAccountDto;
 import giis.ips.domain.model.auditor.UpdateAuditorAccountDto;
@@ -96,7 +95,8 @@ class AuditorAccountServiceImplTest {
         IssuedAuditorAccount issued = service.create(account(NEXT_MONTH));
 
         ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
-        verify(auditorAccountDao).insert(eq(AUDITOR_ID), hash.capture(), eq(NEXT_MONTH));
+        verify(userDao).setPassword(eq(AUDITOR_ID), hash.capture());
+        verify(auditorAccountDao).insert(AUDITOR_ID, NEXT_MONTH);
         assertTrue(passwordHasher.matches(issued.password(), hash.getValue()));
         assertEquals(AuditorPasswordGenerator.LENGTH, issued.password().length());
         assertEquals(EMAIL, issued.email());
@@ -148,7 +148,8 @@ class AuditorAccountServiceImplTest {
 
         verify(userDao).update(AUDITOR_ID, new UpdateUserDto("45454545J", "Elisa", "Navarro", EMAIL));
         verify(userDao).activate(AUDITOR_ID);
-        verify(auditorAccountDao).restore(eq(AUDITOR_ID), any(), eq(NEXT_MONTH));
+        verify(userDao).setPassword(eq(AUDITOR_ID), any());
+        verify(auditorAccountDao).restore(AUDITOR_ID, NEXT_MONTH);
         verify(auditLog).record(eq(AuditActor.CURRENT_USER), eq(AuditAction.AUDITOR_ACCOUNT_CREATED),
                 eq(AUDITOR_ID), any());
     }
@@ -168,7 +169,7 @@ class AuditorAccountServiceImplTest {
         when(auditorAccountDao.findById(AUDITOR_ID)).thenReturn(Optional.empty());
 
         assertEquals("auditor.duplicateNif", rejection(account(NEXT_MONTH)));
-        verify(auditorAccountDao, never()).insert(anyLong(), any(), any());
+        verify(auditorAccountDao, never()).insert(anyLong(), any());
         verify(userDao, never()).update(anyLong(), any());
     }
 
@@ -180,7 +181,7 @@ class AuditorAccountServiceImplTest {
         when(userDao.getRoles(AUDITOR_ID)).thenReturn(Set.of(Role.CLIENT));
 
         assertEquals("auditor.duplicateNif", rejection(account(NEXT_MONTH)));
-        verify(auditorAccountDao, never()).restore(anyLong(), any(), any());
+        verify(auditorAccountDao, never()).restore(anyLong(), any());
     }
 
     // ---------- Editar ----------
@@ -201,7 +202,7 @@ class AuditorAccountServiceImplTest {
 
         verify(userDao).update(AUDITOR_ID, new UpdateUserDto("45454545J", "Eli", "Navarro", "eli@auditores.es"));
         verify(auditorAccountDao).updateExpiry(AUDITOR_ID, NEXT_MONTH.plusDays(1));
-        verify(auditorAccountDao, never()).updatePassword(anyLong(), any());
+        verify(userDao, never()).setPassword(anyLong(), any());
         verify(auditLog).record(AuditActor.CURRENT_USER, AuditAction.AUDITOR_ACCOUNT_UPDATED, AUDITOR_ID,
                 AuditDetails.of("auditorId", AUDITOR_ID, "changedFields", List.of("name", "email", "expiresOn"),
                         "expiresOn", NEXT_MONTH.plusDays(1)));
@@ -255,7 +256,7 @@ class AuditorAccountServiceImplTest {
         IssuedAuditorAccount issued = service.resetPassword(AUDITOR_ID);
 
         ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
-        verify(auditorAccountDao).updatePassword(eq(AUDITOR_ID), hash.capture());
+        verify(userDao).setPassword(eq(AUDITOR_ID), hash.capture());
         assertTrue(passwordHasher.matches(issued.password(), hash.getValue()));
         assertTrue(issued.passwordReset());
         assertEquals(TODAY, issued.expiresOn());
@@ -269,7 +270,7 @@ class AuditorAccountServiceImplTest {
 
         ValidationException e = assertThrows(ValidationException.class, () -> service.resetPassword(AUDITOR_ID));
         assertEquals("auditor.expiredPassword", e.getKey());
-        verify(auditorAccountDao, never()).updatePassword(anyLong(), any());
+        verify(userDao, never()).setPassword(anyLong(), any());
     }
 
     // ---------- Eliminar ----------
@@ -282,6 +283,8 @@ class AuditorAccountServiceImplTest {
 
         verify(auditorAccountDao).delete(AUDITOR_ID);
         verify(userDao).deactivate(AUDITOR_ID);
+        // Sin ningún rol, nadie puede entrar con ese usuario
+        verify(userDao).setPassword(AUDITOR_ID, null);
         verify(auditLog).record(AuditActor.CURRENT_USER, AuditAction.AUDITOR_ACCOUNT_DELETED, AUDITOR_ID,
                 AuditDetails.of("auditorId", AUDITOR_ID));
     }
@@ -295,6 +298,8 @@ class AuditorAccountServiceImplTest {
 
         verify(auditorAccountDao).delete(AUDITOR_ID);
         verify(userDao, never()).deactivate(anyLong());
+        // Conserva la contraseña: es la del socio
+        verify(userDao, never()).setPassword(anyLong(), any());
     }
 
     @Test
@@ -304,40 +309,26 @@ class AuditorAccountServiceImplTest {
         verifyNoInteractions(auditLog);
     }
 
-    // ---------- Iniciar sesión ----------
+    // ---------- Caducidad ----------
 
-    private void credentials(LocalDate expiresOn) {
-        when(auditorAccountDao.findCredentialsByEmail(EMAIL)).thenReturn(
-                Optional.of(new AuditorCredentials(AUDITOR_ID, passwordHasher.hash("secreta123"), expiresOn)));
+    @Test
+    void unaCuentaCaducadaSeReconoce() {
+        existingAccount(TODAY.minusDays(1));
+
+        assertTrue(service.hasExpiredAccount(AUDITOR_ID));
     }
 
     @Test
-    void entraConSuContrasenaHastaElUltimoDiaIncluido() throws ApplicationException {
-        credentials(TODAY);
+    void laCuentaSigueVigenteHastaElUltimoDiaIncluido() {
+        existingAccount(TODAY);
 
-        assertEquals(Optional.of(AUDITOR_ID), service.authenticate(" " + EMAIL + " ", "secreta123"));
+        assertFalse(service.hasExpiredAccount(AUDITOR_ID));
     }
 
     @Test
-    void conLaCuentaCaducadaNoEntra() {
-        credentials(TODAY.minusDays(1));
+    void sinCuentaDeAuditorNoHayNadaCaducado() {
+        when(auditorAccountDao.findById(AUDITOR_ID)).thenReturn(Optional.empty());
 
-        ValidationException e = assertThrows(ValidationException.class,
-                () -> service.authenticate(EMAIL, "secreta123"));
-        assertEquals("auditor.expired", e.getKey());
-    }
-
-    @Test
-    void conContrasenaIncorrectaNoSeDiceNiQueExisteNiQueHaCaducado() throws ApplicationException {
-        credentials(TODAY.minusDays(1));
-
-        assertTrue(service.authenticate(EMAIL, "otra").isEmpty());
-    }
-
-    @Test
-    void unCorreoQueNoEsDeAuditorDevuelveVacio() throws ApplicationException {
-        when(auditorAccountDao.findCredentialsByEmail("ana@example.com")).thenReturn(Optional.empty());
-
-        assertTrue(service.authenticate("ana@example.com", "secreta123").isEmpty());
+        assertFalse(service.hasExpiredAccount(AUDITOR_ID));
     }
 }
