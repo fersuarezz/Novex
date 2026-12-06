@@ -63,6 +63,7 @@ public enum AuditAction {
     EMPLOYEE_CREATED(AuditModule.STAFF, AuditEntity.EMPLOYEE),
     EMPLOYEE_UPDATED(AuditModule.STAFF, AuditEntity.EMPLOYEE),
     EMPLOYEE_DEACTIVATED(AuditModule.STAFF, AuditEntity.EMPLOYEE),
+    EMPLOYEE_PASSWORD_RESET(AuditModule.STAFF, AuditEntity.EMPLOYEE),
     WORKDAY_DELETED(AuditModule.STAFF, AuditEntity.WORKDAY),
     TEAM_CREATED(AuditModule.STAFF, AuditEntity.TEAM),
     ABSENCE_REQUESTED(AuditModule.STAFF, AuditEntity.ABSENCE_REQUEST),

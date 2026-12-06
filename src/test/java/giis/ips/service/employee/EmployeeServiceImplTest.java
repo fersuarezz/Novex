@@ -8,6 +8,9 @@ import giis.ips.domain.exception.DuplicateNifException;
 import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.exception.WorkdayOverwriteException;
+import giis.ips.domain.model.audit.AuditAction;
+import giis.ips.domain.model.audit.AuditActor;
+import giis.ips.domain.model.audit.AuditDetails;
 import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.employee.UpdateEmployeeDto;
@@ -24,6 +27,7 @@ import giis.ips.service.workday.WorkdayValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import giis.ips.security.PasswordGenerator;
 import giis.ips.security.PasswordHasher;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
@@ -38,6 +42,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -93,7 +98,7 @@ class EmployeeServiceImplTest {
     @BeforeEach
     void setUp() {
         ClubHours club = new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0));
-        service = new EmployeeServiceImpl(userDao, employeeDao, workdayDao, new WorkdayValidator(club), workdayService, teamService, ticketService, auditLog, passwordHasher);
+        service = new EmployeeServiceImpl(userDao, employeeDao, workdayDao, new WorkdayValidator(club), workdayService, teamService, ticketService, auditLog, passwordHasher, new PasswordGenerator());
     }
 
     @Test
@@ -387,6 +392,41 @@ class EmployeeServiceImplTest {
 
         assertEquals("employee.notFound", error.getKey());
         verifyNoInteractions(workdayDao);
+    }
+
+    @Test
+    void restablecerLaContrasenaGeneraUnaNuevaYGuardaSoloSuHash() throws ApplicationException {
+        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+
+        String password = service.resetPassword(7L);
+
+        assertEquals(PasswordGenerator.LENGTH, password.length());
+        ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
+        verify(userDao).setPassword(eq(7L), hash.capture());
+        assertTrue(passwordHasher.matches(password, hash.getValue()));
+    }
+
+    @Test
+    void restablecerLaContrasenaQuedaEnLaAuditoriaSinLaContrasena() throws ApplicationException {
+        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+
+        service.resetPassword(7L);
+
+        ArgumentCaptor<AuditDetails> details = ArgumentCaptor.forClass(AuditDetails.class);
+        verify(auditLog).record(eq(AuditActor.CURRENT_USER), eq(AuditAction.EMPLOYEE_PASSWORD_RESET), eq(7L),
+                details.capture());
+        assertFalse(details.getValue().toString().contains("password"));
+    }
+
+    @Test
+    void noSePuedeRestablecerLaContrasenaDeUnEmpleadoQueNoExiste() {
+        when(employeeDao.getActiveById(99L)).thenReturn(Optional.empty());
+
+        NotFoundException error = assertThrows(NotFoundException.class, () -> service.resetPassword(99L));
+
+        assertEquals("employee.notFound", error.getKey());
+        verify(userDao, never()).setPassword(anyLong(), any());
+        verifyNoInteractions(auditLog);
     }
 
     @Test

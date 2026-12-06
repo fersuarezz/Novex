@@ -14,6 +14,7 @@ import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.user.UserIdentity;
+import giis.ips.security.PasswordGenerator;
 import giis.ips.security.PasswordHasher;
 import giis.ips.service.audit.AuditLog;
 import giis.ips.service.user.UserDao;
@@ -66,7 +67,7 @@ class AuditorAccountServiceImplTest {
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-27T10:00:00Z"), ZoneOffset.UTC);
         service = new AuditorAccountServiceImpl(userDao, auditorAccountDao, passwordHasher,
-                new AuditorPasswordGenerator(), clock, auditLog);
+                new PasswordGenerator(), clock, auditLog);
     }
 
     private static NewAuditorAccountDto account(LocalDate expiresOn) {
@@ -98,7 +99,7 @@ class AuditorAccountServiceImplTest {
         verify(userDao).setPassword(eq(AUDITOR_ID), hash.capture());
         verify(auditorAccountDao).insert(AUDITOR_ID, NEXT_MONTH);
         assertTrue(passwordHasher.matches(issued.password(), hash.getValue()));
-        assertEquals(AuditorPasswordGenerator.LENGTH, issued.password().length());
+        assertEquals(PasswordGenerator.LENGTH, issued.password().length());
         assertEquals(EMAIL, issued.email());
         assertEquals(NEXT_MONTH, issued.expiresOn());
         assertFalse(issued.passwordReset());

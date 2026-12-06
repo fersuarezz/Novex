@@ -12,6 +12,7 @@ import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.employee.UpdateEmployeeDto;
 import giis.ips.domain.model.workday.WorkdayDto;
+import giis.ips.security.PasswordGenerator;
 import giis.ips.security.PasswordHasher;
 import giis.ips.service.audit.AuditLog;
 import giis.ips.service.team.TeamService;
@@ -48,10 +49,12 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final TicketService ticketService;
     private final AuditLog auditLog;
     private final PasswordHasher passwordHasher;
+    private final PasswordGenerator passwordGenerator;
 
     public EmployeeServiceImpl(UserDao userDao, EmployeeDao employeeDao, WorkdayDao workdayDao, WorkdayValidator workdayValidator,
                                WorkdayService workdayService, TeamService teamService,
-                               TicketService ticketService, AuditLog auditLog, PasswordHasher passwordHasher) {
+                               TicketService ticketService, AuditLog auditLog, PasswordHasher passwordHasher,
+                               PasswordGenerator passwordGenerator) {
         this.userDao = userDao;
         this.employeeDao = employeeDao;
         this.workdayDao = workdayDao;
@@ -61,6 +64,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         this.ticketService = ticketService;
         this.auditLog = auditLog;
         this.passwordHasher = passwordHasher;
+        this.passwordGenerator = passwordGenerator;
     }
 
     @Override
@@ -150,6 +154,20 @@ public class EmployeeServiceImpl implements EmployeeService {
                 "name", employee.name() + " " + employee.surname(),
                 "teamId", employee.teamId()));
         ticketService.reassignOpenTicketsOf(employeeId);
+    }
+
+    @Override
+    public String resetPassword(long employeeId) throws NotFoundException {
+        EmployeeDto employee = employeeDao.getActiveById(employeeId)
+                .orElseThrow(() -> new NotFoundException("employee.notFound"));
+        logger.info("Resetting the password of employee with ID: {}", employeeId);
+
+        String password = passwordGenerator.generate();
+        userDao.setPassword(employeeId, passwordHasher.hash(password));
+        // Ni la contraseña ni nada con lo que se pueda adivinar: el registro no se puede borrar
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.EMPLOYEE_PASSWORD_RESET, employeeId, AuditDetails.of(
+                "name", employee.name() + " " + employee.surname()));
+        return password;
     }
 
     @Override

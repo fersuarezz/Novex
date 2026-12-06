@@ -1,18 +1,18 @@
-package giis.ips.service.auditor;
+package giis.ips.security;
 
 import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
 
 /**
- * Contraseñas aleatorias para las cuentas de auditor. Se escriben en un correo, así que no usan caracteres que se
- * confunden entre sí (0 y O, 1, l e I).
+ * Contraseñas aleatorias para las cuentas que emite un administrador (auditores, restablecer la de un empleado). Se
+ * comunican por escrito, así que no usan caracteres que se confunden entre sí (0 y O, 1, l e I).
  */
 @Component
-public class AuditorPasswordGenerator {
+public class PasswordGenerator {
 
-    static final int LENGTH = 14;
-    static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    public static final int LENGTH = 14;
+    public static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
 
     private final SecureRandom random = new SecureRandom();
 

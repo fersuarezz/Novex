@@ -15,6 +15,7 @@ import giis.ips.domain.model.auditor.UpdateAuditorAccountDto;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.user.UserIdentity;
+import giis.ips.security.PasswordGenerator;
 import giis.ips.security.PasswordHasher;
 import giis.ips.service.audit.AuditLog;
 import giis.ips.service.user.UserDao;
@@ -44,7 +45,7 @@ public class AuditorAccountServiceImpl implements AuditorAccountService {
     private final UserDao userDao;
     private final AuditorAccountDao auditorAccountDao;
     private final PasswordHasher passwordHasher;
-    private final AuditorPasswordGenerator passwordGenerator;
+    private final PasswordGenerator passwordGenerator;
     private final Clock clock;
     private final AuditLog auditLog;
 
