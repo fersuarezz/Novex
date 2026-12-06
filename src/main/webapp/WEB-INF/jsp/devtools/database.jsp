@@ -9,8 +9,7 @@
 
     Peticiones (devtools.js, a la API):
       POST /api/dev-tools/reset   reiniciar la base de datos en blanco
-      POST /api/dev-tools/load    cargar los datos iniciales; con dataSet, también los de ese desarrollador
-                                  (src/main/resources/data/data-{dataSet}.sql)
+      POST /api/dev-tools/load    cargar los datos de ejemplo (data.sql)
       POST /api/dev-tools/login-mode   cómo se entra: con el desplegable de usuarios o con inicio de sesión normal
 --%>
 <t:layout titleKey="devtools.database.title">
@@ -39,17 +38,6 @@
             </h2>
             <p class="form-card__help"><spring:message code="devtools.load.help"/></p>
             <form class="api-form" method="post" action="<c:url value='/api/dev-tools/load'/>">
-                <c:if test="${not empty dataSets}">
-                    <label class="form-field">
-                        <spring:message code="devtools.load.dataSet"/>
-                        <select name="dataSet">
-                            <option value=""><spring:message code="devtools.load.onlyGeneral"/></option>
-                            <c:forEach var="dataSet" items="${dataSets}">
-                                <option value="${dataSet}"><c:out value="data-${dataSet}.sql"/></option>
-                            </c:forEach>
-                        </select>
-                    </label>
-                </c:if>
                 <div class="actions actions--right">
                     <button type="submit" class="btn btn-primary"><spring:message code="devtools.load"/></button>
                 </div>

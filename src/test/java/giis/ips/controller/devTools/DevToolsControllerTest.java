@@ -11,7 +11,6 @@ import giis.ips.security.ProfileSession;
 import giis.ips.security.LoginInterceptor;
 import giis.ips.security.LoginSettings;
 import giis.ips.security.RoleInterceptor;
-import giis.ips.service.devTools.DevToolsService;
 import giis.ips.service.facility.FacilityService;
 import giis.ips.service.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -32,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+@TestPropertySource(properties = "app.devtools.enabled=true")
 @WebMvcTest(controllers = {DevToolsController.class, ProfileController.class})
 @Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class, ClockConfig.class})
 class DevToolsControllerTest {
@@ -44,9 +45,6 @@ class DevToolsControllerTest {
 
     @MockitoBean
     private FacilityService facilityService;
-
-    @MockitoBean
-    private DevToolsService devToolsService;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -64,13 +62,10 @@ class DevToolsControllerTest {
     }
 
     @Test
-    void laPaginaDeBaseDeDatosOfreceLosDatosDeCadaDesarrollador() throws Exception {
-        when(devToolsService.listDataSets()).thenReturn(List.of("diego", "maria"));
-
+    void laPaginaDeBaseDeDatosOfreceLosModosDeInicioDeSesion() throws Exception {
         mockMvc.perform(get("/dev-tools/database"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("devtools/database"))
-                .andExpect(model().attribute("dataSets", List.of("diego", "maria")))
                 .andExpect(model().attribute("loginMode", giis.ips.security.LoginMode.DROPDOWN))
                 .andExpect(model().attribute("loginModes", giis.ips.security.LoginMode.values()));
     }

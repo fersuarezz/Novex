@@ -1,0 +1,26 @@
+# Entorno aparte para sacar las capturas del README, con la aplicación en otra fecha. Se usa junto al compose normal:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.screenshots.yml up --build -d
+#
+# La base de datos arranca con data.sql, pensado para el miércoles 2 de diciembre de 2026 a las 11:00 (la fecha que la
+# aplicación cree que es en este entorno). Es independiente del entorno normal: otro nombre de proyecto (su propio
+# volumen de base de datos), la aplicación en el puerto 8081 y la base de datos sin publicar. No toca el reloj del
+# equipo. Tiene activadas las herramientas de desarrollo para poder cambiar al modo de inicio de sesión (captura del
+# login). Para pararlo y borrar sus datos:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.screenshots.yml down -v
+name: ips-screenshots
+
+services:
+  db:
+    ports: !reset []
+
+  app:
+    build:
+      dockerfile: Dockerfile.screenshots
+    environment:
+      # Miércoles 2 de diciembre de 2026, 11:00: lo que enseñan los datos de data.sql
+      FAKE_NOW: "2026-12-02 11:00:00"
+      APP_DEVTOOLS_ENABLED: "true"
+    ports: !override
+      - "8081:8080"

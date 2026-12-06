@@ -29,10 +29,10 @@ class HomeControllerTest {
     private UserService userService;
 
     @Test
-    void laAplicacionArrancaEnLasDevtools() throws Exception {
+    void laRaizLlevaAlInicio() throws Exception {
         mockMvc.perform(get("/"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/dev-tools/database"));
+                .andExpect(redirectedUrl("/home"));
     }
 
     @Test

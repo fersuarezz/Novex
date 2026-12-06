@@ -10,6 +10,7 @@ import giis.ips.security.LoginSettings;
 import giis.ips.service.devTools.DevToolsService;
 import giis.ips.service.facility.FacilityService;
 import org.springframework.context.MessageSource;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Locale;
 import java.util.Map;
 
+@ConditionalOnProperty(name = "app.devtools.enabled", havingValue = "true")
 @RestController
 @RequestMapping("/api/dev-tools")
 public class DevToolsRestController {
@@ -44,18 +46,10 @@ public class DevToolsRestController {
         return Map.of("mensaje", messageSource.getMessage("devtools.reset.ok", null, locale));
     }
 
-    /**
-     * @param dataSet los datos de un desarrollador que se cargan encima de los generales; vacío o sin él, solo los generales
-     */
     @PostMapping("/load")
-    public Map<String, String> load(@RequestParam(required = false) String dataSet, Locale locale)
-            throws ApplicationException {
-        if (dataSet == null || dataSet.isBlank()) {
-            devToolsService.loadInitialData(null);
-            return Map.of("mensaje", messageSource.getMessage("devtools.load.ok", null, locale));
-        }
-        devToolsService.loadInitialData(dataSet);
-        return Map.of("mensaje", messageSource.getMessage("devtools.load.dataSetOk", new Object[]{dataSet}, locale));
+    public Map<String, String> load(Locale locale) throws ApplicationException {
+        devToolsService.loadInitialData();
+        return Map.of("mensaje", messageSource.getMessage("devtools.load.ok", null, locale));
     }
 
     /**
