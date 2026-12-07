@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+title: "<APP_NAME>: a platform for the integral management of sport clubs"
+type: software
+authors:
+  - family-names: "Díaz Mendaña"
+    given-names: "Diego"
+    affiliation: "University of Oviedo"
+  - family-names: "Suárez Fernández"
+    given-names: "Fernando"
+    affiliation: "University of Oviedo"
+  - family-names: "Rama García"
+    given-names: "Mateo"
+    affiliation: "University of Oviedo"
+  - family-names: "García Pernas"
+    given-names: "Pablo"
+    affiliation: "University of Oviedo"
+repository-code: "https://github.com/fersuarezz/IPS2026-PL41"
+license: MIT
+version: "3.0.1"
+date-released: "2026-12-06"
+keywords:
+  - sport club management
+  - facility booking
+  - Spring Boot
+  - MariaDB

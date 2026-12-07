@@ -4,6 +4,7 @@ import giis.ips.domain.exception.DuplicateEmailException;
 import giis.ips.domain.exception.DuplicateNifException;
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
+import giis.ips.domain.model.user.UserCredentials;
 import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.user.UserIdentity;
@@ -39,6 +40,10 @@ public class JdbcUserDao implements UserDao {
                     + " UNION ALL SELECT 'EMPLOYEE' FROM employee WHERE id = ?"
                     + " UNION ALL SELECT 'CLIENT' FROM client WHERE id = ? AND deleted_at IS NULL"
                     + " UNION ALL SELECT 'AUDITOR' FROM auditor WHERE id = ? AND deleted_at IS NULL AND expires_on >= ?";
+    private static final String SELECT_CREDENTIALS_BY_EMAIL =
+            "SELECT id, password_hash FROM `user` WHERE email = ? AND active = TRUE AND password_hash IS NOT NULL";
+    private static final String SELECT_PASSWORD_HASH = "SELECT password_hash FROM `user` WHERE id = ?";
+    private static final String UPDATE_PASSWORD = "UPDATE `user` SET password_hash = ? WHERE id = ?";
     private static final String EXISTS_USER =
             "SELECT EXISTS(SELECT 1 FROM `user` WHERE %s = ?)";
     private static final String IS_ACTIVE_ADMIN =
@@ -48,7 +53,7 @@ public class JdbcUserDao implements UserDao {
     private static final String SELECT_IDENTITY_BY_NIF = "SELECT id, email, active FROM `user` WHERE nif = ?";
     private static final String ANONYMIZE_USER =
             "UPDATE `user` SET nif = CONCAT('BAJA-', id), name = 'Socio', surname = 'dado de baja',"
-                    + " email = CONCAT('baja-', id, '@baja.invalid'), active = false WHERE id = ?";
+                    + " email = CONCAT('baja-', id, '@baja.invalid'), active = false, password_hash = NULL WHERE id = ?";
     private static final String DEACTIVATE_USER =
             "UPDATE `user` SET active = false WHERE id = ?";
     private static final String ACTIVATE_USER =
@@ -172,6 +177,27 @@ public class JdbcUserDao implements UserDao {
                 .stream()
                 .map(Role::valueOf)
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(Role.class)));
+    }
+
+    @Override
+    public Optional<UserCredentials> findCredentialsByEmail(String email) {
+        return jdbc.query(SELECT_CREDENTIALS_BY_EMAIL,
+                        (rs, rowNum) -> new UserCredentials(rs.getLong("id"), rs.getString("password_hash")), email)
+                .stream()
+                .findFirst();
+    }
+
+    @Override
+    public Optional<String> findPasswordHash(long userId) {
+        return jdbc.query(SELECT_PASSWORD_HASH, (rs, rowNum) -> rs.getString("password_hash"), userId)
+                .stream()
+                .filter(Objects::nonNull)
+                .findFirst();
+    }
+
+    @Override
+    public void setPassword(long userId, String passwordHash) {
+        jdbc.update(UPDATE_PASSWORD, passwordHash, userId);
     }
 
     @Override

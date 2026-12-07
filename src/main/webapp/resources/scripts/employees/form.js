@@ -43,6 +43,10 @@ document.addEventListener('DOMContentLoaded', function () {
         formulario.querySelectorAll('[data-creation-only]').forEach(function (campo) {
             campo.hidden = editando;
         });
+        // La contraseña se pide al dar de alta; al editar el campo está oculto y no debe bloquear el envío
+        formulario.querySelectorAll('[data-creation-required]').forEach(function (campo) {
+            campo.required = !editando;
+        });
     }
 
     function prepararAlta() {

@@ -9,7 +9,6 @@ import java.time.LocalDate;
 public record MemberRegistration(
         LocalDate birthDate,
         String iban,
-        String passwordHash,
         Instant termsAcceptedAt,
         boolean acceptsCommunications
 ) {
