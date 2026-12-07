@@ -47,11 +47,15 @@ public record NewEmployeeDto(
         WorkdayType workdayType,
 
         /** Si es entrenador: puede impartir cursos, pero no puede formar parte de un equipo de trabajo. */
-        Boolean instructor
+        Boolean instructor,
+
+        /** Con la que entrará en la aplicación; sin ella no puede iniciar sesión. */
+        String password
 ) {
 
     public NewEmployeeDto {
         instructor = Boolean.TRUE.equals(instructor);
+        password = password == null || password.isEmpty() ? null : password;
     }
 
     public NewUserDto toUser() {

@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<bankResponse>
-    <batchId>3</batchId>
-    <rejected>
-        <receipt><receiptId>10</receiptId><reason>   </reason></receipt>
-    </rejected>
-</bankResponse>

@@ -8,7 +8,7 @@ import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.user.Role;
 import giis.ips.domain.model.user.UserDto;
-import giis.ips.service.auditor.AuditorAccountService;
+import giis.ips.service.account.LoginService;
 import giis.ips.service.client.ClientService;
 import giis.ips.service.user.UserService;
 import org.junit.jupiter.api.AfterEach;
@@ -77,7 +77,7 @@ class LoginModeTest {
     private ClientService clientService;
 
     @MockitoBean
-    private AuditorAccountService auditorAccountService;
+    private LoginService loginService;
 
     private final UserDto admin = new UserDto(1, "Laura", "García López", true);
     // Es socia y además administradora
@@ -90,9 +90,11 @@ class LoginModeTest {
         when(userService.getRoles(1)).thenReturn(Set.of(Role.ADMIN));
         when(userService.changeToUser(3)).thenReturn(socia);
         when(userService.getRoles(3)).thenReturn(Set.of(Role.CLIENT, Role.ADMIN));
-        when(clientService.authenticate("ana@example.com", "secreta123")).thenReturn(socia);
-        when(clientService.authenticate("ana@example.com", "mala"))
+        // Ana es socia y además administradora; Laura solo es administradora
+        when(loginService.authenticate("ana@example.com", "secreta123")).thenReturn(3L);
+        when(loginService.authenticate("ana@example.com", "mala"))
                 .thenThrow(new ValidationException("client.invalidCredentials"));
+        when(loginService.authenticate("laura@example.com", "clave-personal")).thenReturn(1L);
         loginSettings.setMode(LoginMode.LOGIN);
     }
 
@@ -151,20 +153,53 @@ class LoginModeTest {
     }
 
     @Test
-    void entrarComoSocioNoDaLosRolesDePersonalAunqueLosTenga() throws Exception {
-        MockHttpSession session = sesionIniciada();
+    void elPersonalEntraConSuCorreoYSuContrasenaComoPersonal() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(post("/login").param("email", "laura@example.com").param("password", "clave-personal")
+                        .session(session))
+                .andExpect(redirectedUrl("/home"));
 
         mockMvc.perform(get("/admin-only").session(session))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/client-only").session(session))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    void conElInicioDeSesionExigidoNoSeCambiaDeUsuarioConElDesplegable() throws Exception {
+    void elPersonalEntraConSuCorreoYSuContrasena() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(post("/login").param("email", "laura@example.com").param("password", "clave-personal")
+                        .session(session))
+                .andExpect(redirectedUrl("/home"));
+
+        mockMvc.perform(get("/admin-only").session(session))
+                .andExpect(status().isOk());
+        // Solo es administradora: entra con los roles que tiene, y no con otros
+        mockMvc.perform(get("/client-only").session(session))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void quienEsSocioYAdministradorEntraConLosDosRoles() throws Exception {
         MockHttpSession session = sesionIniciada();
 
-        mockMvc.perform(post("/profile/change").param("userId", "1").session(session))
-                .andExpect(status().isForbidden());
         mockMvc.perform(get("/admin-only").session(session))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/client-only").session(session))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void conElInicioDeSesionExigidoNoSeCambiaDeUsuarioConElDesplegable() throws Exception {
+        // Laura solo es administradora: no puede hacerse pasar por Ana, que también es socia
+        MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(post("/login").param("email", "laura@example.com").param("password", "clave-personal")
+                        .session(session))
+                .andExpect(redirectedUrl("/home"));
+
+        mockMvc.perform(post("/profile/change").param("userId", "3").session(session))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/client-only").session(session))
                 .andExpect(status().isForbidden());
     }
 

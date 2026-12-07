@@ -57,6 +57,15 @@
 		<dependency>
 			<groupId>jakarta.servlet.jsp.jstl</groupId>
 			<artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
+			<exclusions>
+				<!-- Tomcat ya trae su propia implementacion de EL (tomcat-embed-el). Con jakarta.el-api duplicada dentro
+				     del war, segun el orden en que se empaquete, EL no resuelve llamadas como String.format(locale, ...)
+				     y fallan money.tag, audit/hours.tag y el resumen de auditoria (issue #67) -->
+				<exclusion>
+					<groupId>jakarta.el</groupId>
+					<artifactId>jakarta.el-api</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<dependency>
 			<groupId>org.glassfish.web</groupId>

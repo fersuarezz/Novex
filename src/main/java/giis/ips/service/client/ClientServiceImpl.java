@@ -9,7 +9,6 @@ import giis.ips.domain.model.audit.AuditAction;
 import giis.ips.domain.model.audit.AuditActor;
 import giis.ips.domain.model.audit.AuditDetails;
 import giis.ips.domain.model.booking.BookingStatus;
-import giis.ips.domain.model.client.ClientCredentials;
 import giis.ips.domain.model.client.ClientProfileDto;
 import giis.ips.domain.model.client.MemberRegistration;
 import giis.ips.domain.model.client.NewClientDto;
@@ -44,6 +43,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -103,13 +103,14 @@ public class ClientServiceImpl implements ClientService {
         // No se registra ningún dato personal: el log no se borra al darse de baja
         logger.info("Registering a new client");
         MemberRegistration registration = new MemberRegistration(client.birthDate(), iban,
-                passwordHasher.hash(client.password()), Instant.now(clock), client.acceptedCommunications());
+                Instant.now(clock), client.acceptedCommunications());
 
         UserIdentity existing = userDao.findByNif(nif).orElse(null);
         long userId;
         String registrationType = "NEW";
         if (existing == null) {
             userId = createUser(nif, name, surname, email);
+            userDao.setPassword(userId, passwordHasher.hash(client.password()));
             clientDao.insert(userId, registration);
         } else {
             userId = existing.id();
@@ -118,6 +119,7 @@ public class ClientServiceImpl implements ClientService {
                 throw new ValidationException("client.duplicateNif");
             if (clientDao.isMember(userId))
                 throw new ValidationException("client.alreadyMember");
+            checkCanSetPassword(userId, client.password());
             if (clientDao.hasRow(userId)) {
                 clientDao.reactivate(userId, registration);
                 registrationType = "REACTIVATED";
@@ -130,17 +132,6 @@ public class ClientServiceImpl implements ClientService {
                 "registration", registrationType,
                 "acceptsCommunications", client.acceptedCommunications()));
         return userDao.getById(userId).orElseThrow(() -> new NotFoundException("user.notFound"));
-    }
-
-    @Override
-    @Transactional(readOnly = true, noRollbackFor = ApplicationException.class)
-    public UserDto authenticate(String email, String password) throws ApplicationException {
-        ClientCredentials credentials = email == null ? null
-                : clientDao.findCredentialsByEmail(trim(email)).orElse(null);
-        if (credentials == null || !passwordHasher.matches(password, credentials.passwordHash()))
-            throw new ValidationException("client.invalidCredentials");
-        return userDao.getById(credentials.clientId())
-                .orElseThrow(() -> new ValidationException("client.invalidCredentials"));
     }
 
     @Override
@@ -285,6 +276,23 @@ public class ClientServiceImpl implements ClientService {
             throw new ValidationException("client.invalidBirthDate");
         if (!iban.matches(IBAN_PATTERN))
             throw new ValidationException("client.invalidIban");
+    }
+
+    /**
+     * La contraseña es una sola para todos los roles del usuario, así que registrarse como socio no puede cambiar la de
+     * quien ya la tiene: tiene que dar la actual. Y a quien tiene otros roles sin contraseña no se le puede dar una
+     * así: con ella entraría con esos roles.
+     */
+    private void checkCanSetPassword(long userId, String password) throws ValidationException {
+        Optional<String> current = userDao.findPasswordHash(userId);
+        if (current.isPresent()) {
+            if (!passwordHasher.matches(password, current.get()))
+                throw new ValidationException("client.duplicateNif");
+        } else if (!userDao.getRoles(userId).isEmpty()) {
+            throw new ValidationException("client.duplicateNif");
+        } else {
+            userDao.setPassword(userId, passwordHasher.hash(password));
+        }
     }
 
     private void validatePassword(String password, String confirmation) throws ValidationException {

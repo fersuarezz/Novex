@@ -60,7 +60,64 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    async function restablecerContrasena(boton) {
+        if (!(await confirmar(textos.passwordConfirmMsg))) {
+            return;
+        }
+        boton.disabled = true;
+        try {
+            const response = await fetch(boton.dataset.passwordUrl, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json' }
+            });
+            const body = await response.json().catch(function () { return {}; });
+            if (response.ok) {
+                mostrarContrasena(body.password);
+                mostrarToast('ok', body.mensaje);
+            } else {
+                mostrarToast('error', body.detail || textos.errorMsg);
+            }
+        } catch (e) {
+            mostrarToast('error', textos.errorMsg);
+        }
+        boton.disabled = false;
+    }
+
+    function mostrarContrasena(contrasena) {
+        const modal = document.getElementById('password-modal');
+        modal.querySelector('[data-password-value]').textContent = contrasena;
+        const copiar = modal.querySelector('[data-password-copy]');
+        copiar.dataset.label = copiar.dataset.label || copiar.textContent;
+        copiar.textContent = copiar.dataset.label;
+        modal.returnValue = '';
+        modal.showModal();
+        // Al cerrarla no se guarda en la página: solo se mostraba esa vez
+        modal.addEventListener('close', function () {
+            modal.querySelector('[data-password-value]').textContent = '';
+        }, { once: true });
+    }
+
+    document.addEventListener('click', async function (event) {
+        const copiar = event.target.closest('[data-password-copy]');
+        if (!copiar) {
+            return;
+        }
+        event.preventDefault();
+        const valor = document.querySelector('#password-modal [data-password-value]').textContent;
+        try {
+            await navigator.clipboard.writeText(valor);
+            copiar.textContent = textos.copiedMsg;
+        } catch (e) {
+            // Sin permiso para el portapapeles: se puede seleccionar el texto a mano
+        }
+    });
+
     tarjeta.addEventListener('click', async function (event) {
+        const botonContrasena = event.target.closest('[data-password-url]');
+        if (botonContrasena) {
+            await restablecerContrasena(botonContrasena);
+            return;
+        }
         const botonJornada = event.target.closest('[data-workday-delete-url]');
         if (botonJornada) {
             await eliminarJornada(botonJornada);

@@ -57,6 +57,15 @@ public class EmployeeRestController {
         return new MessageResponse(messageSource.getMessage("workday.deleted", null, locale));
     }
 
+    /**
+     * Genera una contraseña nueva para el empleado y la devuelve: es la única vez que se puede ver.
+     */
+    @PostMapping("/{id}/password")
+    public PasswordResetResponse resetPassword(@PathVariable long id, Locale locale) throws NotFoundException {
+        String password = employeeService.resetPassword(id);
+        return new PasswordResetResponse(messageSource.getMessage("employee.passwordReset", null, locale), password);
+    }
+
     @PostMapping("/{id}/deactivate")
     public MessageResponse deactivate(@PathVariable long id, Locale locale) throws NotFoundException, ValidationException {
         employeeService.deactivateEmployee(id);

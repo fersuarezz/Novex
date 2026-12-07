@@ -332,6 +332,37 @@ class EmployeeRestControllerTest {
     }
 
     @Test
+    void restablecerLaContrasenaDevuelveLaNuevaUnaSolaVez() throws Exception {
+        when(employeeService.resetPassword(5L)).thenReturn("Abcdefgh234567");
+
+        mockMvc.perform(post("/api/employees/5/password").header("Accept-Language", "es"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mensaje").value("Contraseña restablecida correctamente"))
+                .andExpect(jsonPath("$.password").value("Abcdefgh234567"));
+    }
+
+    @Test
+    void restablecerLaContrasenaDeUnEmpleadoInexistenteDevuelve404() throws Exception {
+        when(employeeService.resetPassword(99L)).thenThrow(new NotFoundException("employee.notFound"));
+
+        mockMvc.perform(post("/api/employees/99/password").header("Accept-Language", "es"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("No existe el empleado"));
+    }
+
+    @Test
+    void unEmpleadoNoPuedeRestablecerContrasenas() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(post("/profile/change").param("userId", "2").session(session))
+                .andExpect(status().is3xxRedirection());
+
+        mockMvc.perform(post("/api/employees/5/password").session(session))
+                .andExpect(status().isForbidden());
+
+        verify(employeeService, never()).resetPassword(anyLong());
+    }
+
+    @Test
     void desactivarUnEmpleadoDevuelveElMensaje() throws Exception {
         mockMvc.perform(post("/api/employees/5/deactivate").header("Accept-Language", "es"))
                 .andExpect(status().isOk())

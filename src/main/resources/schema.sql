@@ -172,6 +172,8 @@ CREATE TABLE `user` (
                         surname     VARCHAR(150)  NOT NULL,
                         email       VARCHAR(255)  NOT NULL,
                         active      BOOLEAN       NOT NULL DEFAULT TRUE,
+                        password_hash  VARCHAR(255)  NULL
+                            COMMENT 'Contrasena del usuario (PBKDF2), una sola para todos sus roles; NULL si no puede iniciar sesion',
                         PRIMARY KEY (id),
                         CONSTRAINT uq_user_nif   UNIQUE (nif),
                         CONSTRAINT uq_user_email UNIQUE (email)
@@ -201,7 +203,6 @@ CREATE TABLE admin (
 
 CREATE TABLE auditor (
     id             BIGINT        NOT NULL,
-    password_hash  VARCHAR(255)  NULL COMMENT 'Contrasena de la cuenta (PBKDF2); NULL si no se ha emitido',
     expires_on     DATE          NOT NULL COMMENT 'Ultimo dia en que la cuenta se puede usar',
     deleted_at     TIMESTAMP     NULL DEFAULT NULL
         COMMENT 'Cuando se elimino la cuenta: la fila se conserva y se recupera si se vuelve a dar de alta',
@@ -216,7 +217,6 @@ CREATE TABLE client (
     birth_date  DATE         NULL COMMENT 'NULL solo si el socio se dio de baja',
     iban        VARCHAR(34)  NULL COMMENT 'NULL solo si el socio se dio de baja',
     family_id   BIGINT       NULL,
-    password_hash      VARCHAR(255) NULL COMMENT 'Contrasena del socio (PBKDF2); NULL si no se registro en la aplicacion',
     terms_accepted_at  TIMESTAMP    NULL DEFAULT NULL COMMENT 'Cuando acepto los terminos y condiciones al registrarse',
     accepts_communications BOOLEAN NOT NULL DEFAULT FALSE
         COMMENT 'Consentimiento opcional para comunicaciones del club; el socio lo puede retirar cuando quiera (oposicion)',

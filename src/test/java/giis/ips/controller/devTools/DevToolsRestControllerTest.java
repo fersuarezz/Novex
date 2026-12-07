@@ -4,7 +4,6 @@ import giis.ips.config.WebConfig;
 import giis.ips.controller.RestExceptionHandler;
 import giis.ips.controller.profile.ProfileController;
 import giis.ips.domain.exception.DevToolsException;
-import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.facility.BookType;
 import giis.ips.domain.model.facility.FacilityTypeDto;
@@ -23,6 +22,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@TestPropertySource(properties = "app.devtools.enabled=true")
 @WebMvcTest(controllers = {DevToolsRestController.class, ProfileController.class})
 @Import({WebConfig.class, RoleInterceptor.class, LoginInterceptor.class, LoginSettings.class, ProfileSession.class, RestExceptionHandler.class})
 class DevToolsRestControllerTest {
@@ -50,40 +51,22 @@ class DevToolsRestControllerTest {
     private FacilityService facilityService;
 
     @Test
-    void sinElegirDatosCargaSoloLosGenerales() throws Exception {
-        mockMvc.perform(post("/api/dev-tools/load").header("Accept-Language", "es").param("dataSet", ""))
+    void cargaLosDatosDeEjemplo() throws Exception {
+        mockMvc.perform(post("/api/dev-tools/load").header("Accept-Language", "es"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mensaje").value("Datos iniciales cargados"));
 
-        verify(devToolsService).loadInitialData(null);
-    }
-
-    @Test
-    void cargaLosDatosDelDesarrolladorElegido() throws Exception {
-        mockMvc.perform(post("/api/dev-tools/load").header("Accept-Language", "es").param("dataSet", "diego"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.mensaje").value("Datos iniciales cargados con data-diego.sql"));
-
-        verify(devToolsService).loadInitialData("diego");
-    }
-
-    @Test
-    void unosDatosQueNoExistenDanNoEncontrado() throws Exception {
-        doThrow(new NotFoundException("devtools.dataSet.notFound", "nadie")).when(devToolsService).loadInitialData("nadie");
-
-        mockMvc.perform(post("/api/dev-tools/load").header("Accept-Language", "es").param("dataSet", "nadie"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.detail").value("No existe el fichero de datos data-nadie.sql"));
+        verify(devToolsService).loadInitialData();
     }
 
     @Test
     void siUnScriptFallaDiceCual() throws Exception {
-        doThrow(new DevToolsException("devtools.scriptError", "data/data-diego.sql"))
-                .when(devToolsService).loadInitialData("diego");
+        doThrow(new DevToolsException("devtools.scriptError", "data.sql"))
+                .when(devToolsService).loadInitialData();
 
-        mockMvc.perform(post("/api/dev-tools/load").header("Accept-Language", "es").param("dataSet", "diego"))
+        mockMvc.perform(post("/api/dev-tools/load").header("Accept-Language", "es"))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.detail").value("Error al ejecutar el script data/data-diego.sql"));
+                .andExpect(jsonPath("$.detail").value("Error al ejecutar el script data.sql"));
     }
 
     @Test

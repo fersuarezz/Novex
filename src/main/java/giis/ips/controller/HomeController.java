@@ -16,10 +16,10 @@ public class HomeController {
 		this.profileSession = profileSession;
 	}
 
-	/** La aplicación arranca en las devtools. */
+	/** La raíz lleva al inicio. */
 	@GetMapping("/")
 	public String root() {
-		return "redirect:/dev-tools/database";
+		return "redirect:/home";
 	}
 
 	/**

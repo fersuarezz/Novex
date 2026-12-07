@@ -10,7 +10,6 @@ import giis.ips.domain.exception.NotFoundException;
 import giis.ips.domain.exception.ValidationException;
 import giis.ips.domain.model.booking.BookingStatus;
 import giis.ips.domain.model.booking.ClientBookingDto;
-import giis.ips.domain.model.client.ClientCredentials;
 import giis.ips.domain.model.client.ClientProfileDto;
 import giis.ips.domain.model.client.MemberRegistration;
 import giis.ips.domain.model.client.NewClientDto;
@@ -121,8 +120,10 @@ class ClientServiceImplTest {
         verify(clientDao).insert(eq(CLIENT_ID), member.capture());
         assertEquals("ES1121000418450200051336", member.getValue().iban());
         assertEquals(NOW, member.getValue().termsAcceptedAt());
-        assertNotEquals("secreta123", member.getValue().passwordHash());
-        assertTrue(passwordHasher.matches("secreta123", member.getValue().passwordHash()));
+        ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
+        verify(userDao).setPassword(eq(CLIENT_ID), hash.capture());
+        assertNotEquals("secreta123", hash.getValue());
+        assertTrue(passwordHasher.matches("secreta123", hash.getValue()));
         // El registro de auditoría no se puede borrar: no lleva datos personales
         verify(auditLog).record(AuditActor.user(CLIENT_ID), AuditAction.CLIENT_REGISTERED, CLIENT_ID,
                 AuditDetails.of("registration", "NEW", "acceptsCommunications", false));
@@ -222,12 +223,57 @@ class ClientServiceImplTest {
         when(userDao.findByNif("12345678Z")).thenReturn(Optional.of(new UserIdentity(2, "ANA@example.com", true)));
         when(clientDao.isMember(2)).thenReturn(false);
         when(clientDao.hasRow(2)).thenReturn(false);
+        when(userDao.findPasswordHash(2)).thenReturn(Optional.of(passwordHasher.hash("secreta123")));
         when(userDao.getById(2)).thenReturn(Optional.of(staff));
 
         UserDto result = service.register(newClient());
 
         assertEquals(staff, result);
         verify(userDao, never()).create(any());
+        verify(clientDao).insert(eq(2L), any());
+        // Su contraseña es una sola, para todos sus roles: registrarse como socio no la cambia
+        verify(userDao, never()).setPassword(anyLong(), any());
+    }
+
+    @Test
+    void quienYaTieneContrasenaNoPuedeCambiarlaRegistrandoseComoSocio() {
+        when(userDao.findByNif("12345678Z")).thenReturn(Optional.of(new UserIdentity(2, "ana@example.com", true)));
+        when(clientDao.isMember(2)).thenReturn(false);
+        when(userDao.findPasswordHash(2)).thenReturn(Optional.of(passwordHasher.hash("la-de-verdad")));
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.register(newClient()));
+
+        assertEquals("client.duplicateNif", key(e));
+        verify(userDao, never()).setPassword(anyLong(), any());
+        verify(clientDao, never()).insert(anyLong(), any());
+        verify(clientDao, never()).reactivate(anyLong(), any());
+    }
+
+    @Test
+    void quienTieneOtrosRolesSinContrasenaNoPuedeFijarlaRegistrandoseComoSocio() {
+        when(userDao.findByNif("12345678Z")).thenReturn(Optional.of(new UserIdentity(2, "ana@example.com", true)));
+        when(clientDao.isMember(2)).thenReturn(false);
+        when(userDao.findPasswordHash(2)).thenReturn(Optional.empty());
+        when(userDao.getRoles(2)).thenReturn(Set.of(Role.ADMIN));
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.register(newClient()));
+
+        assertEquals("client.duplicateNif", key(e));
+        verify(userDao, never()).setPassword(anyLong(), any());
+        verify(clientDao, never()).insert(anyLong(), any());
+    }
+
+    @Test
+    void quienNoTieneNingunRolNiContrasenaLaFijaAlHacerseSocio() throws ApplicationException {
+        when(userDao.findByNif("12345678Z")).thenReturn(Optional.of(new UserIdentity(2, "ana@example.com", true)));
+        when(clientDao.isMember(2)).thenReturn(false);
+        when(userDao.findPasswordHash(2)).thenReturn(Optional.empty());
+        when(userDao.getRoles(2)).thenReturn(Set.of());
+        when(userDao.getById(2)).thenReturn(Optional.of(new UserDto(2, "Ana", "Pérez", true)));
+
+        service.register(newClient());
+
+        verify(userDao).setPassword(eq(2L), any());
         verify(clientDao).insert(eq(2L), any());
     }
 
@@ -257,38 +303,13 @@ class ClientServiceImplTest {
         when(userDao.findByNif("12345678Z")).thenReturn(Optional.of(new UserIdentity(2, "ana@example.com", true)));
         when(clientDao.isMember(2)).thenReturn(false);
         when(clientDao.hasRow(2)).thenReturn(true);
+        when(userDao.findPasswordHash(2)).thenReturn(Optional.of(passwordHasher.hash("secreta123")));
         when(userDao.getById(2)).thenReturn(Optional.of(new UserDto(2, "Ana", "Pérez", true)));
 
         service.register(newClient());
 
         verify(clientDao).reactivate(eq(2L), any());
         verify(clientDao, never()).insert(anyLong(), any());
-    }
-
-    // ---------- Inicio de sesión ----------
-
-    @Test
-    void conCorreoYContrasenaCorrectosDevuelveAlSocio() throws ApplicationException {
-        UserDto user = new UserDto(CLIENT_ID, "Ana", "Pérez", true);
-        when(clientDao.findCredentialsByEmail("ana@example.com"))
-                .thenReturn(Optional.of(new ClientCredentials(CLIENT_ID, passwordHasher.hash("secreta123"))));
-        when(userDao.getById(CLIENT_ID)).thenReturn(Optional.of(user));
-
-        assertEquals(user, service.authenticate(" ana@example.com ", "secreta123"));
-    }
-
-    @Test
-    void conContrasenaIncorrectaONoSocioElErrorEsElMismo() {
-        when(clientDao.findCredentialsByEmail("ana@example.com"))
-                .thenReturn(Optional.of(new ClientCredentials(CLIENT_ID, passwordHasher.hash("secreta123"))));
-        when(clientDao.findCredentialsByEmail("nadie@example.com")).thenReturn(Optional.empty());
-
-        assertEquals("client.invalidCredentials",
-                key(assertThrows(ValidationException.class, () -> service.authenticate("ana@example.com", "mala"))));
-        assertEquals("client.invalidCredentials",
-                key(assertThrows(ValidationException.class, () -> service.authenticate("nadie@example.com", "secreta123"))));
-        assertEquals("client.invalidCredentials",
-                key(assertThrows(ValidationException.class, () -> service.authenticate(null, "secreta123"))));
     }
 
     // ---------- Mi perfil ----------

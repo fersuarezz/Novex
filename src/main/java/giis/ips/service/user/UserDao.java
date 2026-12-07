@@ -2,6 +2,7 @@ package giis.ips.service.user;
 
 import giis.ips.domain.model.user.NewUserDto;
 import giis.ips.domain.model.user.Role;
+import giis.ips.domain.model.user.UserCredentials;
 import giis.ips.domain.model.user.UpdateUserDto;
 import giis.ips.domain.model.user.UserDto;
 import giis.ips.domain.model.user.UserIdentity;
@@ -37,6 +38,21 @@ public interface UserDao {
      * ninguno.
      */
     Set<Role> getRoles(long userId);
+
+    /**
+     * La contraseña del usuario activo con ese correo; vacío si no existe o no tiene.
+     */
+    Optional<UserCredentials> findCredentialsByEmail(String email);
+
+    /**
+     * La contraseña (hasheada) del usuario; vacío si no tiene.
+     */
+    Optional<String> findPasswordHash(long userId);
+
+    /**
+     * Fija (ya hasheada) la contraseña del usuario, que vale para todos sus roles; null para quitársela.
+     */
+    void setPassword(long userId, String passwordHash);
 
     /**
      * Crea solo la fila de usuario; quien la llama debe crear también la de su rol.

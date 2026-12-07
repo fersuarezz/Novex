@@ -12,6 +12,8 @@ import giis.ips.domain.model.employee.EmployeeDto;
 import giis.ips.domain.model.employee.NewEmployeeDto;
 import giis.ips.domain.model.employee.UpdateEmployeeDto;
 import giis.ips.domain.model.workday.WorkdayDto;
+import giis.ips.security.PasswordGenerator;
+import giis.ips.security.PasswordHasher;
 import giis.ips.service.audit.AuditLog;
 import giis.ips.service.team.TeamService;
 import giis.ips.service.ticket.TicketService;
@@ -34,6 +36,8 @@ import java.util.stream.Collectors;
 @Transactional
 public class EmployeeServiceImpl implements EmployeeService {
 
+    static final int MIN_PASSWORD_LENGTH = 8;
+
     private final static Logger logger = LoggerFactory.getLogger(EmployeeServiceImpl.class);
 
     private final UserDao userDao;
@@ -44,10 +48,13 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final TeamService teamService;
     private final TicketService ticketService;
     private final AuditLog auditLog;
+    private final PasswordHasher passwordHasher;
+    private final PasswordGenerator passwordGenerator;
 
     public EmployeeServiceImpl(UserDao userDao, EmployeeDao employeeDao, WorkdayDao workdayDao, WorkdayValidator workdayValidator,
                                WorkdayService workdayService, TeamService teamService,
-                               TicketService ticketService, AuditLog auditLog) {
+                               TicketService ticketService, AuditLog auditLog, PasswordHasher passwordHasher,
+                               PasswordGenerator passwordGenerator) {
         this.userDao = userDao;
         this.employeeDao = employeeDao;
         this.workdayDao = workdayDao;
@@ -56,6 +63,8 @@ public class EmployeeServiceImpl implements EmployeeService {
         this.teamService = teamService;
         this.ticketService = ticketService;
         this.auditLog = auditLog;
+        this.passwordHasher = passwordHasher;
+        this.passwordGenerator = passwordGenerator;
     }
 
     @Override
@@ -96,6 +105,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         logger.info("Creating new employee with name: {} and surname: {}", newEmployee.name(), newEmployee.surname());
 
         validateNif(newEmployee.nif());
+        validatePassword(newEmployee.password());
         WorkdayDto workday = newEmployee.toWorkday();
         workdayValidator.validate(workday);
 
@@ -114,12 +124,15 @@ public class EmployeeServiceImpl implements EmployeeService {
             throw new ValidationException("employee.duplicateEmail");
         }
         employeeDao.insert(userId, newEmployee.instructor());
+        if (newEmployee.password() != null)
+            userDao.setPassword(userId, passwordHasher.hash(newEmployee.password()));
         workdayDao.create(workday.withUserId(userId));
         auditLog.record(AuditActor.CURRENT_USER, AuditAction.EMPLOYEE_CREATED, userId, AuditDetails.of(
                 "name", newEmployee.name() + " " + newEmployee.surname(),
                 "nif", newEmployee.nif(),
                 "email", newEmployee.email(),
-                "instructor", newEmployee.instructor())
+                "instructor", newEmployee.instructor(),
+                "canSignIn", newEmployee.password() != null)
                 .with("workday", describe(workday)));
 
         return userId;
@@ -141,6 +154,20 @@ public class EmployeeServiceImpl implements EmployeeService {
                 "name", employee.name() + " " + employee.surname(),
                 "teamId", employee.teamId()));
         ticketService.reassignOpenTicketsOf(employeeId);
+    }
+
+    @Override
+    public String resetPassword(long employeeId) throws NotFoundException {
+        EmployeeDto employee = employeeDao.getActiveById(employeeId)
+                .orElseThrow(() -> new NotFoundException("employee.notFound"));
+        logger.info("Resetting the password of employee with ID: {}", employeeId);
+
+        String password = passwordGenerator.generate();
+        userDao.setPassword(employeeId, passwordHasher.hash(password));
+        // Ni la contraseña ni nada con lo que se pueda adivinar: el registro no se puede borrar
+        auditLog.record(AuditActor.CURRENT_USER, AuditAction.EMPLOYEE_PASSWORD_RESET, employeeId, AuditDetails.of(
+                "name", employee.name() + " " + employee.surname()));
+        return password;
     }
 
     @Override
@@ -232,6 +259,11 @@ public class EmployeeServiceImpl implements EmployeeService {
                 "employee", employee.name() + " " + employee.surname(),
                 "employeeId", employeeId,
                 "workday", describe(workday)));
+    }
+
+    private void validatePassword(String password) throws ValidationException {
+        if (password != null && password.length() < MIN_PASSWORD_LENGTH)
+            throw new ValidationException("employee.passwordTooShort", MIN_PASSWORD_LENGTH);
     }
 
     private void validateNif(String nif) throws ValidationException {

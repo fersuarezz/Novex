@@ -47,9 +47,11 @@
             <spring:message code="account.login.noAccount"/>
             <a href="<c:url value='/register'/>"><spring:message code="account.register.cta"/></a>
         </p>
-        <p class="form-card__help auth-card__footer">
-            <a href="<c:url value='/dev-tools/database'/>"><i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>
-                <spring:message code="account.login.devtools"/></a>
-        </p>
+        <c:if test="${devToolsEnabled}">
+            <p class="form-card__help auth-card__footer">
+                <a href="<c:url value='/dev-tools/database'/>"><i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>
+                    <spring:message code="account.login.devtools"/></a>
+            </p>
+        </c:if>
     </section>
 </t:layout>

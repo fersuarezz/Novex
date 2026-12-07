@@ -18,10 +18,13 @@
     <spring:message code="workday.edit" var="txtEditWorkday"/>
     <spring:message code="workday.delete" var="txtDeleteWorkday"/>
     <spring:message code="employee.list.delete" var="txtDelete"/>
+    <spring:message code="employee.list.password" var="txtPassword"/>
     <spring:message code="employee.list.details" var="txtDetails"/>
 
     <div class="table-card"
          data-confirm-msg="<spring:message code='employee.list.delete.confirm' htmlEscape='true'/>"
+         data-password-confirm-msg="<spring:message code='employee.list.password.confirm' htmlEscape='true'/>"
+         data-copied-msg="<spring:message code='employee.password.copied' htmlEscape='true'/>"
          data-workday-confirm-msg="<spring:message code='workday.delete.confirm' htmlEscape='true'/>"
          data-workday-empty-msg="<spring:message code='workday.empty' htmlEscape='true'/>"
          data-empty-msg="<spring:message code='employee.list.empty' htmlEscape='true'/>"
@@ -52,6 +55,11 @@
                                             data-edit-url="<c:url value='/api/employees/${employee.id()}'/>"
                                             aria-label="${txtEdit}" title="${txtEdit}">
                                         <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                                    </button>
+                                    <button type="button" class="btn-icon"
+                                            data-password-url="<c:url value='/api/employees/${employee.id()}/password'/>"
+                                            aria-label="${txtPassword}" title="${txtPassword}">
+                                        <i class="fa-solid fa-key" aria-hidden="true"></i>
                                     </button>
                                     <button type="button" class="btn-icon btn-icon--danger"
                                             data-deactivate-url="<c:url value='/api/employees/${employee.id()}/deactivate'/>"
@@ -157,6 +165,21 @@
         </jsp:attribute>
         <jsp:body>
             <p data-modal-message></p>
+        </jsp:body>
+    </t:modal>
+
+    <t:modal id="password-modal" titleKey="employee.password.title">
+        <jsp:attribute name="actions">
+            <button type="button" class="btn" data-password-copy>
+                <spring:message code="employee.password.copy"/>
+            </button>
+            <button type="submit" class="btn btn-primary" value="close" autofocus>
+                <spring:message code="common.close"/>
+            </button>
+        </jsp:attribute>
+        <jsp:body>
+            <p class="muted"><spring:message code="employee.password.help"/></p>
+            <p><code class="issued-account__value issued-account__value--password" data-password-value></code></p>
         </jsp:body>
     </t:modal>
 

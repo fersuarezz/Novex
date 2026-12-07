@@ -25,12 +25,6 @@ public interface ClientService {
      */
     UserDto register(NewClientDto client) throws ApplicationException;
 
-    /**
-     * Comprueba el correo y la contraseña de un socio.
-     *
-     * @throws ApplicationException si no coinciden con los de ningún socio activo
-     */
-    UserDto authenticate(String email, String password) throws ApplicationException;
 
     /**
      * Los datos personales del socio (derecho de acceso).

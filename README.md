@@ -1,107 +1,96 @@
 [![Build Status](https://github.com/fersuarezz/IPS2026-PL41/actions/workflows/test.yml/badge.svg)](https://github.com/fersuarezz/IPS2026-PL41/actions/workflows/test.yml)
 [![Javadoc](https://img.shields.io/badge/%20-javadoc-blue)](https://fersuarezz.github.io/IPS2026-PL41/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-# IPS2026-PL41
+# \<APP_NAME\>: a platform for the integral management of sport clubs
 
-Aplicación web desarrollada con **Spring Boot** (Spring MVC) y vistas **JSP**, que utiliza **MariaDB** como base de datos.
-El proyecto se puede levantar completo (aplicación + base de datos) con **Docker** mediante un solo comando.
+<!-- TODO: replace <APP_NAME> here, in CITATION.cff and in the repository name once the name is decided (issue #48) -->
 
-## Tecnologías
+\<APP_NAME\> is a web application for running a sport club end to end: facilities, bookings, passes, courses,
+staff, maintenance, monthly fees and auditing. It was developed by a team of four students for the a subject at university during 2 months.
+
+It is a Spring Boot (Spring MVC) application with JSP views and a MariaDB database, and the whole stack (application
+plus database) starts with a single Docker command.
+
+## Features
+
+| Area | What it does | Who uses it |
+|---|---|---|
+| **Facility map** | Live map of the club showing, for the current hour, which facilities are open, reserved, rented, hosting a course, under repair or closed | Admins, employees, members |
+| **Bookings** | Book a facility with a pass (alone or with partners), with opening hours and a limit of 2 h per facility type in 24 h; cancel and view your bookings | Members |
+| **Passes** | Buy pass packs per facility type (5, 10 or 20 uses, with age and family discounts) and see the remaining uses | Members |
+| **Courses** | Create courses with schedule, capacity and instructor; members subscribe, with a waiting list and automatic cancellation of the bookings a course overlaps | Admins, members |
+| **Staff** | Employees, teams, working hours and contracts; availability by facility and by team; absence requests with approval and coverage checks | Admins, employees |
+| **Maintenance** | Tickets for incidents with automatic assignment, repair orders, and water measurements for pools | Admins, employees |
+| **Billing** | Monthly fee receipts, SEPA direct-debit batches (export, bank response import, returned receipts) and invoices | Admins |
+| **Company rentals** | Rent facilities to external companies, with deposit review | Admins |
+| **Dashboard** | KPIs and charts to explore and compare periods and axes (revenue, bookings, incidents...) | Admins |
+| **Audit** | Log of the actions made in the application, with filters, summaries and exports; external auditors get accounts that expire | Auditors, admins |
+
+The interface is available in Spanish and English.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Facility map](docs/screenshots/map.png) <br> **Facility map** | ![Booking](docs/screenshots/booking.png) <br> **Booking a facility** |
+| ![Passes](docs/screenshots/passes.png) <br> **Passes** | ![Courses](docs/screenshots/courses.png) <br> **Courses** |
+| ![Employee availability](docs/screenshots/availability.png) <br> **Employee availability** | ![Dashboard](docs/screenshots/dashboard.png) <br> **Dashboard** |
+| ![Audit log](docs/screenshots/audit-log.png) <br> **Audit log** | ![Login](docs/screenshots/login.png) <br> **Login** |
+
+## Technologies
 
 - **Java 17**
-- **Spring Boot 4** con Spring MVC: controladores, inyección de dependencias y configuración
-- **JSP + JSTL** para las vistas, servidas por el Tomcat embebido de Spring Boot
-- **Spring JDBC** (`JdbcTemplate`) para el acceso a base de datos
-- **MariaDB** como base de datos
-- **SLF4J** (con Logback) para los logs
-- **Lombok** para generar getters, setters y constructores
-- **JUnit 6** y **Mockito** para las pruebas
-- **Maven** para la compilación, pruebas y reports
-- **Docker / Docker Compose** para el despliegue
+- **Spring Boot 4** with Spring MVC: controllers, dependency injection and configuration
+- **JSP + JSTL** views, served by the embedded Tomcat of Spring Boot
+- **Spring JDBC** (`JdbcTemplate`) for data access
+- **MariaDB** database
+- **SLF4J** (Logback) for logging
+- **Lombok** for getters, setters and constructors
+- **JUnit 6** and **Mockito** for testing
+- **Maven** for build, tests and reports
+- **Docker / Docker Compose** for deployment
 
-## Arranque rápido con Docker (un solo comando)
+## Deployment
 
-Requisito: tener instalado [Docker](https://docs.docker.com/get-docker/) (Docker Desktop en Windows/Mac).
-No es necesario tener instalado Java, Maven ni MariaDB.
+### Quick start with Docker (single command)
 
-Desde la carpeta raíz del proyecto:
+Requirement: [Docker](https://docs.docker.com/get-docker/) (Docker Desktop on Windows/Mac). You do not need Java,
+Maven or MariaDB installed.
+
+From the project root:
 
 ```
 docker compose up --build
 ```
 
-Cuando en la consola aparezca `Started Application`, abrir **http://localhost:8080**
+When the console prints `Started Application`, open **http://localhost:8080**.
 
-- La primera vez tarda unos minutos, ya que descarga las imágenes y compila el proyecto.
-- Para parar la aplicación: `Ctrl+C` o `docker compose down`
-- Para parar y borrar también los datos de la base de datos: `docker compose down -v`
+- The first run takes a few minutes: it downloads the images and compiles the project.
+- Stop with `Ctrl+C` or `docker compose down`. Use `docker compose down -v` to also delete the database data.
 
-Este comando levanta dos contenedores:
-- `db`: MariaDB, que crea automáticamente la base de datos `ips` y el usuario `ips` (contraseña `ips`)
-- `app`: la aplicación Spring Boot, que se compila con el `Dockerfile` y espera a que la base de datos esté lista antes de arrancar
+The command starts two containers:
 
-En cada arranque se ejecutan `schema.sql` y `data.sql`, por lo que la base de datos se recrea con los datos iniciales si el valor de `spring.sql.init.mode` es `always` (por defecto). Para conservar los datos entre arranques, cambiarlo a `never` en `application.properties`.
+- `db`: MariaDB. It creates the `ips` database and the `ips` user (password `ips`) and, **the first time only** (while
+  the `db-data` volume does not exist), runs `schema.sql` and `data.sql` to load the base sample data.
+- `app`: the Spring Boot application, built with the `Dockerfile`. It waits until the database is ready.
 
-Si los puertos 8080 o 3306 ya están ocupados en el equipo, se pueden cambiar en la sección `ports` de `docker-compose.yml`
-(el puerto 3306 solo es necesario para conectarse a la base de datos desde fuera de Docker, por ejemplo con DBeaver o HeidiSQL).
+If ports 8080 or 3306 are already in use, change them in the `ports` section of `docker-compose.yml` (3306 is only
+needed to connect to the database from outside Docker, e.g. with DBeaver or HeidiSQL).
 
-## Estructura del proyecto
+Pass types and prices (uses and base price) are read from [`config/passes.yml`](config/passes.yml), outside the
+`.war`, so they can be changed between deployments without recompiling.
 
-Arquitectura MVC organizada por capas en el paquete `giis.ips`:
+### Running without Docker
 
-- `giis.ips.Application`: punto de entrada de la aplicación
-- `giis.ips.controller`: controladores web y de API (`@Controller` y `@RestController`) con el manejador global de errores. Trabajan con DTOs y servicios.
-- `giis.ips.service`: lógica de negocio y validaciones (`@Service`). Define interfaces que necesita la capa de datos.
-- `giis.ips.repository`: implementa las interfaces de acceso a datos de la capa de servicios (`@Repository`) con JDBC. Contiene las entidades.
-- `giis.ips.domain`: lo que maneja la aplicación. `model` contiene los DTOs y enums, `exception` las excepciones de negocio. No depende de ninguna capa.
-`giis.ips.security`: perfil activo en sesión e anotaciones de rol.
-- `giis.ips.config`: configuración Spring
-
-### Inversión de dependencias
-
-El servicio necesita acceso a datos, pero no depende de cómo se implementan. La interfaz (`UserDao`) está en `service`, y `repository` la implementa. De esta forma, el repositorio depende del servicio, pero nunca al revés. Esto permite:
-- Testear la capa de servicios con un mock del repositorio (Mockito)
-- Cambiar la implementación del repositorio (por ejemplo, usar JPA en vez de JDBC) sin tocar la capa de servicios
-- Las entidades son del paquete `repository`, por lo que no se exponen a la capa de servicios ni a los controladores. La capa de servicios trabaja con DTOs.
-
-### Entidades y DTOs
-Se ha separado entre:
-- Entidades (`repository`): representan una fila en la base de datos. No salen del repositorio.
-- DTOs (`model`): representan los datos que se envían a la vista o a la API.
-
-### Estructura de capertas
-Estructura de carpetas (estándar de Maven):
-
-- `src/main/java`: código fuente de la aplicación
-- `src/main/resources`: configuración (`application.properties`) y scripts de base de datos (`schema.sql`, `data.sql`)
-- `src/main/webapp/WEB-INF/jsp`: vistas JSP (no accesibles directamente desde el navegador, solo a través de los controladores)
-- `src/main/webapp/resources`: ficheros estáticos (estilos, imágenes, scripts)
-- `src/test/java`: pruebas unitarias
-- `src/test/resources`: configuración para las pruebas
-- `Dockerfile` y `docker-compose.yml`: construcción y arranque con Docker
-- `target`: generado con el código objeto, el war y los reports
-
-Para añadir una pantalla nueva basta con crear un método en un controlador que devuelva el nombre de la vista
-(por ejemplo `"ejemplos/lista"`) y la JSP correspondiente en `src/main/webapp/WEB-INF/jsp/ejemplos/lista.jsp`.
-
-## Requisitos para el desarrollo
-
-- Java 17 JDK
-- Maven (o un IDE con soporte de Maven)
-- Docker, para levantar la base de datos MariaDB (o bien una instalación local de MariaDB)
-
-### Base de datos
-
-La configuración de la conexión está en `src/main/resources/application.properties`
-(`spring.datasource.url`, `spring.datasource.username`, `spring.datasource.password`).
-
-La forma más sencilla de disponer de MariaDB durante el desarrollo es levantar solo el contenedor de la base de datos:
+Requirements: a Java 17 **JDK** (not a JRE), Maven (or an IDE with Maven support) and a MariaDB instance. The
+easiest way to get the database is to start only its container:
 
 ```
 docker compose up db
 ```
 
-Si se usa una instalación local de MariaDB, crear las bases de datos y el usuario:
+With a local MariaDB installation instead, create the databases and the user:
 
 ```sql
 CREATE DATABASE ips CHARACTER SET utf8mb4;
@@ -111,54 +100,211 @@ GRANT ALL ON ips.* TO 'ips'@'localhost';
 GRANT ALL ON ips_test.* TO 'ips'@'localhost';
 ```
 
-Las tablas se crean automáticamente al arrancar la aplicación a partir de `schema.sql` y se cargan los datos de `data.sql`.
-Para conservar los datos entre arranques, cambiar `spring.sql.init.mode=always` por `never` en `application.properties`.
+The connection is configured in `src/main/resources/application.properties` (`spring.datasource.*`). The application
+does not create the tables by itself (`spring.sql.init.mode=never`), so the first time, on an empty database, either run
+it once with `--spring.sql.init.mode=always` (it runs `schema.sql` and `data.sql`; this recreates the data on every
+start) or use the [developer tools](#developer-tools). Then:
 
-#### Herramientras de desarrollador de bases de datos
-La aplicación arranca en el mapa de instalaciones (la raíz `/` redirige a `/map`); a `/dev-tools` se accede desde el menú lateral.
-Se proporcionan en `/dev-tools` dos opciones para gestionar la base de datos desde un entorno gráfico:
-- Inicializar base de datos: crea la estructura de la base de datos sin ningún dato inicial.
-- Cargar datos de ejemplo: carga los datos de ejemplo en la base de datos.
+- Run the application: `mvn spring-boot:run` and open http://localhost:8080
+  (first time on an empty database: `mvn spring-boot:run -Dspring-boot.run.arguments=--spring.sql.init.mode=always`)
+- Unit tests only: `mvn test`; all the tests: `mvn verify`
+- Full build, including the Javadoc: `mvn install`
+- Build the war without tests: `mvn package -DskipTests`, and run it with `java -jar target/IPS2026-PL41-*.war`
+- Eclipse (with M2Eclipse): make sure Java SE 17 points to a JDK, run *Maven > Update Project* and then *Run As > Java
+  Application* on `giis.ips.Application`.
 
-## Ejecución del proyecto sin Docker
+### Developer tools
 
-- Desde línea de comandos con [Apache Maven](https://maven.apache.org/download.cgi):
-  - Asegurarse de que JAVA_HOME apunta a un JDK y no JRE
-  - Arrancar la aplicación: `mvn spring-boot:run` y abrir http://localhost:8080
-  - Solo pruebas unitarias: `mvn test`, todas las pruebas: `mvn verify`
-  - Ejecución completa: `mvn install`, incluye generación del Javadoc
-  - Generar el war sin ejecutar pruebas: `mvn package -DskipTests`; se puede ejecutar con `java -jar target/IPS2026-PL41-*.war`
+The developer tools (`/dev-tools`) are **off by default**: without them the application has no such pages or API, and
+the menu does not link them. They are meant for development and are switched on with the `app.devtools.enabled`
+property or, more handy, the `APP_DEVTOOLS_ENABLED` environment variable:
 
-- Desde Eclipse con M2Eclipse instalado (las distribuciones recientes ya lo incluyen):
-  - Asegurarse de que está configurado un JDK: desde build path, editar JRE System Library y en Environment
-    comprobar que JavaSE-17 apunta a un JDK en vez de un JRE
-  - *Maven->Update Project*: actualiza todas las dependencias
-  - *Run As->Maven install*: ejecuta este (u otros) comandos Maven desde Eclipse
-  - Ejecutar la aplicación con *Run As->Java Application* sobre la clase `giis.ips.Application`
-  - Ejecutar los tests en `src/test/java` con *Run As->JUnit Test*
+```
+APP_DEVTOOLS_ENABLED=true mvn spring-boot:run
+```
 
-## Pruebas
+With Docker, set `APP_DEVTOOLS_ENABLED: "true"` in the `app` service of `docker-compose.yml`. Once on, a *Developer
+tools* group appears in the side menu:
 
-- Las pruebas de los servicios con Mockito no necesitan base de datos.
-- Las pruebas con `@SpringBootTest` usan la base de datos `ips_test`,
-  configurada en `src/test/resources/application.properties`, por lo que necesitan MariaDB en ejecución.
-  Cada prueba parte de un estado conocido que se carga antes de ejecutarla.
+- **Database**: initialise the database with no data, or recreate it with the sample data (`data.sql`), and choose how
+  users sign in (see [Test users](#test-users)).
+- **Facilities**: create facility types and facilities, which the application itself does not manage.
 
-## Reports
+The same operations are available as REST endpoints: `POST /api/dev-tools/reset`, `POST /api/dev-tools/load` and
+`POST /api/dev-tools/login-mode`.
 
-La ejecución con Maven compilará, ejecutará las pruebas y dispondrá de los reports en carpetas dentro de `target`:
-- `reports/testapidocs/index.html`: javadoc del proyecto
-- `reports/surefire.html`: report estándar de las pruebas unitarias (ut)
-- `site/junit*`: report de todas las pruebas con el formato que genera junit
-- `site/jacoco-ut`: reports de cobertura de código
+## Test users
 
-## GitHub Actions y Dependabot
+There is a single data set, `src/main/resources/data.sql`, with a few users with descriptive e-mails and one of
+everything: map, bookings, passes, courses, staff, incidents, fees, company rentals, dashboard and audit log.
 
-- `.github/workflows/test.yml`: en cada push o pull request hacia main compila la aplicación y ejecuta todas las pruebas.
-  Levanta un contenedor de MariaDB con la base de datos `ips_test`, por lo que las pruebas que acceden a la base de datos
-  también se ejecutan. Si se cambian el nombre, usuario o contraseña de la base de datos de pruebas,
-  hay que cambiarlos tanto en este fichero como en `src/test/resources/application.properties`.
-- `.github/workflows/pages.yml`: exporta el javadoc de la aplicación a GitHub Pages cuando se actualiza la rama main.
-  La ejecución del workflow indicará fallo si no se ha configurado el repositorio para ello, por lo que se puede eliminar.
-- `.github/dependabot.yml`: Dependabot crea una pull request cuando hay alguna dependencia que precisa actualización.
-  Se recomienda mantenerlo y hacer merge de las pull requests que se creen.
+The application has two ways of choosing the user, set with the `app.login.mode` property or the `APP_LOGIN_MODE`
+environment variable (`DROPDOWN` by default):
+
+- **`DROPDOWN`**: there is no password, and you pick the user from the profile selector of the side menu; without
+  choosing one, the first administrator is used. Meant for development: anyone can act as anyone.
+- **`LOGIN`**: users sign in at `/login` with their e-mail and password. Members, staff (administrators and
+  employees) and external auditors can all sign in. Each user has **one password**, and signing in gives them **all the
+  roles they have** (an administrator who is also a member sees the management screens and the member ones). In the
+  sample data everyone uses `password123`. **Use this one for any deployment that is not a development machine.**
+
+With the [developer tools](#developer-tools) on, the mode can also be switched while the application is running; it
+goes back to the configured one on restart.
+
+> **To try the sign-in with e-mail and password, start with the administrator:** start the application with
+> `APP_LOGIN_MODE=LOGIN` (or `app.login.mode=LOGIN`), open http://localhost:8080 and sign in with
+>
+> | E-mail | Password |
+> |---|---|
+> | `administrador@admin.com` | `password123` |
+>
+> This account is both administrator and member, so it sees every management screen and also the member ones (passes,
+> bookings). From there, *Employees* lets you create more staff accounts, each with its own password, and *Auditors*
+> issues accounts for external auditors.
+
+| Role | E-mail | Notes |
+|---|---|---|
+| Administrator and member (default profile) | `administrador@admin.com` | **Start here** to try the e-mail and password sign-in. Sees every management screen and also has passes and bookings |
+| Administrator only | `administrador.secundario@admin.com` | Not a member, so no passes or bookings |
+| Member | `socio.adulto@club.com` | Adult with passes of every type |
+| Member | `socio.menor@club.com` | Minor, no family |
+| Member | `socio.mayor@club.com` | Over 65 (age discount) |
+| Member | `socio.familia@club.com` | Adult with a family (family discount) |
+| Member | `socio.familia.menor@club.com` | Minor of that family |
+| Member | `socio.sin.bonos@club.com` | Never bought a pass |
+| Employee and member | `empleado.socio@club.com` | Reception team |
+| Maintenance employees | `mantenimiento.norte1@club.com`, `mantenimiento.norte2@club.com`, `mantenimiento.sur1@club.com`, `mantenimiento.sur2@club.com` | Teams Mantenimiento Norte and Sur |
+| Reception employees | `recepcion1@club.com`, `recepcion2@club.com` | Reception team |
+| Instructors | `entrenador1@club.com`, `entrenador2@club.com` | Teach courses, no team |
+| External auditor (sees only *Audit*) | `auditor@auditoria.com` | Account valid until 31 December 2027 |
+| External auditor, expired | `auditor.caducado@auditoria.com` | Signing in says the account has expired |
+
+In login mode a user acts with every role they have, so `administrador@admin.com` signs in as administrator and member
+at once. An external auditor whose account has expired cannot sign in, unless they have another role.
+
+The password belongs to the user, not to a role: registering as a member never changes the password of someone who
+already has one (they have to give the current one), and an administrator or employee who is also a member uses the same
+password for everything.
+
+The sample data uses fixed dates, not relative to today, so what depends on "now" (the map, bookings, who is on shift,
+the dashboard's *This month*) only looks right around **Wednesday 2 December 2026, 11:00–13:00**, which is when it was
+designed for. At that moment the map shows a booking of the administrator, one of other members, a course, a rental to a
+company and a facility under repair. The club is closed on Sundays and outside 08:00–22:00. To see it on that date
+without touching your computer's clock, see [Taking the screenshots](#taking-the-screenshots).
+
+## Project structure
+
+The project follows a layered MVC architecture in the `giis.ips` package:
+
+- `giis.ips.Application`: application entry point
+- `giis.ips.controller`: web and API controllers (`@Controller`, `@RestController`) and the global error handler. They
+  work with DTOs and services.
+- `giis.ips.service`: business logic and validation (`@Service`). It defines the interfaces needed by the data layer.
+- `giis.ips.repository`: implements the data access interfaces defined by the services (`@Repository`) using JDBC. It
+  contains the entities.
+- `giis.ips.domain`: what the application handles. `model` has the DTOs and enums, `exception` the business exceptions.
+  It depends on no other layer.
+- `giis.ips.security`: active profile in the session and role annotations
+- `giis.ips.config`: Spring configuration
+
+### Dependency inversion
+
+The service needs data access but does not depend on how it is implemented: the interface (e.g. `UserDao`) lives in
+`service` and `repository` implements it. So the repository depends on the service, never the other way round. This
+allows:
+
+- Testing the service layer with a mocked repository (Mockito).
+- Replacing the repository implementation (e.g. JPA instead of JDBC) without touching the services.
+- Keeping entities inside the `repository` package, so they are not exposed to services or controllers, which work
+  with DTOs.
+
+### Entities and DTOs
+
+- Entities (`repository`): one database row each. They never leave the repository.
+- DTOs (`model`): the data sent to the view or to the API.
+
+### Folders
+
+Standard Maven layout:
+
+- `src/main/java`: application source code
+- `src/main/resources`: configuration (`application.properties`), database scripts (`schema.sql`, `data.sql`) and
+  messages (`messages_es.properties`, `messages_en.properties`)
+- `src/main/webapp/WEB-INF/jsp`: JSP views (not directly reachable from the browser, only through controllers)
+- `src/main/webapp/WEB-INF/tags`: reusable JSP tags
+- `src/main/webapp/resources`: static files (styles, images, scripts)
+- `src/test/java`, `src/test/resources`: tests and their configuration
+- `docs`: data model diagrams (draw.io) and test plans
+- `Dockerfile`, `docker-compose.yml`: build and run with Docker
+- `target`: generated object code, war and reports
+
+To add a new screen, add a controller method that returns the view name (e.g. `"examples/list"`) and the
+corresponding JSP in `src/main/webapp/WEB-INF/jsp/examples/list.jsp`.
+
+## Testing and reports
+
+- Service tests with Mockito do not need a database.
+- `@SpringBootTest` tests use the `ips_test` database configured in `src/test/resources/application.properties`, so
+  they need MariaDB running. Each test starts from a known state loaded before running it.
+
+Running Maven compiles, tests and writes the reports under `target`:
+
+- `reports/testapidocs/index.html`: project Javadoc
+- `reports/surefire.html`: standard unit test report
+- `site/junit*`: report of all the tests in JUnit format
+- `site/jacoco-ut`: code coverage reports
+
+## Continuous integration
+
+- `.github/workflows/test.yml`: on each push or pull request to `main`, builds the application and runs all the tests.
+  It starts a MariaDB container with the `ips_test` database, so the tests that use the database also run. If you change
+  the name, user or password of the test database, change them here and in `src/test/resources/application.properties`.
+- `.github/workflows/pages.yml`: publishes the Javadoc to GitHub Pages when `main` is updated. The run fails if the
+  repository is not configured for it, in which case it can be removed.
+- `.github/dependabot.yml`: Dependabot opens a pull request when a dependency needs updating.
+
+## Taking the screenshots
+
+The sample data is designed for a specific moment (see [Test users](#test-users)), and the club is closed on Sundays,
+so the screenshots should be taken with the clock set to Wednesday 2 December 2026, 11:00. To do it **without changing
+your computer's clock**, [`docker-compose.screenshots.yml`](docker-compose.screenshots.yml) starts a separate copy of
+the application whose Java process believes it is that date (using libfaketime inside the container, see
+[`Dockerfile.screenshots`](Dockerfile.screenshots)). It has its own database volume, loaded with `data.sql`, and runs on
+port **8081**, so it can run next to your normal stack. It also has the developer tools on, to switch to login mode.
+
+```
+docker compose -f docker-compose.yml -f docker-compose.screenshots.yml up --build -d
+```
+
+Then open http://localhost:8081 and take these screenshots, saving them as PNG in `docs/screenshots/` with these names:
+
+| File | Screen | Profile |
+|---|---|---|
+| `login.png` | `/login` (switch to login mode in *Developer tools > Database* first) | none |
+| `map.png` | `/map` | Administrador Principal |
+| `booking.png` | *Activities > Bookings* (`/bookings/new`) | Socio Adulto |
+| `passes.png` | *Activities > Passes* (`/passes`) | Socio Adulto |
+| `courses.png` | *Activities > Courses* (`/courses`) | Administrador Principal |
+| `availability.png` | *Staff > Availability* (`/availability/facilities`) | Administrador Principal |
+| `dashboard.png` | `/dashboard` (default period, "This month") | Administrador Principal |
+| `audit-log.png` | *Audit > Action log* (`/audit/log`) | Auditor Externo |
+
+The images in `docs/screenshots` were taken this way, with Chrome and the script
+[`docs/screenshots/take-screenshots.js`](docs/screenshots/take-screenshots.js) (it logs in as each profile, visits the
+screens above and hides the developer-tools links); its header explains how to run it.
+
+To stop it and delete its data: `docker compose -f docker-compose.yml -f docker-compose.screenshots.yml down -v`.
+To use another date, change `FAKE_NOW` in `docker-compose.screenshots.yml` (the data only makes sense around the date
+it was designed for).
+
+## How to cite
+
+If you use this software, please cite it using the metadata in [`CITATION.cff`](CITATION.cff) (GitHub shows a
+*Cite this repository* button).
+
+## Authors and license
+
+Developed by Diego Díaz Mendaña, Fernando Suárez Fernández, Mateo Rama García and Pablo García Pernas, from a project
+template by the [Software Engineering Research Group (GIIS)](http://giis.uniovi.es/) of the University of Oviedo.
+
+Released under the [MIT License](LICENSE).
