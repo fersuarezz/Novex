@@ -81,6 +81,29 @@ needed to connect to the database from outside Docker, e.g. with DBeaver or Heid
 Pass types and prices (uses and base price) are read from [`config/passes.yml`](config/passes.yml), outside the
 `.war`, so they can be changed between deployments without recompiling.
 
+### Using the published images
+
+After the tests pass, the CI builds the application image and publishes it to the GitHub Container Registry
+(`ghcr.io/<owner>/<repo>`, in lowercase). There is a tag for each origin:
+
+| Tag | Published when | Use it for |
+|---|---|---|
+| `dev` | every push to `dev` | the latest development build |
+| `dev-<sha>` | every push to `dev` | that exact build (first 7 characters of the commit) |
+| `stable` | a release is published | the latest release |
+| `1.2.3`, `1.2` | a release `v1.2.3` is published | pinning an exact version (`1.2` follows the patch releases) |
+
+Pre-releases only get the tag of their own version, never `stable`. To pin an image even more strictly, use its digest
+(`image@sha256:...`), which is printed in the summary of each workflow run.
+
+```
+docker pull ghcr.io/<owner>/<repo>:stable
+```
+
+To run a published image with the database, use it in `docker-compose.yml` instead of building: replace `build: .` in
+the `app` service with `image: ghcr.io/<owner>/<repo>:stable` (or `:dev`, or a version). If the package is private, run
+`docker login ghcr.io` first.
+
 ### Running without Docker
 
 Requirements: a Java 17 **JDK** (not a JRE), Maven (or an IDE with Maven support) and a MariaDB instance. The
@@ -259,6 +282,9 @@ Running Maven compiles, tests and writes the reports under `target`:
 - `.github/workflows/test.yml`: on each push or pull request to `main`, builds the application and runs all the tests.
   It starts a MariaDB container with the `ips_test` database, so the tests that use the database also run. If you change
   the name, user or password of the test database, change them here and in `src/test/resources/application.properties`.
+  After the tests, the `publish-image` job builds the Docker image and publishes it to `ghcr.io` (see
+  [Using the published images](#using-the-published-images)): a push to `dev` publishes `dev`, and a published release
+  publishes `stable` plus its version. The `GITHUB_TOKEN` is enough; no secrets to configure.
 - `.github/workflows/pages.yml`: publishes the Javadoc to GitHub Pages when `main` is updated. The run fails if the
   repository is not configured for it, in which case it can be removed.
 - `.github/dependabot.yml`: Dependabot opens a pull request when a dependency needs updating.
