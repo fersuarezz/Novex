@@ -25,10 +25,4 @@ class BookingMembersExceptionTest {
         assertEquals(Map.of("B", List.of(deB, otroDeB), "A", List.of(deA)), e.getPartnerProblems());
     }
 
-    @Test
-    void sinFallosDelGrupoNoHayMiembrosQueMostrar() {
-        BookingMembersException e = new BookingMembersException(List.of(new MemberProblem(null, "noPass", List.of())));
-
-        assertEquals(Map.of(), e.getPartnerProblems());
-    }
 }

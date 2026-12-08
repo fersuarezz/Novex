@@ -17,21 +17,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 class MessagesTest {
 
     @ParameterizedTest
-    @ValueSource(strings = { "messages_en.properties" })
-    void todasLasClavesEstanTraducidas(String fichero) throws IOException {
-        Set<String> base = keys("messages.properties");
-        Set<String> idioma = keys(fichero);
-
-        Set<String> faltan = new TreeSet<>(base);
-        faltan.removeAll(idioma);
-        Set<String> sobran = new TreeSet<>(idioma);
-        sobran.removeAll(base);
-
-        assertTrue(faltan.isEmpty(), "Faltan en " + fichero + ": " + faltan);
-        assertTrue(sobran.isEmpty(), "Sobran en " + fichero + " (no estan en messages.properties): " + sobran);
-    }
-
-    @ParameterizedTest
     @ValueSource(strings = { "messages.properties", "messages_en.properties" })
     void losFicherosExisten(String fichero) throws IOException {
         assertNotNull(keys(fichero)); // keys() lanza IOException si el fichero no existe

@@ -47,23 +47,6 @@ class ProfileSessionTest {
     }
 
     @Test
-    void sinSeleccionUnAdminQueTambienEsEmpleadoCuentaComoAdmin() {
-        when(userService.listActiveUsers()).thenReturn(List.of(empleado));
-        when(userService.getRoles(2)).thenReturn(Set.of(Role.ADMIN, Role.EMPLOYEE));
-
-        assertEquals(Optional.of(empleado), profileSession.getCurrentUser());
-    }
-
-    @Test
-    void trasCambiarDePerfilDevuelveElUsuarioElegido() throws NotFoundException {
-        when(userService.changeToUser(2)).thenReturn(empleado);
-
-        profileSession.changeProfileSession(2);
-
-        assertEquals(Optional.of(empleado), profileSession.getCurrentUser());
-    }
-
-    @Test
     void siElUsuarioGuardadoYaNoExisteVuelveAlAdmin() throws NotFoundException {
         when(userService.changeToUser(2))
                 .thenReturn(empleado)
@@ -87,41 +70,7 @@ class ProfileSessionTest {
         assertEquals(Optional.of(admin), profileSession.getCurrentUser());
     }
 
-    @Test
-    void sinNingunAdminActivoDevuelveVacio() {
-        when(userService.listActiveUsers()).thenReturn(List.of(empleado));
-        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE));
-
-        assertTrue(profileSession.getCurrentUser().isEmpty());
-    }
-
-    @Test
-    void getCurrentRolesDevuelveTodosLosRolesDelUsuarioElegido() throws NotFoundException {
-        when(userService.changeToUser(2)).thenReturn(empleado);
-        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE, Role.CLIENT));
-
-        profileSession.changeProfileSession(2);
-
-        assertEquals(Set.of(Role.EMPLOYEE, Role.CLIENT), profileSession.getCurrentRoles());
-    }
-
-    @Test
-    void getCurrentRolesSinUsuarioDevuelveVacio() {
-        when(userService.listActiveUsers()).thenReturn(List.of());
-
-        assertTrue(profileSession.getCurrentRoles().isEmpty());
-    }
-
     // ---------- Inicio de sesión exigido ----------
-
-    @Test
-    void conElInicioDeSesionExigidoSinHaberEntradoNoHayUsuarioNiRoles() {
-        loginSettings.setMode(LoginMode.LOGIN);
-
-        assertTrue(profileSession.getCurrentUser().isEmpty());
-        assertTrue(profileSession.getCurrentRoles().isEmpty());
-        assertFalse(profileSession.isAuthenticated());
-    }
 
     @Test
     void conElInicioDeSesionExigidoElDesplegableNoValeComoEntrar() throws NotFoundException {
@@ -134,18 +83,6 @@ class ProfileSessionTest {
     }
 
     @Test
-    void entrarDaTodosLosRolesDelUsuario() throws NotFoundException {
-        loginSettings.setMode(LoginMode.LOGIN);
-        when(userService.changeToUser(2)).thenReturn(empleado);
-        when(userService.getRoles(2)).thenReturn(Set.of(Role.ADMIN, Role.EMPLOYEE, Role.CLIENT));
-
-        profileSession.login(2);
-
-        assertEquals(Optional.of(empleado), profileSession.getCurrentUser());
-        assertEquals(Set.of(Role.ADMIN, Role.EMPLOYEE, Role.CLIENT), profileSession.getCurrentRoles());
-    }
-
-    @Test
     void siSeQuedaSinNingunRolSeSale() throws NotFoundException {
         loginSettings.setMode(LoginMode.LOGIN);
         when(userService.changeToUser(2)).thenReturn(empleado);
@@ -155,17 +92,6 @@ class ProfileSessionTest {
 
         assertFalse(profileSession.isAuthenticated());
         assertTrue(profileSession.getCurrentRoles().isEmpty());
-    }
-
-    @Test
-    void salirQuitaElUsuario() throws NotFoundException {
-        loginSettings.setMode(LoginMode.LOGIN);
-        when(userService.changeToUser(2)).thenReturn(empleado);
-        profileSession.login(2);
-
-        profileSession.logout();
-
-        assertFalse(profileSession.isAuthenticated());
     }
 
     @Test

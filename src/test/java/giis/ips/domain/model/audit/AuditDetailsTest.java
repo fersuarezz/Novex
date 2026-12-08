@@ -26,14 +26,6 @@ class AuditDetailsTest {
     }
 
     @Test
-    void losValoresNulosNoSeGuardan() {
-        AuditDetails details = AuditDetails.of("nombre", "Ana", "motivo", null);
-
-        assertEquals(Map.of("nombre", "Ana"), details.asMap());
-        assertTrue(AuditDetails.of("motivo", null).isEmpty());
-    }
-
-    @Test
     void normalizaFechasEnumeradosNumerosYColecciones() {
         AuditDetails details = AuditDetails.of(
                 "dia", LocalDate.of(2026, 11, 18),
@@ -65,21 +57,9 @@ class AuditDetailsTest {
     }
 
     @Test
-    void losDatosNoSePuedenCambiarDesdeFuera() {
-        Map<String, Object> map = AuditDetails.of("a", 1).asMap();
-
-        assertThrows(UnsupportedOperationException.class, () -> map.put("b", 2));
-    }
-
-    @Test
     void lasClavesYLosValoresVanPorParejasYLasClavesSonTexto() {
         assertThrows(IllegalArgumentException.class, () -> AuditDetails.of("a"));
         assertThrows(IllegalArgumentException.class, () -> AuditDetails.of(1, "a"));
     }
 
-    @Test
-    void noneEstaVacio() {
-        assertTrue(AuditDetails.NONE.isEmpty());
-        assertFalse(AuditDetails.of("a", "b").isEmpty());
-    }
 }

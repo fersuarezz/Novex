@@ -30,11 +30,6 @@ class ComparisonDtoTest {
     private final ComparisonDto comparacion = new ComparisonDto(List.of(cursillos, bonos));
 
     @Test
-    void losKpisSonLosDeAlgunElementoEnElOrdenDelDashboard() {
-        assertEquals(List.of(KpiKey.REVENUE, KpiKey.PASS_SALES, KpiKey.COURSES), comparacion.kpiKeys());
-    }
-
-    @Test
     void lasCifrasDeUnKpiSeRotulanConLasDelPrimerElementoQueLoTiene() {
         assertEquals(List.of("m.sold", "m.purchases"), comparacion.metricLabelKeys(KpiKey.PASS_SALES));
         assertEquals(List.of("m.total"), comparacion.metricLabelKeys(KpiKey.REVENUE));

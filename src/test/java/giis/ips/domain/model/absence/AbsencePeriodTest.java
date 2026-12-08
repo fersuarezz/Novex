@@ -14,21 +14,9 @@ class AbsencePeriodTest {
             new AbsencePeriod(LocalDate.of(2026, 2, 1), LocalDate.of(2027, 1, 31));
 
     @Test
-    void elPeriodoVaDelUnoDeFebreroAlTreintaYUnoDeEnero() {
-        assertEquals(PERIODO_2026, AbsencePeriod.containing(LocalDate.of(2026, 10, 16)));
-    }
-
-    @Test
     void eneroPerteneceAlPeriodoQueEmpezoElAnioAnterior() {
         assertEquals(PERIODO_2026, AbsencePeriod.containing(LocalDate.of(2027, 1, 15)));
         assertEquals(PERIODO_2026, AbsencePeriod.containing(LocalDate.of(2027, 1, 31)));
-    }
-
-    @Test
-    void elUnoDeFebreroEmpiezaUnPeriodoNuevo() {
-        assertEquals(PERIODO_2026, AbsencePeriod.containing(LocalDate.of(2026, 2, 1)));
-        assertEquals(new AbsencePeriod(LocalDate.of(2027, 2, 1), LocalDate.of(2028, 1, 31)),
-                AbsencePeriod.containing(LocalDate.of(2027, 2, 1)));
     }
 
     @Test

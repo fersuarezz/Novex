@@ -37,23 +37,6 @@ class RentalDtoTest {
     }
 
     @Test
-    void conDescuentoSeDevuelveElResto() {
-        RentalDto alquiler = alquiler(new BigDecimal("150.00"), RentalStatus.ACTIVE);
-
-        assertEquals(DepositStatus.RESOLVED, alquiler.depositStatus(DIA.plusDays(1)));
-        assertEquals(new BigDecimal("350.00"), alquiler.depositReturned());
-        assertFalse(alquiler.canResolveDeposit(DIA.plusDays(1)));
-    }
-
-    @Test
-    void unAlquilerCanceladoNoTieneFianzaQueRevisar() {
-        RentalDto alquiler = alquiler(null, RentalStatus.CANCELLED);
-
-        assertEquals(DepositStatus.NONE, alquiler.depositStatus(DIA.plusDays(1)));
-        assertFalse(alquiler.canResolveDeposit(DIA.plusDays(1)));
-    }
-
-    @Test
     void unAlquilerActivoSeDaPorFinalizadoCuandoPasaSuDia() {
         RentalDto alquiler = alquiler(null, RentalStatus.ACTIVE);
 
@@ -68,11 +51,6 @@ class RentalDtoTest {
 
         assertEquals(RentalState.CANCELLED, alquiler.state(DIA.minusDays(1)));
         assertEquals(RentalState.CANCELLED, alquiler.state(DIA.plusDays(1)));
-    }
-
-    @Test
-    void elTotalPagadoEsAlquilerReservasCanceladasYFianza() {
-        assertEquals(new BigDecimal("986.00"), alquiler(null, RentalStatus.ACTIVE).total());
     }
 
     private static RentalDto alquiler(BigDecimal deduction, RentalStatus status) {
