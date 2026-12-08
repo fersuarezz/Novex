@@ -53,6 +53,37 @@ jobs:
           report_paths: 'target/*-reports/TEST-*.xml'
           fail_on_failure: 'true'
 
+      - name: Coverage summary
+        if: always()
+        run: |
+          f=target/site/jacoco-ut/jacoco.csv
+          if [ -f "$f" ]; then
+            awk -F, 'NR>1 { im+=$4; ic+=$5; bm+=$6; bc+=$7; lm+=$8; lc+=$9; mm+=$12; mc+=$13 }
+              END {
+                printf "## Cobertura (JaCoCo)
+
+| Metrica | Cubierto | Total | %% |
+|---|---|---|---|
+";
+                printf "| Instrucciones | %d | %d | %.2f |
+", ic, ic+im, 100*ic/(ic+im);
+                printf "| Ramas | %d | %d | %.2f |
+", bc, bc+bm, 100*bc/(bc+bm);
+                printf "| Lineas | %d | %d | %.2f |
+", lc, lc+lm, 100*lc/(lc+lm);
+                printf "| Metodos | %d | %d | %.2f |
+", mc, mc+mm, 100*mc/(mc+mm);
+              }' "$f" >> "$GITHUB_STEP_SUMMARY"
+            echo "Descarga el artifact 'coverage-report' y abre index.html para ver el detalle." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - if: always()
+        name: Publish coverage report (JaCoCo) to an artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: target/site/jacoco-ut/
+
       - if: always()
         name: Publish html test reports to an artifact
         uses: actions/upload-artifact@v7
