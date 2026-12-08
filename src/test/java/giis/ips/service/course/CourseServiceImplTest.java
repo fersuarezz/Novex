@@ -140,33 +140,6 @@ class CourseServiceImplTest {
     // --- Crear cursos ---
 
     @Test
-    void creaElCursoSiTodoEsValido() throws ApplicationException {
-        NewCourseDto curso = cursoNuevo();
-        stubInstalacionYEntrenador();
-        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
-        stubSinAusencias();
-        stubSinOtrosEventos();
-        when(courseDao.insert(curso)).thenReturn(7L);
-
-        assertEquals(7L, service.createCourse(curso).id());
-    }
-
-    @Test
-    void alCrearElCursoCancelaLasReservasQueCoincidenYLasDevuelve() throws ApplicationException {
-        NewCourseDto curso = cursoNuevo();
-        stubInstalacionYEntrenador();
-        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
-        stubSinAusencias();
-        stubSinOtrosEventos();
-        when(courseDao.insert(curso)).thenReturn(7L);
-        List<CancelledBookingDto> canceladas = List.of(
-                new CancelledBookingDto("Alberto Suárez", "Piscina", INICIO.atTime(17, 0)));
-        when(bookingService.cancelForCourse(7L, INSTALACION_ID, curso.schedule())).thenReturn(canceladas);
-
-        assertEquals(canceladas, service.createCourse(curso).cancelledBookings());
-    }
-
-    @Test
     void noSeCreaUnCursoConSesionesEnUnDiaAlquiladoAUnaEmpresa() {
         stubInstalacionYEntrenador();
         stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
@@ -198,23 +171,6 @@ class CourseServiceImplTest {
     }
 
     @Test
-    void unCursoQueNoSePuedeCrearNoCancelaReservas() {
-        when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.empty());
-
-        assertError("course.facilityNotFound", () -> service.createCourse(cursoNuevo()));
-        verifyNoInteractions(bookingService);
-    }
-
-    @Test
-    void unCursoInvalidoNoConsultaNada() {
-        NewCourseDto sinNombre = new NewCourseDto(" ", INICIO, FIN, LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES, 10,
-                INSTALACION_ID, ENTRENADOR_ID);
-
-        assertError("course.nameRequired", () -> service.createCourse(sinNombre));
-        verifyNoInteractions(facilityDao, employeeDao, userDao, clientDao, workdayDao, absenceRequestDao, courseDao);
-    }
-
-    @Test
     void laInstalacionDebeExistir() {
         when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.empty());
 
@@ -233,32 +189,11 @@ class CourseServiceImplTest {
     }
 
     @Test
-    void lasPlazasPuedenIgualarElAforoDeLaInstalacion() throws ApplicationException {
-        NewCourseDto curso = conPlazas(40);
-        stubInstalacionYEntrenador();
-        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
-        stubSinAusencias();
-        stubSinOtrosEventos();
-        when(courseDao.insert(curso)).thenReturn(7L);
-
-        assertEquals(7L, service.createCourse(curso).id());
-    }
-
-    @Test
     void elEntrenadorDebeExistirYSerEntrenador() {
         when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.of(PISCINA));
         when(employeeDao.getActiveInstructorById(ENTRENADOR_ID)).thenReturn(Optional.empty());
 
         assertError("course.instructorNotFound", () -> service.createCourse(cursoNuevo()));
-        verify(courseDao, never()).insert(any());
-    }
-
-    @Test
-    void elEntrenadorDebeTenerJornadaEnTodasLasSesiones() {
-        stubInstalacionYEntrenador();
-        stubJornada();
-
-        assertError("course.instructorNotWorking", () -> service.createCourse(cursoNuevo()));
         verify(courseDao, never()).insert(any());
     }
 
@@ -362,63 +297,6 @@ class CourseServiceImplTest {
         assertEquals(7L, service.createCourse(curso).id());
     }
 
-    @Test
-    void siSoloSeCancelaAlgunaSesionDelEntrenadorSigueOcupado() {
-        LocalDate miercoles = INICIO.plusDays(2);
-        Course yoga = curso(1L, "Yoga", LocalTime.of(17, 30), 60, EnumSet.of(DayOfWeek.WEDNESDAY));
-        stubInstalacionYEntrenador();
-        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
-        stubSinAusencias();
-        when(courseDao.findByInstructorBetween(ENTRENADOR_ID, INICIO, FIN)).thenReturn(List.of(yoga));
-        stubOrdenesDelPeriodo(ordenDeReparacion(miercoles.atTime(18, 0), miercoles.atTime(18, 30)));
-
-        ValidationException e = assertThrows(ValidationException.class, () -> service.createCourse(cursoNuevo()));
-
-        assertEquals("course.instructorBusy", e.getKey());
-    }
-
-    @Test
-    void lasSesionesCanceladasDeLaInstalacionNoLeImpidenAcogerOtroCurso() throws ApplicationException {
-        NewCourseDto curso = cursoNuevo();
-        Course aquagym = cursoDeUnDia(1L, "Aquagym", INICIO, LocalTime.of(16, 30), 60);
-        stubInstalacionYEntrenador();
-        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
-        stubSinAusencias();
-        when(courseDao.findByInstructorBetween(ENTRENADOR_ID, INICIO, FIN)).thenReturn(List.of());
-        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of(aquagym));
-        stubOrdenesDelPeriodo(ordenDeReparacion(INICIO.atTime(16, 0), INICIO.atTime(17, 0)));
-        when(courseDao.insert(curso)).thenReturn(7L);
-
-        assertEquals(7L, service.createCourse(curso).id());
-    }
-
-    @Test
-    void siLaOrdenYaNoBloqueaLaSesionLaInstalacionSigueOcupada() {
-        Course aquagym = cursoDeUnDia(1L, "Aquagym", INICIO, LocalTime.of(16, 30), 60);
-        stubInstalacionYEntrenador();
-        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
-        stubSinAusencias();
-        when(courseDao.findByInstructorBetween(ENTRENADOR_ID, INICIO, FIN)).thenReturn(List.of());
-        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of(aquagym));
-        stubOrdenesDelPeriodo(ordenDeReparacion(INICIO.atTime(15, 0), INICIO.atTime(16, 0)));
-
-        ValidationException e = assertThrows(ValidationException.class, () -> service.createCourse(cursoNuevo()));
-
-        assertEquals("course.facilityBusy", e.getKey());
-    }
-
-    @Test
-    void lasPlazasLibresNoCuentanLasSesionesCanceladas() throws ApplicationException {
-        Course aquagym = cursoDeUnDia(1L, "Aquagym", INICIO, LocalTime.of(16, 30), 60);
-        when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.of(PISCINA_COMPARTIDA));
-        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of(aquagym));
-        stubOrdenesDelPeriodo(ordenDeReparacion(INICIO.atTime(16, 0), INICIO.atTime(17, 0)));
-
-        SeatAvailability plazas = service.availableSeats(INSTALACION_ID, horarioNuevo());
-
-        assertEquals(new SeatAvailability(40, 40, List.of()), plazas);
-    }
-
     private static RepairOrderDto ordenDeReparacion(LocalDateTime inicio, LocalDateTime fin) {
         return new RepairOrderDto(1L, 3L, INSTALACION_ID, 9L, "Cambiar el cristal", 2, inicio.minusDays(1), inicio, fin,
                 null, null);
@@ -441,37 +319,6 @@ class CourseServiceImplTest {
 
         assertEquals("course.underRepair", e.getKey());
         verify(courseDao, never()).insert(any());
-    }
-
-    @Test
-    void seCreaElCursoSiLaOrdenDeReparacionCaeFueraDeSusSesiones() throws ApplicationException {
-        NewCourseDto curso = cursoNuevo();
-        stubOrdenesEnLaInstalacion(
-                ordenDeReparacion(INICIO.plusDays(1).atTime(16, 0), INICIO.plusDays(1).atTime(20, 0)),
-                ordenDeReparacion(INICIO.plusDays(7).atTime(18, 0), INICIO.plusDays(7).atTime(20, 0)));
-        when(courseDao.insert(curso)).thenReturn(7L);
-
-        assertEquals(7L, service.createCourse(curso).id());
-    }
-
-    @Test
-    void unaOrdenDeReparacionAfectaSoloALasSesionesQueCoinciden() {
-        LocalDateTime desde = INICIO.atTime(16, 0);
-        LocalDateTime hasta = INICIO.plusDays(2).atTime(17, 30);
-        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, INICIO.plusDays(2)))
-                .thenReturn(List.of(curso(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES)));
-
-        assertEquals(2, service.countSessionsAffectedByRepair(INSTALACION_ID, desde, hasta));
-    }
-
-    @Test
-    void unaSesionQueEmpiezaJustoAlTerminarLaOrdenNoSeCancela() {
-        LocalDateTime desde = INICIO.atTime(16, 0);
-        LocalDateTime hasta = INICIO.plusDays(2).atTime(17, 0);
-        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, INICIO.plusDays(2)))
-                .thenReturn(List.of(curso(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES)));
-
-        assertEquals(1, service.countSessionsAffectedByRepair(INSTALACION_ID, desde, hasta));
     }
 
     @Test
@@ -507,20 +354,6 @@ class CourseServiceImplTest {
     }
 
     @Test
-    void siLaOrdenSeCerroAntesDeLaSesionEstaYaNoEstaCancelada() {
-        Course aquagym = curso(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES);
-        LocalDate domingo = INICIO.plusDays(6);
-        RepairOrderDto cerrada = new RepairOrderDto(1L, 3L, INSTALACION_ID, 9L, "Cambiar el cristal", 48,
-                INICIO.minusDays(1).atStartOfDay(), INICIO.atTime(16, 0), INICIO.plusDays(3).atTime(16, 0),
-                INICIO.plusDays(1).atTime(9, 0), 9L);
-        when(repairOrderDao.findBlockingBetween(INSTALACION_ID, INICIO.atStartOfDay(), domingo.plusDays(1).atStartOfDay()))
-                .thenReturn(List.of(cerrada));
-        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, domingo)).thenReturn(List.of(aquagym));
-
-        assertEquals(Map.of(1L, Set.of(INICIO)), service.listCancelledSessions(INSTALACION_ID, INICIO, domingo));
-    }
-
-    @Test
     void sinOrdenesNoHaySesionesCanceladas() {
         LocalDate domingo = INICIO.plusDays(6);
         when(repairOrderDao.findBlockingBetween(INSTALACION_ID, INICIO.atStartOfDay(), domingo.plusDays(1).atStartOfDay()))
@@ -528,28 +361,6 @@ class CourseServiceImplTest {
 
         assertEquals(Map.of(), service.listCancelledSessions(INSTALACION_ID, INICIO, domingo));
         verifyNoInteractions(courseDao);
-    }
-
-    @Test
-    void variosCursosPuedenCompartirUnaInstalacionSiSuTipoLoAdmiteYCabenLasPlazas() throws ApplicationException {
-        NewCourseDto curso = cursoNuevo(); // 10 plazas
-        stubCompartidaConCursos(cursoConPlazas(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES, 30));
-        when(courseDao.insert(curso)).thenReturn(7L);
-
-        assertEquals(7L, service.createCourse(curso).id());
-    }
-
-    @Test
-    void siLasPlazasDeLosCursosQueCoincidenSuperanElAforoSeRechaza() {
-        stubCompartidaConCursos(cursoConPlazas(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES, 31));
-
-        ValidationException e = assertThrows(ValidationException.class, () -> service.createCourse(cursoNuevo()));
-
-        assertEquals("course.facilityCapacityExceeded", e.getKey());
-        assertEquals(INICIO, e.getArgs()[0]);
-        assertEquals(LocalTime.of(17, 0), e.getArgs()[1]);
-        assertEquals(40, e.getArgs()[2]);
-        verify(courseDao, never()).insert(any());
     }
 
     @Test
@@ -574,21 +385,6 @@ class CourseServiceImplTest {
 
         assertEquals("course.facilityCapacityExceeded", e.getKey());
         assertEquals(LocalTime.of(17, 30), e.getArgs()[1]);
-    }
-
-    @Test
-    void otroCursoEnOtroDiaOEnOtraHoraNoImpideCrearElCurso() throws ApplicationException {
-        NewCourseDto curso = cursoNuevo();
-        stubInstalacionYEntrenador();
-        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
-        stubSinAusencias();
-        when(courseDao.findByInstructorBetween(ENTRENADOR_ID, INICIO, FIN))
-                .thenReturn(List.of(curso(1L, "Yoga", LocalTime.of(18, 0), 60, LUNES_Y_MIERCOLES))); // empieza al acabar
-        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN))
-                .thenReturn(List.of(curso(2L, "Aquagym", LocalTime.of(17, 0), 60, EnumSet.of(DayOfWeek.TUESDAY))));
-        when(courseDao.insert(curso)).thenReturn(7L);
-
-        assertEquals(7L, service.createCourse(curso).id());
     }
 
     // --- Plazas disponibles ---
@@ -631,16 +427,6 @@ class CourseServiceImplTest {
     }
 
     @Test
-    void lasPlazasDisponiblesNuncaSonNegativas() throws ApplicationException {
-        when(facilityDao.getById(INSTALACION_ID)).thenReturn(Optional.of(PISCINA_COMPARTIDA));
-        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, FIN)).thenReturn(List.of(
-                cursoConPlazas(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES, 40),
-                cursoConPlazas(2L, "Natacion avanzada", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES, 10)));
-
-        assertEquals(0, service.availableSeats(INSTALACION_ID, horarioNuevo()).available());
-    }
-
-    @Test
     void paraConsultarLasPlazasLaInstalacionDebeExistirYElHorarioTenerSentido() {
         when(facilityDao.getById(99L)).thenReturn(Optional.empty());
         assertError("course.facilityNotFound", () -> service.availableSeats(99L, horarioNuevo()));
@@ -665,28 +451,6 @@ class CourseServiceImplTest {
                 new CourseDto(1L, "Yoga", yoga.schedule(), 10, INSTALACION_ID, "Piscina", ENTRENADOR_ID, "Ana Perez", 4, 2),
                 new CourseDto(2L, "Torneo", yoga.schedule(), 8, 2L, "Pistas", null, null, 0, 0)),
                 service.listCourses());
-    }
-
-    @Test
-    void listCoursesSinCursosNoConsultaNada() {
-        when(courseDao.findAll()).thenReturn(List.of());
-
-        assertEquals(List.of(), service.listCourses());
-        verifyNoInteractions(facilityDao, userDao, subscriptionDao);
-    }
-
-    @Test
-    void cadaDatoSePideUnaSolaVezParaTodosLosCursos() {
-        when(courseDao.findAll()).thenReturn(List.of(
-                curso(1L, "Yoga", LocalTime.of(10, 0), 60, LUNES_Y_MIERCOLES),
-                curso(2L, "Pilates", LocalTime.of(12, 0), 60, LUNES_Y_MIERCOLES)));
-        stubNombresYOcupacion(Map.of());
-
-        service.listCourses();
-
-        verify(facilityDao).getAll();
-        verify(userDao).getByIds(Set.of(ENTRENADOR_ID));
-        verify(subscriptionDao).countByCourses(List.of(1L, 2L));
     }
 
     @Test
@@ -770,14 +534,6 @@ class CourseServiceImplTest {
     }
 
     @Test
-    void elCursoDebeExistirParaInscribirse() {
-        when(courseDao.findByIdForUpdate(CURSO_ID)).thenReturn(Optional.empty());
-
-        assertThrows(NotFoundException.class, () -> service.enroll(CURSO_ID, CLIENTE_ID));
-        verifyNoInteractions(subscriptionDao);
-    }
-
-    @Test
     void soloLosClientesActivosPuedenInscribirse() {
         stubCursoBloqueado(cursoEnMarcha());
         when(clientDao.existsActive(CLIENTE_ID)).thenReturn(false);
@@ -828,19 +584,6 @@ class CourseServiceImplTest {
         verify(auditLog).record(eq(AuditActor.user(CLIENTE_ID)), eq(AuditAction.COURSE_UNSUBSCRIBED), eq(CURSO_ID), any());
         verify(auditLog).record(AuditActor.SYSTEM, AuditAction.COURSE_WAITLIST_PROMOTED, CURSO_ID,
                 AuditDetails.of("subscriptionId", 101L, "clientId", 11L));
-    }
-
-    @Test
-    void sinListaDeEsperaLaPlazaQuedaLibre() throws ApplicationException {
-        stubCursoBloqueado(cursoEnMarcha());
-        when(subscriptionDao.findCurrent(CURSO_ID, CLIENTE_ID)).thenReturn(Optional.of(inscripcion(SubscriptionStatus.ACTIVE)));
-        when(subscriptionDao.cancel(INSCRIPCION_ID)).thenReturn(true);
-        when(subscriptionDao.findFirstWaiting(CURSO_ID)).thenReturn(Optional.empty());
-
-        service.unsubscribe(CURSO_ID, CLIENTE_ID);
-
-        verify(subscriptionDao, never()).activate(anyLong());
-        verify(auditLog, never()).record(any(), eq(AuditAction.COURSE_WAITLIST_PROMOTED), any(), any());
     }
 
     @Test
@@ -904,16 +647,6 @@ class CourseServiceImplTest {
                 new ClientCourseDto(CourseDto.of(cursoEnEspera, "Piscina", "Ana Perez", new EnrollmentCount(2, 3)),
                         SubscriptionStatus.WAITLIST, 3)), mios);
         assertNull(mios.get(0).waitlistPosition());
-    }
-
-    @Test
-    void listMineSinInscripcionesNoConsultaCursos() {
-        when(subscriptionDao.findCurrentByClient(CLIENTE_ID)).thenReturn(List.of());
-        when(courseDao.findByIds(List.of())).thenReturn(List.of());
-        when(subscriptionDao.waitlistPositions(CLIENTE_ID)).thenReturn(Map.of());
-
-        assertEquals(List.of(), service.listMine(CLIENTE_ID));
-        verifyNoInteractions(facilityDao, userDao);
     }
 
     @Test

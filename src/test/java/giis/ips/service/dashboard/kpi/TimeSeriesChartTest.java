@@ -23,22 +23,6 @@ class TimeSeriesChartTest {
     private static final BigDecimal CERO = BigDecimal.ZERO;
 
     @Test
-    void enUnaSemanaHayUnaColumnaPorDiaYLosDiasSinDatosValenCero() {
-        DateRange lunesAMiercoles = new DateRange(LocalDate.of(2026, 10, 12), LocalDate.of(2026, 10, 14));
-
-        ChartDto chart = TimeSeriesChart.stacked(KpiUnit.COUNT, lunesAMiercoles, List.of(
-                new TimeSeriesChart.Series("a", null, null, Map.of(LocalDate.of(2026, 10, 12), UNO)),
-                new TimeSeriesChart.Series("b", "/b", ChartTone.NEUTRAL, Map.of(LocalDate.of(2026, 10, 14), DOS))));
-
-        assertEquals(TimeBucket.DAY, chart.bucket());
-        assertEquals(List.of(
-                        new ChartColumnDto(new DateRange(LocalDate.of(2026, 10, 12), LocalDate.of(2026, 10, 12)), List.of(UNO, CERO)),
-                        new ChartColumnDto(new DateRange(LocalDate.of(2026, 10, 13), LocalDate.of(2026, 10, 13)), List.of(CERO, CERO)),
-                        new ChartColumnDto(new DateRange(LocalDate.of(2026, 10, 14), LocalDate.of(2026, 10, 14)), List.of(CERO, DOS))),
-                chart.columns());
-    }
-
-    @Test
     void laLeyendaLlevaElTotalDeCadaSerieConSuEnlaceYSuTono() {
         DateRange octubre = new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
 

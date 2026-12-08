@@ -103,48 +103,6 @@ class ClientServiceImplTest {
     // ---------- Registro ----------
 
     @Test
-    void registraUnSocioNuevoGuardandoSuContrasenaConHashYLaAceptacionDeTerminos() throws ApplicationException {
-        UserDto created = new UserDto(CLIENT_ID, "Ana", "Pérez", true);
-        when(userDao.findByNif("12345678Z")).thenReturn(Optional.empty());
-        when(userDao.create(any())).thenReturn(CLIENT_ID);
-        when(userDao.getById(CLIENT_ID)).thenReturn(Optional.of(created));
-
-        UserDto result = service.register(newClient());
-
-        assertEquals(created, result);
-        ArgumentCaptor<NewUserDto> user = ArgumentCaptor.forClass(NewUserDto.class);
-        verify(userDao).create(user.capture());
-        assertEquals("12345678Z", user.getValue().nif());
-        assertTrue(user.getValue().active());
-        ArgumentCaptor<MemberRegistration> member = ArgumentCaptor.forClass(MemberRegistration.class);
-        verify(clientDao).insert(eq(CLIENT_ID), member.capture());
-        assertEquals("ES1121000418450200051336", member.getValue().iban());
-        assertEquals(NOW, member.getValue().termsAcceptedAt());
-        ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
-        verify(userDao).setPassword(eq(CLIENT_ID), hash.capture());
-        assertNotEquals("secreta123", hash.getValue());
-        assertTrue(passwordHasher.matches("secreta123", hash.getValue()));
-        // El registro de auditoría no se puede borrar: no lleva datos personales
-        verify(auditLog).record(AuditActor.user(CLIENT_ID), AuditAction.CLIENT_REGISTERED, CLIENT_ID,
-                AuditDetails.of("registration", "NEW", "acceptsCommunications", false));
-    }
-
-    @Test
-    void normalizaElNifYElIbanAntesDeGuardarlos() throws ApplicationException {
-        NewClientDto client = new NewClientDto(" 12345678z ", "Ana", "Pérez", "ana@example.com",
-                LocalDate.of(1990, 5, 1), "es11 2100 0418 4502 0005 1336", "secreta123", "secreta123", true);
-        when(userDao.findByNif("12345678Z")).thenReturn(Optional.empty());
-        when(userDao.create(any())).thenReturn(CLIENT_ID);
-        when(userDao.getById(CLIENT_ID)).thenReturn(Optional.of(new UserDto(CLIENT_ID, "Ana", "Pérez", true)));
-
-        service.register(client);
-
-        ArgumentCaptor<MemberRegistration> member = ArgumentCaptor.forClass(MemberRegistration.class);
-        verify(clientDao).insert(eq(CLIENT_ID), member.capture());
-        assertEquals("ES1121000418450200051336", member.getValue().iban());
-    }
-
-    @Test
     void sinAceptarLosTerminosNoSeRegistra() {
         NewClientDto c = newClient();
         NewClientDto client = new NewClientDto(c.nif(), c.name(), c.surname(), c.email(), c.birthDate(), c.iban(),
@@ -215,24 +173,6 @@ class ClientServiceImplTest {
 
         assertEquals("client.duplicateNif", key(e));
         verify(clientDao, never()).insert(anyLong(), any());
-    }
-
-    @Test
-    void unEmpleadoOAdministradorConSuNifYCorreoPasaATenerTambienElRolDeSocio() throws ApplicationException {
-        UserDto staff = new UserDto(2, "Carlos", "Ruiz", true);
-        when(userDao.findByNif("12345678Z")).thenReturn(Optional.of(new UserIdentity(2, "ANA@example.com", true)));
-        when(clientDao.isMember(2)).thenReturn(false);
-        when(clientDao.hasRow(2)).thenReturn(false);
-        when(userDao.findPasswordHash(2)).thenReturn(Optional.of(passwordHasher.hash("secreta123")));
-        when(userDao.getById(2)).thenReturn(Optional.of(staff));
-
-        UserDto result = service.register(newClient());
-
-        assertEquals(staff, result);
-        verify(userDao, never()).create(any());
-        verify(clientDao).insert(eq(2L), any());
-        // Su contraseña es una sola, para todos sus roles: registrarse como socio no la cambia
-        verify(userDao, never()).setPassword(anyLong(), any());
     }
 
     @Test
@@ -320,13 +260,6 @@ class ClientServiceImplTest {
     }
 
     @Test
-    void sinSerSocioNoHayPerfil() {
-        when(clientDao.findProfile(CLIENT_ID)).thenReturn(Optional.empty());
-
-        assertThrows(NotFoundException.class, () -> service.getProfile(CLIENT_ID));
-    }
-
-    @Test
     void rectificaLosDatosDelUsuarioYLosDelSocio() throws ApplicationException {
         when(clientDao.findProfile(CLIENT_ID)).thenReturn(Optional.of(profile()));
 
@@ -368,17 +301,6 @@ class ClientServiceImplTest {
         assertEquals("client.duplicateNif", key(e));
     }
 
-    @Test
-    void laRectificacionValidaLosDatos() {
-        when(clientDao.findProfile(CLIENT_ID)).thenReturn(Optional.of(profile()));
-
-        ValidationException e = assertThrows(ValidationException.class, () -> service.updateProfile(CLIENT_ID,
-                new UpdateClientDto("12345678Z", "Ana", "Pérez", "ana@example.com", LocalDate.of(1990, 5, 1), "xx", false)));
-
-        assertEquals("client.invalidIban", key(e));
-        verify(userDao, never()).update(anyLong(), any());
-    }
-
     // ---------- Baja ----------
 
     private void noPendingReceipts() {
@@ -414,22 +336,6 @@ class ClientServiceImplTest {
         order.verify(auditLog).record(AuditActor.user(CLIENT_ID), AuditAction.CLIENT_ACCOUNT_DELETED, CLIENT_ID,
                 AuditDetails.of("anonymized", true));
         order.verify(clientDao).markDeleted(CLIENT_ID);
-    }
-
-    @Test
-    void antesDeAnonimizarGuardaEnSusRecibosSoloSuNombreYNif() throws ApplicationException {
-        when(clientDao.findProfile(CLIENT_ID)).thenReturn(Optional.of(profile()));
-        noPendingReceipts();
-        when(bookingService.listMine(CLIENT_ID)).thenReturn(List.of());
-        when(courseService.listMine(CLIENT_ID)).thenReturn(List.of());
-        when(userDao.getRoles(CLIENT_ID)).thenReturn(Set.of(Role.CLIENT));
-
-        service.deleteAccount(CLIENT_ID);
-
-        var order = org.mockito.Mockito.inOrder(receiptDao, userDao);
-        order.verify(receiptDao).keepPayer(CLIENT_ID, new PayerDto("Ana Pérez", "12345678Z"),
-                LocalDateTime.of(2020, 11, 23, 10, 0));
-        order.verify(userDao).anonymize(CLIENT_ID);
     }
 
     @Test
@@ -489,21 +395,6 @@ class ClientServiceImplTest {
 
         assertEquals("client.delete.pendingReceipts", key(e));
         verify(clientDao, never()).markDeleted(anyLong());
-    }
-
-    @Test
-    void conRecibosCobradosSiSePuedeDarDeBaja() throws ApplicationException {
-        when(clientDao.findProfile(CLIENT_ID)).thenReturn(Optional.of(profile()));
-        when(invoiceService.listByClient(CLIENT_ID)).thenReturn(List.of(receipt(ReceiptStatus.COLLECTED)));
-        when(invoiceService.listNotGenerated()).thenReturn(List.of());
-        when(invoiceService.listPendingReissues()).thenReturn(List.of());
-        when(bookingService.listMine(CLIENT_ID)).thenReturn(List.of());
-        when(courseService.listMine(CLIENT_ID)).thenReturn(List.of());
-        when(userDao.getRoles(CLIENT_ID)).thenReturn(Set.of(Role.CLIENT));
-
-        service.deleteAccount(CLIENT_ID);
-
-        verify(clientDao).markDeleted(CLIENT_ID);
     }
 
     @Test

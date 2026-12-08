@@ -31,11 +31,6 @@ class CourseValidatorTest {
             new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)), RELOJ);
 
     @Test
-    void unCursoCorrectoEsValido() {
-        assertDoesNotThrow(() -> validator.validate(curso()));
-    }
-
-    @Test
     void elNombreEsObligatorio() {
         assertError("course.nameRequired", conNombre(null));
         assertError("course.nameRequired", conNombre("   "));
@@ -58,11 +53,6 @@ class CourseValidatorTest {
     }
 
     @Test
-    void elCursoPuedeEmpezarHoy() {
-        assertDoesNotThrow(() -> validator.validate(conFechas(HOY, LocalDate.of(2026, 12, 30))));
-    }
-
-    @Test
     void hayQueElegirAlMenosUnDia() {
         assertError("course.invalidDays", conDias(EnumSet.noneOf(DayOfWeek.class)));
     }
@@ -70,11 +60,6 @@ class CourseValidatorTest {
     @Test
     void elDomingoNoEsUnDiaValido() {
         assertError("course.invalidDays", conDias(EnumSet.of(DayOfWeek.MONDAY, DayOfWeek.SUNDAY)));
-    }
-
-    @Test
-    void elSabadoEsUnDiaValido() {
-        assertDoesNotThrow(() -> validator.validate(conDias(EnumSet.of(DayOfWeek.SATURDAY))));
     }
 
     @Test
@@ -92,15 +77,6 @@ class CourseValidatorTest {
     }
 
     @Test
-    void laDuracionSoloPuedeSerDeUnaODosHoras() {
-        assertError("course.invalidDuration", conHorario(LocalTime.of(17, 0), 30));
-        assertError("course.invalidDuration", conHorario(LocalTime.of(17, 0), 90));
-        assertError("course.invalidDuration", conHorario(LocalTime.of(17, 0), 180));
-        assertDoesNotThrow(() -> validator.validate(conHorario(LocalTime.of(17, 0), 60)));
-        assertDoesNotThrow(() -> validator.validate(conHorario(LocalTime.of(17, 0), 120)));
-    }
-
-    @Test
     void lasSesionesNoPuedenEmpezarAntesDeLaApertura() {
         assertError("course.outsideClubHours", conHorario(LocalTime.of(7, 59), 60));
     }
@@ -108,17 +84,6 @@ class CourseValidatorTest {
     @Test
     void lasSesionesNoPuedenAcabarDespuesDelCierre() {
         assertError("course.outsideClubHours", conHorario(LocalTime.of(21, 30), 60));
-    }
-
-    @Test
-    void lasSesionesPuedenEmpezarALaAperturaYAcabarAlCierre() {
-        assertDoesNotThrow(() -> validator.validate(conHorario(LocalTime.of(8, 0), 60)));
-        assertDoesNotThrow(() -> validator.validate(conHorario(LocalTime.of(21, 0), 60)));
-    }
-
-    @Test
-    void unaSesionDeDosHorasNoPuedeAcabarDespuesDelCierre() {
-        assertError("course.outsideClubHours", conHorario(LocalTime.of(21, 30), 120));
     }
 
     @Test

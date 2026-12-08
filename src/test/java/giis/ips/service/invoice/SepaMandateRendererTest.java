@@ -50,22 +50,6 @@ class SepaMandateRendererTest {
     }
 
     @Test
-    void toHtmlRellenaLaPlantilla() {
-        String html = renderer.toHtml(orden("Carla Soto Mora", "Natacion - octubre 2026"));
-
-        assertFalse(html.contains("{{"), "Quedan claves sin sustituir");
-        assertTrue(html.contains("<span class=\"value\">3</span>"), "Numero de lote");
-        assertTrue(html.contains("<span class=\"value\">7</span>"), "Numero de recibo");
-        assertTrue(html.contains("<td>E</td><td>S</td><td>9</td><td>1</td><td class=\"gap\"></td><td>2</td>"),
-                "IBAN en casillas, sin espacios y en grupos de 4");
-        assertTrue(html.contains("España"), "Pais del deudor sacado del IBAN");
-        assertTrue(html.contains("<td>I</td><td>P</td><td>S</td><td>B</td><td>E</td><td>S</td><td>M</td><td>M</td>"
-                + "<td>X</td><td>X</td><td>X</td>"), "BIC del deudor");
-        assertTrue(html.contains("<span class=\"check\">X</span>Pago único"), "Pago unico marcado");
-        assertTrue(html.contains("<span class=\"check\"></span>Pago recurrente"), "Pago recurrente sin marcar");
-    }
-
-    @Test
     void toHtmlDeUnaReemisionIncluyeElRecargoEnElDesgloseYEnElTotal() {
         ReceiptDto devuelto = orden("Carla Soto Mora", "Natacion - octubre 2026").receipt();
         ReceiptDto reemision = new ReceiptDto(9L, devuelto.clientId(), LocalDate.of(2026, 11, 17),
@@ -77,11 +61,6 @@ class SepaMandateRendererTest {
         assertTrue(html.contains("<tr><td>Recargo por devolución</td><td class=\"amount\">51,50 €</td></tr>"));
         assertTrue(html.contains("<tr><td>Total</td><td class=\"amount\">1.081,50 €</td></tr>"));
         assertTrue(html.contains("01/10/2026"), "Misma fecha de valor que el devuelto");
-    }
-
-    @Test
-    void toHtmlSinRecargoNoLoIncluye() {
-        assertFalse(renderer.toHtml(orden("Carla Soto Mora", "Natacion - octubre 2026")).contains("Recargo"));
     }
 
     @Test

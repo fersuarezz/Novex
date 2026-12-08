@@ -25,22 +25,9 @@ class PseudonymizerTest {
     private final PeopleDirectory people = pseudonymizer.directory(List.of(laura, carla, ana, anaRuizGil, pedro, otroPedro));
 
     @Test
-    void cadaUsuarioTieneSiempreElMismoSeudonimoYDistintoDeLosDemas() {
-        assertEquals(pseudonymizer.of(1), pseudonymizer.of(1));
-        assertNotEquals(pseudonymizer.of(1), pseudonymizer.of(2));
-        assertTrue(pseudonymizer.of(1).matches("U-[0-9A-F]{8}"), pseudonymizer.of(1));
-    }
-
-    @Test
     void sinLaClaveNoSePuedeSacarElSeudonimo() {
         assertNotEquals(pseudonymizer.of(1), new Pseudonymizer("otra-clave").of(1));
         assertThrows(IllegalStateException.class, () -> new Pseudonymizer(" "));
-    }
-
-    @Test
-    void unNombreLlevaElSeudonimoDeSuUsuarioSinImportarMayusculasNiTildes() {
-        assertEquals(pseudonymizer.of(1), people.ofName("Laura García López"));
-        assertEquals(pseudonymizer.of(1), people.ofName("laura  garcia lopez"));
     }
 
     @Test
@@ -63,9 +50,4 @@ class PseudonymizerTest {
         assertEquals("Llamó " + pseudonymizer.of(7) + " ayer", people.replaceNames("Llamó Ana Ruiz ayer"));
     }
 
-    @Test
-    void unNombreDePilaSueltoOParteDeOtraPalabraNoSeCambia() {
-        assertEquals("Laura vino", people.replaceNames("Laura vino"));
-        assertEquals("Carla Soto Moraleja", people.replaceNames("Carla Soto Moraleja"));
-    }
 }

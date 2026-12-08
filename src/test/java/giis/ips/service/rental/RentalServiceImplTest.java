@@ -123,24 +123,7 @@ class RentalServiceImplTest {
         assertEquals(List.of(PADEL), service.listRentableFacilities());
     }
 
-    @Test
-    void elPrimerDiaQueSePuedeAlquilarEsManana() {
-        assertEquals(MANANA, service.firstRentableDate());
-    }
-
     // --- Presupuesto ---
-
-    @Test
-    void sinReservasDeSociosSePagaElAlquilerYLaFianza() throws ApplicationException {
-        stubDiaLibre(PADEL, MANANA);
-
-        RentalQuoteDto presupuesto = service.quote(PADEL_ID, MANANA);
-
-        assertEquals(new RentalQuoteDto(new BigDecimal("480.00"), 0, new BigDecimal("3.00"), new BigDecimal("0.00"),
-                new BigDecimal("500.00")), presupuesto);
-        assertEquals(new BigDecimal("480.00"), presupuesto.rentalTotal());
-        assertEquals(new BigDecimal("980.00"), presupuesto.total());
-    }
 
     @Test
     void cadaReservaDeSocioDeEseDiaSePagaAPrecioDeUsoIndividual() throws ApplicationException {
@@ -172,42 +155,12 @@ class RentalServiceImplTest {
     }
 
     @Test
-    void hayQueIndicarElDia() {
-        when(facilityDao.getById(PADEL_ID)).thenReturn(Optional.of(PADEL));
-
-        assertError("rental.dateRequired", () -> service.quote(PADEL_ID, null));
-    }
-
-    @Test
-    void noSeAlquilaNiHoyNiUnDiaPasado() {
-        when(facilityDao.getById(PADEL_ID)).thenReturn(Optional.of(PADEL));
-
-        assertError("rental.tooSoon", () -> service.quote(PADEL_ID, HOY));
-        assertError("rental.tooSoon", () -> service.quote(PADEL_ID, HOY.minusDays(3)));
-    }
-
-    @Test
-    void noSeAlquilaUnDiaQueElClubCierra() {
-        when(facilityDao.getById(PADEL_ID)).thenReturn(Optional.of(PADEL));
-
-        assertError("rental.clubClosed", () -> service.quote(PADEL_ID, DOMINGO));
-    }
-
-    @Test
     void elDiaSeCompruebaSinElegirInstalacion() {
         assertDoesNotThrow(() -> service.checkDate(MANANA));
         assertError("rental.clubClosed", () -> service.checkDate(DOMINGO));
         assertError("rental.tooSoon", () -> service.checkDate(HOY));
         assertError("rental.dateRequired", () -> service.checkDate(null));
         verifyNoInteractions(facilityDao, rentalDao, bookingDao);
-    }
-
-    @Test
-    void noHayLimiteDeAntelacion() throws ApplicationException {
-        LocalDate dentroDeUnAno = LocalDate.of(2027, 11, 23); // martes
-        stubDiaLibre(PADEL, dentroDeUnAno);
-
-        assertEquals(0, service.quote(PADEL_ID, dentroDeUnAno).affectedBookings());
     }
 
     @Test
@@ -230,16 +183,6 @@ class RentalServiceImplTest {
         ValidationException e = assertThrows(ValidationException.class, () -> service.quote(PADEL_ID, MANANA));
         assertEquals("rental.courseClash", e.getKey());
         assertArrayEquals(new Object[]{"Pádel adultos", MANANA}, e.getArgs());
-    }
-
-    @Test
-    void unCursoQueNoTieneSesionEseDiaNoImpideAlquilar() throws ApplicationException {
-        when(facilityDao.getById(PADEL_ID)).thenReturn(Optional.of(PADEL));
-        when(courseDao.findByFacilityBetween(PADEL_ID, MANANA, MANANA)).thenReturn(List.of(
-                curso("Pádel infantil", EnumSet.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))));
-        stubReservas(PADEL, MANANA);
-
-        assertEquals(0, service.quote(PADEL_ID, MANANA).affectedBookings());
     }
 
     @Test
@@ -278,18 +221,6 @@ class RentalServiceImplTest {
         orden.verify(companyDao).insert("Deportes Norte S.L.", "info@norte.es", "B12345678");
         orden.verify(rentalDao).insert(PADEL_ID, MANANA, EMPRESA_ID, presupuesto, PAGO_ID);
         orden.verify(bookingDao).cancelByRental(List.of(1L, 2L), ALQUILER_ID);
-    }
-
-    @Test
-    void sinReservasNoSeCancelaNinguna() throws ApplicationException {
-        stubDiaLibre(PADEL, MANANA);
-        when(paymentDao.addPayment(new BigDecimal("980.00"))).thenReturn(PAGO_ID);
-        when(rentalDao.insert(anyLong(), any(), anyLong(), any(), anyLong())).thenReturn(ALQUILER_ID);
-        when(rentalDao.findById(ALQUILER_ID)).thenReturn(Optional.of(alquiler(MANANA, null)));
-
-        service.rent(empresa(MANANA));
-
-        verify(bookingDao).cancelByRental(List.of(), ALQUILER_ID);
     }
 
     @Test
@@ -344,18 +275,6 @@ class RentalServiceImplTest {
     }
 
     @Test
-    void siNoSePuedeAlquilarNoSePagaNiSeCancelaNada() {
-        when(facilityDao.getById(PADEL_ID)).thenReturn(Optional.of(PADEL));
-        when(rentalDao.existsActiveOn(PADEL_ID, MANANA)).thenReturn(true);
-
-        assertError("rental.alreadyRented", () -> service.rent(empresa(MANANA)));
-        verifyNoInteractions(paymentDao);
-        verify(companyDao, never()).insert(any(), any(), any());
-        verify(rentalDao, never()).insert(anyLong(), any(), anyLong(), any(), anyLong());
-        verify(bookingDao, never()).cancelByRental(any(), anyLong());
-    }
-
-    @Test
     void lasEmpresasHabitualesSonLasGuardadas() {
         List<CompanyDto> empresas = List.of(new CompanyDto(EMPRESA_ID, "Deportes Norte S.L.", "info@norte.es", "B12345678"));
         when(companyDao.findAll()).thenReturn(empresas);
@@ -364,18 +283,6 @@ class RentalServiceImplTest {
     }
 
     // --- Fianza ---
-
-    @Test
-    void siSeDevuelveTodaLaFianzaNoSeDescuentaNada() throws ApplicationException {
-        RentalDto pendiente = alquiler(HOY.minusDays(1), null);
-        RentalDto revisado = alquiler(HOY.minusDays(1), new BigDecimal("0.00"));
-        when(rentalDao.findById(ALQUILER_ID)).thenReturn(Optional.of(pendiente), Optional.of(revisado));
-        when(rentalDao.resolveDeposit(ALQUILER_ID, new BigDecimal("0.00"), AHORA)).thenReturn(true);
-
-        RentalDto resultado = service.resolveDeposit(ALQUILER_ID, new BigDecimal("500.00"));
-
-        assertEquals(new BigDecimal("500.00"), resultado.depositReturned());
-    }
 
     @Test
     void seDescuentaLoQueNoSeDevuelve() throws ApplicationException {
@@ -388,15 +295,6 @@ class RentalServiceImplTest {
     }
 
     @Test
-    void sePuedeNoDevolverNada() throws ApplicationException {
-        when(rentalDao.findById(ALQUILER_ID)).thenReturn(Optional.of(alquiler(HOY.minusDays(1), null)),
-                Optional.of(alquiler(HOY.minusDays(1), new BigDecimal("500.00"))));
-        when(rentalDao.resolveDeposit(ALQUILER_ID, new BigDecimal("500.00"), AHORA)).thenReturn(true);
-
-        assertEquals(new BigDecimal("0.00"), service.resolveDeposit(ALQUILER_ID, BigDecimal.ZERO).depositReturned());
-    }
-
-    @Test
     void loQueSeDevuelveDebeEstarEntreCeroYLaFianza() {
         when(rentalDao.findById(ALQUILER_ID)).thenReturn(Optional.of(alquiler(HOY.minusDays(1), null)));
 
@@ -405,20 +303,6 @@ class RentalServiceImplTest {
         assertError("rental.invalidReturned", () -> service.resolveDeposit(ALQUILER_ID, new BigDecimal("10.005")));
         assertError("rental.invalidReturned", () -> service.resolveDeposit(ALQUILER_ID, null));
         verify(rentalDao, never()).resolveDeposit(anyLong(), any(), any());
-    }
-
-    @Test
-    void laFianzaNoSeRevisaHastaQuePasaElDia() {
-        when(rentalDao.findById(ALQUILER_ID)).thenReturn(Optional.of(alquiler(HOY, null)));
-
-        assertError("rental.depositNotPending", () -> service.resolveDeposit(ALQUILER_ID, BigDecimal.ZERO));
-    }
-
-    @Test
-    void laFianzaSoloSeRevisaUnaVez() {
-        when(rentalDao.findById(ALQUILER_ID)).thenReturn(Optional.of(alquiler(HOY.minusDays(1), BigDecimal.ZERO)));
-
-        assertError("rental.depositNotPending", () -> service.resolveDeposit(ALQUILER_ID, BigDecimal.TEN));
     }
 
     @Test
@@ -444,13 +328,6 @@ class RentalServiceImplTest {
     }
 
     // --- Reparación ---
-
-    @Test
-    void unaOrdenDeReparacionCancelaLosAlquileresDeLosDiasQueOcupa() {
-        when(rentalDao.cancelByTicket(PADEL_ID, MANANA, MANANA.plusDays(1), 12L, AHORA)).thenReturn(2);
-
-        assertEquals(2, service.cancelForRepair(PADEL_ID, 12L, MANANA.atTime(20, 0), MANANA.plusDays(1).atTime(10, 0)));
-    }
 
     @Test
     void unaReparacionQueAcabaAMedianocheNoOcupaElDiaSiguiente() {

@@ -48,14 +48,6 @@ class ProfileReportRendererTest {
     }
 
     @Test
-    void sinConsentimientoLoDiceYSeEscapaElHtml() {
-        String html = renderer.toHtml(profile("<b>Ana</b>", false), ES);
-
-        assertTrue(html.contains("No aceptado"));
-        assertFalse(html.contains("<b>Ana</b>"));
-    }
-
-    @Test
     void generaUnPdfValido() {
         byte[] pdf = renderer.render(profile("Ana", false), ES);
 

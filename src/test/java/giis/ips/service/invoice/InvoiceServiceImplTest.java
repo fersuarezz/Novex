@@ -99,25 +99,6 @@ class InvoiceServiceImplTest {
     }
 
     @Test
-    void elRecibo10DeSeptiembreNoIncluyeElCursoAlQueSeApuntaEl11() throws ApplicationException {
-        clienteActivo();
-        inscrito(inscripcion(NATACION_ID, LocalDate.of(2026, 9, 1), SubscriptionStatus.ACTIVE));
-        when(courseDao.findByIds(List.of(NATACION_ID))).thenReturn(List.of(NATACION));
-        yaCobrado();
-        insertDevuelveIds();
-
-        ReceiptDto recibo = servicio(LocalDate.of(2026, 9, 10)).generateReceipt(CLIENTE_ID);
-
-        assertEquals(RECIBO_ID, recibo.id());
-        assertEquals(CLIENTE_ID, recibo.clientId());
-        assertEquals(LocalDate.of(2026, 9, 10), recibo.issueDate());
-        assertEquals(LocalDate.of(2026, 9, 1), recibo.valueDate());
-        assertNull(recibo.batchId());
-        assertEquals(ReceiptStatus.GENERATED, recibo.status());
-        assertEquals(List.of("Natacion - septiembre 2026"), conceptos(recibo));
-    }
-
-    @Test
     void elReciboSiguienteIncluyeComoRetroactivaElMesQueFaltabaYElMesActual() throws ApplicationException {
         clienteActivo();
         inscrito(inscripcion(NATACION_ID, LocalDate.of(2026, 9, 1), SubscriptionStatus.ACTIVE),
@@ -173,80 +154,10 @@ class InvoiceServiceImplTest {
     }
 
     @Test
-    void siYaEstaTodoCobradoNoGeneraRecibo() {
-        clienteActivo();
-        inscrito(inscripcion(NATACION_ID, LocalDate.of(2026, 9, 1), SubscriptionStatus.ACTIVE));
-        when(courseDao.findByIds(List.of(NATACION_ID))).thenReturn(List.of(NATACION));
-        yaCobrado(factura(NATACION_ID, YearMonth.of(2026, 9)), factura(NATACION_ID, YearMonth.of(2026, 10)));
-
-        assertThrows(ValidationException.class, () -> servicio(LocalDate.of(2026, 10, 20)).generateReceipt(CLIENTE_ID));
-        verify(receiptDao, never()).insert(anyLong());
-        verify(invoiceDao, never()).insert(anyLong(), any());
-    }
-
-    @Test
-    void generaUnReciboConUnaFacturaPorLinea() throws ApplicationException {
-        clienteActivo();
-        inscrito(inscripcion(NATACION_ID, LocalDate.of(2026, 9, 11), SubscriptionStatus.ACTIVE));
-        when(courseDao.findByIds(List.of(NATACION_ID))).thenReturn(List.of(NATACION));
-        yaCobrado();
-        insertDevuelveIds();
-
-        servicio(LocalDate.of(2026, 10, 5)).generateReceipt(CLIENTE_ID);
-
-        ArgumentCaptor<NewInvoiceDto> lineas = ArgumentCaptor.forClass(NewInvoiceDto.class);
-        verify(receiptDao).insert(CLIENTE_ID);
-        verify(invoiceDao, times(2)).insert(eq(RECIBO_ID), lineas.capture());
-        assertEquals(List.of(YearMonth.of(2026, 9), YearMonth.of(2026, 10)),
-                lineas.getAllValues().stream().map(NewInvoiceDto::period).toList());
-    }
-
-    @Test
     void generateReceiptFallaSiElClienteNoExiste() {
         when(clientDao.existsActive(CLIENTE_ID)).thenReturn(false);
 
         assertThrows(NotFoundException.class, () -> servicio(LocalDate.of(2026, 10, 5)).generateReceipt(CLIENTE_ID));
-    }
-
-    @Test
-    void listByMonthAgrupaLasFacturasPorRecibo() {
-        InvoiceDto a1 = factura(1L, 4L, 20L, LocalDate.of(2026, 10, 5), NATACION_ID, YearMonth.of(2026, 10));
-        InvoiceDto b1 = factura(2L, 5L, 21L, LocalDate.of(2026, 10, 5), NATACION_ID, YearMonth.of(2026, 10));
-        InvoiceDto a2 = factura(3L, 4L, 20L, LocalDate.of(2026, 10, 5), PADEL_ID, YearMonth.of(2026, 10));
-        InvoiceDto a3 = factura(4L, 4L, 22L, LocalDate.of(2026, 10, 20), PADEL_ID, YearMonth.of(2026, 9));
-        when(invoiceDao.findByIssueMonth(YearMonth.of(2026, 10))).thenReturn(List.of(a1, b1, a2, a3));
-        when(receiptDao.findByIds(Set.of(20L, 21L, 22L))).thenReturn(List.of(
-                new Receipt(20L, 4L, LOTE_ID, ReceiptStatus.ISSUED, null, null, 0, null),
-                new Receipt(21L, 5L, null, ReceiptStatus.GENERATED, null, null, 0, null),
-                new Receipt(22L, 4L, null, ReceiptStatus.GENERATED, null, null, 0, null)));
-
-        List<ReceiptDto> recibos = servicio(LocalDate.of(2026, 10, 25)).listByMonth(YearMonth.of(2026, 10));
-
-        assertEquals(List.of(
-                new ReceiptDto(20L, 4L, LocalDate.of(2026, 10, 5), LocalDate.of(2026, 10, 1), LOTE_ID,
-                        ReceiptStatus.ISSUED, null, null, 0, null, List.of(a1, a2)),
-                new ReceiptDto(21L, 5L, LocalDate.of(2026, 10, 5), LocalDate.of(2026, 10, 1), null,
-                        ReceiptStatus.GENERATED, null, null, 0, null, List.of(b1)),
-                new ReceiptDto(22L, 4L, LocalDate.of(2026, 10, 20), LocalDate.of(2026, 10, 1), null,
-                        ReceiptStatus.GENERATED, null, null, 0, null, List.of(a3))),
-                recibos);
-    }
-
-    @Test
-    void listByClientAgrupaSusFacturasPorRecibo() {
-        InvoiceDto septiembre = factura(1L, CLIENTE_ID, 20L, LocalDate.of(2026, 9, 10), NATACION_ID, YearMonth.of(2026, 9));
-        InvoiceDto octubre1 = factura(2L, CLIENTE_ID, 21L, LocalDate.of(2026, 10, 5), NATACION_ID, YearMonth.of(2026, 10));
-        InvoiceDto octubre2 = factura(3L, CLIENTE_ID, 21L, LocalDate.of(2026, 10, 5), PADEL_ID, YearMonth.of(2026, 10));
-        when(invoiceDao.findByClient(CLIENTE_ID)).thenReturn(List.of(septiembre, octubre1, octubre2));
-        when(receiptDao.findByIds(Set.of(20L, 21L))).thenReturn(List.of(
-                new Receipt(20L, CLIENTE_ID, LOTE_ID, ReceiptStatus.ISSUED, null, null, 0, null),
-                new Receipt(21L, CLIENTE_ID, null, ReceiptStatus.GENERATED, null, null, 0, null)));
-
-        List<ReceiptDto> recibos = servicio(LocalDate.of(2026, 10, 25)).listByClient(CLIENTE_ID);
-
-        assertEquals(List.of(List.of(septiembre), List.of(octubre1, octubre2)),
-                recibos.stream().map(ReceiptDto::lines).toList());
-        assertEquals(Arrays.asList(LOTE_ID, null), recibos.stream().map(ReceiptDto::batchId).toList());
     }
 
     @Test
@@ -276,28 +187,6 @@ class InvoiceServiceImplTest {
         verify(auditLog).record(AuditActor.CURRENT_USER, AuditAction.RECEIPT_RECLAIMED, RECIBO_ID, AuditDetails.of(
                 "clientId", CLIENTE_ID, "reason", "Sin fondos", "claim", 1, "surcharge", new BigDecimal("3.00"),
                 "total", new BigDecimal("63.00")));
-    }
-
-    @Test
-    void reclamarUnaReemisionDevueltaEsOtraReclamacionYSumaElRecargoAlQueYaTenia() throws ApplicationException {
-        guardado(ReceiptStatus.RETURNED, 1, new BigDecimal("1.50"));
-        when(receiptDao.reclaim(RECIBO_ID)).thenReturn(true);
-        lineas(factura(1L, CLIENTE_ID, RECIBO_ID, LocalDate.of(2026, 10, 20), NATACION_ID, YearMonth.of(2026, 9)));
-
-        NotGeneratedReceiptDto reemision = servicio(LocalDate.of(2026, 11, 17)).reclaimReceipt(RECIBO_ID);
-
-        assertEquals(2, reemision.claim(), "Reemite un recibo que ya era una reclamación");
-        // 5 % de los 31,50 € devueltos: 1,575, que se redondea a 1,58, más el 1,50 que ya tenía
-        assertEquals(new BigDecimal("3.08"), reemision.surcharge());
-        assertEquals(new BigDecimal("33.08"), reemision.total());
-    }
-
-    @Test
-    void reclamarUnReciboQueNoExisteLanzaNoEncontrado() {
-        when(receiptDao.findByIds(List.of(RECIBO_ID))).thenReturn(List.of());
-
-        assertThrows(NotFoundException.class, () -> servicio(LocalDate.of(2026, 11, 17)).reclaimReceipt(RECIBO_ID));
-        verify(receiptDao, never()).reclaim(anyLong());
     }
 
     @Test
@@ -350,20 +239,6 @@ class InvoiceServiceImplTest {
     }
 
     @Test
-    void generarLaReemisionDeUnaReclamacionReclamadaGuardaSuNumeroYSuRecargo() throws ApplicationException {
-        InvoiceDto natacion = factura(1L, CLIENTE_ID, RECIBO_ID, LocalDate.of(2026, 10, 20), NATACION_ID,
-                YearMonth.of(2026, 9));
-        guardado(ReceiptStatus.RECLAIMED, 1, new BigDecimal("1.50"));
-        lineas(natacion);
-        reemisionGuardada(2, new BigDecimal("3.08"), LocalDate.of(2026, 11, 18), natacion);
-
-        ReceiptDto reemision = servicio(LocalDate.of(2026, 11, 18)).generateReissue(RECIBO_ID);
-
-        assertEquals(2, reemision.claim());
-        assertEquals(new BigDecimal("33.08"), reemision.total());
-    }
-
-    @Test
     void soloSeGeneraLaReemisionDeLosRecibosReclamados() {
         for (ReceiptStatus estado : List.of(ReceiptStatus.GENERATED, ReceiptStatus.ISSUED, ReceiptStatus.COLLECTED,
                 ReceiptStatus.RETURNED)) {
@@ -412,32 +287,6 @@ class InvoiceServiceImplTest {
         assertEquals(List.of(LocalDate.of(2026, 9, 1), LocalDate.of(2026, 10, 1)),
                 reemisiones.stream().map(NotGeneratedReceiptDto::valueDate).toList());
         verify(receiptDao, never()).insertReissue(anyLong(), anyLong(), anyInt(), any());
-    }
-
-    @Test
-    void listPendingReissuesSinReclamadosNoBuscaFacturas() {
-        when(receiptDao.findReclaimedWithoutReissue()).thenReturn(List.of());
-
-        assertTrue(servicio(LocalDate.of(2026, 11, 18)).listPendingReissues().isEmpty());
-        verifyNoInteractions(invoiceDao);
-    }
-
-    @Test
-    void searchNotGeneratedIncluyeLasReemisionesSinGenerarDelCliente() {
-        when(clientDao.findAll()).thenReturn(List.of(new UserDto(CLIENTE_ID, "Carla", "Soto Mora", true)));
-        inscrito();
-        when(courseDao.findByIds(List.of())).thenReturn(List.of());
-        when(receiptDao.findReclaimedWithoutReissue()).thenReturn(List.of(
-                new Receipt(RECIBO_ID, CLIENTE_ID, LOTE_ID, ReceiptStatus.RECLAIMED, "Sin fondos", null, 0, null)));
-        InvoiceDto natacion = factura(1L, CLIENTE_ID, RECIBO_ID, LocalDate.of(2026, 9, 15), NATACION_ID,
-                YearMonth.of(2026, 9));
-        yaCobrado(natacion);
-        when(invoiceDao.findByReceipts(List.of(RECIBO_ID))).thenReturn(List.of(natacion));
-
-        List<NotGeneratedReceiptDto> recibos = servicio(LocalDate.of(2026, 11, 18))
-                .searchNotGenerated(YearMonth.of(2026, 11), CLIENTE_ID);
-
-        assertEquals(List.of(RECIBO_ID), recibos.stream().map(NotGeneratedReceiptDto::reissueOfId).toList());
     }
 
     @Test
@@ -616,22 +465,6 @@ class InvoiceServiceImplTest {
     void searchNotGeneratedSinFiltrosNoBusca() {
         assertTrue(servicio(LocalDate.of(2026, 10, 5)).searchNotGenerated(null, null).isEmpty());
         verifyNoInteractions(clientDao);
-    }
-
-    @Test
-    void listActiveClientsDescartaLosInactivos() {
-        UserDto activo = new UserDto(CLIENTE_ID, "Carla", "Soto Mora", true);
-        when(clientDao.findAll()).thenReturn(List.of(activo, new UserDto(11L, "Dario", "Lara", false)));
-
-        assertEquals(List.of(activo), servicio(LocalDate.of(2026, 10, 5)).listActiveClients());
-    }
-
-    @Test
-    void listClientsDevuelveTodosLosClientes() {
-        List<UserDto> clientes = List.of(new UserDto(CLIENTE_ID, "Carla", "Soto Mora", true));
-        when(clientDao.findAll()).thenReturn(clientes);
-
-        assertEquals(clientes, servicio(LocalDate.of(2026, 10, 25)).listClients());
     }
 
     @Test

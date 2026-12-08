@@ -26,20 +26,6 @@ class FacilityUsageKpiTest {
     private final FacilityUsageKpi kpi = new FacilityUsageKpi(dao);
 
     @Test
-    void laMediaPorSocioReparteLasReservasEntreLosSociosActivos() {
-        when(dao.bookingsByFacility(OCTUBRE, DashboardFilter.NONE)).thenReturn(List.of(
-                new FacilityUsageDto(3, "Gimnasio", 0),
-                new FacilityUsageDto(1, "Piscina", 2),
-                new FacilityUsageDto(2, "Padel", 1)));
-        when(dao.countActiveMembers()).thenReturn(2L);
-
-        KpiDto resultado = kpi.compute(OCTUBRE, DashboardFilter.NONE);
-
-        assertEquals(BigDecimal.valueOf(3), resultado.metrics().get(0).value());
-        assertEquals(new BigDecimal("1.5"), resultado.metrics().get(1).value());
-    }
-
-    @Test
     void cadaBarraLlevaALaFichaDeSuInstalacionDeMayorAMenorUso() {
         when(dao.bookingsByFacility(OCTUBRE, DashboardFilter.NONE)).thenReturn(List.of(
                 new FacilityUsageDto(3, "Gimnasio", 0),

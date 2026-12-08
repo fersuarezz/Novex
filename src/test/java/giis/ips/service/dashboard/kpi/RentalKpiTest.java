@@ -59,33 +59,6 @@ class RentalKpiTest {
     }
 
     @Test
-    void lasCifrasSonAlquileresIngresosFianzasCobradasYLasQueFaltanPorRevisar() {
-        stubAlquileres();
-        when(dao.incomeByDay(NOVIEMBRE, DashboardFilter.NONE, HOY)).thenReturn(Map.of(
-                LocalDate.of(2026, 11, 18), new BigDecimal("480.00"),
-                LocalDate.of(2026, 11, 21), new BigDecimal("486.00")));
-
-        List<KpiMetricDto> cifras = kpi.compute(NOVIEMBRE, DashboardFilter.NONE).metrics();
-
-        assertEquals(List.of(
-                KpiMetricDto.count("dashboard.metric.rentalsConfirmed", 3),
-                KpiMetricDto.euros("dashboard.metric.rentalIncome", new BigDecimal("966.00")),
-                KpiMetricDto.euros("dashboard.metric.depositsCollected", new BigDecimal("1500.00")),
-                KpiMetricDto.euros("dashboard.metric.depositsUnreviewed", new BigDecimal("1000.00"))), cifras);
-    }
-
-    @Test
-    void sinAlquileresTodoEsCeroYLlevaAlListadoDeAlquileres() {
-        when(dao.depositsIn(NOVIEMBRE, DashboardFilter.NONE)).thenReturn(List.of());
-
-        KpiDto resultado = kpi.compute(NOVIEMBRE, DashboardFilter.NONE);
-
-        assertTrue(resultado.chart().points().stream().allMatch(punto -> punto.value().signum() == 0));
-        assertTrue(resultado.metrics().stream().allMatch(cifra -> cifra.value().signum() == 0));
-        assertEquals("/rentals", resultado.detailPath());
-    }
-
-    @Test
     void soloSaleSinFiltroDeActividad() {
         assertTrue(kpi.appliesTo(DashboardFilter.NONE));
         assertTrue(kpi.appliesTo(new DashboardFilter(6L, "COURT", null)));

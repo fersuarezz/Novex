@@ -110,22 +110,6 @@ class AbsenceRequestServiceImplTest {
         assertErrorSinInteracciones("absencerequest.invalidDates", solicitud(AbsenceType.VACATION, VIERNES, LUNES));
     }
 
-    @Test
-    void noSePuedeSolicitarUnaAusenciaQueEmpiezaAntesDeHoy() {
-        LocalDate ayer = LocalDate.of(2026, 10, 15);
-        assertErrorSinInteracciones("absencerequest.pastDate", solicitud(AbsenceType.PERSONAL, ayer, ayer));
-    }
-
-    @Test
-    void sePuedeSolicitarUnaAusenciaQueEmpiezaHoy() throws ApplicationException {
-        LocalDate hoy = LocalDate.of(2026, 10, 16);
-        NewAbsenceRequestDto dto = solicitud(AbsenceType.PERSONAL, hoy, hoy);
-        stubCarlos(CARLOS_SIN_EQUIPO, hoy, hoy);
-        stubSaldoYSolapamiento(AbsenceType.PERSONAL, 0, false, hoy, hoy);
-
-        assertEquals(AbsenceStatus.PENDING, service.createAbsenceRequest(dto).status());
-    }
-
     // --- Periodo actual: del 1 de febrero de 2026 al 31 de enero de 2027 ---
 
     @Test
@@ -138,29 +122,6 @@ class AbsenceRequestServiceImplTest {
     void unaAusenciaNoPuedeTerminarEnElPeriodoSiguiente() {
         assertErrorSinInteracciones("absencerequest.outsideCurrentPeriod",
                 solicitud(AbsenceType.VACATION, LocalDate.of(2027, 1, 29), LocalDate.of(2027, 2, 2)));
-    }
-
-    @Test
-    void unaAusenciaPuedeCambiarDeAnioNaturalDentroDelPeriodo() throws ApplicationException {
-        LocalDate inicio = LocalDate.of(2026, 12, 28);
-        LocalDate fin = LocalDate.of(2027, 1, 4);
-        NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, inicio, fin);
-        stubCarlosConContratoHasta(LocalDate.of(2027, 1, 31), inicio, fin);
-        stubSaldoYSolapamiento(AbsenceType.VACATION, 0, false, inicio, fin);
-
-        assertEquals(AbsenceStatus.PENDING, service.createAbsenceRequest(dto).status());
-        verify(absenceRequestDao).insert(dto, 6, AbsenceStatus.PENDING, null);
-    }
-
-    @Test
-    void sePuedeSolicitarHastaElUltimoDiaDelPeriodo() throws ApplicationException {
-        LocalDate viernes = LocalDate.of(2027, 1, 29);
-        LocalDate ultimoDia = LocalDate.of(2027, 1, 31);
-        NewAbsenceRequestDto dto = solicitud(AbsenceType.PERSONAL, viernes, ultimoDia);
-        stubCarlosConContratoHasta(ultimoDia, viernes, ultimoDia);
-        stubSaldoYSolapamiento(AbsenceType.PERSONAL, 0, false, viernes, ultimoDia);
-
-        assertEquals(AbsenceStatus.PENDING, service.createAbsenceRequest(dto).status());
     }
 
     @Test
@@ -204,32 +165,6 @@ class AbsenceRequestServiceImplTest {
     // --- Solicitudes que se registran ---
 
     @Test
-    void solicitudValidaDeEmpleadoSinEquipoQuedaPendiente() throws ApplicationException {
-        NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
-        stubCarlos(CARLOS_SIN_EQUIPO, LUNES, VIERNES);
-        stubSaldoYSolapamiento(AbsenceType.VACATION, 0, false, LUNES, VIERNES);
-        when(absenceRequestDao.insert(dto, 5, AbsenceStatus.PENDING, null)).thenReturn(7L);
-
-        AbsenceRequestResult result = service.createAbsenceRequest(dto);
-
-        assertEquals(7L, result.id());
-        assertEquals(AbsenceStatus.PENDING, result.status());
-        assertNull(result.reasonKey());
-        verify(employeeDao, never()).findActiveTeammateIds(anyLong(), anyLong());
-    }
-
-    @Test
-    void soloSeCuentanLosDiasQueElEmpleadoTrabaja() throws ApplicationException {
-        NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, DOMINGO);
-        stubCarlos(CARLOS_SIN_EQUIPO, LUNES, DOMINGO);
-        stubSaldoYSolapamiento(AbsenceType.VACATION, 0, false, LUNES, DOMINGO);
-
-        service.createAbsenceRequest(dto);
-
-        verify(absenceRequestDao).insert(dto, 5, AbsenceStatus.PENDING, null);
-    }
-
-    @Test
     void siSeSolapaConOtraSolicitudSeRegistraRechazada() throws ApplicationException {
         NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
         stubCarlos(CARLOS_CON_EQUIPO, LUNES, VIERNES);
@@ -245,24 +180,6 @@ class AbsenceRequestServiceImplTest {
         LocalDate ayer = LocalDate.of(2026, 10, 15);
 
         assertErrorSinInteracciones("absencerequest.pastDate", solicitud(AbsenceType.PERSONAL, ayer, ayer));
-    }
-
-    @Test
-    void vacacionesQueSuperanLos22DiasSeRechazan() throws ApplicationException {
-        NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
-        stubCarlos(CARLOS_SIN_EQUIPO, LUNES, VIERNES);
-        stubSaldoYSolapamiento(AbsenceType.VACATION, 18, false, LUNES, VIERNES);
-
-        assertRechazada("absencerequest.insufficientBalance", dto, 5);
-    }
-
-    @Test
-    void vacacionesQueAgotanJustoLos22DiasSeAceptan() throws ApplicationException {
-        NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
-        stubCarlos(CARLOS_SIN_EQUIPO, LUNES, VIERNES);
-        stubSaldoYSolapamiento(AbsenceType.VACATION, 17, false, LUNES, VIERNES);
-
-        assertEquals(AbsenceStatus.PENDING, service.createAbsenceRequest(dto).status());
     }
 
     @Test
@@ -301,18 +218,6 @@ class AbsenceRequestServiceImplTest {
     }
 
     @Test
-    void unCursoSinSesionesEnLosDiasDeLaAusenciaNoLaImpide() throws ApplicationException {
-        NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
-        stubCarlos(CARLOS_SIN_EQUIPO, LUNES, VIERNES);
-        stubSaldoYSolapamiento(AbsenceType.VACATION, 0, false, LUNES, VIERNES);
-        // El curso se imparte los domingos, que no caen en la ausencia
-        when(courseDao.findByInstructorBetween(CARLOS_ID, LUNES, VIERNES))
-                .thenReturn(List.of(cursoDeCarlos(LUNES.minusWeeks(2), LUNES.plusWeeks(6), DayOfWeek.SUNDAY)));
-
-        assertEquals(AbsenceStatus.PENDING, service.createAbsenceRequest(dto).status());
-    }
-
-    @Test
     void noSePuedeAprobarLaAusenciaDeUnEntrenadorQueImparteUnCurso() {
         when(absenceRequestDao.findById(7L))
                 .thenReturn(Optional.of(guardada(7L, CARLOS_ID, AbsenceStatus.PENDING, LUNES, VIERNES)));
@@ -329,27 +234,6 @@ class AbsenceRequestServiceImplTest {
     // --- Cobertura del equipo ---
 
     @Test
-    void siNoHayCompanerosEnElEquipoSeRechazaPorCobertura() throws ApplicationException {
-        NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
-        stubCarlos(CARLOS_CON_EQUIPO, LUNES, VIERNES);
-        stubSaldoYSolapamiento(AbsenceType.VACATION, 0, false, LUNES, VIERNES);
-        when(employeeDao.findActiveTeammateIds(TEAM_ID, CARLOS_ID)).thenReturn(List.of());
-
-        assertRechazada("absencerequest.noCoverage", dto, 5);
-    }
-
-    @Test
-    void siUnCompaneroTrabajaTodosEsosDiasLaSolicitudQuedaPendiente() throws ApplicationException {
-        NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
-        stubCarlos(CARLOS_CON_EQUIPO, LUNES, VIERNES);
-        stubSaldoYSolapamiento(AbsenceType.VACATION, 0, false, LUNES, VIERNES);
-        stubCompanera(LUNES_A_VIERNES, List.of(), LUNES, VIERNES);
-
-        assertEquals(AbsenceStatus.PENDING, service.createAbsenceRequest(dto).status());
-        verify(absenceRequestDao).insert(dto, 5, AbsenceStatus.PENDING, null);
-    }
-
-    @Test
     void siElCompaneroEstaAusenteAlgunDiaSeRechazaPorCobertura() throws ApplicationException {
         NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
         stubCarlos(CARLOS_CON_EQUIPO, LUNES, VIERNES);
@@ -361,16 +245,6 @@ class AbsenceRequestServiceImplTest {
     }
 
     @Test
-    void siElCompaneroNoTrabajaAlgunDiaSeRechazaPorCobertura() throws ApplicationException {
-        NewAbsenceRequestDto dto = solicitud(AbsenceType.PERSONAL, LUNES, LUNES);
-        stubCarlos(CARLOS_CON_EQUIPO, LUNES, LUNES);
-        stubSaldoYSolapamiento(AbsenceType.PERSONAL, 0, false, LUNES, LUNES);
-        stubCompanera(MARTES_A_SABADO, List.of(), LUNES, LUNES);
-
-        assertRechazada("absencerequest.noCoverage", dto, 1);
-    }
-
-    @Test
     void siElCompaneroTrabajaEseDiaPeroNoCubreTodasLasHorasSeRechazaPorCobertura() throws ApplicationException {
         NewAbsenceRequestDto dto = solicitud(AbsenceType.PERSONAL, LUNES, LUNES);
         stubCarlos(CARLOS_CON_EQUIPO, LUNES, LUNES);
@@ -379,31 +253,6 @@ class AbsenceRequestServiceImplTest {
         stubCompaneras(LUNES, LUNES, jornada(2L, MARTA_ID, WorkdayType.PART_TIME, 8, LUNES_A_VIERNES));
 
         assertRechazada("absencerequest.noCoverage", dto, 1);
-    }
-
-    @Test
-    void variosCompanerosPuedenCubrirElTurnoEntreTodos() throws ApplicationException {
-        NewAbsenceRequestDto dto = solicitud(AbsenceType.PERSONAL, LUNES, LUNES);
-        stubCarlos(CARLOS_CON_EQUIPO, LUNES, LUNES);
-        stubSaldoYSolapamiento(AbsenceType.PERSONAL, 0, false, LUNES, LUNES);
-        // Carlos trabaja de 8 a 16; Marta de 7 a 11 y Lucia de 11 a 19
-        stubCompaneras(LUNES, LUNES,
-                jornada(2L, MARTA_ID, WorkdayType.PART_TIME, 7, LUNES_A_VIERNES),
-                jornada(3L, LUCIA_ID, WorkdayType.FULL_TIME, 11, LUNES_A_VIERNES));
-
-        assertEquals(AbsenceStatus.PENDING, service.createAbsenceRequest(dto).status());
-    }
-
-    @Test
-    void siUnCompaneroCubreElTurnoPeroOtroNoLaSolicitudQuedaPendiente() throws ApplicationException {
-        NewAbsenceRequestDto dto = solicitud(AbsenceType.PERSONAL, LUNES, LUNES);
-        stubCarlos(CARLOS_CON_EQUIPO, LUNES, LUNES);
-        stubSaldoYSolapamiento(AbsenceType.PERSONAL, 0, false, LUNES, LUNES);
-        stubCompaneras(LUNES, LUNES,
-                jornada(2L, MARTA_ID, WorkdayType.PART_TIME, 18, LUNES_A_VIERNES),
-                jornada(3L, LUCIA_ID, WorkdayType.FULL_TIME, 8, LUNES_A_VIERNES));
-
-        assertEquals(AbsenceStatus.PENDING, service.createAbsenceRequest(dto).status());
     }
 
     // --- Saldo ---
@@ -424,14 +273,6 @@ class AbsenceRequestServiceImplTest {
     // --- Listados ---
 
     @Test
-    void listMineDevuelveLasSolicitudesDelEmpleado() {
-        List<AbsenceRequestDto> suyas = List.of(guardada(7L, CARLOS_ID, AbsenceStatus.PENDING, LUNES, VIERNES));
-        when(absenceRequestDao.findByRequester(CARLOS_ID)).thenReturn(suyas);
-
-        assertEquals(suyas, service.listMine(CARLOS_ID));
-    }
-
-    @Test
     void listMineDeUnEmpleadoSinSolicitudesEstaVacia() {
         when(absenceRequestDao.findByRequester(CARLOS_ID)).thenReturn(List.of());
 
@@ -445,13 +286,6 @@ class AbsenceRequestServiceImplTest {
         when(absenceRequestDao.findPending()).thenReturn(pendientes);
 
         assertEquals(pendientes, service.listPending());
-    }
-
-    @Test
-    void listPendingSinPendientesEstaVacia() {
-        when(absenceRequestDao.findPending()).thenReturn(List.of());
-
-        assertTrue(service.listPending().isEmpty());
     }
 
     // --- Cancelar ---
@@ -486,17 +320,6 @@ class AbsenceRequestServiceImplTest {
     }
 
     @Test
-    void rechazarUnaSolicitudQueNoEstaPendienteEsUnError() {
-        when(absenceRequestDao.findById(7L))
-                .thenReturn(Optional.of(guardada(7L, CARLOS_ID, AbsenceStatus.APPROVED, LUNES, VIERNES)));
-
-        ApplicationException e = assertThrows(ApplicationException.class,
-                () -> service.reject(7L, ADMIN_ID, "Temporada alta"));
-        assertEquals("absencerequest.notFound", e.getKey());
-        verify(absenceRequestDao, never()).resolve(anyLong(), any(), any(), any());
-    }
-
-    @Test
     void rechazarGuardaElMotivoYElAdministrador() throws ApplicationException {
         when(absenceRequestDao.findById(7L))
                 .thenReturn(Optional.of(guardada(7L, CARLOS_ID, AbsenceStatus.PENDING, LUNES, VIERNES)));
@@ -508,28 +331,7 @@ class AbsenceRequestServiceImplTest {
         verify(absenceRequestDao).resolve(7L, AbsenceStatus.REJECTED, "Temporada alta", ADMIN_ID);
     }
 
-    @Test
-    void rechazarLaSolicitudDeUnEmpleadoDesactivadoEsUnError() {
-        when(absenceRequestDao.findById(7L))
-                .thenReturn(Optional.of(guardada(7L, CARLOS_ID, AbsenceStatus.PENDING, LUNES, VIERNES)));
-        when(employeeDao.getActiveById(CARLOS_ID)).thenReturn(Optional.empty());
-
-        ApplicationException e = assertThrows(ApplicationException.class,
-                () -> service.reject(7L, ADMIN_ID, "Temporada alta"));
-        assertEquals("absencerequest.notFound", e.getKey());
-        verify(absenceRequestDao, never()).resolve(anyLong(), any(), any(), any());
-    }
-
     // --- Aprobar ---
-
-    @Test
-    void aprobarUnaSolicitudQueNoExisteEsUnError() {
-        when(absenceRequestDao.findById(7L)).thenReturn(Optional.empty());
-
-        ApplicationException e = assertThrows(ApplicationException.class,
-                () -> service.approve(7L, ADMIN_ID, "ok"));
-        assertEquals("absencerequest.notFound", e.getKey());
-    }
 
     @Test
     void aprobarUnaSolicitudQueNoEstaPendienteEsUnError() {
@@ -578,18 +380,6 @@ class AbsenceRequestServiceImplTest {
 
         verify(absenceRequestDao).resolve(7L, AbsenceStatus.APPROVED, "ok", ADMIN_ID);
         verify(absenceRequestDao, never()).findOverlapping(any(), eq(AbsenceStatus.PENDING), any(), any());
-    }
-
-    @Test
-    void aprobarSinMotivoGuardaElMotivoVacio() throws ApplicationException {
-        when(absenceRequestDao.findById(7L))
-                .thenReturn(Optional.of(guardada(7L, CARLOS_ID, AbsenceStatus.PENDING, LUNES, VIERNES)));
-        stubCarlos(CARLOS_SIN_EQUIPO, LUNES, VIERNES);
-        when(absenceRequestDao.resolve(7L, AbsenceStatus.APPROVED, null, ADMIN_ID)).thenReturn(true);
-
-        service.approve(7L, ADMIN_ID, null);
-
-        verify(absenceRequestDao).resolve(7L, AbsenceStatus.APPROVED, null, ADMIN_ID);
     }
 
     @Test

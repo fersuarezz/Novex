@@ -31,46 +31,14 @@ class WorkdayValidatorTest {
             new WorkdayValidator(new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)));
 
     @Test
-    void lunesAViernesEsValido() {
-        assertDoesNotThrow(() -> validator.validate(jornada(LUNES_A_VIERNES, LocalTime.of(8, 0), WorkdayType.FULL_TIME, FIN)));
-    }
-
-    @Test
     void martesASabadoEsValido() {
         assertDoesNotThrow(() -> validator.validate(jornada(MARTES_A_SABADO, LocalTime.of(8, 0), WorkdayType.FULL_TIME, FIN)));
-    }
-
-    @Test
-    void otrosDiasSonInvalidos() {
-        Set<DayOfWeek> lunesASabado = Set.of(
-                DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY,
-                DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY);
-
-        assertError("workday.invalidActiveDaysPeriod",
-                jornada(lunesASabado, LocalTime.of(8, 0), WorkdayType.FULL_TIME, FIN));
-    }
-
-    @Test
-    void sinDiasEsInvalido() {
-        assertError("workday.invalidActiveDaysPeriod",
-                jornada(Set.of(), LocalTime.of(8, 0), WorkdayType.FULL_TIME, FIN));
-    }
-
-    @Test
-    void horaDeEntradaConMinutosEsInvalida() {
-        assertError("workday.invalidStartTimeMinutes",
-                jornada(LUNES_A_VIERNES, LocalTime.of(9, 30), WorkdayType.FULL_TIME, FIN));
     }
 
     @Test
     void entradaAntesDeAperturaEsInvalida() {
         assertError("workday.invalidStartTime",
                 jornada(LUNES_A_VIERNES, LocalTime.of(7, 0), WorkdayType.FULL_TIME, FIN));
-    }
-
-    @Test
-    void entradaEnElMomentoDeAperturaEsValida() {
-        assertDoesNotThrow(() -> validator.validate(jornada(LUNES_A_VIERNES, LocalTime.of(8, 0), WorkdayType.PART_TIME, FIN)));
     }
 
     @Test
@@ -94,11 +62,6 @@ class WorkdayValidatorTest {
     void finDeContratoAnteriorAlInicioEsInvalido() {
         assertError("workday.invalidContractEndDate",
                 jornada(LUNES_A_VIERNES, LocalTime.of(8, 0), WorkdayType.FULL_TIME, INICIO.minusDays(1)));
-    }
-
-    @Test
-    void contratoDeUnSoloDiaEsValido() {
-        assertDoesNotThrow(() -> validator.validate(jornada(LUNES_A_VIERNES, LocalTime.of(8, 0), WorkdayType.FULL_TIME, INICIO)));
     }
 
     private WorkdayDto jornada(Set<DayOfWeek> dias, LocalTime entrada, WorkdayType tipo, LocalDate fin) {

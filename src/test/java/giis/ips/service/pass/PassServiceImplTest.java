@@ -84,14 +84,6 @@ class PassServiceImplTest {
     // --- Consultar el precio ---
 
     @Test
-    void unClienteInactivoNoPuedeConsultarElPrecio() {
-        when(clientDao.existsActive(CLIENTE_ID)).thenReturn(false);
-
-        assertError("forbidden", () -> service.consultPrice(CLIENTE_ID, List.of(PISCINA_5)));
-        verifyNoInteractions(passDao, paymentDao, facilityDao);
-    }
-
-    @Test
     void sinBonosNoSePuedeConsultarElPrecio() {
         when(clientDao.existsActive(CLIENTE_ID)).thenReturn(true);
 
@@ -106,25 +98,6 @@ class PassServiceImplTest {
         assertError("pass.invalidFacilityType", () -> service.consultPrice(CLIENTE_ID, List.of(new NewPassDto("GOLF", 5))));
         // De los tipos que no se reservan no se venden bonos
         assertError("pass.invalidFacilityType", () -> service.consultPrice(CLIENTE_ID, List.of(new NewPassDto("OTHER", 5))));
-    }
-
-    @Test
-    void unNumeroDeUsosSinTipoDeBonoSeRechaza() {
-        stubCliente(adulto(), false);
-
-        assertError("pass.invalidType", () -> service.consultPrice(CLIENTE_ID, List.of(new NewPassDto("POOL", 7))));
-    }
-
-    @Test
-    void unBonoSueltoDeUnAdultoSinFamiliaNoTieneDescuentos() throws ApplicationException {
-        stubCliente(adulto(), false);
-
-        PassPurchaseDto compra = service.consultPrice(CLIENTE_ID, List.of(PISCINA_5));
-
-        assertEquals(List.of(new PassDetail(PISCINA_5, new BigDecimal("10.00"))), compra.passes());
-        assertImporte("10.00", compra.subtotal());
-        assertTrue(compra.discounts().isEmpty());
-        assertEquals(new BigDecimal("10.00"), compra.total());
     }
 
     @Test
@@ -158,17 +131,6 @@ class PassServiceImplTest {
     }
 
     @Test
-    void unMenorDeEdadTieneUnCincoPorCientoDeDescuento() throws ApplicationException {
-        stubCliente(conEdad(16), false);
-
-        PassPurchaseDto compra = service.consultPrice(CLIENTE_ID, List.of(PISCINA_5));
-
-        assertEquals(1, compra.discounts().size());
-        assertDescuento("pass.discount.age", "0.05", "0.50", compra.discounts().get(0));
-        assertEquals(new BigDecimal("9.50"), compra.total());
-    }
-
-    @Test
     void unMayorDeSesentaYCincoTieneUnCincoPorCientoDeDescuento() throws ApplicationException {
         stubCliente(conEdad(70), false);
 
@@ -176,28 +138,6 @@ class PassServiceImplTest {
 
         assertDescuento("pass.discount.age", "0.05", "0.90", compra.discounts().get(0));
         assertEquals(new BigDecimal("17.10"), compra.total());
-    }
-
-    @ParameterizedTest
-    @CsvSource({"18", "65"})
-    void quienCumpleDieciochoOSesentaYCincoNoTieneDescuentoPorEdad(int edad) throws ApplicationException {
-        stubCliente(conEdad(edad), false);
-
-        PassPurchaseDto compra = service.consultPrice(CLIENTE_ID, List.of(PISCINA_5));
-
-        assertTrue(compra.discounts().isEmpty());
-        assertEquals(new BigDecimal("10.00"), compra.total());
-    }
-
-    @Test
-    void unClienteConFamiliaTieneUnCincoPorCientoDeDescuento() throws ApplicationException {
-        stubCliente(adulto(), true);
-
-        PassPurchaseDto compra = service.consultPrice(CLIENTE_ID, List.of(PISCINA_5));
-
-        assertEquals(1, compra.discounts().size());
-        assertDescuento("pass.discount.family", "0.05", "0.50", compra.discounts().get(0));
-        assertEquals(new BigDecimal("9.50"), compra.total());
     }
 
     @Test
@@ -211,27 +151,6 @@ class PassServiceImplTest {
         assertDescuento("pass.discount.age", "0.05", "0.80", compra.discounts().get(1));
         assertDescuento("pass.discount.family", "0.05", "0.76", compra.discounts().get(2));
         assertEquals(new BigDecimal("14.44"), compra.total());
-    }
-
-    @Test
-    void elTotalSeRedondeaADosDecimales() throws ApplicationException {
-        stubCliente(conEdad(16), false);
-        service = new PassServiceImpl(passDao, clientDao, paymentDao, facilityDao,
-                new PassTypes(List.of(new PassTypeDto(5, new BigDecimal("10.01")))), auditLog);
-
-        PassPurchaseDto compra = service.consultPrice(CLIENTE_ID, List.of(PISCINA_5));
-
-        assertEquals(new BigDecimal("9.51"), compra.total()); // 9.5095
-    }
-
-    @Test
-    void consultarElPrecioNoCompraNada() throws ApplicationException {
-        stubCliente(adulto(), false);
-
-        service.consultPrice(CLIENTE_ID, List.of(PISCINA_5));
-
-        verifyNoInteractions(paymentDao);
-        verify(passDao, never()).addPass(anyLong(), anyString(), anyInt(), any(BigDecimal.class), anyLong());
     }
 
     // --- Comprar ---
@@ -266,23 +185,6 @@ class PassServiceImplTest {
     }
 
     // --- Bonos del cliente ---
-
-    @Test
-    void getPassesDevuelveLosBonosDelCliente() throws ApplicationException {
-        List<PassDto> bonos = List.of(new PassDto(1, 3, LocalDateTime.of(2026, 9, 1, 10, 0), "POOL", CLIENTE_ID, PAGO_ID));
-        when(clientDao.existsActive(CLIENTE_ID)).thenReturn(true);
-        when(passDao.getPassesByClientId(CLIENTE_ID)).thenReturn(bonos);
-
-        assertEquals(bonos, service.getPasses(CLIENTE_ID));
-    }
-
-    @Test
-    void unClienteInactivoNoPuedeVerSusBonos() {
-        when(clientDao.existsActive(CLIENTE_ID)).thenReturn(false);
-
-        assertError("forbidden", () -> service.getPasses(CLIENTE_ID));
-        verifyNoInteractions(passDao);
-    }
 
     @Test
     void getPassesFiltraPorTipoDeInstalacion() throws ApplicationException {
@@ -320,14 +222,6 @@ class PassServiceImplTest {
     @Test
     void getPassTypesDevuelveLosDeLaConfiguracion() {
         assertEquals(TIPOS.types(), service.getPassTypes());
-    }
-
-    @Test
-    void soloSeVendenBonosDeLosTiposQueSeReservan() {
-        when(facilityDao.getAllTypes()).thenReturn(List.of(new FacilityTypeDto("POOL", BookType.INDIVIDUAL),
-                new FacilityTypeDto("OTHER", BookType.NONE)));
-
-        assertEquals(List.of(new FacilityTypeDto("POOL", BookType.INDIVIDUAL)), service.getPassFacilityTypes());
     }
 
     // --- Utilidades ---

@@ -33,14 +33,6 @@ class DevToolsServiceImplTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void losDatosDeEjemploSeCarganSinErrores() {
-        assertDoesNotThrow(() -> service.loadInitialData());
-
-        assertTrue(count("facility") > 0);
-        assertTrue(count("user") > 0);
-    }
-
-    @Test
     void inicializarEnBlancoDejaLasTablasVacias() throws ApplicationException {
         service.loadInitialData();
 

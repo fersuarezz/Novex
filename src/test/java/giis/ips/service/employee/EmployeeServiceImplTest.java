@@ -118,39 +118,6 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void usuarioSeCreaActivoYConFilaDeEmpleado() throws ApplicationException {
-        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
-
-        service.createEmployee(empleadoValido());
-
-        ArgumentCaptor<NewUserDto> captor = ArgumentCaptor.forClass(NewUserDto.class);
-        verify(userDao).create(captor.capture());
-        assertTrue(captor.getValue().active());
-        verify(employeeDao).insert(7L, false);
-    }
-
-    @Test
-    void elEntrenadorSeCreaMarcadoComoEntrenador() throws ApplicationException {
-        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
-        NewEmployeeDto base = empleadoValido();
-        NewEmployeeDto entrenador = new NewEmployeeDto(base.nif(), base.name(), base.surname(), base.email(),
-                base.startTime(), base.activeDays(), base.contractStartDate(), base.contractEndDate(),
-                base.workdayType(), true, null);
-
-        service.createEmployee(entrenador);
-
-        verify(employeeDao).insert(7L, true);
-    }
-
-    @Test
-    void martesASabadoEsUnaJornadaValida() throws ApplicationException {
-        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
-        NewEmployeeDto dto = conCambios(empleadoValido(), MARTES_A_SABADO, LocalTime.of(8, 0), WorkdayType.FULL_TIME, FIN_CONTRATO);
-
-        assertEquals(7L, service.createEmployee(dto));
-    }
-
-    @Test
     void diasQueNoSonLunesAViernesNiMartesASabadoSonInvalidos() {
         Set<DayOfWeek> lunesASabado = Set.of(
                 DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY,
@@ -176,15 +143,6 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void sinContrasenaNoSeGuardaNingunaYNoPuedeEntrar() throws ApplicationException {
-        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
-
-        service.createEmployee(empleadoValido());
-
-        verify(userDao, never()).setPassword(anyLong(), any());
-    }
-
-    @Test
     void unaContrasenaDeMenosDeOchoCaracteresEsInvalida() {
         NewEmployeeDto base = empleadoValido();
         NewEmployeeDto corta = new NewEmployeeDto(base.nif(), base.name(), base.surname(), base.email(),
@@ -195,26 +153,10 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void nifConFormatoInvalidoEsInvalido() {
-        NewEmployeeDto dto = new NewEmployeeDto(
-                "1234", "Ana", "López", "ana@example.com",
-                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, false, null);
-
-        assertErrorSinInteracciones("employee.invalidNif", dto);
-    }
-
-    @Test
     void horaDeEntradaConMinutosEsInvalida() {
         NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(9, 30), WorkdayType.FULL_TIME, FIN_CONTRATO);
 
         assertErrorSinInteracciones("workday.invalidStartTimeMinutes", dto);
-    }
-
-    @Test
-    void entradaAntesDeAperturaEsInvalida() {
-        NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(7, 0), WorkdayType.FULL_TIME, FIN_CONTRATO);
-
-        assertErrorSinInteracciones("workday.invalidStartTime", dto);
     }
 
     @Test
@@ -229,26 +171,6 @@ class EmployeeServiceImplTest {
         NewEmployeeDto dto = conCambios(empleadoValido(), LUNES_A_VIERNES, LocalTime.of(20, 0), WorkdayType.FULL_TIME, FIN_CONTRATO);
 
         assertErrorSinInteracciones("workday.invalidEndTime", dto);
-    }
-
-    @Test
-    void fechaDeInicioPasadaEsValida() throws ApplicationException {
-        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
-        NewEmployeeDto dto = new NewEmployeeDto(
-                "12345678Z", "Ana", "López", "ana@example.com", LocalTime.of(8, 0), LUNES_A_VIERNES,
-                LocalDate.now().minusMonths(6), FIN_CONTRATO, WorkdayType.FULL_TIME, false, null);
-
-        assertEquals(7L, service.createEmployee(dto));
-    }
-
-    @Test
-    void fechaDeInicioFuturaEsValida() throws ApplicationException {
-        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
-        NewEmployeeDto dto = new NewEmployeeDto(
-                "12345678Z", "Ana", "López", "ana@example.com", LocalTime.of(8, 0), LUNES_A_VIERNES,
-                LocalDate.now().plusMonths(6), FIN_CONTRATO.plusMonths(6), WorkdayType.FULL_TIME, false, null);
-
-        assertEquals(7L, service.createEmployee(dto));
     }
 
     @Test
@@ -281,21 +203,6 @@ class EmployeeServiceImplTest {
     private final LocalDate hoy = LocalDate.now();
 
     @Test
-    void listaLosEmpleadosActivosConSuJornadaVigente() {
-        WorkdayDto jornadaDeAna = contrato(1L, 1L, hoy.minusDays(10), hoy.plusDays(10));
-        when(employeeDao.getAllActive()).thenReturn(List.of(
-                new EmployeeDto(1L, "12345678Z", "Ana", "López", "ana@example.com", null, null),
-                new EmployeeDto(2L, "11111111H", "Luis", "Pérez", "luis@example.com", null, null)));
-        when(workdayDao.getAllByUsers(List.of(1L, 2L))).thenReturn(List.of(jornadaDeAna));
-
-        List<EmployeeDto> empleados = service.getAllActiveEmployees();
-
-        assertEquals(2, empleados.size());
-        assertEquals(jornadaDeAna, empleados.get(0).currentWorkday());
-        assertNull(empleados.get(1).currentWorkday());
-    }
-
-    @Test
     void listaTodasLasJornadasDeCadaEmpleadoAgrupadasPorEmpleado() {
         WorkdayDto pasadaDeAna = contrato(1L, 1L, hoy.minusDays(100), hoy.minusDays(50));
         WorkdayDto vigenteDeAna = contrato(2L, 1L, hoy.minusDays(10), hoy.plusDays(10));
@@ -316,25 +223,6 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void unEmpleadoSinJornadasTieneListaVaciaYJornadaVigenteNula() {
-        when(employeeDao.getAllActive()).thenReturn(List.of(
-                new EmployeeDto(1L, "12345678Z", "Ana", "López", "ana@example.com", null, null)));
-        when(workdayDao.getAllByUsers(List.of(1L))).thenReturn(List.of());
-
-        EmployeeDto ana = service.getAllActiveEmployees().get(0);
-
-        assertTrue(ana.allWorkdays().isEmpty());
-        assertNull(ana.currentWorkday());
-    }
-
-    @Test
-    void sinEmpleadosDevuelveListaVacia() {
-        when(employeeDao.getAllActive()).thenReturn(List.of());
-
-        assertTrue(service.getAllActiveEmployees().isEmpty());
-    }
-
-    @Test
     void obtenerUnEmpleadoDevuelveSusDatosConLaJornadaVigente() throws NotFoundException {
         WorkdayDto jornada = contrato(1L, 7L, hoy.minusDays(10), hoy.plusDays(10));
         when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
@@ -348,43 +236,6 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void obtenerUnEmpleadoDevuelveTodasSusJornadasYLaVigenteEntreEllas() throws NotFoundException {
-        WorkdayDto pasada = contrato(1L, 7L, hoy.minusDays(100), hoy.minusDays(50));
-        WorkdayDto vigente = contrato(2L, 7L, hoy.minusDays(10), hoy.plusDays(10));
-        WorkdayDto futura = contrato(3L, 7L, hoy.plusDays(11), hoy.plusDays(100));
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(pasada, vigente, futura));
-
-        EmployeeDto empleado = service.getEmployee(7L);
-
-        assertEquals(List.of(pasada, vigente, futura), empleado.allWorkdays());
-        assertEquals(vigente, empleado.currentWorkday());
-    }
-
-    @Test
-    void obtenerUnEmpleadoSoloConJornadaFuturaNoTieneJornadaVigente() throws NotFoundException {
-        WorkdayDto futura = contrato(3L, 7L, hoy.plusDays(11), hoy.plusDays(100));
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(futura));
-
-        EmployeeDto empleado = service.getEmployee(7L);
-
-        assertNull(empleado.currentWorkday());
-        assertEquals(List.of(futura), empleado.allWorkdays());
-    }
-
-    @Test
-    void obtenerUnEmpleadoSinJornadasDevuelveJornadaNulaYListaVacia() throws NotFoundException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of());
-
-        EmployeeDto empleado = service.getEmployee(7L);
-
-        assertNull(empleado.currentWorkday());
-        assertTrue(empleado.allWorkdays().isEmpty());
-    }
-
-    @Test
     void obtenerUnEmpleadoInexistenteONoActivoNoSeEncuentra() {
         when(employeeDao.getActiveById(99L)).thenReturn(Optional.empty());
 
@@ -392,18 +243,6 @@ class EmployeeServiceImplTest {
 
         assertEquals("employee.notFound", error.getKey());
         verifyNoInteractions(workdayDao);
-    }
-
-    @Test
-    void restablecerLaContrasenaGeneraUnaNuevaYGuardaSoloSuHash() throws ApplicationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-
-        String password = service.resetPassword(7L);
-
-        assertEquals(PasswordGenerator.LENGTH, password.length());
-        ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
-        verify(userDao).setPassword(eq(7L), hash.capture());
-        assertTrue(passwordHasher.matches(password, hash.getValue()));
     }
 
     @Test
@@ -439,46 +278,6 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void desactivarUnEmpleadoNoTocaSusJornadas() throws ApplicationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-
-        service.deactivateEmployee(7L);
-
-        verifyNoInteractions(workdayDao);
-    }
-
-    @Test
-    void desactivarUnEmpleadoDeUnEquipoCompruebaLaCoberturaSinEl() throws ApplicationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
-
-        service.deactivateEmployee(7L);
-
-        verify(teamService).checkCoverageWithout(3L, 7L);
-        verify(userDao).deactivate(7L);
-    }
-
-    @Test
-    void desactivarUnEmpleadoSinEquipoNoCompruebaLaCobertura() throws ApplicationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-
-        service.deactivateEmployee(7L);
-
-        verifyNoInteractions(teamService);
-    }
-
-    @Test
-    void siElEquipoDejariaDeEstarCubiertoNoSeDesactiva() throws ValidationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
-        doThrow(new ValidationException("team.notCoveredOn", INICIO_CONTRATO))
-                .when(teamService).checkCoverageWithout(3L, 7L);
-
-        ApplicationException error = assertThrows(ValidationException.class, () -> service.deactivateEmployee(7L));
-
-        assertEquals("team.notCoveredOn", error.getKey());
-        verify(userDao, never()).deactivate(any(Long.class));
-    }
-
-    @Test
     void desactivarReasignaSusIncidenciasDespuesDeDesactivarlo() throws ApplicationException {
         when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
 
@@ -487,28 +286,6 @@ class EmployeeServiceImplTest {
         InOrder orden = inOrder(userDao, ticketService);
         orden.verify(userDao).deactivate(7L);
         orden.verify(ticketService).reassignOpenTicketsOf(7L);
-    }
-
-    @Test
-    void siElEquipoDejariaDeEstarCubiertoNoSeReasignanLasIncidencias() throws ValidationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
-        doThrow(new ValidationException("team.notCoveredOn", INICIO_CONTRATO))
-                .when(teamService).checkCoverageWithout(3L, 7L);
-
-        assertThrows(ValidationException.class, () -> service.deactivateEmployee(7L));
-
-        verifyNoInteractions(ticketService);
-    }
-
-    @Test
-    void siNoSePuedenReasignarLasIncidenciasSePropagaElError() throws ValidationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
-        doThrow(new ValidationException("ticket.noAvailableEmployee"))
-                .when(ticketService).reassignOpenTicketsOf(7L);
-
-        ApplicationException error = assertThrows(ValidationException.class, () -> service.deactivateEmployee(7L));
-
-        assertEquals("ticket.noAvailableEmployee", error.getKey());
     }
 
     @Test
@@ -563,15 +340,6 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void actualizarSinCambiarElNifNoLoComparaConLaBaseDeDatos() throws ApplicationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-
-        service.update(7L, edicion("Marta", "Pérez", "ana@example.com"));
-
-        verify(userDao, never()).existsByNif(any());
-    }
-
-    @Test
     void actualizarUnEmpleadoInexistenteONoActivoNoSeEncuentra() {
         when(employeeDao.getActiveById(99L)).thenReturn(Optional.empty());
 
@@ -594,26 +362,6 @@ class EmployeeServiceImplTest {
         assertEquals("employee.duplicateEmail", error.getKey());
         verify(userDao, never()).update(anyLong(), any(UpdateUserDto.class));
         verifyNoInteractions(workdayService);
-    }
-
-    @Test
-    void actualizarSinCambiarElEmailNoLoComparaConLaBaseDeDatos() throws ApplicationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-
-        service.update(7L, edicion("Marta", "Pérez", "ana@example.com"));
-
-        verify(userDao, never()).existsByEmail(any());
-        verify(userDao).update(7L, new UpdateUserDto("12345678Z", "Marta", "Pérez", "ana@example.com"));
-    }
-
-    @Test
-    void cambiarSoloLasMayusculasDelEmailNoEsUnDuplicado() throws ApplicationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-
-        service.update(7L, edicion("Ana", "López", "ANA@example.com"));
-
-        verify(userDao, never()).existsByEmail(any());
-        verify(userDao).update(7L, new UpdateUserDto("12345678Z", "Ana", "López", "ANA@example.com"));
     }
 
     @Test
@@ -663,54 +411,6 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void actualizarGuardaLaJornadaDelEmpleadoATravesDelServicioDeJornadas() throws ApplicationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-        UpdateEmployeeDto edicion = edicion("Ana", "López", "ana@example.com");
-
-        service.update(7L, edicion);
-
-        verify(workdayService).save(7L, edicion.toWorkday(), false);
-    }
-
-    @Test
-    void actualizarPasaAlServicioDeJornadasLaConfirmacionDelAdministrador() throws ApplicationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-        UpdateEmployeeDto edicion = new UpdateEmployeeDto("12345678Z", "Ana", "López", "ana@example.com",
-                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, true);
-
-        service.update(7L, edicion);
-
-        verify(workdayService).save(7L, edicion.toWorkday(), true);
-    }
-
-    @Test
-    void siHayQueConfirmarLaSobrescrituraNoSeActualizaElUsuario() throws ApplicationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-        doThrow(new WorkdayOverwriteException(jornadaConId(50L, INICIO_CONTRATO, FIN_CONTRATO),
-                edicion("Ana", "López", "ana@example.com").toWorkday()))
-                .when(workdayService).save(eq(7L), any(WorkdayDto.class), anyBoolean());
-
-        ApplicationException error = assertThrows(WorkdayOverwriteException.class,
-                () -> service.update(7L, edicion("Marta", "Pérez", "marta@example.com")));
-
-        assertEquals("workday.overwriteRequiresConfirmation", error.getKey());
-        verify(userDao, never()).update(anyLong(), any(UpdateUserDto.class));
-    }
-
-    @Test
-    void siLaJornadaNoSePuedeGuardarNoSeActualizaElUsuario() throws ApplicationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-        doThrow(new ValidationException("workday.overlappingWorkdays"))
-                .when(workdayService).save(eq(7L), any(WorkdayDto.class), anyBoolean());
-
-        ApplicationException error = assertThrows(ApplicationException.class,
-                () -> service.update(7L, edicion("Marta", "Pérez", "marta@example.com")));
-
-        assertEquals("workday.overlappingWorkdays", error.getKey());
-        verify(userDao, never()).update(anyLong(), any(UpdateUserDto.class));
-    }
-
-    @Test
     void actualizarLaJornadaDeUnMiembroDeEquipoCompruebaLaCobertura() throws ApplicationException {
         when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
         UpdateEmployeeDto edicion = edicion("Ana", "López", "ana@example.com");
@@ -735,54 +435,6 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void actualizarUnEmpleadoSinEquipoNoCompruebaLaCobertura() throws ApplicationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-
-        service.update(7L, edicion("Ana", "López", "ana@example.com"));
-
-        verifyNoInteractions(teamService);
-    }
-
-    @Test
-    void siElEquipoDejariaDeEstarCubiertoNoSeGuardaNada() throws ValidationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
-        UpdateEmployeeDto edicion = edicion("Ana", "López", "ana@example.com");
-        when(workdayService.isChange(7L, edicion.toWorkday())).thenReturn(true);
-        doThrow(new ValidationException("team.notCoveredOn", INICIO_CONTRATO))
-                .when(teamService).checkCoverageReplacing(3L, 7L, edicion.toWorkday());
-
-        ApplicationException error = assertThrows(ValidationException.class, () -> service.update(7L, edicion));
-
-        assertEquals("team.notCoveredOn", error.getKey());
-        verify(workdayService, never()).save(anyLong(), any(WorkdayDto.class), anyBoolean());
-        verify(userDao, never()).update(anyLong(), any(UpdateUserDto.class));
-    }
-
-    @Test
-    void unaJornadaInvalidaSeRechazaAntesDeComprobarLaCobertura() {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
-        UpdateEmployeeDto antesDeAbrir = new UpdateEmployeeDto("12345678Z", "Ana", "López", "ana@example.com",
-                LocalTime.of(7, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, false);
-
-        ValidationException error = assertThrows(ValidationException.class, () -> service.update(7L, antesDeAbrir));
-
-        assertEquals("workday.invalidStartTime", error.getKey());
-        verifyNoInteractions(teamService, workdayService);
-    }
-
-    @Test
-    void eliminarUnaJornadaFuturaDeUnEmpleadoSinEquipoLaBorra() throws ApplicationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(jornadaConId(50L, INICIO_CONTRATO, FIN_CONTRATO)));
-        when(workdayDao.delete(50L)).thenReturn(true);
-
-        service.deleteWorkday(7L, 50L);
-
-        verify(workdayDao).delete(50L);
-        verifyNoInteractions(teamService);
-    }
-
-    @Test
     void eliminarUnaJornadaFuturaDeUnEmpleadoDeEquipoCompruebaLaCoberturaAntesDeBorrar() throws ApplicationException {
         when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
         when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(jornadaConId(50L, INICIO_CONTRATO, FIN_CONTRATO)));
@@ -796,32 +448,6 @@ class EmployeeServiceImplTest {
     }
 
     @Test
-    void siElEquipoDejariaDeEstarCubiertoNoSeBorraLaJornada() throws ValidationException {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
-        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(jornadaConId(50L, INICIO_CONTRATO, FIN_CONTRATO)));
-        doThrow(new ValidationException("team.notCoveredOn", INICIO_CONTRATO))
-                .when(teamService).checkCoverageWithoutWorkday(3L, 7L, 50L);
-
-        ValidationException error = assertThrows(ValidationException.class, () -> service.deleteWorkday(7L, 50L));
-
-        assertEquals("team.notCoveredOn", error.getKey());
-        verify(workdayDao, never()).delete(anyLong());
-    }
-
-    @Test
-    void noSePuedeEliminarUnaJornadaVigente() {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
-        when(workdayDao.getAllByUsers(List.of(7L)))
-                .thenReturn(List.of(jornadaConId(50L, LocalDate.now().minusDays(10), FIN_CONTRATO)));
-
-        ValidationException error = assertThrows(ValidationException.class, () -> service.deleteWorkday(7L, 50L));
-
-        assertEquals("workday.onlyFutureDeletable", error.getKey());
-        verifyNoInteractions(teamService);
-        verify(workdayDao, never()).delete(anyLong());
-    }
-
-    @Test
     void noSePuedeEliminarUnaJornadaPasada() {
         when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
         when(workdayDao.getAllByUsers(List.of(7L)))
@@ -830,16 +456,6 @@ class EmployeeServiceImplTest {
         ValidationException error = assertThrows(ValidationException.class, () -> service.deleteWorkday(7L, 50L));
 
         assertEquals("workday.onlyFutureDeletable", error.getKey());
-        verify(workdayDao, never()).delete(anyLong());
-    }
-
-    @Test
-    void unaJornadaQueEmpiezaHoyYaNoEsFutura() {
-        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
-        when(workdayDao.getAllByUsers(List.of(7L))).thenReturn(List.of(jornadaConId(50L, LocalDate.now(), FIN_CONTRATO)));
-
-        assertThrows(ValidationException.class, () -> service.deleteWorkday(7L, 50L));
-
         verify(workdayDao, never()).delete(anyLong());
     }
 

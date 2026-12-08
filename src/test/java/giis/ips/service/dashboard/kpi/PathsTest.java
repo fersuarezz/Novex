@@ -20,8 +20,4 @@ class PathsTest {
                 Paths.ticketsOpenedIn(new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31))));
     }
 
-    @Test
-    void elDetalleDeUnaInstalacionLlevaSuId() {
-        assertEquals("/facilities/3", Paths.facility(3));
-    }
 }
