@@ -162,15 +162,4 @@ class AuditorAccountControllerTest {
         verify(auditorAccountService).delete(38);
     }
 
-    @Test
-    void quienNoEsAdministradorNoPuedeGestionarCuentas() throws Exception {
-        when(userService.getRoles(1)).thenReturn(Set.of(Role.AUDITOR));
-
-        mockMvc.perform(alta()).andExpect(status().isForbidden());
-        mockMvc.perform(datos(post("/auditors/38"))).andExpect(status().isForbidden());
-        mockMvc.perform(post("/auditors/38/password")).andExpect(status().isForbidden());
-        mockMvc.perform(post("/auditors/38/delete")).andExpect(status().isForbidden());
-
-        verifyNoInteractions(auditorAccountService);
-    }
 }

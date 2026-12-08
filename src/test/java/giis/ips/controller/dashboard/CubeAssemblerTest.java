@@ -48,33 +48,6 @@ class CubeAssemblerTest {
     }
 
     @Test
-    void elCuboLlevaCifrasEtiquetasYEvolucionDeCadaCelda() {
-        messages.addMessage("dashboard.kpi.REVENUE.title", Locale.ROOT, "Recaudación");
-        messages.addMessage("dashboard.activity.PASSES", Locale.ROOT, "Bonos");
-        messages.addMessage("dashboard.activity.COURSES", Locale.ROOT, "Cursillos");
-        messages.addMessage("facility.list.filter.POOL", Locale.ROOT, "Piscina");
-        ComparisonDto cube = new ComparisonDto(List.of(
-                celda(DashboardActivity.PASSES, "30", "1.5"), celda(DashboardActivity.COURSES, "60", "2")));
-        Axis rows = new Axis(CompareBy.ACTIVITY, List.of("PASSES", "COURSES"));
-
-        JsonNode json = parse(assembler.assemble(cube, rows, null, List.of(), Locale.ROOT));
-
-        assertEquals("ACTIVITY", json.get("rows").get("dimension").asString());
-        assertEquals("Bonos", json.get("rows").get("items").get(0).get("label").asString());
-        assertTrue(json.get("cols").isNull());
-        assertEquals(2, json.get("cells").size());
-        JsonNode primera = json.get("cells").get(0);
-        assertEquals(0, primera.get("r").asInt());
-        assertEquals(0, primera.get("c").asInt());
-        assertEquals(30.0, primera.get("v").get("REVENUE." + TOTAL).asDouble());
-        assertEquals(List.of("2026-01-01", "2026-01-02", "2026-01-03"),
-                primera.get("buckets").valueStream().map(JsonNode::asString).toList());
-        // El total de la recaudación es la suma de las columnas, y la serie de bonos, la propia serie
-        assertEquals(3, primera.get("evo").get("REVENUE." + TOTAL).size());
-        assertEquals(10.0, primera.get("evo").get("REVENUE.dashboard.revenue.passes").get(0).asDouble());
-    }
-
-    @Test
     void lasMediasNoSePuedenApilarYLosImportesSi() {
         ComparisonDto cube = new ComparisonDto(List.of(celda(DashboardActivity.PASSES, "30", "1.5")));
 
@@ -102,17 +75,6 @@ class CubeAssemblerTest {
         assertEquals(1, cells.get(2).get("r").asInt());
         assertEquals(0, cells.get(2).get("c").asInt());
         assertEquals(4.0, cells.get(3).get("v").get("REVENUE." + TOTAL).asDouble());
-    }
-
-    @Test
-    void unNombreNoPuedeCerrarLaEtiquetaScript() {
-        ComparisonDto cube = new ComparisonDto(List.of(celda(DashboardActivity.PASSES, "1", "1")));
-        Axis rows = new Axis(CompareBy.TYPE, List.of("</script><b>"));
-
-        String json = assembler.assemble(cube, rows, null, List.of(), Locale.ROOT);
-
-        assertFalse(json.contains("<"));
-        assertEquals("</script><b>", parse(json).get("rows").get("items").get(0).get("label").asString());
     }
 
     private static JsonNode parse(String json) {

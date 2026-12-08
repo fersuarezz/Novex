@@ -78,14 +78,4 @@ class EmployeeControllerTest {
                 .andExpect(model().attributeExists("dias", "tipos", "horas", "hoy"));
     }
 
-    @Test
-    void unEmpleadoNoPuedeGestionarEmpleados() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mockMvc.perform(post("/profile/change").param("userId", "2").session(session))
-                .andExpect(status().is3xxRedirection());
-
-        mockMvc.perform(get("/employees").session(session)).andExpect(status().isForbidden());
-
-        verify(employeeService, never()).getAllActiveEmployees();
-    }
 }

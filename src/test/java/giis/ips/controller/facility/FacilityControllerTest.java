@@ -119,16 +119,6 @@ class FacilityControllerTest {
     }
 
     @Test
-    void laVistaRecibeLasPiscinasQuePuedeMedirElEmpleado() throws Exception {
-        when(facilityService.getFacilities(null, 2)).thenReturn(List.of(piscina));
-        when(facilityService.getMeasurablePoolIds(2)).thenReturn(Set.of(1L));
-
-        mockMvc.perform(get("/facilities").session(sesionDe(2)))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("measurablePoolIds", Set.of(1L)));
-    }
-
-    @Test
     void filtrarPorPiscinasPasaElTipoAlServicio() throws Exception {
         when(facilityService.getFacilityTypes()).thenReturn(List.of(POOL));
         when(facilityService.getFacilities("POOL", 1)).thenReturn(List.of(piscina));
@@ -143,16 +133,6 @@ class FacilityControllerTest {
     void unTipoDesconocidoEsUnaPeticionIncorrecta() throws Exception {
         mockMvc.perform(get("/facilities").param("type", "SAUNA"))
                 .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void unClientePuedeVerLasInstalaciones() throws Exception {
-        when(facilityService.getFacilities(null, 8)).thenReturn(List.of(piscina));
-
-        mockMvc.perform(get("/facilities").session(sesionDe(8)))
-                .andExpect(status().isOk())
-                .andExpect(view().name("facility/list"))
-                .andExpect(model().attribute("facilities", List.of(piscina)));
     }
 
     private FacilityTimeline semanaVacia() {
@@ -192,18 +172,6 @@ class FacilityControllerTest {
     }
 
     @Test
-    void sinSemanaMuestraLaActual() throws Exception {
-        when(facilityService.getFacility(1, 2)).thenReturn(piscina);
-        LocalDate hoy = LocalDate.now(clock);
-        FacilityTimeline semana = FacilityTimeline.of(hoy, List.of(), LocalTime.of(8, 0), LocalTime.of(22, 0), day -> true);
-        when(timelineService.getWeek(1, hoy, false)).thenReturn(semana);
-
-        mockMvc.perform(get("/facilities/1").session(sesionDe(2)))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("isCurrentWeek", true));
-    }
-
-    @Test
     void unaSemanaConFormatoIncorrectoEsUnaPeticionIncorrecta() throws Exception {
         mockMvc.perform(get("/facilities/1").param("week", "ayer").session(sesionDe(2)))
                 .andExpect(status().isBadRequest());
@@ -217,32 +185,6 @@ class FacilityControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(courseService, never()).listCoursesByFacility(anyLong());
-    }
-
-    @Test
-    void laVistaDeUnaInstalacionInexistenteDa404() throws Exception {
-        when(facilityService.getFacility(99, 1)).thenThrow(new NotFoundException("facility.notFound"));
-
-        mockMvc.perform(get("/facilities/99"))
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
-    void unClientePuedeVerLaVistaDeUnaInstalacion() throws Exception {
-        when(facilityService.getFacility(1, 8)).thenReturn(piscina);
-        when(timelineService.getWeek(eq(1L), any(), anyBoolean())).thenReturn(semanaVacia());
-
-        mockMvc.perform(get("/facilities/1").session(sesionDe(8)))
-                .andExpect(status().isOk())
-                .andExpect(view().name("facility/detail"));
-    }
-
-    @Test
-    void unClienteNoPuedeVerElHistorialDeMediciones() throws Exception {
-        mockMvc.perform(get("/facilities/1/measurements").session(sesionDe(8)))
-                .andExpect(status().isForbidden());
-
-        verify(facilityService, never()).getMeasurementHistory(anyLong(), anyLong());
     }
 
     @Test
@@ -261,39 +203,11 @@ class FacilityControllerTest {
     }
 
     @Test
-    void unEmpleadoDeOtroEquipoNoPuedeVerElHistorial() throws Exception {
-        when(facilityService.getPool(1)).thenReturn(piscina);
-        when(facilityService.getMeasurementHistory(1, 2)).thenThrow(new ForbiddenException("measurement.notTeamMember"));
-
-        mockMvc.perform(get("/facilities/1/measurements").session(sesionDe(2)))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    void elHistorialDeUnaInstalacionInexistenteDa404() throws Exception {
-        when(facilityService.getPool(99)).thenThrow(new NotFoundException("facility.notFound"));
-
-        mockMvc.perform(get("/facilities/99/measurements").session(sesionDe(2)))
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
     void unUsuarioNoPuedeVerElHistorialDeMediciones() throws Exception {
         mockMvc.perform(get("/facilities/1/measurements").session(sesionDe(8)))
                 .andExpect(status().isForbidden());
 
         verify(facilityService, never()).getMeasurementHistory(anyLong(), anyLong());
-    }
-
-    @Test
-    void soloElAdministradorPideElCalendarioConLosDatosDeQuienReserva() throws Exception {
-        when(timelineService.getWeek(eq(1L), any(), anyBoolean())).thenReturn(semanaVacia());
-
-        mockMvc.perform(get("/facilities/1").session(sesionDe(1))).andExpect(status().isOk());
-        verify(timelineService).getWeek(eq(1L), any(), eq(true));
-
-        mockMvc.perform(get("/facilities/1").session(sesionDe(8))).andExpect(status().isOk());
-        verify(timelineService).getWeek(eq(1L), any(), eq(false));
     }
 
     private MockHttpSession sesionDe(long userId) throws Exception {

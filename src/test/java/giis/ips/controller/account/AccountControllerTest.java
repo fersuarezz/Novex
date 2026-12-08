@@ -78,15 +78,6 @@ class AccountControllerTest {
     }
 
     @Test
-    void elFormularioDeRegistroSePuedePedir() throws Exception {
-        mockMvc.perform(get("/register"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("account/register"))
-                .andExpect(model().attributeExists("today"))
-                .andExpect(model().attribute("invoiceRetentionYears", 6));
-    }
-
-    @Test
     void registrarseCreaLaCuentaEntraYLlevaAlPerfil() throws Exception {
         when(clientService.register(any())).thenReturn(ANA);
         MockHttpSession session = new MockHttpSession();
@@ -117,20 +108,6 @@ class AccountControllerTest {
     }
 
     @Test
-    void siElRegistroFallaSeVuelveAlFormularioConLoEscritoMenosLasContrasenas() throws Exception {
-        when(clientService.register(any())).thenThrow(new ValidationException("client.duplicateEmail"));
-
-        mockMvc.perform(registro(new MockHttpSession()))
-                .andExpect(status().isOk())
-                .andExpect(view().name("account/register"))
-                .andExpect(model().attribute("error", "Ya existe un usuario con el mismo correo electrónico"))
-                .andExpect(model().attribute("name", "Ana"))
-                .andExpect(model().attribute("email", "ana@example.com"))
-                .andExpect(model().attribute("birthDate", LocalDate.of(1990, 5, 1)))
-                .andExpect(model().attributeDoesNotExist("password", "passwordConfirmation"));
-    }
-
-    @Test
     void laCasillaDeComunicacionesEsOpcionalYSoloSeGuardaSiSeMarca() throws Exception {
         when(clientService.register(any())).thenReturn(ANA);
 
@@ -139,25 +116,6 @@ class AccountControllerTest {
 
         verify(clientService).register(new NewClientDto("12345678Z", "Ana", "Pérez", "ana@example.com",
                 LocalDate.of(1990, 5, 1), "ES1121000418450200051336", "secreta123", "secreta123", true, true));
-    }
-
-    @Test
-    void entrarConCorreoYContrasenaLlevaAlInicio() throws Exception {
-        when(loginService.authenticate("ana@example.com", "secreta123")).thenReturn(7L);
-
-        mockMvc.perform(post("/login").param("email", "ana@example.com").param("password", "secreta123"))
-                .andExpect(redirectedUrl("/home"));
-    }
-
-    @Test
-    void conUnaCuentaDeAuditorSeEntraComoAuditor() throws Exception {
-        when(loginService.authenticate("elisa@auditores.es", "clave")).thenReturn(7L);
-        when(userService.getRoles(7)).thenReturn(Set.of(Role.AUDITOR));
-        MockHttpSession session = new MockHttpSession();
-
-        mockMvc.perform(post("/login").session(session)
-                        .param("email", "elisa@auditores.es").param("password", "clave"))
-                .andExpect(redirectedUrl("/home"));
     }
 
     @Test

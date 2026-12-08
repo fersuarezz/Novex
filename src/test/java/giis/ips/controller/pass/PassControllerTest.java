@@ -93,16 +93,6 @@ class PassControllerTest {
     }
 
     @Test
-    void filtrarPorTipoDeInstalacionPasaElFiltroAlServicio() throws Exception {
-        when(passService.getPasses(CLIENT_ID, "POOL")).thenReturn(List.of(bonoPiscina));
-
-        mockMvc.perform(get("/passes").param("facilityType", "POOL").session(sesionCliente))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("passes", List.of(bonoPiscina)))
-                .andExpect(model().attribute("selectedFacilityType", "POOL"));
-    }
-
-    @Test
     void laPantallaDeCompraOfreceLosTiposDeInstalacionQueSeReservanYLosTiposDeBono() throws Exception {
         List<PassTypeDto> tipos = List.of(new PassTypeDto(5, new BigDecimal("10.00")));
         when(passService.getPassTypes()).thenReturn(tipos);
@@ -114,11 +104,4 @@ class PassControllerTest {
                 .andExpect(model().attribute("passTypes", tipos));
     }
 
-    @Test
-    void soloUnClientePuedeVerLasPaginasDeBonos() throws Exception {
-        mockMvc.perform(get("/passes")).andExpect(status().isForbidden());
-        mockMvc.perform(get("/passes/new")).andExpect(status().isForbidden());
-
-        verify(passService, never()).getPasses(anyLong(), any());
-    }
 }

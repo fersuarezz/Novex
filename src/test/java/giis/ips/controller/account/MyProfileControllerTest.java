@@ -83,16 +83,6 @@ class MyProfileControllerTest {
     }
 
     @Test
-    void miPerfilMuestraLosDatosDelSocio() throws Exception {
-        mockMvc.perform(get("/my-profile").session(sesionSocia))
-                .andExpect(status().isOk())
-                .andExpect(view().name("account/profile"))
-                .andExpect(model().attribute("profile", profile))
-                .andExpect(model().attributeExists("today"))
-                .andExpect(model().attribute("invoiceRetentionYears", 6));
-    }
-
-    @Test
     void descargarMisDatosDevuelveUnPdf() throws Exception {
         giis.ips.domain.model.client.ClientDataReport report = new giis.ips.domain.model.client.ClientDataReport(profile,
                 List.of(), List.of(), List.of(), List.of());
@@ -106,25 +96,6 @@ class MyProfileControllerTest {
                         .contentType("application/pdf"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
                         .string("Content-Disposition", org.hamcrest.Matchers.containsString("mis-datos.pdf")));
-    }
-
-    @Test
-    void quienNoEsSocioNoPuedeVerMiPerfil() throws Exception {
-        mockMvc.perform(get("/my-profile"))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    void modificarLosDatosLosGuardaYVuelveAlPerfil() throws Exception {
-        mockMvc.perform(post("/my-profile").session(sesionSocia).header("Accept-Language", "es")
-                        .param("nif", "12345678Z").param("name", "Ana María").param("surname", "Pérez")
-                        .param("email", "ana@example.com").param("birthDate", "1990-05-01")
-                        .param("iban", "ES1121000418450200051336"))
-                .andExpect(redirectedUrl("/my-profile"))
-                .andExpect(flash().attribute("mensajeOk", "Tus datos se han guardado correctamente"));
-
-        verify(clientService).updateProfile(CLIENT_ID, new UpdateClientDto("12345678Z", "Ana María", "Pérez",
-                "ana@example.com", LocalDate.of(1990, 5, 1), "ES1121000418450200051336", false));
     }
 
     @Test

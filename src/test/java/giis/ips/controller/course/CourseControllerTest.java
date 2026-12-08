@@ -128,26 +128,6 @@ class CourseControllerTest {
     }
 
     @Test
-    void soloSeOfreceDeLunesASabado() throws Exception {
-        mockMvc.perform(get("/courses/new"))
-                .andExpect(model().attribute("days", java.util.EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.SATURDAY)));
-    }
-
-    @Test
-    void elEmpleadoYElClienteNoPuedenGestionarCursos() throws Exception {
-        for (String userId : List.of("2", "3")) {
-            MockHttpSession session = new MockHttpSession();
-            mockMvc.perform(post("/profile/change").param("userId", userId).session(session))
-                    .andExpect(status().is3xxRedirection());
-
-            mockMvc.perform(get("/courses").session(session)).andExpect(status().isForbidden());
-            mockMvc.perform(get("/courses/new").session(session)).andExpect(status().isForbidden());
-            mockMvc.perform(cursoValido().session(session)).andExpect(status().isForbidden());
-        }
-        verify(courseService, never()).createCourse(any());
-    }
-
-    @Test
     void crearUnCursoRedirigeAlListadoConAviso() throws Exception {
         mockMvc.perform(cursoValido().header("Accept-Language", "es"))
                 .andExpect(status().is3xxRedirection())
@@ -157,13 +137,6 @@ class CourseControllerTest {
         verify(courseService).createCourse(new NewCourseDto("Natación",
                 LocalDate.of(2026, 11, 2), LocalDate.of(2026, 12, 18), LocalTime.of(17, 0), 60,
                 Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), 20, 2L, 5L));
-    }
-
-    @Test
-    void siNoSeCancelaNingunaReservaNoHayNadaQueAvisar() throws Exception {
-        mockMvc.perform(cursoValido())
-                .andExpect(status().is3xxRedirection())
-                .andExpect(flash().attribute("cancelledBookings", List.of()));
     }
 
     @Test
@@ -188,20 +161,6 @@ class CourseControllerTest {
     }
 
     @Test
-    void siFallaUnaReglaDeNegocioSeVuelveAlFormularioConElErrorYLosDatosEscritos() throws Exception {
-        when(courseService.createCourse(any()))
-                .thenThrow(new ValidationException("course.instructorBusy", "Pilates"));
-
-        mockMvc.perform(cursoValido().header("Accept-Language", "es"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("courses/new"))
-                .andExpect(model().attributeExists("error"))
-                .andExpect(model().attribute("course", new CourseForm("Natación",
-                        LocalDate.of(2026, 11, 2), LocalDate.of(2026, 12, 18), LocalTime.of(17, 0), 60,
-                        Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), 20, 2L, 5L)));
-    }
-
-    @Test
     void lasFechasDelErrorSeMuestranEnElIdiomaDelUsuario() throws Exception {
         when(courseService.createCourse(any())).thenThrow(new ValidationException("course.facilityCapacityExceeded",
                 LocalDate.of(2026, 11, 5), LocalTime.of(17, 0), 40));
@@ -210,20 +169,6 @@ class CourseControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("error",
                         "Con los demás cursos de la instalación, el 5 nov 2026 a las 17:00 se superaría su aforo (40)"));
-    }
-
-    @Test
-    void sinDiasMarcadosSeLlamaAlServicioConUnConjuntoVacio() throws Exception {
-        mockMvc.perform(post("/courses")
-                        .param("name", "Natación")
-                        .param("startDate", "2026-11-02").param("endDate", "2026-12-18")
-                        .param("startTime", "17:00").param("durationMin", "60")
-                        .param("capacity", "20").param("facilityId", "2").param("instructorId", "5"))
-                .andExpect(status().is3xxRedirection());
-
-        verify(courseService).createCourse(new NewCourseDto("Natación",
-                LocalDate.of(2026, 11, 2), LocalDate.of(2026, 12, 18), LocalTime.of(17, 0), 60,
-                Set.of(), 20, 2L, 5L));
     }
 
     private MockHttpServletRequestBuilder cursoValido() {

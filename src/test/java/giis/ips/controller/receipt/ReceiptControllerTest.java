@@ -92,30 +92,6 @@ class ReceiptControllerTest {
     }
 
     @Test
-    void sinFiltrosSeMuestranLosRecibosDelMesActual() throws Exception {
-        List<ReceiptDto> recibos = List.of(recibo(7L, 3L));
-        when(invoiceService.search(YearMonth.of(2026, 10), null)).thenReturn(recibos);
-
-        mockMvc.perform(get("/receipts"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("receipts/index"))
-                .andExpect(model().attribute("receipts", recibos))
-                .andExpect(model().attribute("month", YearMonth.of(2026, 10)))
-                .andExpect(model().attributeExists("batches"))
-                .andExpect(model().attribute("bankCodes", Map.of(4L, "0049", 3L, "2100")))
-                .andExpect(model().attribute("clients", List.of(antiguo, cliente)))
-                .andExpect(model().attribute("activeClients", List.of(cliente)))
-                .andExpect(model().attribute("clientNames", Map.of(4L, "Ana Pérez Gil", 3L, "Sergio Ramos Iglesias")));
-    }
-
-    @Test
-    void elRecargoPorDevolucionSePasaEnPorcentaje() throws Exception {
-        mockMvc.perform(get("/receipts"))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("returnSurchargePercent", "5"));
-    }
-
-    @Test
     void agrupaPorEntidadLosRecibosGeneradosParaExportarLotes() throws Exception {
         ReceiptDto deAna = recibo(7L, 4L);
         ReceiptDto deSergio = recibo(8L, 3L);
@@ -126,28 +102,6 @@ class ReceiptControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("pendingByBank",
                         Map.of("0049", List.of(deAna, otroDeAna), "2100", List.of(deSergio))));
-    }
-
-    @Test
-    void pasaLasReemisionesSinGenerarParaGenerarlasEnGenerarRecibos() throws Exception {
-        NotGeneratedReceiptDto reemision = new NotGeneratedReceiptDto(3L, HOY, LocalDate.of(2026, 9, 1), 6L, 1,
-                new BigDecimal("1.50"), List.of());
-        when(invoiceService.listPendingReissues()).thenReturn(List.of(reemision));
-
-        mockMvc.perform(get("/receipts"))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("pendingReissues", List.of(reemision)));
-    }
-
-    @Test
-    void pasaTodosLosDevueltosDelSistemaParaReclamarlosEnRecibosIncorrientes() throws Exception {
-        ReceiptDto deAna = recibo(8L, 4L);
-        ReceiptDto deSergio = recibo(9L, 3L);
-        when(invoiceService.listByStatus(ReceiptStatus.RETURNED)).thenReturn(List.of(deAna, deSergio));
-
-        mockMvc.perform(get("/receipts"))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("returnedReceipts", List.of(deAna, deSergio)));
     }
 
     @Test

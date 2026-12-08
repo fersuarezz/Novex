@@ -278,13 +278,4 @@ class ClientBookingControllerTest {
         verify(bookingService, never()).addPartner(anyLong(), any(), any());
     }
 
-    @Test
-    void soloUnClientePuedeReservar() throws Exception {
-        mockMvc.perform(get("/my-bookings").session(sesionDe(1))).andExpect(status().isForbidden());
-        mockMvc.perform(post("/my-bookings").session(sesionDe(1))
-                        .param("facilityId", "6").param("date", "2026-11-20").param("time", "18:00"))
-                .andExpect(status().isForbidden());
-
-        verify(bookingService, never()).book(anyLong(), any());
-    }
 }

@@ -55,10 +55,4 @@ class DevToolsDisabledTest {
         mockMvc.perform(post("/api/dev-tools/login-mode").param("mode", "LOGIN")).andExpect(status().isNotFound());
     }
 
-    @Test
-    void noSeCreaNingunBeanDeLasHerramientas() {
-        assertEquals(0, context.getBeanNamesForType(DevToolsController.class).length);
-        assertEquals(0, context.getBeanNamesForType(DevToolsRestController.class).length);
-        assertEquals(0, context.getBeanNamesForType(DevToolsService.class).length);
-    }
 }

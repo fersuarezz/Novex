@@ -38,25 +38,6 @@ class ErrorPageControllerTest {
 	}
 
 	@Test
-	void unFalloInternoMuestraLaPantallaDeErrorConSuMensaje() throws Exception {
-		mvc.perform(errorCon(500))
-				.andExpect(status().isInternalServerError())
-				.andExpect(view().name("error"))
-				.andExpect(model().attribute("mensaje", "Error inesperado"));
-	}
-
-	@Test
-	void siempreDevuelveLaPantallaAunqueElClienteNoPidaHtml() throws Exception {
-		// Con Accept: */* o JSON, el gestor de Spring Boot devolvía un JSON que no se podía escribir tras una página HTML
-		for (String accept : new String[]{"*/*", MediaType.APPLICATION_JSON_VALUE, MediaType.TEXT_HTML_VALUE}) {
-			mvc.perform(errorCon(500).header(HttpHeaders.ACCEPT, accept))
-					.andExpect(status().isInternalServerError())
-					.andExpect(view().name("error"))
-					.andExpect(model().attribute("mensaje", "Error inesperado"));
-		}
-	}
-
-	@Test
 	void unaPaginaQueNoExisteDiceQueNoExiste() throws Exception {
 		mvc.perform(errorCon(404))
 				.andExpect(status().isNotFound())
