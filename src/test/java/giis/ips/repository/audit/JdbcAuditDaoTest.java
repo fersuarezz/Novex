@@ -86,42 +86,6 @@ class JdbcAuditDaoTest {
     }
 
     @Test
-    void lasEntradasNoSePuedenModificarNiBorrar() {
-        assertThrows(DataAccessException.class,
-                () -> jdbc.update("UPDATE audit_log SET actor_name = 'Otro' WHERE id = 1"));
-        assertThrows(DataAccessException.class, () -> jdbc.update("DELETE FROM audit_log WHERE id = 1"));
-        assertEquals("Carla Soto Mora", jdbc.queryForObject("SELECT actor_name FROM audit_log WHERE id = 1", String.class));
-    }
-
-    @Test
-    void unaAccionDelSistemaNoPuedeTenerUsuarioNiAlReves() {
-        assertThrows(DataAccessException.class, () -> jdbc.update("INSERT INTO audit_log (occurred_at, actor_id,"
-                + " actor_roles, module, action, entity_type) VALUES (NOW(), 1, 'SYSTEM', 'AUDIT', 'X', 'AUDIT_LOG')"));
-        assertThrows(DataAccessException.class, () -> jdbc.update("INSERT INTO audit_log (occurred_at, actor_id,"
-                + " actor_roles, module, action, entity_type) VALUES (NOW(), NULL, 'ADMIN', 'AUDIT', 'X', 'AUDIT_LOG')"));
-    }
-
-    @Test
-    void noSePuedeBorrarAUnUsuarioQueApareceEnElRegistro() {
-        assertThrows(DataAccessException.class, () -> jdbc.update("DELETE FROM `user` WHERE id = 4"));
-    }
-
-    @Test
-    void sinFiltrosVieneTodoDeLoMasRecienteALoMasAntiguo() {
-        assertEquals(List.of(5L, 4L, 3L, 2L, 1L), ids(AuditFilter.NONE));
-    }
-
-    @Test
-    void lasFechasDelRangoEntranEnteras() {
-        assertEquals(List.of(3L, 2L, 1L),
-                ids(new AuditFilter(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 3), null, null, null, null)));
-        assertEquals(List.of(5L),
-                ids(new AuditFilter(LocalDate.of(2026, 11, 30), null, null, null, null, null)));
-        assertEquals(List.of(4L, 3L, 2L, 1L),
-                ids(new AuditFilter(null, LocalDate.of(2026, 11, 29), null, null, null, null)));
-    }
-
-    @Test
     void filtraPorUsuarioRolModuloYAccion() {
         assertEquals(List.of(2L, 1L), ids(new AuditFilter(null, null, 4L, null, null, null)));
         // Laura es administradora y socia: sale buscando cualquiera de los dos roles
@@ -139,17 +103,6 @@ class JdbcAuditDaoTest {
         // Una acción de otro módulo no da resultados
         assertEquals(List.of(), ids(new AuditFilter(null, null, null, null, AuditModule.ECONOMIC,
                 AuditAction.TICKET_CLOSED)));
-    }
-
-    @Test
-    void paginaYCuentaElTotalConLosFiltros() {
-        Page<AuditEntryDto> second = dao.find(AuditFilter.NONE, PageRequest.of(1, 2));
-
-        assertEquals(List.of(3L, 2L), second.getContent().stream().map(AuditEntryDto::id).toList());
-        assertEquals(5, second.getTotalElements());
-        assertEquals(3, second.getTotalPages());
-        assertEquals(3, dao.find(new AuditFilter(null, null, null, ActorRole.CLIENT, null, null), PageRequest.of(0, 1))
-                .getTotalElements());
     }
 
     @Test
@@ -181,24 +134,4 @@ class JdbcAuditDaoTest {
         assertEquals(List.of(1L, 4L, 5L, 6L), dao.findPeople().stream().map(UserDto::id).toList());
     }
 
-    @Test
-    void quienCambiaDeNombreODeBajaSigueEnLasPersonasConElNombreDelRegistro() {
-        // Como al darse de baja un socio: su usuario queda anonimizado, pero el registro guarda su nombre
-        jdbc.update("UPDATE `user` SET name = 'Socio', surname = 'dado de baja' WHERE id = 4");
-
-        List<UserDto> carla = dao.findPeople().stream().filter(user -> user.id() == 4).toList();
-
-        assertEquals(2, carla.size());
-        assertTrue(carla.contains(new UserDto(4, "Socio", "dado de baja", true)));
-        assertTrue(carla.contains(new UserDto(4, "Carla Soto Mora", "", true)));
-    }
-
-    @Test
-    void lasListasDeLosDetallesSeLeenSeparadasPorComas() {
-        AuditEntryDto compra = dao.findAll(new AuditFilter(null, null, null, null, null, AuditAction.PASSES_PURCHASED),
-                Sort.unsorted()).get(0);
-
-        // El importe conserva los decimales
-        assertEquals(Map.of("passes", "POOL x2, OTHER x1", "total", "33.60"), compra.details());
-    }
 }

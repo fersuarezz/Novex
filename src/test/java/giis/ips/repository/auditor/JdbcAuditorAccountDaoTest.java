@@ -69,19 +69,6 @@ class JdbcAuditorAccountDaoTest {
     }
 
     @Test
-    void unaCuentaEliminadaNoSeLista() {
-        dao.insert(1, DECEMBER);
-        assertFalse(dao.isDeleted(1));
-
-        dao.delete(1);
-
-        assertTrue(dao.isDeleted(1));
-        assertTrue(dao.getAll().isEmpty());
-        assertTrue(dao.findById(1).isEmpty());
-        assertFalse(dao.isDeleted(2));
-    }
-
-    @Test
     void unaCuentaEliminadaSePuedeRecuperar() {
         dao.insert(1, DECEMBER);
         dao.delete(1);

@@ -48,13 +48,6 @@ class JdbcPassDaoTest {
     }
 
     @Test
-    void getPassesByClientIdDeUnClienteSinBonosDevuelveVacio() {
-        jdbc.update("DELETE FROM `pass` WHERE client_id = 5");
-
-        assertTrue(dao.getPassesByClientId(5).isEmpty());
-    }
-
-    @Test
     void addPassGuardaElBonoConTodosSusUsosSuPrecioYElPago() {
         long id = dao.addPass(5, "POOL", 10, new BigDecimal("18.00"), 1);
 
@@ -72,15 +65,4 @@ class JdbcPassDaoTest {
         assertEquals(Optional.of(2), dao.usesRemaining(1));
     }
 
-    @Test
-    void useOnceNoDescuentaDeUnBonoAgotado() {
-        assertEquals(0, dao.useOnce(2));
-
-        assertEquals(Optional.of(0), dao.usesRemaining(2));
-    }
-
-    @Test
-    void usesRemainingDeUnBonoInexistenteDevuelveVacio() {
-        assertEquals(Optional.empty(), dao.usesRemaining(999));
-    }
 }

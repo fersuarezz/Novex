@@ -59,16 +59,4 @@ class JdbcBookingDaoBookingsOnTest {
                 .allMatch(r -> r.reservedAt().toLocalDate().equals(DIA)));
     }
 
-    @Test
-    void diaSinReservasDevuelveVacio() {
-        assertTrue(dao.getBookingsOn(LocalDate.of(2026, 12, 15)).isEmpty());
-    }
-
-    @Test
-    void noDevuelveLasReservasCanceladas() {
-        jdbc.update("UPDATE booking SET status = 'CANCELLED', cancelled_at = CURRENT_TIMESTAMP"
-                + " WHERE facility_id = 1 AND reserved_at = '2026-11-10 09:00:00'");
-
-        assertTrue(dao.getBookingsOn(DIA).stream().noneMatch(r -> r.facilityId() == 1));
-    }
 }

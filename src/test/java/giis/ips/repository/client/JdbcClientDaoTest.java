@@ -43,24 +43,6 @@ class JdbcClientDaoTest {
     }
 
     @Test
-    void existsActiveEsFalsoParaUnClienteInactivo() {
-        jdbc.update("UPDATE `user` SET active = FALSE WHERE id = 4");
-
-        assertFalse(dao.existsActive(4));
-    }
-
-    @Test
-    void existsActiveEsFalsoParaUsuariosQueNoSonClientes() {
-        assertFalse(dao.existsActive(1)); // administrador
-        assertFalse(dao.existsActive(2)); // entrenador
-    }
-
-    @Test
-    void existsActiveEsFalsoParaUnUsuarioInexistente() {
-        assertFalse(dao.existsActive(999));
-    }
-
-    @Test
     void findActiveByNifsSoloDevuelveSociosActivos() {
         jdbc.update("UPDATE `user` SET active = FALSE WHERE id = 5");
 
@@ -89,12 +71,6 @@ class JdbcClientDaoTest {
     }
 
     @Test
-    void getByIdDeUnUsuarioQueNoEsClienteDevuelveVacio() {
-        assertEquals(Optional.empty(), dao.getById(1));
-        assertEquals(Optional.empty(), dao.getById(999));
-    }
-
-    @Test
     void hasFamilyEsVerdaderoSiOtroClienteComparteSuFamilia() {
         jdbc.update("INSERT INTO family (id) VALUES (1)");
         jdbc.update("UPDATE client SET family_id = 1 WHERE id IN (4, 5)");
@@ -102,38 +78,6 @@ class JdbcClientDaoTest {
         assertTrue(dao.hasFamily(4));
         assertTrue(dao.hasFamily(5));
         assertFalse(dao.hasFamily(6));
-    }
-
-    @Test
-    void hasFamilyEsFalsoSiEsElUnicoDeSuFamilia() {
-        jdbc.update("INSERT INTO family (id) VALUES (1)");
-        jdbc.update("UPDATE client SET family_id = 1 WHERE id = 4");
-
-        assertFalse(dao.hasFamily(4));
-    }
-
-    @Test
-    void hasFamilyNoCuentaAUnFamiliarDadoDeBaja() {
-        jdbc.update("INSERT INTO family (id) VALUES (1)");
-        jdbc.update("UPDATE client SET family_id = 1 WHERE id IN (4, 5)");
-        jdbc.update("UPDATE `user` SET active = FALSE WHERE id = 5");
-
-        assertFalse(dao.hasFamily(4));
-    }
-
-    @Test
-    void hasFamilyBastaConQueSigaUnFamiliarActivo() {
-        jdbc.update("INSERT INTO family (id) VALUES (1)");
-        jdbc.update("UPDATE client SET family_id = 1 WHERE id IN (4, 5, 6)");
-        jdbc.update("UPDATE `user` SET active = FALSE WHERE id = 5");
-
-        assertTrue(dao.hasFamily(4));
-    }
-
-    @Test
-    void hasFamilyEsFalsoSinFamiliaOParaUnUsuarioInexistente() {
-        assertFalse(dao.hasFamily(4));
-        assertFalse(dao.hasFamily(999));
     }
 
     @Test

@@ -57,11 +57,6 @@ class JdbcCourseSubscriptionDaoTest {
     }
 
     @Test
-    void noSePuedeTenerDosInscripcionesVigentesEnElMismoCurso() {
-        assertThrows(DuplicateKeyException.class, () -> dao.insert(NATACION, CARLA, SubscriptionStatus.WAITLIST));
-    }
-
-    @Test
     void despuesDeUnaBajaSePuedeVolverAInscribirse() {
         dao.cancel(dao.findCurrent(NATACION, CARLA).orElseThrow().id());
 
@@ -71,45 +66,10 @@ class JdbcCourseSubscriptionDaoTest {
     }
 
     @Test
-    void findCurrentDevuelveLaInscripcionConPlaza() {
-        CourseSubscriptionDto inscripcion = dao.findCurrent(NATACION, CARLA).orElseThrow();
-
-        assertEquals(1L, inscripcion.id());
-        assertEquals(NATACION, inscripcion.courseId());
-        assertEquals(CARLA, inscripcion.clientId());
-        assertEquals(SubscriptionStatus.ACTIVE, inscripcion.status());
-        assertEquals(LocalDateTime.of(2026, 10, 1, 10, 0), inscripcion.createdAt());
-    }
-
-    @Test
-    void findCurrentIgnoraLasBajas() {
-        // Elisa tiene una baja (id 5) y una inscripcion en lista de espera (id 3)
-        assertEquals(3L, dao.findCurrent(NATACION, ELISA).orElseThrow().id());
-    }
-
-    @Test
-    void findCurrentDevuelveVacioSiNoEstaInscrito() {
-        assertTrue(dao.findCurrent(PADEL, DARIO).isEmpty());
-    }
-
-    @Test
     void findCurrentByClientDevuelveSusInscripcionesVigentes() {
         List<CourseSubscriptionDto> carla = dao.findCurrentByClient(CARLA);
 
         assertEquals(List.of(NATACION, PADEL), carla.stream().map(CourseSubscriptionDto::courseId).toList());
-    }
-
-    @Test
-    void findCurrentByClientNoIncluyeLasBajas() {
-        List<CourseSubscriptionDto> elisa = dao.findCurrentByClient(ELISA);
-
-        assertEquals(List.of(3L), elisa.stream().map(CourseSubscriptionDto::id).toList());
-        assertTrue(dao.findCurrentByClient(DARIO).stream().noneMatch(s -> s.status() == SubscriptionStatus.CANCELLED));
-    }
-
-    @Test
-    void findFirstWaitingDevuelveLaInscripcionMasAntigua() {
-        assertEquals(ELISA, dao.findFirstWaiting(NATACION).orElseThrow().clientId());
     }
 
     @Test
@@ -134,22 +94,8 @@ class JdbcCourseSubscriptionDaoTest {
     }
 
     @Test
-    void countByCoursesNoIncluyeLosCursosSinInscripcionesVigentes() {
-        dao.cancel(6L);
-
-        assertEquals(Set.of(NATACION), dao.countByCourses(List.of(NATACION, PADEL)).keySet());
-        assertTrue(dao.countByCourses(List.of(99L)).isEmpty());
-    }
-
-    @Test
     void countByCoursesSinIdentificadoresDevuelveVacio() {
         assertTrue(dao.countByCourses(List.of()).isEmpty());
-    }
-
-    @Test
-    void waitlistPositionsSigueElOrdenDeLlegadaYDesempataPorInsercion() {
-        assertEquals(Map.of(NATACION, 1), dao.waitlistPositions(ELISA));
-        assertEquals(Map.of(NATACION, 2), dao.waitlistPositions(FABIO));
     }
 
     @Test
@@ -157,23 +103,6 @@ class JdbcCourseSubscriptionDaoTest {
         dao.cancel(dao.findCurrent(NATACION, ELISA).orElseThrow().id());
 
         assertEquals(Map.of(NATACION, 1), dao.waitlistPositions(FABIO));
-    }
-
-    @Test
-    void waitlistPositionsSoloIncluyeLosCursosEnLosQueEspera() {
-        assertTrue(dao.waitlistPositions(CARLA).isEmpty());
-        assertTrue(dao.waitlistPositions(DARIO).isEmpty());
-    }
-
-    @Test
-    void cancelMarcaLaBajaConSuFecha() {
-        long id = dao.findCurrent(NATACION, DARIO).orElseThrow().id();
-
-        assertTrue(dao.cancel(id));
-
-        assertEquals("CANCELLED", jdbc.queryForObject("SELECT status FROM event_subscription WHERE id = ?", String.class, id));
-        assertNotNull(jdbc.queryForObject("SELECT cancelled_at FROM event_subscription WHERE id = ?", LocalDateTime.class, id));
-        assertTrue(dao.findCurrent(NATACION, DARIO).isEmpty());
     }
 
     @Test

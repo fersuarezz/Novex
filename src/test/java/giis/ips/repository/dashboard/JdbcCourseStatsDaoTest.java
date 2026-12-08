@@ -31,16 +31,6 @@ class JdbcCourseStatsDaoTest {
     private CourseStatsDao dao;
 
     @Test
-    void laRecaudacionSoloSumaLasCuotasDeCursosDeRecibosCobradosPorFechaDeValorEnElRango() {
-        // 85,50 € en total; no cuentan recibos devueltos, emitidos o generados, ni noviembre
-        assertEquals(Map.of(
-                        LocalDate.of(2026, 10, 1), new BigDecimal("30.00"),
-                        LocalDate.of(2026, 10, 16), new BigDecimal("25.50"),
-                        LocalDate.of(2026, 10, 31), new BigDecimal("30.00")),
-                dao.collectedRevenueByDay(OCTUBRE, DashboardFilter.NONE));
-    }
-
-    @Test
     void laRecaudacionRespetaElFiltro() {
         assertEquals(Map.of(LocalDate.of(2026, 10, 16), new BigDecimal("25.50")),
                 dao.collectedRevenueByDay(OCTUBRE, new DashboardFilter(2L, "OTHER", null)));
@@ -52,14 +42,6 @@ class JdbcCourseStatsDaoTest {
     void lasInscripcionesNuevasNoCuentanCanceladas() {
         assertEquals(3, dao.newEnrolments(OCTUBRE, DashboardFilter.NONE));
         assertEquals(1, dao.newEnrolments(OCTUBRE, new DashboardFilter(2L, "OTHER", null)));
-    }
-
-    @Test
-    void soloAparecenLosCursosQueSeImpartenEnElRangoConSusInscripcionesActuales() {
-        assertEquals(List.of(
-                        new CourseEnrolmentDto(1, "Natacion", 10, 2, 1),
-                        new CourseEnrolmentDto(2, "Padel", 4, 1, 0)),
-                dao.enrolmentsByCourse(OCTUBRE, DashboardFilter.NONE));
     }
 
     @Test

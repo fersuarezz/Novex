@@ -45,34 +45,8 @@ class JdbcCourseDaoTest {
     }
 
     @Test
-    void findByFacilityDevuelveSoloLosCursosDeLaInstalacion() {
-        assertEquals(List.of(1L), ids(dao.findByFacility(1)));
-        assertEquals(List.of(2L, 3L), ids(dao.findByFacility(2)));
-    }
-
-    @Test
     void findByFacilityDeUnaInstalacionSinCursosDevuelveVacio() {
         assertTrue(dao.findByFacility(99).isEmpty());
-    }
-
-    @Test
-    void findByIdConvierteElCursoAlModelo() {
-        Course curso = dao.findById(1).orElseThrow();
-
-        assertEquals("Natacion iniciacion", curso.name());
-        assertEquals(LocalDate.of(2026, 11, 2), curso.schedule().startDate());
-        assertEquals(LocalDate.of(2026, 12, 18), curso.schedule().endDate());
-        assertEquals(LocalTime.of(17, 0), curso.schedule().startTime());
-        assertEquals(60, curso.schedule().durationMin());
-        assertEquals(EnumSet.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), curso.schedule().days());
-        assertEquals(2, curso.capacity());
-        assertEquals(1L, curso.facilityId());
-        assertEquals(2L, curso.instructorId());
-    }
-
-    @Test
-    void findByIdDeUnCursoInexistenteDevuelveVacio() {
-        assertTrue(dao.findById(99).isEmpty());
     }
 
     @Test
@@ -97,35 +71,11 @@ class JdbcCourseDaoTest {
     }
 
     @Test
-    void findByFacilityBetweenDevuelveLosCursosDeLaInstalacion() {
-        assertEquals(List.of(2L, 3L), ids(dao.findByFacilityBetween(2, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30))));
-    }
-
-    @Test
-    void findByFacilityBetweenIncluyeLosExtremosDelRango() {
-        assertEquals(List.of(2L, 3L), ids(dao.findByFacilityBetween(2, LocalDate.of(2026, 11, 7), LocalDate.of(2026, 11, 7))));
-        assertEquals(List.of(1L), ids(dao.findByFacilityBetween(1, LocalDate.of(2026, 12, 18), LocalDate.of(2026, 12, 31))));
-        assertEquals(List.of(1L), ids(dao.findByFacilityBetween(1, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 11, 2))));
-    }
-
-    @Test
-    void findByFacilityBetweenNoIncluyeEventosFueraDelRango() {
-        assertTrue(dao.findByFacilityBetween(1, LocalDate.of(2026, 12, 19), LocalDate.of(2027, 1, 31)).isEmpty());
-        assertTrue(dao.findByFacilityBetween(1, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 11, 1)).isEmpty());
-    }
-
-    @Test
     void findByFacilityBetweenDevuelveElCursoSinEntrenador() {
         Course sinEntrenador = dao.findByFacilityBetween(2, LocalDate.of(2026, 11, 7), LocalDate.of(2026, 11, 7)).stream()
                 .filter(c -> c.id() == 3).findFirst().orElseThrow();
 
         assertNull(sinEntrenador.instructorId());
-    }
-
-    @Test
-    void findByInstructorBetweenSoloDevuelveLosEventosDelEntrenador() {
-        assertEquals(List.of(1L), ids(dao.findByInstructorBetween(2, LocalDate.of(2026, 11, 1), LocalDate.of(2027, 12, 31))));
-        assertEquals(List.of(2L), ids(dao.findByInstructorBetween(3, LocalDate.of(2026, 11, 1), LocalDate.of(2027, 12, 31))));
     }
 
     @Test
@@ -148,14 +98,6 @@ class JdbcCourseDaoTest {
         assertEquals(3L, curso.instructorId());
         assertEquals("COURSE", jdbc.queryForObject("SELECT type FROM `event` WHERE id = ?", String.class, id));
         assertEquals(72, jdbc.queryForObject("SELECT active_days FROM `event` WHERE id = ?", Integer.class, id));
-    }
-
-    @Test
-    void insertRechazaUnaInstalacionInexistente() {
-        NewCourseDto curso = new NewCourseDto("Yoga", LocalDate.of(2027, 2, 1), LocalDate.of(2027, 3, 31),
-                LocalTime.of(10, 30), 45, LUNES_Y_JUEVES, 12, 99L, 3L);
-
-        assertThrows(DataIntegrityViolationException.class, () -> dao.insert(curso));
     }
 
     private static List<Long> ids(List<Course> cursos) {

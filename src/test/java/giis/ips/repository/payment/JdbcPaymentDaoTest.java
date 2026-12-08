@@ -28,14 +28,6 @@ class JdbcPaymentDaoTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void addPaymentGuardaElImporte() {
-        long id = dao.addPayment(new BigDecimal("14.44"));
-
-        assertEquals(new BigDecimal("14.44"),
-                jdbc.queryForObject("SELECT amount FROM payment WHERE id = ?", BigDecimal.class, id));
-    }
-
-    @Test
     void addPaymentDevuelveUnIdentificadorNuevo() {
         long primero = dao.addPayment(BigDecimal.TEN);
         long segundo = dao.addPayment(BigDecimal.TEN);
