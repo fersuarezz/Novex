@@ -234,7 +234,7 @@
 				</executions>
 			</plugin>
 
-			<!-- Mutation testing (PIT). No se ejecuta en el build normal; se lanza a mano con:
+			<!-- Mutation testing (PIT) sobre todo giis.ips. No se ejecuta en el build normal; se lanza a mano con:
 			     mvn test-compile org.pitest:pitest-maven:mutationCoverage
 			     Informe en target/pit-reports/index.html -->
 			<plugin>
@@ -250,16 +250,10 @@
 				</dependencies>
 				<configuration>
 					<targetClasses>
-						<param>giis.ips.service.*</param>
-						<param>giis.ips.domain.*</param>
-						<param>giis.ips.util.*</param>
-						<param>giis.ips.security.*</param>
+						<param>giis.ips.*</param>
 					</targetClasses>
 					<targetTests>
-						<param>giis.ips.service.*</param>
-						<param>giis.ips.domain.*</param>
-						<param>giis.ips.util.*</param>
-						<param>giis.ips.security.*</param>
+						<param>giis.ips.*</param>
 					</targetTests>
 					<outputFormats>
 						<param>HTML</param>
@@ -347,4 +341,46 @@
 			</plugin>
 		</plugins>
 	</build>
+	<profiles>
+		<!-- Mutation testing de los controladores (WebMvcTest): mvn test-compile org.pitest:pitest-maven:mutationCoverage -Ppit-controllers -->
+		<profile>
+			<id>pit-controllers</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.pitest</groupId>
+						<artifactId>pitest-maven</artifactId>
+						<configuration>
+							<targetClasses combine.self="override">
+								<param>giis.ips.controller.*</param>
+							</targetClasses>
+							<targetTests combine.self="override">
+								<param>giis.ips.controller.*</param>
+							</targetTests>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+		<!-- Mutation testing de los repositorios (Testcontainers; necesita Docker): mvn test-compile org.pitest:pitest-maven:mutationCoverage -Ppit-repositories -->
+		<profile>
+			<id>pit-repositories</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.pitest</groupId>
+						<artifactId>pitest-maven</artifactId>
+						<configuration>
+							<targetClasses combine.self="override">
+								<param>giis.ips.repository.*</param>
+							</targetClasses>
+							<targetTests combine.self="override">
+								<param>giis.ips.repository.*</param>
+							</targetTests>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>
