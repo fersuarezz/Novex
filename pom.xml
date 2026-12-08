@@ -234,7 +234,7 @@
 				</executions>
 			</plugin>
 
-			<!-- Mutation testing (PIT) sobre todo giis.ips. No se ejecuta en el build normal; se lanza a mano con:
+			<!-- Mutation testing (PIT): solo en local, no se ejecuta en el build ni en CI. Se lanza a mano con:
 			     mvn test-compile org.pitest:pitest-maven:mutationCoverage
 			     Informe en target/pit-reports/index.html -->
 			<plugin>
