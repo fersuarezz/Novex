@@ -151,4 +151,14 @@ class MyProfileControllerTest {
         mockMvc.perform(get("/my-profile").session(sesionSocia))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void miPerfilMuestraLosDatosDelSocio() throws Exception {
+        mockMvc.perform(get("/my-profile").session(sesionSocia))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/profile"))
+                .andExpect(model().attribute("profile", profile))
+                .andExpect(model().attributeExists("today"))
+                .andExpect(model().attribute("invoiceRetentionYears", 6));
+    }
 }

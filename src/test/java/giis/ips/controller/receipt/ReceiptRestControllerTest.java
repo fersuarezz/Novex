@@ -179,4 +179,28 @@ class ReceiptRestControllerTest {
         return new InvoiceDto(1L, HOY, HOY.withDayOfMonth(1), YearMonth.from(HOY), "Natacion", new BigDecimal(importe),
                 Set.of(DayOfWeek.MONDAY), 3L, 1L, 7L, null);
     }
+
+    @Test
+    void crearLoteDevuelveUnZipConLaOrdenSepaDeCadaRecibo() throws Exception {
+        when(batchService.createBatch(List.of(7L, 8L, 7L), false)).thenReturn(new ReceiptBatchExport(3L, List.of(
+                new SepaDocument(7L, "lote-3-recibo-7.pdf", "pdf 7".getBytes()),
+                new SepaDocument(8L, "lote-3-recibo-8.pdf", "pdf 8".getBytes()))));
+
+        byte[] zip = mockMvc.perform(post("/api/receipts/batches")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"receiptIds\":[7,8,7]}"))
+                .andExpect(status().isCreated())
+                .andExpect(content().contentType("application/zip"))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"lote-3.zip\""))
+                .andExpect(header().string(ReceiptRestController.BATCH_HEADER, "3"))
+                .andReturn().getResponse().getContentAsByteArray();
+
+        List<String> ficheros = new ArrayList<>();
+        try (ZipInputStream entrada = new ZipInputStream(new ByteArrayInputStream(zip))) {
+            for (ZipEntry entry = entrada.getNextEntry(); entry != null; entry = entrada.getNextEntry()) {
+                ficheros.add(entry.getName() + "=" + new String(entrada.readAllBytes()));
+            }
+        }
+        assertEquals(List.of("lote-3-recibo-7.pdf=pdf 7", "lote-3-recibo-8.pdf=pdf 8"), ficheros);
+    }
 }

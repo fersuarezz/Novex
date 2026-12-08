@@ -238,4 +238,24 @@ class DashboardControllerTest {
 
         verify(dashboardService, never()).explore(any());
     }
+
+    @Test
+    void sinParametrosMuestraElMesEnCursoDeTodoElClub() throws Exception {
+        mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("dashboard/index"))
+                .andExpect(model().attributeExists("dashboard", "periods", "activities", "facilities", "facilityTypes"));
+
+        verify(dashboardService).getDashboard(DashboardPeriod.MONTH, DashboardFilter.NONE);
+    }
+
+    @Test
+    void sinElModoCompararLasOpcionesNoSeUsan() throws Exception {
+        mockMvc.perform(get("/dashboard").param("by", "FACILITY").param("pick", "1", "2"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("comparing", false));
+
+        verify(dashboardService, never()).compare(any());
+        verify(dashboardService, never()).explore(any());
+    }
 }

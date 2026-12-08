@@ -129,4 +129,24 @@ class AccountControllerTest {
                 .andExpect(view().name("account/login"))
                 .andExpect(model().attribute("error", "La cuenta ha caducado. Pide una nueva al club"));
     }
+
+    @Test
+    void conUnaCuentaDeAuditorSeEntraComoAuditor() throws Exception {
+        when(loginService.authenticate("elisa@auditores.es", "clave")).thenReturn(7L);
+        when(userService.getRoles(7)).thenReturn(Set.of(Role.AUDITOR));
+        MockHttpSession session = new MockHttpSession();
+
+        mockMvc.perform(post("/login").session(session)
+                        .param("email", "elisa@auditores.es").param("password", "clave"))
+                .andExpect(redirectedUrl("/home"));
+    }
+
+    @Test
+    void elFormularioDeRegistroSePuedePedir() throws Exception {
+        mockMvc.perform(get("/register"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/register"))
+                .andExpect(model().attributeExists("today"))
+                .andExpect(model().attribute("invoiceRetentionYears", 6));
+    }
 }

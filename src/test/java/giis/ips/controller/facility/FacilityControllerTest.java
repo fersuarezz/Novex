@@ -210,4 +210,14 @@ class FacilityControllerTest {
                 .andExpect(status().is3xxRedirection());
         return session;
     }
+
+    @Test
+    void laVistaRecibeLasPiscinasQuePuedeMedirElEmpleado() throws Exception {
+        when(facilityService.getFacilities(null, 2)).thenReturn(List.of(piscina));
+        when(facilityService.getMeasurablePoolIds(2)).thenReturn(Set.of(1L));
+
+        mockMvc.perform(get("/facilities").session(sesionDe(2)))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("measurablePoolIds", Set.of(1L)));
+    }
 }

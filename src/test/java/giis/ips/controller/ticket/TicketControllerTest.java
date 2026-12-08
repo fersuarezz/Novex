@@ -318,4 +318,27 @@ class TicketControllerTest {
                 .andExpect(redirectedUrl("/tickets/3"))
                 .andExpect(flash().attribute("errorKey", "error.repair.notOpen"));
     }
+
+    @Test
+    void sinParametrosPideLaPrimeraPaginaConElTamanoPorDefecto() throws Exception {
+        listado(PageRequest.of(0, 10));
+
+        mockMvc.perform(get("/tickets"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("tickets/index"))
+                .andExpect(model().attributeExists("tickets", "ticketPage", "pageSizes"));
+    }
+
+    @Test
+    void elDetallePasaLosEmpleadosAsignablesQueDevuelveElServicio() throws Exception {
+        List<UserDto> asignables = List.of(new UserDto(7L, "Ana", "Pérez", true));
+        detalle(TicketStatus.ASSIGNED, 20L, asignables);
+
+        mockMvc.perform(get("/tickets/3"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("assigneeId", 20L))
+                .andExpect(model().attribute("employees", asignables))
+                .andExpect(model().attribute("ticketStatuses", TicketStatus.values()))
+                .andExpect(model().attribute("currentRoles", Set.of("ADMIN")));
+    }
 }

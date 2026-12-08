@@ -183,4 +183,18 @@ class CourseControllerTest {
                 .param("facilityId", "2")
                 .param("instructorId", "5");
     }
+
+    @Test
+    void siFallaUnaReglaDeNegocioSeVuelveAlFormularioConElErrorYLosDatosEscritos() throws Exception {
+        when(courseService.createCourse(any()))
+                .thenThrow(new ValidationException("course.instructorBusy", "Pilates"));
+
+        mockMvc.perform(cursoValido().header("Accept-Language", "es"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("courses/new"))
+                .andExpect(model().attributeExists("error"))
+                .andExpect(model().attribute("course", new CourseForm("Natación",
+                        LocalDate.of(2026, 11, 2), LocalDate.of(2026, 12, 18), LocalTime.of(17, 0), 60,
+                        Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), 20, 2L, 5L)));
+    }
 }

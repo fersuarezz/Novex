@@ -145,4 +145,21 @@ class ReceiptControllerTest {
         return new ReceiptDto(id, clienteId, HOY, HOY.withDayOfMonth(1), null, ReceiptStatus.GENERATED, null,
                 null, 0, null, List.of());
     }
+
+    @Test
+    void sinFiltrosSeMuestranLosRecibosDelMesActual() throws Exception {
+        List<ReceiptDto> recibos = List.of(recibo(7L, 3L));
+        when(invoiceService.search(YearMonth.of(2026, 10), null)).thenReturn(recibos);
+
+        mockMvc.perform(get("/receipts"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("receipts/index"))
+                .andExpect(model().attribute("receipts", recibos))
+                .andExpect(model().attribute("month", YearMonth.of(2026, 10)))
+                .andExpect(model().attributeExists("batches"))
+                .andExpect(model().attribute("bankCodes", Map.of(4L, "0049", 3L, "2100")))
+                .andExpect(model().attribute("clients", List.of(antiguo, cliente)))
+                .andExpect(model().attribute("activeClients", List.of(cliente)))
+                .andExpect(model().attribute("clientNames", Map.of(4L, "Ana Pérez Gil", 3L, "Sergio Ramos Iglesias")));
+    }
 }

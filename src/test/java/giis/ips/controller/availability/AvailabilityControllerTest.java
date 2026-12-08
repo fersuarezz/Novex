@@ -163,4 +163,15 @@ class AvailabilityControllerTest {
 
     // --- Permisos ---
 
+    @Test
+    void unaFechaConFormatoNoValidoMuestraElError() throws Exception {
+        mockMvc.perform(get("/availability/facilities")
+                        .header("Accept-Language", "es")
+                        .param("date", "abc").param("time", "10:00"))
+                .andExpect(status().isBadRequest())
+                .andExpect(view().name("error"))
+                .andExpect(model().attribute("mensaje", "La fecha no tiene un formato válido"));
+
+        verifyNoInteractions(availabilityService);
+    }
 }
