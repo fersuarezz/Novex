@@ -136,4 +136,13 @@ class CoverageCalculatorTest {
         assertEquals(Optional.of(LocalDate.of(2026, 10, 21)),
                 calculator.firstUncoveredDate(jornadas, LocalDate.of(2026, 10, 21), LocalDate.of(2026, 10, 21)));
     }
+
+    @Test
+    void variosTurnosEncadenadosCubrenElTurno() {
+        WorkdayDto turno = jornada(WorkdayType.PART_TIME, 9, LUNES_A_VIERNES);
+
+        assertTrue(calculator.isShiftCovered(turno, List.of(
+                jornada(WorkdayType.PART_TIME, 7, LUNES_A_VIERNES),
+                jornada(WorkdayType.PART_TIME, 11, LUNES_A_VIERNES)), DayOfWeek.MONDAY));
+    }
 }

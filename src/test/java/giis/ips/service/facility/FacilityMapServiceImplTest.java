@@ -289,4 +289,25 @@ class FacilityMapServiceImplTest {
     private static List<FacilityMapDto> facilities(List<FacilityMapItemDto> mapa) {
         return mapa.stream().map(FacilityMapItemDto::facility).toList();
     }
+
+    @Test
+    void unaReservaDeOtroSocioEnCursoDejaLaInstalacionReservada() {
+        conReservas(new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Socio Prueba"));
+
+        assertEquals(FacilityStatus.RESERVED, service.getMap(CLIENTE, "PADEL", null, false, false).get(0).status());
+    }
+
+    @Test
+    void muestraSoloLasReservasDeHoyQueNoHanTerminado() {
+        // A las 10:15: la de las 9:00 ya terminó, la de las 10:00 está en marcha y la de las 18:00 está por llegar
+        conReservas(
+                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 9, 0), 1, "Socio Prueba"),
+                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Socio Prueba"),
+                new BookingSlotDto(6, 22, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Socio Prueba"));
+
+        assertEquals(List.of(
+                new BookedSlot(LocalTime.of(10, 0), LocalTime.of(11, 0), true, false, true, 1, List.of()),
+                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, false, true, 1, List.of())
+        ), service.getMap(CLIENTE, "PADEL", null, false, false).get(0).bookingsToday());
+    }
 }

@@ -534,4 +534,33 @@ class AbsenceRequestServiceImplTest {
         return new AbsenceRequestDto(null, AbsenceType.VACATION, inicio, fin, dias,
                 AbsenceStatus.APPROVED, null, null, null, userId, 1L);
     }
+
+    @Test
+    void vacacionesQueAgotanJustoLos22DiasSeAceptan() throws ApplicationException {
+        NewAbsenceRequestDto dto = solicitud(AbsenceType.VACATION, LUNES, VIERNES);
+        stubCarlos(CARLOS_SIN_EQUIPO, LUNES, VIERNES);
+        stubSaldoYSolapamiento(AbsenceType.VACATION, 17, false, LUNES, VIERNES);
+
+        assertEquals(AbsenceStatus.PENDING, service.createAbsenceRequest(dto).status());
+    }
+
+    @Test
+    void siUnCompaneroCubreElTurnoPeroOtroNoLaSolicitudQuedaPendiente() throws ApplicationException {
+        NewAbsenceRequestDto dto = solicitud(AbsenceType.PERSONAL, LUNES, LUNES);
+        stubCarlos(CARLOS_CON_EQUIPO, LUNES, LUNES);
+        stubSaldoYSolapamiento(AbsenceType.PERSONAL, 0, false, LUNES, LUNES);
+        stubCompaneras(LUNES, LUNES,
+                jornada(2L, MARTA_ID, WorkdayType.PART_TIME, 18, LUNES_A_VIERNES),
+                jornada(3L, LUCIA_ID, WorkdayType.FULL_TIME, 8, LUNES_A_VIERNES));
+
+        assertEquals(AbsenceStatus.PENDING, service.createAbsenceRequest(dto).status());
+    }
+
+    @Test
+    void listMineDevuelveLasSolicitudesDelEmpleado() {
+        List<AbsenceRequestDto> suyas = List.of(guardada(7L, CARLOS_ID, AbsenceStatus.PENDING, LUNES, VIERNES));
+        when(absenceRequestDao.findByRequester(CARLOS_ID)).thenReturn(suyas);
+
+        assertEquals(suyas, service.listMine(CARLOS_ID));
+    }
 }

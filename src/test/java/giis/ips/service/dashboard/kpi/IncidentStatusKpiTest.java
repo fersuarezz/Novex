@@ -54,4 +54,15 @@ class IncidentStatusKpiTest {
         assertEquals(ChartTone.PRIMARY, puntos.get(2).tone());
     }
 
+    @Test
+    void laCifraDestacadaSonLasSinResolverYElDetalleEsElListadoDeIncidencias() {
+        when(dao.countByStatus(PISCINA)).thenReturn(Map.of(
+                TicketStatus.OPEN, 2L, TicketStatus.ASSIGNED, 1L, TicketStatus.CLOSED, 40L));
+
+        KpiDto resultado = kpi.compute(OCTUBRE, PISCINA);
+
+        assertEquals("dashboard.metric.unresolved", resultado.metrics().get(0).labelKey());
+        assertEquals(BigDecimal.valueOf(3), resultado.metrics().get(0).value());
+        assertEquals("/tickets", resultado.detailPath());
+    }
 }

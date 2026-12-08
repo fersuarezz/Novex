@@ -267,4 +267,25 @@ class TeamServiceImplTest {
             verify(teamDao, never()).create(anyString());
         }
     }
+
+    @Test
+    void noSeCreaSiNoCubreElHorario() {
+        when(workdayDao.getOverlapping(List.of(9L, 10L), HOY, HOY.plusDays(90))).thenReturn(List.of(jornada(9, 7)));
+
+        assertValidation("team.notCoveredOn", new NewTeamDto("Nuevo", List.of(9L, 10L), List.of(5L)));
+    }
+
+    @Test
+    void losMiembrosDesactivadosNoCuentanParaLaCobertura() {
+        equipoConMiembros(ana, diego, raul);
+        when(workdayDao.getOverlapping(List.of(9L), HOY, FIN_VENTANA))
+                .thenReturn(List.of(contrato(9, 7, INICIO_CONTRATO, FIN_CONTRATO)));
+
+        assertThrows(ValidationException.class, () -> service.checkCoverageWithout(1L, 10L));
+    }
+
+    @Test
+    void laCoberturaUsaLasJornadasVigentesHoy() {
+        assertTrue(service.calculateCoverage(List.of(9L, 10L)).fullyCovered());
+    }
 }

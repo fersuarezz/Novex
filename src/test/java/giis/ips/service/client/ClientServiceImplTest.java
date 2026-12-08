@@ -478,4 +478,73 @@ class ClientServiceImplTest {
 
         verifyNoInteractions(auditLog);
     }
+
+    @Test
+    void conRecibosCobradosSiSePuedeDarDeBaja() throws ApplicationException {
+        when(clientDao.findProfile(CLIENT_ID)).thenReturn(Optional.of(profile()));
+        when(invoiceService.listByClient(CLIENT_ID)).thenReturn(List.of(receipt(ReceiptStatus.COLLECTED)));
+        when(invoiceService.listNotGenerated()).thenReturn(List.of());
+        when(invoiceService.listPendingReissues()).thenReturn(List.of());
+        when(bookingService.listMine(CLIENT_ID)).thenReturn(List.of());
+        when(courseService.listMine(CLIENT_ID)).thenReturn(List.of());
+        when(userDao.getRoles(CLIENT_ID)).thenReturn(Set.of(Role.CLIENT));
+
+        service.deleteAccount(CLIENT_ID);
+
+        verify(clientDao).markDeleted(CLIENT_ID);
+    }
+
+    @Test
+    void registraUnSocioNuevoGuardandoSuContrasenaConHashYLaAceptacionDeTerminos() throws ApplicationException {
+        UserDto created = new UserDto(CLIENT_ID, "Ana", "Pérez", true);
+        when(userDao.findByNif("12345678Z")).thenReturn(Optional.empty());
+        when(userDao.create(any())).thenReturn(CLIENT_ID);
+        when(userDao.getById(CLIENT_ID)).thenReturn(Optional.of(created));
+
+        UserDto result = service.register(newClient());
+
+        assertEquals(created, result);
+        ArgumentCaptor<NewUserDto> user = ArgumentCaptor.forClass(NewUserDto.class);
+        verify(userDao).create(user.capture());
+        assertEquals("12345678Z", user.getValue().nif());
+        assertTrue(user.getValue().active());
+        ArgumentCaptor<MemberRegistration> member = ArgumentCaptor.forClass(MemberRegistration.class);
+        verify(clientDao).insert(eq(CLIENT_ID), member.capture());
+        assertEquals("ES1121000418450200051336", member.getValue().iban());
+        assertEquals(NOW, member.getValue().termsAcceptedAt());
+        ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
+        verify(userDao).setPassword(eq(CLIENT_ID), hash.capture());
+        assertNotEquals("secreta123", hash.getValue());
+        assertTrue(passwordHasher.matches("secreta123", hash.getValue()));
+        // El registro de auditoría no se puede borrar: no lleva datos personales
+        verify(auditLog).record(AuditActor.user(CLIENT_ID), AuditAction.CLIENT_REGISTERED, CLIENT_ID,
+                AuditDetails.of("registration", "NEW", "acceptsCommunications", false));
+    }
+
+    @Test
+    void laRectificacionValidaLosDatos() {
+        when(clientDao.findProfile(CLIENT_ID)).thenReturn(Optional.of(profile()));
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.updateProfile(CLIENT_ID,
+                new UpdateClientDto("12345678Z", "Ana", "Pérez", "ana@example.com", LocalDate.of(1990, 5, 1), "xx", false)));
+
+        assertEquals("client.invalidIban", key(e));
+        verify(userDao, never()).update(anyLong(), any());
+    }
+
+    @Test
+    void antesDeAnonimizarGuardaEnSusRecibosSoloSuNombreYNif() throws ApplicationException {
+        when(clientDao.findProfile(CLIENT_ID)).thenReturn(Optional.of(profile()));
+        noPendingReceipts();
+        when(bookingService.listMine(CLIENT_ID)).thenReturn(List.of());
+        when(courseService.listMine(CLIENT_ID)).thenReturn(List.of());
+        when(userDao.getRoles(CLIENT_ID)).thenReturn(Set.of(Role.CLIENT));
+
+        service.deleteAccount(CLIENT_ID);
+
+        var order = org.mockito.Mockito.inOrder(receiptDao, userDao);
+        order.verify(receiptDao).keepPayer(CLIENT_ID, new PayerDto("Ana Pérez", "12345678Z"),
+                LocalDateTime.of(2020, 11, 23, 10, 0));
+        order.verify(userDao).anonymize(CLIENT_ID);
+    }
 }

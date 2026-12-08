@@ -768,4 +768,35 @@ class CourseServiceImplTest {
         return new CourseSubscriptionDto(INSCRIPCION_ID, CURSO_ID, CLIENTE_ID, estado,
                 LocalDateTime.of(2026, 10, 1, 10, 0), null);
     }
+
+    @Test
+    void unCursoInvalidoNoConsultaNada() {
+        NewCourseDto sinNombre = new NewCourseDto(" ", INICIO, FIN, LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES, 10,
+                INSTALACION_ID, ENTRENADOR_ID);
+
+        assertError("course.nameRequired", () -> service.createCourse(sinNombre));
+        verifyNoInteractions(facilityDao, employeeDao, userDao, clientDao, workdayDao, absenceRequestDao, courseDao);
+    }
+
+    @Test
+    void unaSesionQueEmpiezaJustoAlTerminarLaOrdenNoSeCancela() {
+        LocalDateTime desde = INICIO.atTime(16, 0);
+        LocalDateTime hasta = INICIO.plusDays(2).atTime(17, 0);
+        when(courseDao.findByFacilityBetween(INSTALACION_ID, INICIO, INICIO.plusDays(2)))
+                .thenReturn(List.of(curso(1L, "Aquagym", LocalTime.of(17, 0), 60, LUNES_Y_MIERCOLES)));
+
+        assertEquals(1, service.countSessionsAffectedByRepair(INSTALACION_ID, desde, hasta));
+    }
+
+    @Test
+    void lasPlazasPuedenIgualarElAforoDeLaInstalacion() throws ApplicationException {
+        NewCourseDto curso = conPlazas(40);
+        stubInstalacionYEntrenador();
+        stubJornada(jornada(LocalTime.of(14, 0), INICIO.minusYears(1), FIN.plusYears(1)));
+        stubSinAusencias();
+        stubSinOtrosEventos();
+        when(courseDao.insert(curso)).thenReturn(7L);
+
+        assertEquals(7L, service.createCourse(curso).id());
+    }
 }

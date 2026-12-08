@@ -438,4 +438,22 @@ class FacilityServiceImplTest {
         assertEquals(4, e.getArgs()[0]);
         verify(facilityDao, never()).insert(any());
     }
+
+    @Test
+    void unEmpleadoDeOtroEquipoNoPuedeVerElHistorial() {
+        when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
+        when(employeeDao.getActiveById(3)).thenReturn(Optional.of(empleadoDelEquipo(3, 2L)));
+
+        ForbiddenException e = assertThrows(ForbiddenException.class, () -> service.getMeasurementHistory(1, 3));
+        assertEquals("measurement.notTeamMember", e.getKey());
+        verify(facilityDao, never()).getPoolMeasurements(anyLong());
+    }
+
+    @Test
+    void unEmpleadoNoPuedeConsultarUnaInstalacionDeOtroEquipo() {
+        FacilityDto piscinaOtroEquipo = new FacilityDto(3, "Piscina Norte", POOL, 20, 2L);
+        when(facilityDao.getById(3)).thenReturn(Optional.of(piscinaOtroEquipo));
+
+        assertThrows(ForbiddenException.class, () -> service.getFacility(3, 2));
+    }
 }

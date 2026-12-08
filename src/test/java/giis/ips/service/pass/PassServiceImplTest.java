@@ -263,4 +263,15 @@ class PassServiceImplTest {
     private interface ThrowingCall {
         void run() throws ApplicationException;
     }
+
+    @ParameterizedTest
+    @CsvSource({"18", "65"})
+    void quienCumpleDieciochoOSesentaYCincoNoTieneDescuentoPorEdad(int edad) throws ApplicationException {
+        stubCliente(conEdad(edad), false);
+
+        PassPurchaseDto compra = service.consultPrice(CLIENTE_ID, List.of(PISCINA_5));
+
+        assertTrue(compra.discounts().isEmpty());
+        assertEquals(new BigDecimal("10.00"), compra.total());
+    }
 }

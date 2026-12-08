@@ -48,4 +48,18 @@ class DateRangeTest {
         assertTrue(rango.contains(LocalDate.of(2026, 10, 31)));
         assertFalse(rango.contains(LocalDate.of(2026, 11, 1)));
     }
+
+    @Test
+    void toExclusiveDateTimeEsElComienzoDelDiaSiguienteAlUltimo() {
+        DateRange rango = new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
+
+        assertEquals(LocalDateTime.of(2026, 11, 1, 0, 0), rango.toExclusiveDateTime());
+    }
+
+    @Test
+    void fromDateTimeEsElComienzoDelPrimerDia() {
+        DateRange rango = new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
+
+        assertEquals(LocalDateTime.of(2026, 10, 1, 0, 0), rango.fromDateTime());
+    }
 }

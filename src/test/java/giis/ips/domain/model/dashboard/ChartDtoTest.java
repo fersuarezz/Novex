@@ -105,4 +105,12 @@ class ChartDtoTest {
         assertEquals(100.0, chart.percentOfColumnOn(columna, null), 1e-9);
         assertEquals(25.0, chart.percentOfColumnOn(columna, BigDecimal.valueOf(20)), 1e-9);
     }
+
+    @Test
+    void elPorcentajeSobreElTotalSumaCien() {
+        ChartDto chart = chart(1, 3);
+
+        assertEquals(25.0, chart.percentOfTotal(chart.points().get(0)), 1e-9);
+        assertEquals(75.0, chart.percentOfTotal(chart.points().get(1)), 1e-9);
+    }
 }

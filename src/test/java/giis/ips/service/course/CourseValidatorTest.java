@@ -131,4 +131,10 @@ class CourseValidatorTest {
         return new NewCourseDto(c.name(), c.startDate(), c.endDate(), c.startTime(), c.durationMin(), c.days(),
                 plazas, c.facilityId(), c.instructorId());
     }
+
+    @Test
+    void lasSesionesPuedenEmpezarALaAperturaYAcabarAlCierre() {
+        assertDoesNotThrow(() -> validator.validate(conHorario(LocalTime.of(8, 0), 60)));
+        assertDoesNotThrow(() -> validator.validate(conHorario(LocalTime.of(21, 0), 60)));
+    }
 }

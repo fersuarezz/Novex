@@ -44,4 +44,12 @@ class DevToolsServiceImplTest {
     private int count(String table) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM `" + table + "`", Integer.class);
     }
+
+    @Test
+    void losDatosDeEjemploSeCarganSinErrores() {
+        assertDoesNotThrow(() -> service.loadInitialData());
+
+        assertTrue(count("facility") > 0);
+        assertTrue(count("user") > 0);
+    }
 }

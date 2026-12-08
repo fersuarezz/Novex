@@ -406,4 +406,30 @@ class RentalServiceImplTest {
         ValidationException e = assertThrows(ValidationException.class, action);
         assertEquals(key, e.getKey());
     }
+
+    @Test
+    void sePuedeNoDevolverNada() throws ApplicationException {
+        when(rentalDao.findById(ALQUILER_ID)).thenReturn(Optional.of(alquiler(HOY.minusDays(1), null)),
+                Optional.of(alquiler(HOY.minusDays(1), new BigDecimal("500.00"))));
+        when(rentalDao.resolveDeposit(ALQUILER_ID, new BigDecimal("500.00"), AHORA)).thenReturn(true);
+
+        assertEquals(new BigDecimal("0.00"), service.resolveDeposit(ALQUILER_ID, BigDecimal.ZERO).depositReturned());
+    }
+
+    @Test
+    void unCursoQueNoTieneSesionEseDiaNoImpideAlquilar() throws ApplicationException {
+        when(facilityDao.getById(PADEL_ID)).thenReturn(Optional.of(PADEL));
+        when(courseDao.findByFacilityBetween(PADEL_ID, MANANA, MANANA)).thenReturn(List.of(
+                curso("Pádel infantil", EnumSet.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))));
+        stubReservas(PADEL, MANANA);
+
+        assertEquals(0, service.quote(PADEL_ID, MANANA).affectedBookings());
+    }
+
+    @Test
+    void hayQueIndicarElDia() {
+        when(facilityDao.getById(PADEL_ID)).thenReturn(Optional.of(PADEL));
+
+        assertError("rental.dateRequired", () -> service.quote(PADEL_ID, null));
+    }
 }

@@ -204,4 +204,21 @@ class DashboardServiceImplTest {
                 en(OCTUBRE_HASTA_HOY, DashboardFilter.NONE), en(OCTUBRE_HASTA_HOY, new DashboardFilter(99L, null, null)))));
         assertEquals("facility.notFound", e.getKey());
     }
+
+    @Test
+    void alFiltrarPorActividadNoSalenLosKpisDeLaOtraYSiLosGenerales() throws NotFoundException {
+        FakeProvider recaudacion = new FakeProvider(KpiKey.REVENUE);
+        FakeProvider bonos = new FakeProvider(KpiKey.PASS_SALES, DashboardActivity.PASSES);
+        FakeProvider cursos = new FakeProvider(KpiKey.COURSES, DashboardActivity.COURSES);
+        DashboardFilter soloCursillos = new DashboardFilter(null, null, DashboardActivity.COURSES);
+
+        List<KpiKey> kpis = serviceWith(recaudacion, bonos, cursos)
+                .getDashboard(DashboardPeriod.MONTH, soloCursillos).kpis().stream()
+                .map(KpiDto::key)
+                .toList();
+
+        assertEquals(List.of(KpiKey.REVENUE, KpiKey.COURSES), kpis);
+        assertTrue(bonos.receivedFilters.isEmpty());
+        assertEquals(List.of(soloCursillos), recaudacion.receivedFilters);
+    }
 }

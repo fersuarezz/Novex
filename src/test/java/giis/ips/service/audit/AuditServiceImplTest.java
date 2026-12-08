@@ -366,5 +366,11 @@ class AuditServiceImplTest {
 
             assertNull(service.summary(domingo).usage().get(0).occupancy());
         }
-    }
+    
+
+        @Test
+        void elPeriodoPorDefectoEsElMesEnCurso() {
+            assertEquals(new DateRange(LocalDate.of(2026, 11, 1), TODAY), service.defaultRange());
+        }
+}
 }

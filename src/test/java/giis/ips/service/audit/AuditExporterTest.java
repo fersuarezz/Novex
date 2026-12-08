@@ -306,4 +306,43 @@ class AuditExporterTest {
     void enElPdfLosTextosSeEscapan() {
         assertEquals("a &lt;b&gt; &amp; &quot;c&quot; &#39;d&#39;", AuditSummaryPdf.escape("a <b> & \"c\" 'd'"));
     }
+
+    @Test
+    void enElExcelLasFechasYLosNumerosSonDatosYLasFormulasTexto() throws Exception {
+        try (Workbook workbook = workbook(log(TRES, ExportFormat.XLSX))) {
+            Sheet all = logSheet(workbook);
+            Row compra = all.getRow(1);
+            assertEquals(CellType.NUMERIC, compra.getCell(0).getCellType());
+            assertEquals(1, compra.getCell(0).getNumericCellValue());
+            assertEquals(LocalDateTime.of(2026, 11, 2, 9, 15, 30), compra.getCell(1).getLocalDateTimeCellValue());
+            assertEquals(12, compra.getCell(7).getNumericCellValue());
+            assertEquals(message("audit.actor.system"), all.getRow(2).getCell(2).getStringCellValue());
+
+            Row comentario = all.getRow(3);
+            assertEquals(CellType.STRING, comentario.getCell(8).getCellType());
+            assertTrue(comentario.getCell(8).getStringCellValue().endsWith("=HYPERLINK(\"http://x\";\"pincha\")"));
+            assertEquals(message("audit.actorRole.ADMIN") + ", " + message("audit.actorRole.EMPLOYEE"),
+                    comentario.getCell(3).getStringCellValue());
+        }
+    }
+
+    @Test
+    void unRegistroSinAccionesTieneLaCabeceraYUnAviso() throws Exception {
+        try (Workbook workbook = workbook(log(List.of(), ExportFormat.XLSX))) {
+            Sheet sheet = logSheet(workbook);
+            assertEquals(message("audit.column.id"), sheet.getRow(0).getCell(0).getStringCellValue());
+            assertEquals(message("audit.export.sheet.empty"), sheet.getRow(1).getCell(0).getStringCellValue());
+            assertEquals(2, workbook.getNumberOfSheets());
+        }
+    }
+
+    @Test
+    void enElExcelCadaDetalleVaEnSuLinea() throws Exception {
+        try (Workbook workbook = workbook(log(List.of(COMPRA), ExportFormat.XLSX))) {
+            Cell details = logSheet(workbook).getRow(1).getCell(8);
+            assertEquals(message("audit.detail.passes") + ": POOL x2\n" + message("audit.detail.total") + ": 33.60",
+                    details.getStringCellValue());
+            assertTrue(details.getCellStyle().getWrapText());
+        }
+    }
 }

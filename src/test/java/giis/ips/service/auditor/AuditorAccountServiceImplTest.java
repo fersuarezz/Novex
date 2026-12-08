@@ -302,4 +302,20 @@ class AuditorAccountServiceImplTest {
         assertFalse(service.hasExpiredAccount(AUDITOR_ID));
     }
 
+    @Test
+    void noAdmiteElCorreoDeOtroUsuario() {
+        when(userDao.findByNif("45454545J")).thenReturn(Optional.empty());
+        when(userDao.existsByEmail(EMAIL)).thenReturn(true);
+
+        assertEquals("auditor.duplicateEmail", rejection(account(NEXT_MONTH)));
+        verify(userDao, never()).create(any());
+        verifyNoInteractions(auditLog);
+    }
+
+    @Test
+    void unaCuentaCaducadaSeReconoce() {
+        existingAccount(TODAY.minusDays(1));
+
+        assertTrue(service.hasExpiredAccount(AUDITOR_ID));
+    }
 }

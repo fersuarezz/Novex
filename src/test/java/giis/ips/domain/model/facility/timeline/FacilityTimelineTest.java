@@ -101,4 +101,9 @@ class FacilityTimelineTest {
         assertEquals(-1, timeline.offsetMin(LocalTime.of(7, 59)));
         assertEquals(-1, timeline.offsetMin(LocalTime.of(22, 1)));
     }
+
+    @Test
+    void sinFranjasElCalendarioEstaVacio() {
+        assertTrue(of().isEmpty());
+    }
 }

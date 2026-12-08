@@ -1215,4 +1215,116 @@ public class TicketServiceImplTest {
 
         assertEquals(Set.of(3L), service.getTicketIdsInRepair());
     }
+
+    @Test
+    void empleadoConPaginaFueraDeRangoRecibePaginaVaciaSinExcepcion() {
+        when(userDao.isAdmin(9L)).thenReturn(false);
+        when(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(9L)).thenReturn(List.of(ticket(3L, TicketStatus.ASSIGNED)));
+
+        Page<TicketDto> page = service.getTicketsPageVisibleTo(9L, TicketFilter.none(), PageRequest.of(5, 10));
+
+        assertTrue(page.getContent().isEmpty());
+        assertEquals(1L, page.getTotalElements());
+    }
+
+    @Test
+    void adminReasignarConUnaOrdenProgramadaFalla() {
+        esAdmin(1L);
+        existeTicket(TicketStatus.ASSIGNED, 20L);
+        ordenProgramada();
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.adminReassign(1L, 3L, 7L));
+
+        assertEquals("ticket.inRepair", e.getKey());
+        verify(ticketDao, never()).assignTo(anyLong(), anyLong());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @Test
+    void comentarConUnaOrdenEnCursoFalla() {
+        ticketVisible(TicketStatus.ASSIGNED);
+        incidenciaEnReparacion();
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.comment(9L, 3L, "Hola"));
+
+        assertEquals("ticket.inRepair", e.getKey());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @Test
+    void solicitarInfoConUnaOrdenProgramadaFalla() {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+        ordenProgramada();
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.requestInfo(9L, 3L, "¿Qué vestuario?"));
+
+        assertEquals("ticket.inRepair", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @Test
+    void detalleIgnoraEventosSinAutorYUsuariosInexistentes() throws Exception {
+        when(userDao.getById(99L)).thenReturn(Optional.empty());
+        ticketVisible(TicketStatus.ASSIGNED);
+        when(ticketEventDao.getLinkedTo(3L)).thenReturn(List.of(
+                evento(TicketEventType.STATUS_CHANGED, null, null, null),
+                evento(TicketEventType.COMMENTED, 99L, null, null)));
+
+        assertTrue(service.getEventsFromTicket(9L, 3L).users().isEmpty());
+    }
+
+    @Test
+    void reportarSobreUnaIncidenciaConOrdenEnCursoFalla() {
+        when(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 5L))
+                .thenReturn(Optional.of(ticket(3L, TicketStatus.ASSIGNED)));
+        incidenciaEnReparacion();
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.report(10L, new NewTicketDto(TicketType.INCIDENT, 5L, "Desc", null)));
+
+        assertEquals("ticket.inRepair", e.getKey());
+        verifyNoInteractions(ticketEventDao);
+    }
+
+    @Test
+    void cerrarIncidenciaConUnaOrdenEnCursoFalla() {
+        asignadoA(9L, TicketStatus.ASSIGNED);
+        incidenciaEnReparacion();
+
+        ValidationException e = assertThrows(ValidationException.class, () -> service.close(9L, 3L, "Arreglado"));
+
+        assertEquals("ticket.inRepair", e.getKey());
+        verify(ticketDao, never()).changeStatus(anyLong(), any());
+    }
+
+    @Test
+    void detalleDevuelveAutoresYAsignadosSinRepetir() throws Exception {
+        UserDto marta = new UserDto(3, "Marta", "Sánchez Díaz", true);
+        UserDto laura = new UserDto(1, "Laura", "García López", true);
+        when(userDao.getById(2L)).thenReturn(Optional.of(empleado));
+        when(userDao.getById(3L)).thenReturn(Optional.of(marta));
+        when(userDao.getById(1L)).thenReturn(Optional.of(laura));
+        ticketVisible(TicketStatus.ASSIGNED);
+        when(ticketEventDao.getLinkedTo(3L)).thenReturn(List.of(
+                evento(TicketEventType.CREATED, 2L, null, null),
+                evento(TicketEventType.ASSIGNED, 2L, 1L, 3L),
+                evento(TicketEventType.COMMENTED, 3L, null, null)));
+
+        Map<Long, UserDto> usuarios = service.getEventsFromTicket(9L, 3L).users();
+
+        assertEquals(Map.of(1L, laura, 2L, empleado, 3L, marta), usuarios);
+        verify(userDao, times(1)).getById(2L);
+        verify(userDao, times(1)).getById(3L);
+    }
+
+    @Test
+    void filtroPorRangoDeFechasIncluyeAmbosExtremos() {
+        adminVe(ticket(1, TicketType.INCIDENT, DIA_1, 2L), ticket(2, TicketType.INCIDENT, DIA_2, 2L),
+                ticket(3, TicketType.INCIDENT, DIA_3, 2L));
+
+        assertEquals(List.of(2L, 3L), filtrar(new TicketFilter(DIA_2, DIA_3, null, null, null)));
+        assertEquals(List.of(1L, 2L), filtrar(new TicketFilter(null, DIA_2, null, null, null)));
+    }
 }

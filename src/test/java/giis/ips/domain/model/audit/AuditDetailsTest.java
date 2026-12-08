@@ -51,4 +51,9 @@ class AuditDetailsTest {
         assertThrows(IllegalArgumentException.class, () -> AuditDetails.of(1, "a"));
     }
 
+    @Test
+    void noneEstaVacio() {
+        assertTrue(AuditDetails.NONE.isEmpty());
+        assertFalse(AuditDetails.of("a", "b").isEmpty());
+    }
 }

@@ -531,4 +531,61 @@ class EmployeeServiceImplTest {
         verify(userDao, never()).create(any(NewUserDto.class));
         verifyNoInteractions(workdayDao);
     }
+
+    @Test
+    void unaJornadaInvalidaSeRechazaAntesDeComprobarLaCobertura() {
+        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
+        UpdateEmployeeDto antesDeAbrir = new UpdateEmployeeDto("12345678Z", "Ana", "López", "ana@example.com",
+                LocalTime.of(7, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, false);
+
+        ValidationException error = assertThrows(ValidationException.class, () -> service.update(7L, antesDeAbrir));
+
+        assertEquals("workday.invalidStartTime", error.getKey());
+        verifyNoInteractions(teamService, workdayService);
+    }
+
+    @Test
+    void nifConFormatoInvalidoEsInvalido() {
+        NewEmployeeDto dto = new NewEmployeeDto(
+                "1234", "Ana", "López", "ana@example.com",
+                LocalTime.of(8, 0), LUNES_A_VIERNES, INICIO_CONTRATO, FIN_CONTRATO, WorkdayType.FULL_TIME, false, null);
+
+        assertErrorSinInteracciones("employee.invalidNif", dto);
+    }
+
+    @Test
+    void restablecerLaContrasenaGeneraUnaNuevaYGuardaSoloSuHash() throws ApplicationException {
+        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoSinJornada()));
+
+        String password = service.resetPassword(7L);
+
+        assertEquals(PasswordGenerator.LENGTH, password.length());
+        ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
+        verify(userDao).setPassword(eq(7L), hash.capture());
+        assertTrue(passwordHasher.matches(password, hash.getValue()));
+    }
+
+    @Test
+    void siElEquipoDejariaDeEstarCubiertoNoSeDesactiva() throws ValidationException {
+        when(employeeDao.getActiveById(7L)).thenReturn(Optional.of(empleadoEnEquipo()));
+        doThrow(new ValidationException("team.notCoveredOn", INICIO_CONTRATO))
+                .when(teamService).checkCoverageWithout(3L, 7L);
+
+        ApplicationException error = assertThrows(ValidationException.class, () -> service.deactivateEmployee(7L));
+
+        assertEquals("team.notCoveredOn", error.getKey());
+        verify(userDao, never()).deactivate(any(Long.class));
+    }
+
+    @Test
+    void usuarioSeCreaActivoYConFilaDeEmpleado() throws ApplicationException {
+        when(userDao.create(any(NewUserDto.class))).thenReturn(7L);
+
+        service.createEmployee(empleadoValido());
+
+        ArgumentCaptor<NewUserDto> captor = ArgumentCaptor.forClass(NewUserDto.class);
+        verify(userDao).create(captor.capture());
+        assertTrue(captor.getValue().active());
+        verify(employeeDao).insert(7L, false);
+    }
 }
