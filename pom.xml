@@ -250,10 +250,16 @@
 				</dependencies>
 				<configuration>
 					<targetClasses>
-						<param>giis.ips.*</param>
+						<param>giis.ips.service.*</param>
+						<param>giis.ips.domain.*</param>
+						<param>giis.ips.util.*</param>
+						<param>giis.ips.security.*</param>
 					</targetClasses>
 					<targetTests>
-						<param>giis.ips.*</param>
+						<param>giis.ips.service.*</param>
+						<param>giis.ips.domain.*</param>
+						<param>giis.ips.util.*</param>
+						<param>giis.ips.security.*</param>
 					</targetTests>
 					<outputFormats>
 						<param>HTML</param>
