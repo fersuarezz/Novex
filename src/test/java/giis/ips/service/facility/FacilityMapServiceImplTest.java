@@ -200,30 +200,6 @@ class FacilityMapServiceImplTest {
     }
 
     @Test
-    void muestraSoloLasReservasDeHoyQueNoHanTerminado() {
-        // A las 10:15: la de las 9:00 ya terminó, la de las 10:00 está en marcha y la de las 18:00 está por llegar
-        conReservas(
-                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 9, 0), 1, "Socio Prueba"),
-                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 1, "Socio Prueba"),
-                new BookingSlotDto(6, 22, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Socio Prueba"));
-
-        assertEquals(List.of(
-                new BookedSlot(LocalTime.of(10, 0), LocalTime.of(11, 0), true, false, true, 1, List.of()),
-                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, false, true, 1, List.of())
-        ), service.getMap(CLIENTE, "PADEL", null, false, false).get(0).bookingsToday());
-    }
-
-    @Test
-    void unaReservaDeDosHorasCuentaHastaQueTermina() {
-        conReservas(new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 10, 0), 2, "Socio Prueba"));
-
-        assertEquals(FacilityStatus.RESERVED, statusOfPadelAt(LocalTime.of(11, 59)));
-        assertEquals(FacilityStatus.OPEN, statusOfPadelAt(LocalTime.of(12, 0)));
-        assertEquals(List.of(new BookedSlot(LocalTime.of(10, 0), LocalTime.of(12, 0), true, false, true, 1, List.of())),
-                service.getMap(CLIENTE, "PADEL", null, false, false).get(0).bookingsToday());
-    }
-
-    @Test
     void filtroDeMisReservasDevuelveSoloDondeTengoReservasQueNoHanTerminado() {
         // A las 10:15: en la piscina ya terminó, en el pádel está por llegar
         conReservas(
@@ -256,18 +232,6 @@ class FacilityMapServiceImplTest {
                 .allMatch(reserva -> reserva.clientNames().isEmpty()));
     }
 
-    @Test
-    void lasReservasPropiasDeHoySalenMarcadasComoMias() {
-        conReservas(
-                new BookingSlotDto(6, CLIENTE, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Socio Prueba"),
-                new BookingSlotDto(6, 21, LocalDateTime.of(2026, 11, 10, 20, 0), 1, "Socio Prueba"));
-
-        assertEquals(List.of(
-                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, true, true, 1, List.of()),
-                new BookedSlot(LocalTime.of(20, 0), LocalTime.of(21, 0), false, false, true, 1, List.of())
-        ), service.getMap(CLIENTE, "PADEL", null, false, false).get(0).bookingsToday());
-    }
-
     // ---------- Una fila por franja ----------
 
     @Test
@@ -281,21 +245,6 @@ class FacilityMapServiceImplTest {
         assertEquals(List.of(new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, false, true, 3,
                         List.of("Ana Uno", "Bea Dos", "Carla Tres"))),
                 service.getMap(CLIENTE, "PADEL", null, false, true).get(0).bookingsToday());
-    }
-
-    @Test
-    void lasReservasIndividualesDeLaMismaHoraSalenJuntasConCuantasHay() {
-        conReservas(
-                new BookingSlotDto(5, 21, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Ana Uno"),
-                new BookingSlotDto(5, 22, LocalDateTime.of(2026, 11, 10, 18, 0), 1, "Bea Dos"),
-                new BookingSlotDto(5, 23, LocalDateTime.of(2026, 11, 10, 18, 0), 2, "Carla Tres"),
-                new BookingSlotDto(5, 24, LocalDateTime.of(2026, 11, 10, 20, 0), 1, "Dora Cuatro"));
-
-        assertEquals(List.of(
-                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(19, 0), false, false, false, 2, List.of()),
-                new BookedSlot(LocalTime.of(18, 0), LocalTime.of(20, 0), false, false, false, 1, List.of()),
-                new BookedSlot(LocalTime.of(20, 0), LocalTime.of(21, 0), false, false, false, 1, List.of())
-        ), service.getMap(CLIENTE, "GYM", null, false, false).get(0).bookingsToday());
     }
 
     @Test

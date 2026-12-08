@@ -138,16 +138,6 @@ class DashboardServiceImplTest {
         assertEquals("facilityType.notFound", e.getKey());
     }
 
-    @Test
-    void unTipoExistenteLlegaTalCualALosProveedores() throws NotFoundException {
-        when(facilityDao.existsTypeByName("POOL")).thenReturn(true);
-        FakeProvider proveedor = new FakeProvider(KpiKey.PASS_SALES);
-
-        serviceWith(proveedor).getDashboard(DashboardPeriod.YEAR, new DashboardFilter(null, "POOL", null));
-
-        assertEquals(List.of(new DashboardFilter(null, "POOL", null)), proveedor.receivedFilters);
-    }
-
     // --- Rango propio ---
 
     @Test

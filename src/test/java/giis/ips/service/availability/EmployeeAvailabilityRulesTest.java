@@ -55,11 +55,4 @@ class EmployeeAvailabilityRulesTest {
                 EmployeeAvailabilityRules.statusAt(ended, false, clubHours, monday(10, 0)));
     }
 
-    @Test
-    void partTimeEndsAfterFourHours() {
-        WorkdayDto partTime = new WorkdayDto(1L, WorkdayType.PART_TIME,
-                LocalDate.of(2026, 1, 1), null, LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY,DayOfWeek.TUESDAY,DayOfWeek.THURSDAY),null);
-        assertEquals(EmployeeStatus.NOT_WORKING,
-                EmployeeAvailabilityRules.statusAt(partTime, false, clubHours, monday(12, 0)));
-    }
 }

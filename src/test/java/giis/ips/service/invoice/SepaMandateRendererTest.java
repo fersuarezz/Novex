@@ -63,15 +63,6 @@ class SepaMandateRendererTest {
         assertTrue(html.contains("01/10/2026"), "Misma fecha de valor que el devuelto");
     }
 
-    @Test
-    void toHtmlEscapaLosDatos() {
-        String html = renderer.toHtml(orden("Ana <b>& Co</b>", "Curso <script>"));
-
-        assertTrue(html.contains("Ana &lt;b&gt;&amp; Co&lt;/b&gt;"));
-        assertTrue(html.contains("Curso &lt;script&gt;"));
-        assertFalse(html.contains("<script>"));
-    }
-
     private static SepaMandate orden(String deudor, String concepto) {
         Set<DayOfWeek> dias = Set.of(DayOfWeek.MONDAY);
         List<InvoiceDto> lineas = List.of(

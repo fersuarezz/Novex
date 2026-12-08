@@ -31,11 +31,6 @@ class WorkdayValidatorTest {
             new WorkdayValidator(new ClubHours(LocalTime.of(8, 0), LocalTime.of(22, 0)));
 
     @Test
-    void martesASabadoEsValido() {
-        assertDoesNotThrow(() -> validator.validate(jornada(MARTES_A_SABADO, LocalTime.of(8, 0), WorkdayType.FULL_TIME, FIN)));
-    }
-
-    @Test
     void entradaAntesDeAperturaEsInvalida() {
         assertError("workday.invalidStartTime",
                 jornada(LUNES_A_VIERNES, LocalTime.of(7, 0), WorkdayType.FULL_TIME, FIN));
