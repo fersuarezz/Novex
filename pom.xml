@@ -234,6 +234,42 @@
 				</executions>
 			</plugin>
 
+			<!-- Mutation testing (PIT). No se ejecuta en el build normal; se lanza a mano con:
+			     mvn test-compile org.pitest:pitest-maven:mutationCoverage
+			     Informe en target/pit-reports/index.html -->
+			<plugin>
+				<groupId>org.pitest</groupId>
+				<artifactId>pitest-maven</artifactId>
+				<version>1.30.2</version>
+				<dependencies>
+					<dependency>
+						<groupId>org.pitest</groupId>
+						<artifactId>pitest-junit5-plugin</artifactId>
+						<version>1.2.3</version>
+					</dependency>
+				</dependencies>
+				<configuration>
+					<targetClasses>
+						<param>giis.ips.service.*</param>
+						<param>giis.ips.domain.*</param>
+						<param>giis.ips.util.*</param>
+						<param>giis.ips.security.*</param>
+					</targetClasses>
+					<targetTests>
+						<param>giis.ips.service.*</param>
+						<param>giis.ips.domain.*</param>
+						<param>giis.ips.util.*</param>
+						<param>giis.ips.security.*</param>
+					</targetTests>
+					<outputFormats>
+						<param>HTML</param>
+						<param>XML</param>
+					</outputFormats>
+					<timestampedReports>false</timestampedReports>
+					<threads>4</threads>
+				</configuration>
+			</plugin>
+
 			<!-- reports test estandar de maven -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
