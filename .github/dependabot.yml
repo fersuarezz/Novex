@@ -21,6 +21,7 @@ updates:
       timezone: Europe/Madrid
     open-pull-requests-limit: 20
     labels:
+      - dependencies
       - docker
     ignore:
       # El proyecto compila para Java 17 (pom.xml): no se salta de version mayor del JDK/JRE
@@ -36,7 +37,8 @@ updates:
       timezone: Europe/Madrid
     open-pull-requests-limit: 20
     labels:
-      - docker
+      - dependencies
+      - docker-compose
     ignore:
       # Los tests (Testcontainers) y el CI usan mariadb:11.4: solo parches, para no desalinear la BD
       - dependency-name: mariadb
@@ -51,4 +53,5 @@ updates:
       timezone: Europe/Madrid
     open-pull-requests-limit: 20
     labels:
+      - dependencies
       - actions
