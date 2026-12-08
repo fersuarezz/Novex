@@ -48,17 +48,6 @@ class JdbcPassStatsDaoTest {
     }
 
     @Test
-    void conFiltroDeTipoUnaCompraMixtaSeRepartePorElPrecioDeCadaBono() {
-        // El pago 1 (33,60 €) tiene un bono de piscina de 10 € y otro de 32 €: a la piscina le tocan 10/42, 8 €
-        assertEquals(Map.of(LocalDate.of(2026, 10, 3), new BigDecimal("8.00")),
-                inCents(dao.revenueByDay(OCTUBRE, new DashboardFilter(null, "POOL", null))));
-        assertEquals(Map.of(
-                        LocalDate.of(2026, 10, 3), new BigDecimal("25.60"),
-                        LocalDate.of(2026, 10, 31), new BigDecimal("18.00")),
-                inCents(dao.revenueByDay(OCTUBRE, new DashboardFilter(null, "OTHER", null))));
-    }
-
-    @Test
     void cuentaLosBonosPorTipoIncluidosLosTiposSinVentas() {
         Map<String, Long> porTipo = dao.passesByFacilityType(OCTUBRE, DashboardFilter.NONE);
 

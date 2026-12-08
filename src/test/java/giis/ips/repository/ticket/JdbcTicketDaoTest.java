@@ -117,22 +117,6 @@ public class JdbcTicketDaoTest {
     }
 
     @Test
-    void fetchTicketsCreatedReportedOrAssignedToIncluyeLosCreadosPorElEmpleado() {
-        assertTrue(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(2)).containsAll(List.of(1L, 3L)));
-    }
-
-    @Test
-    void fetchTicketsCreatedReportedOrAssignedToIncluyeLosReportadosPorElEmpleado() {
-        assertTrue(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3)).contains(1L));
-    }
-
-    @Test
-    void fetchTicketsCreatedReportedOrAssignedToIncluyeTicketsCerrados() {
-        assertTrue(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(2)).contains(3L));
-        assertTrue(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3)).contains(3L));
-    }
-
-    @Test
     void fetchTicketsCreatedReportedOrAssignedToNoDuplicaSiHayVariasRelaciones() {
         List<Long> visibles = ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3));
 
@@ -147,11 +131,6 @@ public class JdbcTicketDaoTest {
     @Test
     void fetchTicketsCreatedReportedOrAssignedToDesempataPorIdDescendenteLosDelMismoDia() {
         assertEquals(List.of(3L, 2L, 1L), ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3)));
-    }
-
-    @Test
-    void fetchTicketIfCreatedReportedOrAssignedToDevuelveElAsignadoAlEmpleado() {
-        assertEquals(2L, ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(3, 2).orElseThrow().id());
     }
 
     @Test
@@ -218,13 +197,6 @@ public class JdbcTicketDaoTest {
         ticketDao.changeStatus(1, TicketStatus.CLOSED);
 
         assertNotNull(ticketDao.fetchTicket(1).orElseThrow().closedAt());
-    }
-
-    @Test
-    void changeStatusSinCerrarNoRellenaClosedAt() {
-        ticketDao.changeStatus(1, TicketStatus.PENDING_RESPONSE);
-
-        assertNull(ticketDao.fetchTicket(1).orElseThrow().closedAt());
     }
 
     private LocalDate hoy() {

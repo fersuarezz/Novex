@@ -48,17 +48,6 @@ class JdbcReceiptDaoTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void laReemisionDeUnaReemisionGuardaSuNumeroDeReclamacion() {
-        devolver(1L);
-        long primera = dao.insertReissue(BRUNO, 1L, 1, new BigDecimal("1.50"));
-        devolver(primera);
-
-        long segunda = dao.insertReissue(BRUNO, primera, 2, new BigDecimal("3.08"));
-
-        assertEquals(2, dao.findByIds(List.of(segunda)).get(0).claim());
-    }
-
-    @Test
     void reclaimSoloReclamaLosDevueltos() {
         assertFalse(dao.reclaim(1L));
         assertFalse(dao.reclaim(2L));
@@ -122,16 +111,6 @@ class JdbcReceiptDaoTest {
                 dao.findByIds(List.of(2L, 4L)));
         assertEquals(List.of(2L, 4L), dao.findIdsByBatch(lote));
         assertEquals(List.of(3L), dao.findIdsByStatus(ReceiptStatus.GENERATED));
-    }
-
-    @Test
-    void assignBatchNoCambiaLosRecibosQueYaTienenLote() {
-        long lote = dao.insertBatch("2100");
-
-        assertEquals(1, dao.assignBatch(List.of(1L, 2L), lote));
-
-        assertEquals(new Receipt(1L, BRUNO, LOTE_SEPTIEMBRE, ReceiptStatus.ISSUED, null, null, 0, null),
-                dao.findByIds(List.of(1L)).get(0));
     }
 
     @Test

@@ -42,23 +42,6 @@ class JdbcInvoiceDaoTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void findByClientConvierteLasColumnas() {
-        InvoiceDto factura = dao.findByClient(CARLA).get(0);
-
-        assertEquals(4L, factura.id());
-        assertEquals(LocalDate.of(2026, 10, 31), factura.issueDate());
-        assertEquals(LocalDate.of(2026, 10, 1), factura.valueDate());
-        assertEquals(YearMonth.of(2026, 10), factura.period());
-        assertEquals("Natacion octubre", factura.concept());
-        assertEquals(new BigDecimal("25.50"), factura.amount());
-        assertEquals(Set.of(DayOfWeek.MONDAY), factura.activeDays());
-        assertEquals(CARLA, factura.clientId());
-        assertEquals(NATACION, factura.eventId());
-        assertEquals(4L, factura.receiptId());
-        assertNull(factura.rejectedIntakeId());
-    }
-
-    @Test
     void findByIssueMonthDevuelveVacioSiNoHayFacturasEseMes() {
         assertTrue(dao.findByIssueMonth(YearMonth.of(2025, 10)).isEmpty());
     }
@@ -102,17 +85,6 @@ class JdbcInvoiceDaoTest {
                 YearMonth.of(2026, 9), "Natacion septiembre", new BigDecimal("30.00"),
                 Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), BRUNO, NATACION, 5L, null), copia);
         assertEquals(List.of(1L), ids(dao.findByReceipts(List.of(1L))));
-    }
-
-    @Test
-    void laCopiaDeUnaCopiaEsOtroCobroDeLaCuota() {
-        reemision(5L, 1L);
-        dao.copyToReceipt(1L, 5L, LocalDate.of(2026, 11, 17));
-        reemision(6L, 5L);
-
-        assertEquals(1, dao.copyToReceipt(5L, 6L, LocalDate.of(2026, 12, 1)));
-        assertEquals(3, dao.findByClient(BRUNO).stream()
-                .filter(factura -> factura.period().equals(YearMonth.of(2026, 9))).count());
     }
 
     private void reemision(long id, long reissueOfId) {

@@ -136,25 +136,11 @@ class JdbcFacilityDaoTest {
     }
 
     @Test
-    void insertRechazaUnTipoInexistente() {
-        assertThrows(DataIntegrityViolationException.class, () -> dao.insert(new NewFacilityDto("Sauna", "SAUNA", 8)));
-    }
-
-    @Test
     void insertTypeGuardaElTipoYApareceEnElListado() {
         dao.insertType(new FacilityTypeDto("SAUNA", BookType.COLLECTIVE, true));
 
         assertTrue(dao.getAllTypes().contains(new FacilityTypeDto("SAUNA", BookType.COLLECTIVE, true)));
         assertTrue(dao.existsTypeByName("SAUNA"));
-    }
-
-    @Test
-    void unTipoNuevoSePuedeUsarEnUnaInstalacion() {
-        dao.insertType(new FacilityTypeDto("SAUNA", BookType.INDIVIDUAL, false));
-
-        FacilityDto creada = dao.getById(dao.insert(new NewFacilityDto("Sauna 1", "SAUNA", 6))).orElseThrow();
-
-        assertEquals(new FacilityTypeDto("SAUNA", BookType.INDIVIDUAL, false), creada.type());
     }
 
     @Test

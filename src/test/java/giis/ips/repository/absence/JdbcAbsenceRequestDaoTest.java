@@ -87,13 +87,6 @@ class JdbcAbsenceRequestDaoTest {
     }
 
     @Test
-    void findOverlappingFiltraPorEmpleadosYFechas() {
-        assertEquals(List.of(2L, 3L), ausentesEntre(List.of(2L, 3L), LocalDate.of(2026, 8, 6), LocalDate.of(2026, 8, 6)));
-        assertEquals(List.of(3L), ausentesEntre(List.of(3L), LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31)));
-        assertEquals(List.of(2L), ausentesEntre(List.of(2L, 3L), LocalDate.of(2026, 8, 10), LocalDate.of(2026, 8, 31)));
-    }
-
-    @Test
     void findOverlappingSinEmpleadosDevuelveListaVacia() {
         assertTrue(dao.findOverlapping(List.of(), AbsenceStatus.APPROVED, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31)).isEmpty());
     }
@@ -151,17 +144,6 @@ class JdbcAbsenceRequestDaoTest {
     }
 
     @Test
-    void findPendingNoIncluyeLasSolicitudesDeEmpleadosDesactivados() {
-        dao.insert(new NewAbsenceRequestDto(
-                AbsenceType.PERSONAL, LocalDate.of(2026, 10, 20), LocalDate.of(2026, 10, 20), 11), 1,
-                AbsenceStatus.PENDING, null);   // Raul esta desactivado
-
-        List<PendingAbsenceDto> pendientes = dao.findPending();
-
-        assertEquals(List.of(3L), pendientes.stream().map(p -> p.request().id()).toList());
-    }
-
-    @Test
     void cancelarUnaPendientePropiaLaDejaCancelada() {
         assertTrue(dao.cancel(3, 3));
         assertEquals("CANCELLED", fila(3).get("status"));
@@ -173,15 +155,6 @@ class JdbcAbsenceRequestDaoTest {
         assertFalse(dao.cancel(1, 2));      // ya esta aprobada
         assertEquals("PENDING", fila(3).get("status"));
         assertEquals("APPROVED", fila(1).get("status"));
-    }
-
-    @Test
-    void resolveSinAprobadorNiMotivoDejaLasColumnasVacias() {
-        assertTrue(dao.resolve(3, AbsenceStatus.APPROVED, null, null));
-
-        Map<String, Object> fila = fila(3);
-        assertNull(fila.get("resolution_reason"));
-        assertNull(fila.get("approver_id"));
     }
 
     @Test

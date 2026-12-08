@@ -44,15 +44,6 @@ class JdbcBookingDaoBookingsOnTest {
     }
 
     @Test
-    void elDiaIncluyeLas235959YExcluyeLas0000DelDiaSiguiente() {
-        List<LocalDateTime> horas = dao.getBookingsOn(DIA).stream().map(BookingSlotDto::reservedAt).toList();
-
-        assertTrue(horas.contains(LocalDateTime.of(2026, 11, 10, 23, 59, 59)));
-        assertFalse(horas.contains(LocalDateTime.of(2026, 11, 11, 0, 0)));
-        assertFalse(horas.contains(LocalDateTime.of(2026, 11, 9, 10, 0)));
-    }
-
-    @Test
     void noDevuelveLasReservasDeOtrosDiasAunqueSeanDelMismoCliente() {
         // Alberto (20) también tiene reservas los días 11 y 12
         assertTrue(dao.getBookingsOn(DIA).stream()

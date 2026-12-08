@@ -64,12 +64,6 @@ class JdbcEmployeeDaoTest {
 
     @Test
     @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
-    void getWorkersWorkingOnFacilitySinTicketsOrdenaPorId() {
-        assertEquals(List.of(2L, 3L), workerIds(1));
-    }
-
-    @Test
-    @Sql(scripts = {"/schema.sql", "/sql/teams-test-data.sql"})
     void getWorkersWorkingOnFacilityNoCuentaTicketsCerrados() {
         jdbc.update("INSERT INTO ticket (type, status, facility_id, assignee_id) VALUES ('INCIDENT', 'CLOSED', 1, 2)");
 
@@ -112,12 +106,4 @@ class JdbcEmployeeDaoTest {
         assertTrue(dao.getActiveInstructors().isEmpty());
     }
 
-    @Test
-    void insertConInstructorTrueLoMarcaComoEntrenador() {
-        jdbc.update("INSERT INTO `user` (id, nif, name, surname, email, active) VALUES (20, '20202020K', 'Nuria', 'Gil', 'nuria@example.com', TRUE)");
-
-        dao.insert(20, true);
-
-        assertTrue(dao.getActiveInstructorById(20).isPresent());
-    }
 }

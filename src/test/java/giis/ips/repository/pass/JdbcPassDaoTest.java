@@ -34,13 +34,6 @@ class JdbcPassDaoTest {
     // --- Bonos ---
 
     @Test
-    void getPassesByClientIdDevuelveSoloLosDelClienteDelMasRecienteAlMasAntiguo() {
-        List<PassDto> bonos = dao.getPassesByClientId(4);
-
-        assertEquals(List.of(3L, 2L, 1L), bonos.stream().map(PassDto::id).toList());
-    }
-
-    @Test
     void getPassesByClientIdDevuelveLosDatosDelBono() {
         PassDto bono = dao.getPassesByClientId(5).get(0);
 

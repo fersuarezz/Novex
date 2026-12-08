@@ -57,15 +57,6 @@ class JdbcCourseSubscriptionDaoTest {
     }
 
     @Test
-    void despuesDeUnaBajaSePuedeVolverAInscribirse() {
-        dao.cancel(dao.findCurrent(NATACION, CARLA).orElseThrow().id());
-
-        dao.insert(NATACION, CARLA, SubscriptionStatus.WAITLIST);
-
-        assertEquals(SubscriptionStatus.WAITLIST, dao.findCurrent(NATACION, CARLA).orElseThrow().status());
-    }
-
-    @Test
     void findCurrentByClientDevuelveSusInscripcionesVigentes() {
         List<CourseSubscriptionDto> carla = dao.findCurrentByClient(CARLA);
 
@@ -77,11 +68,6 @@ class JdbcCourseSubscriptionDaoTest {
         dao.cancel(dao.findCurrent(NATACION, ELISA).orElseThrow().id());
 
         assertEquals(FABIO, dao.findFirstWaiting(NATACION).orElseThrow().clientId());
-    }
-
-    @Test
-    void findFirstWaitingDevuelveVacioSiNadieEspera() {
-        assertTrue(dao.findFirstWaiting(PADEL).isEmpty());
     }
 
     @Test

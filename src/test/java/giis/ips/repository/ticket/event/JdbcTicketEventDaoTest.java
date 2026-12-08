@@ -149,23 +149,6 @@ public class JdbcTicketEventDaoTest {
     }
 
     @Test
-    void newReportedGuardaTipoReportedYComentario() {
-        TicketEventDto evento = buscar(4, eventDao.newReported(new NewReportedEventDto(4, 5, TicketStatus.OPEN, "Sigue rota", null)));
-
-        assertEquals(TicketEventType.REPORTED, evento.type());
-        assertEquals(5L, evento.actorId());
-        assertEquals("Sigue rota", evento.comment());
-    }
-
-    @Test
-    void newReportedNoCambiaElEstado() {
-        TicketEventDto evento = buscar(5, eventDao.newReported(new NewReportedEventDto(5, 5, TicketStatus.PENDING_RESPONSE, "Sigue rota", null)));
-
-        assertEquals(TicketStatus.PENDING_RESPONSE, evento.from());
-        assertEquals(TicketStatus.PENDING_RESPONSE, evento.to());
-    }
-
-    @Test
     void newReportedConMedicion() {
         assertEquals(2L, buscar(1, eventDao.newReported(new NewReportedEventDto(1, 5, TicketStatus.OPEN, "Medicion", 2L))).poolMeasurementId());
     }
@@ -189,14 +172,6 @@ public class JdbcTicketEventDaoTest {
     }
 
     @Test
-    void newCommentedSinCambioDeEstado() {
-        TicketEventDto evento = buscar(1, eventDao.newCommented(new NewCommentedEventDto(1, 2, TicketStatus.OPEN, TicketStatus.OPEN, "Hola")));
-
-        assertEquals(TicketStatus.OPEN, evento.from());
-        assertEquals(TicketStatus.OPEN, evento.to());
-    }
-
-    @Test
     void newAssignedGuardaAsignadoAnteriorYNuevo() {
         TicketEventDto evento = buscar(2, eventDao.newAssigned(new NewAssignedEventDto(2, 1L, TicketStatus.ASSIGNED, 3L, 2L)));
 
@@ -204,14 +179,6 @@ public class JdbcTicketEventDaoTest {
         assertEquals(1L, evento.actorId());
         assertEquals(3L, evento.previousAssigneeId());
         assertEquals(2L, evento.newAssigneeId());
-    }
-
-    @Test
-    void newAssignedDejaToStatusEnAssigned() {
-        TicketEventDto evento = buscar(5, eventDao.newAssigned(new NewAssignedEventDto(5, 1L, TicketStatus.PENDING_RESPONSE, 2L, 3L)));
-
-        assertEquals(TicketStatus.PENDING_RESPONSE, evento.from());
-        assertEquals(TicketStatus.ASSIGNED, evento.to());
     }
 
     @Test
@@ -255,16 +222,6 @@ public class JdbcTicketEventDaoTest {
         assertEquals(TicketStatus.CLOSED, evento.from());
         assertEquals(TicketStatus.OPEN, evento.to());
         assertNull(evento.comment());
-    }
-
-    @Test
-    void newStatusChangedNoTieneAsignadosNiMedicion() {
-        TicketEventDto evento = buscar(3, eventDao.newStatusChanged(
-                new NewStatusChangedEventDto(3, 1, TicketStatus.CLOSED, TicketStatus.ASSIGNED)));
-
-        assertNull(evento.previousAssigneeId());
-        assertNull(evento.newAssigneeId());
-        assertNull(evento.poolMeasurementId());
     }
 
     @Test

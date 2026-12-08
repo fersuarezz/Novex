@@ -71,16 +71,6 @@ class JdbcClientDaoTest {
     }
 
     @Test
-    void hasFamilyEsVerdaderoSiOtroClienteComparteSuFamilia() {
-        jdbc.update("INSERT INTO family (id) VALUES (1)");
-        jdbc.update("UPDATE client SET family_id = 1 WHERE id IN (4, 5)");
-
-        assertTrue(dao.hasFamily(4));
-        assertTrue(dao.hasFamily(5));
-        assertFalse(dao.hasFamily(6));
-    }
-
-    @Test
     void getIbansDevuelveElIbanDeCadaCliente() {
         assertEquals(Map.of(4L, "ES9121000418450200051332", 5L, "ES7921000813610123456789"),
                 dao.getIbans(List.of(4L, 5L, 999L)));

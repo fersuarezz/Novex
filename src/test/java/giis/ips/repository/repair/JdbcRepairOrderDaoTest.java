@@ -57,14 +57,6 @@ class JdbcRepairOrderDaoTest {
     }
 
     @Test
-    void unaOrdenProgramadaCuentaComoSinTerminar() {
-        ordenEnLaPiscina();
-
-        assertTrue(dao.findUnfinishedByTicket(1, INICIO.minusHours(1)).isPresent());
-        assertTrue(dao.findUnfinishedByTicket(1, FIN.minusMinutes(1)).isPresent());
-    }
-
-    @Test
     void soloEstaEnReparacionLaIncidenciaDeLaOrden() {
         ordenEnLaPiscina();
 

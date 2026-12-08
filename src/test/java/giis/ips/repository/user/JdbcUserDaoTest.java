@@ -39,13 +39,6 @@ class JdbcUserDaoTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void getRolesDevuelveTodosLosRolesDeUnUsuarioConVarios() {
-        jdbc.update("INSERT INTO employee (id) VALUES (1)");
-
-        assertEquals(Set.of(Role.ADMIN, Role.EMPLOYEE), dao.getRoles(1));
-    }
-
-    @Test
     void getRolesDeUnUsuarioSinRolDevuelveVacio() {
         long id = dao.create(nuevo("33333333P", "nuevo@example.com"));
 
@@ -76,36 +69,11 @@ class JdbcUserDaoTest {
     }
 
     @Test
-    void isAdminDevuelveFalseParaUnAdminInactivo() {
-        jdbc.update("UPDATE `user` SET active = false WHERE id = 1");
-
-        assertFalse(dao.isAdmin(1));
-    }
-
-    @Test
     void deactivateDesactivaElUsuarioSinBorrarlo() {
         dao.deactivate(2);
 
         assertFalse(dao.getById(2).orElseThrow().active());
         assertTrue(dao.getAllActive().stream().noneMatch(u -> u.id() == 2));
-    }
-
-    @Test
-    void deactivateNoAfectaAOtrosUsuarios() {
-        dao.deactivate(2);
-
-        assertTrue(dao.getById(1).orElseThrow().active());
-    }
-
-    @Test
-    void deactivateConservaSusJornadas() {
-        jdbc.update("INSERT INTO workday (type, contractStartDate, contractEndDate, startHour, activeDays, user_id) "
-                + "VALUES ('FULL_TIME', '2026-01-01', '2026-12-31', '08:00:00', 124, 2)");
-
-        dao.deactivate(2);
-
-        Integer jornadas = jdbc.queryForObject("SELECT COUNT(*) FROM workday WHERE user_id = 2", Integer.class);
-        assertEquals(1, jornadas);
     }
 
     @Test

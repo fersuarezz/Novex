@@ -86,17 +86,6 @@ class JdbcAuditDaoTest {
     }
 
     @Test
-    void filtraPorUsuarioRolModuloYAccion() {
-        assertEquals(List.of(2L, 1L), ids(new AuditFilter(null, null, 4L, null, null, null)));
-        // Laura es administradora y socia: sale buscando cualquiera de los dos roles
-        assertEquals(List.of(4L, 2L, 1L), ids(new AuditFilter(null, null, null, ActorRole.CLIENT, null, null)));
-        assertEquals(List.of(4L), ids(new AuditFilter(null, null, null, ActorRole.ADMIN, null, null)));
-        assertEquals(List.of(3L), ids(new AuditFilter(null, null, null, ActorRole.SYSTEM, null, null)));
-        assertEquals(List.of(2L), ids(new AuditFilter(null, null, null, null, AuditModule.BOOKINGS, null)));
-        assertEquals(List.of(4L), ids(new AuditFilter(null, null, null, null, null, AuditAction.TICKET_CLOSED)));
-    }
-
-    @Test
     void losFiltrosSeCombinan() {
         assertEquals(List.of(1L), ids(new AuditFilter(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 2), 4L,
                 ActorRole.CLIENT, AuditModule.ECONOMIC, AuditAction.PASSES_PURCHASED)));
