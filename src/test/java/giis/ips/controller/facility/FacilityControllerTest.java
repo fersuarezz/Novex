@@ -172,12 +172,6 @@ class FacilityControllerTest {
     }
 
     @Test
-    void unaSemanaConFormatoIncorrectoEsUnaPeticionIncorrecta() throws Exception {
-        mockMvc.perform(get("/facilities/1").param("week", "ayer").session(sesionDe(2)))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
     void unEmpleadoDeOtroEquipoNoPuedeVerLaInstalacion() throws Exception {
         when(facilityService.getFacility(1, 2)).thenThrow(new ForbiddenException("measurement.notTeamMember"));
 

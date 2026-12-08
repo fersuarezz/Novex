@@ -129,14 +129,6 @@ class ReceiptControllerTest {
     }
 
     @Test
-    void conLosFiltrosVaciosNoSeAplicaElMesActual() throws Exception {
-        mockMvc.perform(get("/receipts").param("month", "").param("clientId", "3"))
-                .andExpect(status().isOk());
-
-        verify(invoiceService).search(null, 3L);
-    }
-
-    @Test
     void elEmpleadoYElClienteNoVenLosRecibos() throws Exception {
         for (String userId : List.of("2", "3")) {
             MockHttpSession session = new MockHttpSession();

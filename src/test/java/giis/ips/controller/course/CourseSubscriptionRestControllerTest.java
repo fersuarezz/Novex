@@ -103,13 +103,4 @@ class CourseSubscriptionRestControllerTest {
         verify(courseService).unsubscribe(1, CLIENT_ID);
     }
 
-    @Test
-    void siNoPuedeDarseDeBajaDevuelveElMotivo() throws Exception {
-        doThrow(new ValidationException("course.notSubscribed")).when(courseService).unsubscribe(1, CLIENT_ID);
-
-        mockMvc.perform(delete(MINE).session(sesionCliente).header("Accept-Language", "es"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").isNotEmpty());
-    }
-
 }

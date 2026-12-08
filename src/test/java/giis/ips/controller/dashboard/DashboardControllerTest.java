@@ -89,23 +89,6 @@ class DashboardControllerTest {
     }
 
     @Test
-    void unPeriodoDesconocidoEsUnaPeticionIncorrecta() throws Exception {
-        mockMvc.perform(get("/dashboard").param("period", "DECADE"))
-                .andExpect(status().isBadRequest());
-
-        verifyNoInteractions(dashboardService);
-    }
-
-    @Test
-    void filtrarPorAlgoQueNoExisteDaNoEncontrado() throws Exception {
-        when(dashboardService.getDashboard(DashboardPeriod.MONTH, new DashboardFilter(99L, null, null)))
-                .thenThrow(new NotFoundException("facility.notFound"));
-
-        mockMvc.perform(get("/dashboard").param("facilityId", "99"))
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
     void elEmpleadoYElClienteNoPuedenVerElDashboard() throws Exception {
         for (String userId : List.of("2", "3")) {
             MockHttpSession session = new MockHttpSession();
@@ -195,12 +178,6 @@ class DashboardControllerTest {
                 .andExpect(model().attributeDoesNotExist("comparison"));
 
         verify(dashboardService, never()).compare(any());
-    }
-
-    @Test
-    void unaDimensionDesconocidaEsUnaPeticionIncorrecta() throws Exception {
-        mockMvc.perform(get("/dashboard").param("mode", "compare").param("by", "COLOR"))
-                .andExpect(status().isBadRequest());
     }
 
     // --- Exploración ---

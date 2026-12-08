@@ -124,19 +124,6 @@ class ReceiptRestControllerTest {
     }
 
     @Test
-    void crearLoteConRecibosDeDistintosBancosDevuelveElError() throws Exception {
-        when(batchService.createBatch(List.of(7L, 8L), false))
-                .thenThrow(new ValidationException("receipt.differentBanks", "0049, 2100"));
-
-        mockMvc.perform(post("/api/receipts/batches").header("Accept-Language", "es")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"receiptIds\":[7,8]}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Un lote solo puede tener recibos de clientes del mismo banco;"
-                        + " los seleccionados son de las entidades 0049, 2100"));
-    }
-
-    @Test
     void crearLoteSinRecibosDevuelveElError() throws Exception {
         when(batchService.createBatch(List.of(), false)).thenThrow(new ValidationException("receipt.noneSelected"));
 

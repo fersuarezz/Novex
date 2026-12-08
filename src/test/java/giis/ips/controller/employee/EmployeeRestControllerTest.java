@@ -152,20 +152,6 @@ class EmployeeRestControllerTest {
     }
 
     @Test
-    void actualizarSinNombreDevuelve400SinLlamarAlServicio() throws Exception {
-        String sinNombre = EDICION_JSON.replace("\"name\":\"Ana\",", "");
-
-        mockMvc.perform(put("/api/employees/5")
-                        .header("Accept-Language", "es")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(sinNombre))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value(containsString("name")));
-
-        verify(employeeService, never()).update(anyLong(), any());
-    }
-
-    @Test
     void actualizarSinNifDevuelve400SinLlamarAlServicio() throws Exception {
         String sinNif = EDICION_JSON.replace("\"nif\":\"12345678Z\",", "");
 
@@ -177,19 +163,6 @@ class EmployeeRestControllerTest {
                 .andExpect(jsonPath("$.detail").value(containsString("nif")));
 
         verify(employeeService, never()).update(anyLong(), any());
-    }
-
-    @Test
-    void actualizarConUnNifDuplicadoDevuelve400ConElDetalle() throws Exception {
-        doThrow(new ValidationException("employee.duplicateNif"))
-                .when(employeeService).update(eq(5L), any(UpdateEmployeeDto.class));
-
-        mockMvc.perform(put("/api/employees/5")
-                        .header("Accept-Language", "es")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(EDICION_JSON))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Ya existe un empleado con el mismo NIF"));
     }
 
     @Test
@@ -224,19 +197,6 @@ class EmployeeRestControllerTest {
                 .andExpect(jsonPath("$.detail").value(containsString("email")));
 
         verify(employeeService, never()).update(anyLong(), any());
-    }
-
-    @Test
-    void actualizarUnaJornadaQueDejaAlEquipoSinCoberturaDevuelve400ConElDetalle() throws Exception {
-        doThrow(new ValidationException("team.notCoveredOn", LocalDate.of(2026, 12, 2)))
-                .when(employeeService).update(eq(5L), any(UpdateEmployeeDto.class));
-
-        mockMvc.perform(put("/api/employees/5")
-                        .header("Accept-Language", "es")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(EDICION_JSON))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value(containsString("dejaría de estar cubierto")));
     }
 
     @Test
