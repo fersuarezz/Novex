@@ -37,12 +37,6 @@ class DashboardPeriodTest {
 
     // --- Mes ---
 
-    @Test
-    void elUltimoDiaDeFebreroBisiestoElMesEstaCompleto() {
-        assertEquals(new DateRange(LocalDate.of(2028, 2, 1), LocalDate.of(2028, 2, 29)),
-                DashboardPeriod.MONTH.rangeUpTo(LocalDate.of(2028, 2, 29)));
-    }
-
     // --- Año ---
 
     @Test

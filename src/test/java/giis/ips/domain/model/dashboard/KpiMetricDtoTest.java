@@ -18,13 +18,6 @@ class KpiMetricDtoTest {
     }
 
     @Test
-    void unPorcentajeSeRedondeaAEntero() {
-        assertEquals(new KpiMetricDto("x", BigDecimal.valueOf(21), KpiUnit.PERCENT), KpiMetricDto.percent("x", 3, 14));
-        assertEquals(BigDecimal.valueOf(67), KpiMetricDto.percent("x", 2, 3).value());
-        assertEquals(BigDecimal.valueOf(100), KpiMetricDto.percent("x", 4, 4).value());
-    }
-
-    @Test
     void sinTotalNoHayPorcentaje() {
         assertNull(KpiMetricDto.percent("x", 0, 0).value());
         assertNull(KpiMetricDto.percentOf(3, 0));

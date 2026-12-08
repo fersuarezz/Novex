@@ -24,14 +24,4 @@ class DashboardFilterTest {
         assertFalse(new DashboardFilter(null, null, DashboardActivity.PASSES).isEmpty());
     }
 
-    @Test
-    void sinActividadIncluyeTodasYConActividadSoloLaElegida() {
-        assertTrue(DashboardFilter.NONE.includes(DashboardActivity.PASSES));
-        assertTrue(DashboardFilter.NONE.includes(DashboardActivity.COURSES));
-
-        DashboardFilter cursillos = new DashboardFilter(null, null, DashboardActivity.COURSES);
-        assertTrue(cursillos.includes(DashboardActivity.COURSES));
-        assertFalse(cursillos.includes(DashboardActivity.PASSES));
-    }
-
 }

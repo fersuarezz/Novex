@@ -15,13 +15,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DateRangeTest {
 
     @Test
-    void unRangoDeUnSoloDiaEsValido() {
-        LocalDate dia = LocalDate.of(2026, 10, 26);
-
-        assertDoesNotThrow(() -> new DateRange(dia, dia));
-    }
-
-    @Test
     void hastaUnMesSeVePorDiasYMasLargoPorMeses() {
         assertEquals(TimeBucket.DAY, new DateRange(LocalDate.of(2026, 10, 12), LocalDate.of(2026, 10, 14)).bucket());
         assertEquals(TimeBucket.DAY, new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)).bucket());

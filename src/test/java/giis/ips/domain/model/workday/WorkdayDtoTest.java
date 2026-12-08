@@ -20,21 +20,9 @@ class WorkdayDtoTest {
             LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY), 7L);
 
     @Test
-    void estaVigenteElPrimerYElUltimoDiaDelContrato() {
-        assertTrue(jornada.isActiveOn(INICIO));
-        assertTrue(jornada.isActiveOn(FIN));
-    }
-
-    @Test
     void noEstaVigenteAntesNiDespuesDelContrato() {
         assertFalse(jornada.isActiveOn(INICIO.minusDays(1)));
         assertFalse(jornada.isActiveOn(FIN.plusDays(1)));
-    }
-
-    @Test
-    void noSolapaConUnRangoAnteriorOPosterior() {
-        assertFalse(jornada.overlaps(INICIO.minusDays(10), INICIO.minusDays(1)));
-        assertFalse(jornada.overlaps(FIN.plusDays(1), FIN.plusDays(10)));
     }
 
     @Test

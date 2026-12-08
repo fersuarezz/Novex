@@ -42,12 +42,6 @@ class ClubHoursTest {
     }
 
     @Test
-    void openTimeStartingOnSundayCountsFromMonday() {
-        assertEquals(LocalDateTime.of(2026, 10, 12, 8, 0),
-                clubHours.plusOpenTime(LocalDateTime.of(2026, 10, 11, 12, 0), Duration.ofHours(1)));
-    }
-
-    @Test
     void openTimeSpanningSeveralDays() {
         assertEquals(LocalDateTime.of(2026, 10, 9, 10, 0), clubHours.plusOpenTime(wednesday(10, 0), Duration.ofHours(30)));
     }

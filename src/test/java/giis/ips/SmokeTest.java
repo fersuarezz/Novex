@@ -12,11 +12,6 @@ import org.junit.jupiter.api.Test;
 class SmokeTest {
 
     @Test
-    void junitFunciona() {
-        assertEquals(2, 1 + 1);
-    }
-
-    @Test
     void laClasePrincipalExiste() {
         assertNotNull(Application.class);
     }

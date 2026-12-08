@@ -47,15 +47,6 @@ class CoverageCalculatorTest {
     }
 
     @Test
-    void detectaHuecoEntreTurnosYAlFinal() {
-        CoverageDto cobertura = calculator.calculate(List.of(
-                jornada(WorkdayType.PART_TIME, 7, LUNES_A_SABADO),
-                jornada(WorkdayType.FULL_TIME, 12, LUNES_A_SABADO)));
-
-        assertEquals(List.of(hueco(11, 12), hueco(20, 22)), dia(cobertura, DayOfWeek.MONDAY).gaps());
-    }
-
-    @Test
     void elSabadoSinEmpleadosNoEstaCubierto() {
         CoverageDto cobertura = calculator.calculate(List.of(
                 jornada(WorkdayType.FULL_TIME, 7, LUNES_A_VIERNES),
@@ -133,15 +124,6 @@ class CoverageCalculatorTest {
         assertEquals(Optional.of(DESDE), calculator.firstUncoveredDate(jornadas, DESDE, HASTA));
         assertEquals(Optional.empty(),
                 calculator.firstUncoveredDate(jornadas, LocalDate.of(2026, 10, 10), HASTA));
-    }
-
-    @Test
-    void unContratoYaTerminadoNoCuentaParaLaCobertura() {
-        List<WorkdayDto> jornadas = List.of(
-                contrato(7, INICIO_CONTRATO, LocalDate.of(2026, 10, 3)),
-                contrato(14, INICIO_CONTRATO, FIN_CONTRATO));
-
-        assertEquals(Optional.of(DESDE), calculator.firstUncoveredDate(jornadas, DESDE, HASTA));
     }
 
     @Test

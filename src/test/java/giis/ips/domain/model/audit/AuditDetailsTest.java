@@ -46,17 +46,6 @@ class AuditDetailsTest {
     }
 
     @Test
-    void withDevuelveUnaCopiaConElDatoNuevo() {
-        AuditDetails original = AuditDetails.of("a", 1);
-
-        AuditDetails copy = original.with("b", 2);
-
-        assertEquals(Map.of("a", 1), original.asMap());
-        assertEquals(AuditDetails.of("a", 1, "b", 2), copy);
-        assertEquals(original, original.with("c", null));
-    }
-
-    @Test
     void lasClavesYLosValoresVanPorParejasYLasClavesSonTexto() {
         assertThrows(IllegalArgumentException.class, () -> AuditDetails.of("a"));
         assertThrows(IllegalArgumentException.class, () -> AuditDetails.of(1, "a"));

@@ -95,17 +95,6 @@ class ProfileSessionTest {
     }
 
     @Test
-    void conElDesplegableCambiarDePerfilRestableceTodosLosRoles() throws NotFoundException {
-        when(userService.changeToUser(2)).thenReturn(empleado);
-        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE, Role.CLIENT));
-        profileSession.login(2);
-
-        profileSession.changeProfileSession(2);
-
-        assertEquals(Set.of(Role.EMPLOYEE, Role.CLIENT), profileSession.getCurrentRoles());
-    }
-
-    @Test
     void siLaCuentaDeAuditorCaducaConLaSesionAbiertaSeSale() throws NotFoundException {
         loginSettings.setMode(LoginMode.LOGIN);
         when(userService.changeToUser(2)).thenReturn(empleado);

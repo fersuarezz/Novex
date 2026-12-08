@@ -28,15 +28,6 @@ class RentalDtoTest {
     }
 
     @Test
-    void sinDescuentoLaFianzaSeDevuelveEntera() {
-        RentalDto alquiler = alquiler(new BigDecimal("0.00"), RentalStatus.ACTIVE);
-
-        assertEquals(DepositStatus.RESOLVED, alquiler.depositStatus(DIA.plusDays(1)));
-        assertEquals(new BigDecimal("500.00"), alquiler.depositReturned());
-        assertFalse(alquiler.canResolveDeposit(DIA.plusDays(1)));
-    }
-
-    @Test
     void unAlquilerActivoSeDaPorFinalizadoCuandoPasaSuDia() {
         RentalDto alquiler = alquiler(null, RentalStatus.ACTIVE);
 

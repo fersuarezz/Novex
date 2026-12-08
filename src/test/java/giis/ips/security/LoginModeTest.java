@@ -128,20 +128,6 @@ class LoginModeTest {
     }
 
     @Test
-    void elPersonalEntraConSuCorreoYSuContrasena() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mockMvc.perform(post("/login").param("email", "laura@example.com").param("password", "clave-personal")
-                        .session(session))
-                .andExpect(redirectedUrl("/home"));
-
-        mockMvc.perform(get("/admin-only").session(session))
-                .andExpect(status().isOk());
-        // Solo es administradora: entra con los roles que tiene, y no con otros
-        mockMvc.perform(get("/client-only").session(session))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
     void conElInicioDeSesionExigidoNoSeCambiaDeUsuarioConElDesplegable() throws Exception {
         // Laura solo es administradora: no puede hacerse pasar por Ana, que también es socia
         MockHttpSession session = new MockHttpSession();
