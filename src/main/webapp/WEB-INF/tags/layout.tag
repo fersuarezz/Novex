@@ -24,9 +24,12 @@
     <link rel="stylesheet" href="<c:url value='/resources/css/sidebar.css'/>">
     <link rel="stylesheet" href="<c:url value='/resources/css/glass.css'/>">
     <script>
-        /* Aplica el estado guardado antes de pintar para evitar parpadeos */
+        /* Aplica el estado guardado antes de pintar para evitar parpadeos.
+           En pantallas pequeñas el menú arranca siempre plegado: desplegado se
+           superpone al contenido (mismo umbral que sidebar.css: 48rem) */
         try {
-            if (localStorage.getItem('sidebar.collapsed') === '1') {
+            var estrecha = window.matchMedia('(max-width: 48rem)').matches;
+            if (estrecha || localStorage.getItem('sidebar.collapsed') === '1') {
                 document.documentElement.classList.add('sidebar-collapsed');
             }
         } catch (e) { /* almacenamiento no disponible */ }

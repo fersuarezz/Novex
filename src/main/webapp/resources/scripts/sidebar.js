@@ -43,7 +43,10 @@
         actualizarToggle(toggle);
         toggle.addEventListener('click', function () {
             const colapsado = root.classList.toggle('sidebar-collapsed');
-            guardar(COLLAPSED_KEY, colapsado ? '1' : '0');
+            /* En móvil el menú siempre arranca plegado: no se guarda para no alterar el escritorio */
+            if (!window.matchMedia('(max-width: 48rem)').matches) {
+                guardar(COLLAPSED_KEY, colapsado ? '1' : '0');
+            }
             actualizarToggle(toggle);
         });
 
