@@ -1,13 +1,57 @@
 version: 2
 updates:
+  # Dependencias Maven (pom.xml)
   - package-ecosystem: maven
     directory: "/"
     schedule:
-      interval: monthly
+      interval: monthly   # el dia 1 de cada mes
+      time: "03:00"
+      timezone: Europe/Madrid
     open-pull-requests-limit: 20
+    labels:
+      - dependencies
+      - java
 
+  # Imagenes base de los Dockerfile (Dockerfile y Dockerfile.screenshots)
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: monthly
+      time: "03:00"
+      timezone: Europe/Madrid
+    open-pull-requests-limit: 20
+    labels:
+      - dependencies
+      - docker
+    ignore:
+      # El proyecto compila para Java 17 (pom.xml): no se salta de version mayor del JDK/JRE
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]
+
+  # Imagenes de docker-compose.yml (y docker-compose.screenshots.yml)
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: monthly
+      time: "03:00"
+      timezone: Europe/Madrid
+    open-pull-requests-limit: 20
+    labels:
+      - dependencies
+      - docker-compose
+    ignore:
+      # Los tests (Testcontainers) y el CI usan mariadb:11.4: solo parches, para no desalinear la BD
+      - dependency-name: mariadb
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # Acciones de GitHub (.github/workflows)
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: monthly
+      time: "03:00"
+      timezone: Europe/Madrid
     open-pull-requests-limit: 20
+    labels:
+      - dependencies
+      - actions
