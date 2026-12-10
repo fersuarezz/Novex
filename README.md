@@ -40,7 +40,7 @@ The interface is available in Spanish and English.
 
 ## Technologies
 
-- **Java 17**
+- **Java 25**
 - **Spring Boot 4** with Spring MVC: controllers, dependency injection and configuration
 - **JSP + JSTL** views, served by the embedded Tomcat of Spring Boot
 - **Spring JDBC** (`JdbcTemplate`) for data access
@@ -106,7 +106,7 @@ the `app` service with `image: ghcr.io/<owner>/<repo>:stable` (or `:dev`, or a v
 
 ### Running without Docker
 
-Requirements: a Java 17 **JDK** (not a JRE), Maven (or an IDE with Maven support) and a MariaDB instance. The
+Requirements: a Java 25 **JDK** (not a JRE), Maven (or an IDE with Maven support) and a MariaDB instance. The
 easiest way to get the database is to start only its container:
 
 ```
@@ -133,7 +133,7 @@ start) or use the [developer tools](#developer-tools). Then:
 - Unit tests only: `mvn test`; all the tests: `mvn verify`
 - Full build, including the Javadoc: `mvn install`
 - Build the war without tests: `mvn package -DskipTests`, and run it with `java -jar target/IPS2026-PL41-*.war`
-- Eclipse (with M2Eclipse): make sure Java SE 17 points to a JDK, run *Maven > Update Project* and then *Run As > Java
+- Eclipse (with M2Eclipse): make sure Java SE 25 points to a JDK, run *Maven > Update Project* and then *Run As > Java
   Application* on `giis.ips.Application`.
 
 ### Developer tools
