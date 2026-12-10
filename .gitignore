@@ -242,3 +242,6 @@ modules.xml
 
 # Configuración local de Smart Tomcat (IntelliJ)
 .smarttomcat/
+
+# Dependencias de los scripts de capturas (docs/screenshots/tools)
+node_modules/

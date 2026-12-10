@@ -1,12 +1,12 @@
-[![Build Status](https://github.com/fersuarezz/IPS2026-PL41/actions/workflows/test.yml/badge.svg)](https://github.com/fersuarezz/IPS2026-PL41/actions/workflows/test.yml)
-[![Javadoc](https://img.shields.io/badge/%20-javadoc-blue)](https://fersuarezz.github.io/IPS2026-PL41/)
+[![Build Status](https://github.com/fersuarezz/Novex/actions/workflows/test.yml/badge.svg)](https://github.com/fersuarezz/Novex/actions/workflows/test.yml)
+[![Javadoc](https://img.shields.io/badge/%20-javadoc-blue)](https://fersuarezz.github.io/Novex/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-# \<APP_NAME\>: a platform for the integral management of sport clubs
+# Novex: a platform for the integral management of sport clubs
 
-<!-- TODO: replace <APP_NAME> here, in CITATION.cff and in the repository name once the name is decided (issue #48) -->
+<p align="center"><img src="docs/screenshots/hero-novex.svg" alt="Novex main menu on desktop and mobile" width="900"/></p>
 
-\<APP_NAME\> is a web application for running a sport club end to end: facilities, bookings, passes, courses,
+Novex is a web application for running a sport club end to end: facilities, bookings, passes, courses,
 staff, maintenance, monthly fees and auditing. It was developed by a team of four students for the a subject at university during 2 months.
 
 It is a Spring Boot (Spring MVC) application with JSP views and a MariaDB database, and the whole stack (application
@@ -33,10 +33,10 @@ The interface is available in Spanish and English.
 
 | | |
 |---|---|
-| ![Facility map](docs/screenshots/map.png) <br> **Facility map** | ![Booking](docs/screenshots/booking.png) <br> **Booking a facility** |
-| ![Passes](docs/screenshots/passes.png) <br> **Passes** | ![Courses](docs/screenshots/courses.png) <br> **Courses** |
-| ![Employee availability](docs/screenshots/availability.png) <br> **Employee availability** | ![Dashboard](docs/screenshots/dashboard.png) <br> **Dashboard** |
-| ![Audit log](docs/screenshots/audit-log.png) <br> **Audit log** | ![Login](docs/screenshots/login.png) <br> **Login** |
+| ![Facility map](docs/screenshots/captura-map-escritorio.svg) <br> **Facility map** | ![Booking](docs/screenshots/captura-booking-escritorio.svg) <br> **Booking a facility** |
+| ![Passes](docs/screenshots/captura-passes-escritorio.svg) <br> **Passes** | ![Courses](docs/screenshots/captura-courses-escritorio.svg) <br> **Courses** |
+| ![Employee availability](docs/screenshots/captura-availability-escritorio.svg) <br> **Employee availability** | ![Dashboard](docs/screenshots/captura-dashboard-escritorio.svg) <br> **Dashboard** |
+| ![Audit log](docs/screenshots/captura-audit-log-escritorio.svg) <br> **Audit log** | ![Login](docs/screenshots/captura-login-escritorio.svg) <br> **Login** |
 
 ## Technologies
 
@@ -302,31 +302,56 @@ port **8081**, so it can run next to your normal stack. It also has the develope
 docker compose -f docker-compose.yml -f docker-compose.screenshots.yml up --build -d
 ```
 
-Then open http://localhost:8081 and take these screenshots, saving them as PNG in `docs/screenshots/` with these names:
+Then open http://localhost:8081. The screenshots are **vector images** (SVG, with no embedded bitmap), generated with the
+scripts in [`docs/screenshots/tools`](docs/screenshots/tools), which come from the
+[README-examples](https://github.com/TEWgijon/README-examples) repository (Chrome → PDF → SVG; its README explains how they work).
+[`capturas.config.mjs`](docs/screenshots/tools/capturas.config.mjs) defines the screens and the profile each one is taken with:
 
 | File | Screen | Profile |
 |---|---|---|
-| `login.png` | `/login` (switch to login mode in *Developer tools > Database* first) | none |
-| `map.png` | `/map` | Administrador Principal |
-| `booking.png` | *Activities > Bookings* (`/bookings/new`) | Socio Adulto |
-| `passes.png` | *Activities > Passes* (`/passes`) | Socio Adulto |
-| `courses.png` | *Activities > Courses* (`/courses`) | Administrador Principal |
-| `availability.png` | *Staff > Availability* (`/availability/facilities`) | Administrador Principal |
-| `dashboard.png` | `/dashboard` (default period, "This month") | Administrador Principal |
-| `audit-log.png` | *Audit > Action log* (`/audit/log`) | Auditor Externo |
+| `captura-login-escritorio.svg` | `/login` (the script switches to login mode by itself) | none |
+| `captura-map-escritorio.svg` | `/map` | Administrador Principal |
+| `captura-booking-escritorio.svg` | *Activities > Bookings* (`/my-bookings/new`) | Socio Adulto |
+| `captura-passes-escritorio.svg` | *Activities > Passes* (`/passes`) | Socio Adulto |
+| `captura-courses-escritorio.svg` | *Activities > Courses* (`/courses`) | Administrador Principal |
+| `captura-availability-escritorio.svg` | *Staff > Availability* (`/availability/facilities`) | Administrador Principal |
+| `captura-dashboard-escritorio.svg` | `/dashboard` (default period, "This month") | Administrador Principal |
+| `captura-audit-log-escritorio.svg` | *Audit > Action log* (`/audit/log`) | Auditor Externo |
 
-The images in `docs/screenshots` were taken this way, with Chrome and the script
-[`docs/screenshots/take-screenshots.js`](docs/screenshots/take-screenshots.js) (it logs in as each profile, visits the
-screens above and hides the developer-tools links); its header explains how to run it.
+Requirements: Node.js 20+, Google Chrome (or `CHROME_PATH`) and `pdftocairo` from Poppler (or `PDFTOCAIRO`). The map is
+drawn as vectors from [OpenFreeMap](https://openfreemap.org/) data, so it needs an Internet connection. From the project root:
+
+```
+cd docs/screenshots/tools
+npm install
+BASE_URL=http://localhost:8081 node capturar.mjs capturas.config.mjs ..
+```
+
+It logs in as each profile, visits the screens above and hides the developer-tools links. The main image at the top
+(`docs/screenshots/hero-novex.svg`, map screen on desktop and mobile) was made with the same tools, using the `capturas.novex.config.mjs`
+example of README-examples.
 
 To stop it and delete its data: `docker compose -f docker-compose.yml -f docker-compose.screenshots.yml down -v`.
 To use another date, change `FAKE_NOW` in `docker-compose.screenshots.yml` (the data only makes sense around the date
 it was designed for).
 
-## How to cite
+## Cite us
 
-If you use this software, please cite it using the metadata in [`CITATION.cff`](CITATION.cff) (GitHub shows a
-*Cite this repository* button).
+If you use this software, please cite it as below (the same metadata is in [`CITATION.cff`](CITATION.cff); GitHub shows a
+*Cite this repository* button with it):
+
+> Díaz Mendaña, D., Suárez Fernández, F., Rama García, M., & García Pernas, P. (2026). *Novex* (version 3.0.1) [Computer software]. https://github.com/fersuarezz/Novex
+
+```bibtex
+@software{DiazMendana2026Novex,
+  author  = {Díaz Mendaña, Diego and Suárez Fernández, Fernando and Rama García, Mateo and García Pernas, Pablo},
+  title   = {{Novex}},
+  version = {3.0.1},
+  year    = {2026},
+  url     = {https://github.com/fersuarezz/Novex},
+  license = {MIT}
+}
+```
 
 ## Authors and license
 
