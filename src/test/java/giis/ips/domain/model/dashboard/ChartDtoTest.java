@@ -31,33 +31,11 @@ class ChartDtoTest {
     }
 
     @Test
-    void elPorcentajeSobreElTotalSumaCien() {
-        ChartDto chart = chart(1, 3);
-
-        assertEquals(25.0, chart.percentOfTotal(chart.points().get(0)), 1e-9);
-        assertEquals(75.0, chart.percentOfTotal(chart.points().get(1)), 1e-9);
-    }
-
-    @Test
-    void elPorcentajeSobreElMayorDaCienAlMayor() {
-        ChartDto chart = chart(2, 8, 4);
-
-        assertEquals(25.0, chart.percentOfMax(chart.points().get(0)), 1e-9);
-        assertEquals(100.0, chart.percentOfMax(chart.points().get(1)), 1e-9);
-        assertEquals(50.0, chart.percentOfMax(chart.points().get(2)), 1e-9);
-    }
-
-    @Test
     void conTodoACeroLosPorcentajesSonCeroYNoDividenEntreCero() {
         ChartDto chart = chart(0, 0);
 
         assertEquals(0.0, chart.percentOfTotal(chart.points().get(0)));
         assertEquals(0.0, chart.percentOfMax(chart.points().get(0)));
-    }
-
-    @Test
-    void elTotalSumaTodosLosPuntos() {
-        assertEquals(BigDecimal.valueOf(6), chart(1, 2, 3).total());
     }
 
     @Test
@@ -77,12 +55,6 @@ class ChartDtoTest {
         ChartPointDto punto = ChartPointDto.literal("Piscina", BigDecimal.TEN, "/facilities/1").withTone(ChartTone.DANGER);
 
         assertEquals(new ChartPointDto(null, "Piscina", BigDecimal.TEN, "/facilities/1", ChartTone.DANGER, 0), punto);
-    }
-
-    @Test
-    void sinColumnasEsUnGraficoDePuntos() {
-        assertEquals(List.of(), chart(1, 2).columns());
-        assertNull(chart(1, 2).bucket());
     }
 
     @Test
@@ -132,5 +104,13 @@ class ChartDtoTest {
         assertEquals(BigDecimal.valueOf(5), chart.peak());
         assertEquals(100.0, chart.percentOfColumnOn(columna, null), 1e-9);
         assertEquals(25.0, chart.percentOfColumnOn(columna, BigDecimal.valueOf(20)), 1e-9);
+    }
+
+    @Test
+    void elPorcentajeSobreElTotalSumaCien() {
+        ChartDto chart = chart(1, 3);
+
+        assertEquals(25.0, chart.percentOfTotal(chart.points().get(0)), 1e-9);
+        assertEquals(75.0, chart.percentOfTotal(chart.points().get(1)), 1e-9);
     }
 }

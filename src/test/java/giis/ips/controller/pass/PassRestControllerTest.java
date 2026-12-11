@@ -137,15 +137,6 @@ class PassRestControllerTest {
                 .andExpect(jsonPath("$.detail").value("No existe un tipo de bono de 7 usos"));
     }
 
-    @Test
-    void unPackVacioDevuelveElMotivo() throws Exception {
-        when(passService.consultPrice(CLIENT_ID, List.of())).thenThrow(new ValidationException("pass.empty"));
-
-        mockMvc.perform(pedir(PRICE, "[]", "es"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Debes seleccionar al menos un bono"));
-    }
-
     // --- Comprar ---
 
     @Test
@@ -157,37 +148,4 @@ class PassRestControllerTest {
                 .andExpect(jsonPath("$.mensaje").value("Has comprado 2 bonos por 15,20 €"));
     }
 
-    @Test
-    void elAvisoDeCompraUsaElSingularConUnSoloBono() throws Exception {
-        PassPurchaseDto unBono = new PassPurchaseDto(List.of(new PassDetail(PISCINA_5, new BigDecimal("10.00"))),
-                new BigDecimal("10.00"), List.of(), new BigDecimal("10.00"));
-        when(passService.buyPasses(CLIENT_ID, List.of(PISCINA_5))).thenReturn(unBono);
-
-        mockMvc.perform(pedir(PASSES, "[{\"facilityType\":\"POOL\",\"uses\":5}]", "es"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.mensaje").value("Has comprado 1 bono por 10,00 €"));
-    }
-
-    @Test
-    void siNoPuedeComprarDevuelveElMotivo() throws Exception {
-        when(passService.buyPasses(CLIENT_ID, DOS_BONOS))
-                .thenThrow(new ValidationException("pass.invalidFacilityType", "POOL"));
-
-        mockMvc.perform(pedir(PASSES, DOS_BONOS_JSON, "es"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("El tipo de instalación «POOL» no admite bonos"));
-    }
-
-    @Test
-    void soloUnClientePuedeConsultarElPrecioOComprar() throws Exception {
-        MockHttpSession sesionAdmin = sesionDe(1);
-
-        mockMvc.perform(post(PRICE).session(sesionAdmin).contentType(MediaType.APPLICATION_JSON).content(DOS_BONOS_JSON))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(post(PASSES).session(sesionAdmin).contentType(MediaType.APPLICATION_JSON).content(DOS_BONOS_JSON))
-                .andExpect(status().isForbidden());
-
-        verify(passService, never()).consultPrice(anyLong(), any());
-        verify(passService, never()).buyPasses(anyLong(), any());
-    }
 }

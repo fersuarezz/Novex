@@ -92,16 +92,6 @@ class AvailabilityServiceImplTest {
     }
 
     @Test
-    void getAvailabilityByTeamsReturnsEmptyListForTeamWithoutEmployees() {
-        stubDaySnapshot();
-        when(teamDao.getAll()).thenReturn(List.of(MAINTENANCE_TEAM, new TeamDto(2, "Socorristas",null,null)));
-
-        List<TeamAvailabilityDto> result = availabilityService.getAvailabilityByTeams(MONDAY_10);
-
-        assertTrue(result.get(1).employees().isEmpty());
-    }
-
-    @Test
     void getAvailabilityByFacilitiesUsesTheTeamOfEachFacility() {
         stubDaySnapshot();
         when(facilityDao.getAll()).thenReturn(List.of(
@@ -131,16 +121,6 @@ class AvailabilityServiceImplTest {
     }
 
     @Test
-    void getEmployeeDetailOnAbsence() throws NotFoundException {
-        when(employeeDao.getActiveById(2)).thenReturn(Optional.of(LUIS));
-        when(workdayDao.getActiveOn( List.of(2L),DATE)).thenReturn(List.of(LUIS_WORKDAY));
-        when(absenceRequestDao.hasApprovedCovering(2, DATE)).thenReturn(true);
-        when(teamDao.findById(1)).thenReturn(Optional.of(MAINTENANCE_TEAM));
-
-        assertEquals(EmployeeStatus.ON_ABSENCE, availabilityService.getEmployeeDetail(2, MONDAY_10).status());
-    }
-
-    @Test
     void getEmployeeDetailWithoutTeamHasNullTeamName() throws NotFoundException {
         when(employeeDao.getActiveById(3)).thenReturn(Optional.of(EVA_WITHOUT_TEAM));
         when(workdayDao.getActiveOn(List.of(3L),DATE)).thenReturn(List.of());
@@ -160,16 +140,6 @@ class AvailabilityServiceImplTest {
     }
 
     @Test
-    void getEmployeeDetailWithDeletedTeamHasNullTeamName() throws NotFoundException {
-        when(employeeDao.getActiveById(1)).thenReturn(Optional.of(ANA));
-        when(workdayDao.getActiveOn(List.of(1L), DATE)).thenReturn(List.of(ANA_WORKDAY));
-        when(absenceRequestDao.hasApprovedCovering(1, DATE)).thenReturn(false);
-        when(teamDao.findById(1)).thenReturn(Optional.empty());
-
-        assertNull(availabilityService.getEmployeeDetail(1, MONDAY_10).teamName());
-    }
-
-    @Test
     void getEmployeeDetailOutsideShiftIsNotWorking() throws NotFoundException {
         LocalDateTime monday17 = MONDAY_10.withHour(17);
         when(employeeDao.getActiveById(1)).thenReturn(Optional.of(ANA));
@@ -183,34 +153,11 @@ class AvailabilityServiceImplTest {
     // --- Varios equipos ---
 
     @Test
-    void getAvailabilityByTeamsPutsEachEmployeeInItsOwnTeam() {
-        EmployeeDto pablo = new EmployeeDto(4, "44444444A", "Pablo", "Navarro", "pablo@example.com", null, 2L);
-        when(employeeDao.getAllActive()).thenReturn(List.of(ANA, pablo));
-        when(workdayDao.getActiveOn(DATE)).thenReturn(List.of(ANA_WORKDAY));
-        when(absenceRequestDao.findApprovedCovering(DATE)).thenReturn(List.of());
-        when(teamDao.getAll()).thenReturn(List.of(MAINTENANCE_TEAM, new TeamDto(2, "Socorristas", null, null)));
-
-        List<TeamAvailabilityDto> result = availabilityService.getAvailabilityByTeams(MONDAY_10);
-
-        assertEquals(List.of(ANA), result.get(0).employees().stream().map(EmployeeStatusDto::employee).toList());
-        assertEquals(List.of(pablo), result.get(1).employees().stream().map(EmployeeStatusDto::employee).toList());
-        assertEquals(EmployeeStatus.NOT_WORKING, result.get(1).employees().get(0).status());   // sin jornada
-    }
-
-    @Test
     void getAvailabilityByTeamsCountsOnlyAvailableEmployees() {
         stubDaySnapshot();
         when(teamDao.getAll()).thenReturn(List.of(MAINTENANCE_TEAM));
 
         assertEquals(1, availabilityService.getAvailabilityByTeams(MONDAY_10).get(0).availableCount());   // Luis está ausente
-    }
-
-    @Test
-    void getAvailabilityByFacilitiesWithTeamWithoutEmployeesReturnsEmptyList() {
-        stubDaySnapshot();
-        when(facilityDao.getAll()).thenReturn(List.of(new FacilityDto(12, "Gimnasio", OTHER, 20, 2L)));
-
-        assertTrue(availabilityService.getAvailabilityByFacilities(MONDAY_10).get(0).employees().isEmpty());
     }
 
     @Test

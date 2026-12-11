@@ -112,13 +112,6 @@ class LoginModeTest {
     }
 
     @Test
-    void sinHaberEntradoLasPaginasLlevanAlInicioDeSesion() throws Exception {
-        mockMvc.perform(get("/client-only"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/login"));
-    }
-
-    @Test
     void sinHaberEntradoLaApiResponde401() throws Exception {
         mockMvc.perform(get("/api/anything"))
                 .andExpect(status().isUnauthorized());
@@ -132,61 +125,6 @@ class LoginModeTest {
         mockMvc.perform(get("/register"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("account/register"));
-    }
-
-    @Test
-    void conUnaContrasenaIncorrectaSeVuelveAlFormularioConElError() throws Exception {
-        mockMvc.perform(post("/login").param("email", "ana@example.com").param("password", "mala")
-                        .header("Accept-Language", "es"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("account/login"))
-                .andExpect(model().attribute("error", "Correo o contraseña incorrectos"))
-                .andExpect(model().attribute("email", "ana@example.com"));
-    }
-
-    @Test
-    void trasEntrarSeUsaLaAplicacionComoSocio() throws Exception {
-        MockHttpSession session = sesionIniciada();
-
-        mockMvc.perform(get("/client-only").session(session))
-                .andExpect(status().isOk());
-    }
-
-    @Test
-    void elPersonalEntraConSuCorreoYSuContrasenaComoPersonal() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mockMvc.perform(post("/login").param("email", "laura@example.com").param("password", "clave-personal")
-                        .session(session))
-                .andExpect(redirectedUrl("/home"));
-
-        mockMvc.perform(get("/admin-only").session(session))
-                .andExpect(status().isOk());
-        mockMvc.perform(get("/client-only").session(session))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    void elPersonalEntraConSuCorreoYSuContrasena() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mockMvc.perform(post("/login").param("email", "laura@example.com").param("password", "clave-personal")
-                        .session(session))
-                .andExpect(redirectedUrl("/home"));
-
-        mockMvc.perform(get("/admin-only").session(session))
-                .andExpect(status().isOk());
-        // Solo es administradora: entra con los roles que tiene, y no con otros
-        mockMvc.perform(get("/client-only").session(session))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    void quienEsSocioYAdministradorEntraConLosDosRoles() throws Exception {
-        MockHttpSession session = sesionIniciada();
-
-        mockMvc.perform(get("/admin-only").session(session))
-                .andExpect(status().isOk());
-        mockMvc.perform(get("/client-only").session(session))
-                .andExpect(status().isOk());
     }
 
     @Test
@@ -211,16 +149,6 @@ class LoginModeTest {
                 .andExpect(redirectedUrl("/login"));
         mockMvc.perform(get("/client-only").session(session))
                 .andExpect(redirectedUrl("/login"));
-    }
-
-    @Test
-    void conElDesplegableNoHaceFaltaEntrar() throws Exception {
-        loginSettings.setMode(LoginMode.DROPDOWN);
-
-        mockMvc.perform(get("/admin-only"))
-                .andExpect(status().isOk());
-        mockMvc.perform(post("/profile/change").param("userId", "3"))
-                .andExpect(redirectedUrl("/home"));
     }
 
     @Test

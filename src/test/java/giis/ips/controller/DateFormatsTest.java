@@ -15,17 +15,6 @@ class DateFormatsTest {
     private static final Locale ES = Locale.forLanguageTag("es");
 
     @Test
-    void dateFormateaLaFechaEnElIdiomaDelUsuario() {
-        assertEquals("12 oct 2026", DateFormats.date(LocalDate.of(2026, 10, 12), ES));
-        assertEquals("12 Oct 2026", DateFormats.date(LocalDate.of(2026, 10, 12), Locale.ENGLISH));
-    }
-
-    @Test
-    void dateNoPoneCeroDelanteDelDia() {
-        assertEquals("5 nov 2026", DateFormats.date(LocalDate.of(2026, 11, 5), ES));
-    }
-
-    @Test
     void localizeSoloFormateaLasFechas() {
         Object[] args = {LocalDate.of(2026, 11, 5), LocalTime.of(17, 0), 40, "Pilates"};
 

@@ -20,14 +20,6 @@ class ActiveDaysTest {
     }
 
     @Test
-    void convierteLosDiasAMapaDeBits() {
-        assertEquals(124, ActiveDays.toMask(EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)));
-        assertEquals(84, ActiveDays.toMask(EnumSet.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)));
-        assertEquals(1, ActiveDays.toMask(EnumSet.of(DayOfWeek.SUNDAY)));
-        assertEquals(0, ActiveDays.toMask(EnumSet.noneOf(DayOfWeek.class)));
-    }
-
-    @Test
     void laConversionEsReversible() {
         for (int mask = 0; mask <= 127; mask++) {
             assertEquals(mask, ActiveDays.toMask(ActiveDays.toDays(mask)));

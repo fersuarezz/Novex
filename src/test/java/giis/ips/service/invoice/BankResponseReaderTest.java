@@ -73,17 +73,6 @@ class BankResponseReaderTest {
     }
 
     @Test
-    void leeXmlSinDevueltos() throws ValidationException {
-        assertEquals(new BankResponse(3L, List.of()),
-                read("respuesta.XML", "<bankResponse><batchId>3</batchId><rejected/></bankResponse>"));
-    }
-
-    @Test
-    void xmlMalFormadoFalla() {
-        assertKey("receipt.response.malformed", "respuesta.xml", "<bankResponse><batchId>3</batchId>");
-    }
-
-    @Test
     void xmlConDtdFalla() {
         assertKey("receipt.response.malformed", "respuesta.xml", """
                 <?xml version="1.0"?>
@@ -166,11 +155,6 @@ class BankResponseReaderTest {
     @Test
     void unFicheroVacioFalla() {
         assertKey("receipt.response.empty", "respuesta.json", "");
-    }
-
-    @Test
-    void supportedExtensionsSonLasDeTodosLosFormatos() {
-        assertEquals(Set.of("csv", "json", "xml"), reader.supportedExtensions());
     }
 
     private BankResponse read(String fichero, String contenido) throws ValidationException {

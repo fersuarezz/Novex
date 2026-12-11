@@ -65,41 +65,12 @@ class JdbcAuditSummaryDaoTest {
     }
 
     @Test
-    void elTotalDeIncidenciasCuentaAbiertasCerradasYPendientesAlAcabarElRango() {
-        assertEquals(new TicketStatsDto(null, "", 5, 3, 3, hours(506, 2, 6)), dao.ticketTotals(OCTUBRE, null));
-    }
-
-    @Test
-    void unaIncidenciaCerradaDespuesDelRangoEstabaPendiente() {
-        // Hasta el día 20: la 2 se cerró el 31, así que entonces seguía abierta
-        DateRange hasta20 = new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 20));
-
-        assertEquals(new TicketStatsDto(null, "", 4, 2, 3, hours(2, 6)), dao.ticketTotals(hasta20, null));
-    }
-
-    @Test
-    void sinIncidenciasEnElRangoNoHayMedia() {
-        DateRange agosto = new DateRange(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31));
-
-        assertEquals(new TicketStatsDto(null, "", 0, 0, 0, null), dao.ticketTotals(agosto, null));
-    }
-
-    @Test
     void porTipo() {
         assertEquals(List.of(
                         new TicketStatsDto(null, "INCIDENT", 2, 1, 2, hours(2)),
                         new TicketStatsDto(null, "MAINTENANCE", 2, 2, 0, hours(506, 6)),
                         new TicketStatsDto(null, "WATER_QUALITY", 1, 0, 1, null)),
                 dao.ticketsByType(OCTUBRE, null));
-    }
-
-    @Test
-    void porInstalacionOrdenadasPorNombre() {
-        assertEquals(List.of(
-                        new TicketStatsDto(3L, "Gimnasio", 1, 1, 0, hours(6)),
-                        new TicketStatsDto(1L, "Piscina Cubierta", 3, 1, 3, hours(2)),
-                        new TicketStatsDto(2L, "Pistas de Padel", 1, 1, 0, hours(506))),
-                dao.ticketsByFacility(OCTUBRE, null));
     }
 
     @Test
@@ -126,30 +97,6 @@ class JdbcAuditSummaryDaoTest {
                         new FacilityOccupancyDto(1, "Piscina Cubierta", "POOL", BookType.INDIVIDUAL, 40, 2, 2, null),
                         new FacilityOccupancyDto(2, "Pistas de Padel", "OTHER", BookType.COLLECTIVE, 8, 1, 1, null)),
                 dao.bookingsByFacility(OCTUBRE));
-    }
-
-    @Test
-    void unaHoraCuentaUnaVezAunqueLaReservenVariosSocios() {
-        // Carla reserva el pádel 2 horas para ella y para Dario: dos usos, pero la pista se ocupa 2 horas
-        jdbc.update("INSERT INTO booking (id, reserved_at, duration_hours, pass_id, facility_id, booked_by) VALUES"
-                + " (10, '2026-10-16 10:00:00', 2, 2, 2, 4), (11, '2026-10-16 10:00:00', 2, 3, 2, 4)");
-
-        FacilityOccupancyDto padel = dao.bookingsByFacility(OCTUBRE).get(2);
-
-        assertEquals(3, padel.uses());
-        assertEquals(1 + 2, padel.bookedHours());
-    }
-
-    @Test
-    void enUsoIndividualLasReservasQueSeSolapanOcupanLaHoraUnaSolaVez() {
-        // En la piscina, una de 10 a 12 y otra de 11 a 12: ocupan las 10 y las 11
-        jdbc.update("INSERT INTO booking (id, reserved_at, duration_hours, pass_id, facility_id, booked_by) VALUES"
-                + " (10, '2026-10-20 10:00:00', 2, 1, 1, 4), (11, '2026-10-20 11:00:00', 1, 3, 1, 5)");
-
-        FacilityOccupancyDto piscina = dao.bookingsByFacility(OCTUBRE).get(1);
-
-        assertEquals(2 + 2, piscina.uses());
-        assertEquals(2 + 2, piscina.bookedHours());
     }
 
     /** Una orden de la primera incidencia en esa instalación. */

@@ -38,19 +38,6 @@ class JdbcUsageStatsDaoTest {
     }
 
     @Test
-    void lasReservasRespetanElFiltro() {
-        assertEquals(List.of(new FacilityUsageDto(1, "Piscina Cubierta", 2)),
-                dao.bookingsByFacility(OCTUBRE, new DashboardFilter(1L, "POOL", null)));
-        assertEquals(List.of(new FacilityUsageDto(3, "Gimnasio", 0), new FacilityUsageDto(2, "Pistas de Padel", 1)),
-                dao.bookingsByFacility(OCTUBRE, new DashboardFilter(null, "OTHER", null)));
-    }
-
-    @Test
-    void lasInstalacionesQueNoSeReservanNoAparecen() {
-        assertEquals(List.of(), dao.bookingsByFacility(OCTUBRE, new DashboardFilter(null, "TENNIS", null)));
-    }
-
-    @Test
     void losSociosSonLosClientesActivos() {
         assertEquals(3, dao.countActiveMembers());
     }

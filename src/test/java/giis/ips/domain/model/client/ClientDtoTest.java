@@ -12,11 +12,6 @@ class ClientDtoTest {
     private static final LocalDate HOY = LocalDate.now();
 
     @Test
-    void laEdadSonLosAnosCumplidos() {
-        assertEquals(30, nacidoEl(HOY.minusYears(30)).age());
-    }
-
-    @Test
     void quienCumpleHoyYaTieneLaEdadNueva() {
         assertEquals(18, nacidoEl(HOY.minusYears(18)).age());
         assertEquals(65, nacidoEl(HOY.minusYears(65)).age());

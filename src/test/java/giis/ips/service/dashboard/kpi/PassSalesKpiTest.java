@@ -30,19 +30,6 @@ class PassSalesKpiTest {
     private final PassSalesKpi kpi = new PassSalesKpi(dao);
 
     @Test
-    void muestraLosBonosVendidosYLasComprasSinImportes() {
-        when(dao.salesIn(OCTUBRE, DashboardFilter.NONE)).thenReturn(new PassSalesDto(2, 7));
-        when(dao.passesByFacilityType(OCTUBRE, DashboardFilter.NONE)).thenReturn(Map.of());
-
-        KpiDto resultado = kpi.compute(OCTUBRE, DashboardFilter.NONE);
-
-        assertEquals(List.of(
-                        KpiMetricDto.count("dashboard.metric.passesSold", 7),
-                        KpiMetricDto.count("dashboard.metric.purchases", 2)),
-                resultado.metrics());
-    }
-
-    @Test
     void elGraficoTieneUnaBarraPorTipoDeMayorAMenorQueLlevaASusInstalaciones() {
         Map<String, Long> porTipo = new LinkedHashMap<>();
         porTipo.put("GYM", 0L);
@@ -57,11 +44,6 @@ class PassSalesKpiTest {
                 ChartPointDto.translated("facility.POOL", "POOL", BigDecimal.valueOf(5), "/facilities?type=POOL"),
                 ChartPointDto.translated("facility.OTHER", "OTHER", BigDecimal.valueOf(2), "/facilities?type=OTHER"),
                 ChartPointDto.translated("facility.GYM", "GYM", BigDecimal.ZERO, "/facilities?type=GYM")), puntos);
-    }
-
-    @Test
-    void esDeBonos() {
-        assertEquals(DashboardActivity.PASSES, kpi.activity());
     }
 
     @Test

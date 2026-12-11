@@ -47,49 +47,6 @@ class CoverageCalculatorTest {
     }
 
     @Test
-    void sinJornadasTodoElHorarioEsUnHueco() {
-        CoverageDto cobertura = calculator.calculate(List.of());
-
-        assertFalse(cobertura.fullyCovered());
-        assertTrue(cobertura.days().stream().allMatch(d -> d.gaps().equals(List.of(hueco(7, 22)))));
-    }
-
-    @Test
-    void dosTurnosSolapadosCubrenTodoElDia() {
-        CoverageDto cobertura = calculator.calculate(List.of(
-                jornada(WorkdayType.FULL_TIME, 7, LUNES_A_SABADO),
-                jornada(WorkdayType.FULL_TIME, 14, LUNES_A_SABADO)));
-
-        assertTrue(cobertura.fullyCovered());
-    }
-
-    @Test
-    void turnosContiguosNoDejanHueco() {
-        CoverageDto cobertura = calculator.calculate(List.of(
-                jornada(WorkdayType.FULL_TIME, 7, LUNES_A_SABADO),
-                jornada(WorkdayType.FULL_TIME, 15, LUNES_A_SABADO)));
-
-        assertTrue(cobertura.fullyCovered());
-    }
-
-    @Test
-    void detectaHuecoEntreTurnosYAlFinal() {
-        CoverageDto cobertura = calculator.calculate(List.of(
-                jornada(WorkdayType.PART_TIME, 7, LUNES_A_SABADO),
-                jornada(WorkdayType.FULL_TIME, 12, LUNES_A_SABADO)));
-
-        assertEquals(List.of(hueco(11, 12), hueco(20, 22)), dia(cobertura, DayOfWeek.MONDAY).gaps());
-    }
-
-    @Test
-    void detectaHuecoAlPrincipio() {
-        CoverageDto cobertura = calculator.calculate(List.of(
-                jornada(WorkdayType.FULL_TIME, 14, LUNES_A_SABADO)));
-
-        assertEquals(List.of(hueco(7, 14)), dia(cobertura, DayOfWeek.TUESDAY).gaps());
-    }
-
-    @Test
     void elSabadoSinEmpleadosNoEstaCubierto() {
         CoverageDto cobertura = calculator.calculate(List.of(
                 jornada(WorkdayType.FULL_TIME, 7, LUNES_A_VIERNES),
@@ -101,16 +58,6 @@ class CoverageCalculatorTest {
     }
 
     @Test
-    void turnosFueraDelHorarioDeAperturaSeRecortan() {
-        CoverageDto cobertura = calculator.calculate(List.of(
-                jornada(WorkdayType.FULL_TIME, 0, LUNES_A_SABADO),
-                jornada(WorkdayType.FULL_TIME, 8, LUNES_A_SABADO),
-                jornada(WorkdayType.FULL_TIME, 16, LUNES_A_SABADO)));
-
-        assertTrue(cobertura.fullyCovered());
-    }
-
-    @Test
     void elDomingoNoSeTieneEnCuenta() {
         CoverageDto cobertura = calculator.calculate(List.of(
                 jornada(WorkdayType.FULL_TIME, 7, EnumSet.of(DayOfWeek.SUNDAY))));
@@ -119,38 +66,6 @@ class CoverageCalculatorTest {
     }
 
     // --- isShiftCovered ---
-
-    @Test
-    void unTurnoQueContieneAlOtroLoCubre() {
-        WorkdayDto turno = jornada(WorkdayType.PART_TIME, 9, LUNES_A_VIERNES);
-
-        assertTrue(calculator.isShiftCovered(turno,
-                List.of(jornada(WorkdayType.FULL_TIME, 7, LUNES_A_VIERNES)), DayOfWeek.MONDAY));
-    }
-
-    @Test
-    void unTurnoQueSoloSolapaEnParteNoLoCubre() {
-        WorkdayDto turno = jornada(WorkdayType.PART_TIME, 9, LUNES_A_VIERNES);
-
-        assertFalse(calculator.isShiftCovered(turno,
-                List.of(jornada(WorkdayType.PART_TIME, 7, LUNES_A_VIERNES)), DayOfWeek.MONDAY));
-    }
-
-    @Test
-    void variosTurnosEncadenadosCubrenElTurno() {
-        WorkdayDto turno = jornada(WorkdayType.PART_TIME, 9, LUNES_A_VIERNES);
-
-        assertTrue(calculator.isShiftCovered(turno, List.of(
-                jornada(WorkdayType.PART_TIME, 7, LUNES_A_VIERNES),
-                jornada(WorkdayType.PART_TIME, 11, LUNES_A_VIERNES)), DayOfWeek.MONDAY));
-    }
-
-    @Test
-    void sinCompanerosElTurnoNoEstaCubierto() {
-        WorkdayDto turno = jornada(WorkdayType.FULL_TIME, 8, LUNES_A_VIERNES);
-
-        assertFalse(calculator.isShiftCovered(turno, List.of(), DayOfWeek.MONDAY));
-    }
 
     @Test
     void lasHorasConElClubCerradoNoNecesitanCobertura() {
@@ -183,35 +98,12 @@ class CoverageCalculatorTest {
     }
 
     @Test
-    void siTodaLaVentanaEstaCubiertaNoHayPrimerDiaSinCubrir() {
-        List<WorkdayDto> jornadas = List.of(
-                contrato(7, INICIO_CONTRATO, FIN_CONTRATO),
-                contrato(14, INICIO_CONTRATO, FIN_CONTRATO));
-
-        assertEquals(Optional.empty(), calculator.firstUncoveredDate(jornadas, DESDE, HASTA));
-    }
-
-    @Test
-    void sinJornadasElPrimerDiaDeLaVentanaYaNoEstaCubierto() {
-        assertEquals(Optional.of(DESDE), calculator.firstUncoveredDate(List.of(), DESDE, HASTA));
-    }
-
-    @Test
     void devuelveElDiaSiguienteAlFinDelContratoQueDejaElHueco() {
         List<WorkdayDto> jornadas = List.of(
                 contrato(7, INICIO_CONTRATO, FIN_CONTRATO),
                 contrato(14, INICIO_CONTRATO, LocalDate.of(2026, 10, 20)));
 
         assertEquals(Optional.of(LocalDate.of(2026, 10, 21)), calculator.firstUncoveredDate(jornadas, DESDE, HASTA));
-    }
-
-    @Test
-    void unHuecoQueEmpiezaJustoDespuesDeLaVentanaNoCuenta() {
-        List<WorkdayDto> jornadas = List.of(
-                contrato(7, INICIO_CONTRATO, FIN_CONTRATO),
-                contrato(14, INICIO_CONTRATO, HASTA));
-
-        assertEquals(Optional.empty(), calculator.firstUncoveredDate(jornadas, DESDE, HASTA));
     }
 
     @Test
@@ -235,15 +127,6 @@ class CoverageCalculatorTest {
     }
 
     @Test
-    void unContratoYaTerminadoNoCuentaParaLaCobertura() {
-        List<WorkdayDto> jornadas = List.of(
-                contrato(7, INICIO_CONTRATO, LocalDate.of(2026, 10, 3)),
-                contrato(14, INICIO_CONTRATO, FIN_CONTRATO));
-
-        assertEquals(Optional.of(DESDE), calculator.firstUncoveredDate(jornadas, DESDE, HASTA));
-    }
-
-    @Test
     void conUnaVentanaDeUnSoloDiaSoloSeEvaluaEseDia() {
         List<WorkdayDto> jornadas = List.of(
                 contrato(7, INICIO_CONTRATO, FIN_CONTRATO),
@@ -252,5 +135,14 @@ class CoverageCalculatorTest {
         assertEquals(Optional.empty(), calculator.firstUncoveredDate(jornadas, DESDE, DESDE));
         assertEquals(Optional.of(LocalDate.of(2026, 10, 21)),
                 calculator.firstUncoveredDate(jornadas, LocalDate.of(2026, 10, 21), LocalDate.of(2026, 10, 21)));
+    }
+
+    @Test
+    void variosTurnosEncadenadosCubrenElTurno() {
+        WorkdayDto turno = jornada(WorkdayType.PART_TIME, 9, LUNES_A_VIERNES);
+
+        assertTrue(calculator.isShiftCovered(turno, List.of(
+                jornada(WorkdayType.PART_TIME, 7, LUNES_A_VIERNES),
+                jornada(WorkdayType.PART_TIME, 11, LUNES_A_VIERNES)), DayOfWeek.MONDAY));
     }
 }

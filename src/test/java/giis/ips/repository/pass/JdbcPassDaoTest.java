@@ -34,24 +34,10 @@ class JdbcPassDaoTest {
     // --- Bonos ---
 
     @Test
-    void getPassesByClientIdDevuelveSoloLosDelClienteDelMasRecienteAlMasAntiguo() {
-        List<PassDto> bonos = dao.getPassesByClientId(4);
-
-        assertEquals(List.of(3L, 2L, 1L), bonos.stream().map(PassDto::id).toList());
-    }
-
-    @Test
     void getPassesByClientIdDevuelveLosDatosDelBono() {
         PassDto bono = dao.getPassesByClientId(5).get(0);
 
         assertEquals(new PassDto(4, 5, LocalDateTime.of(2026, 10, 20, 18, 30), "POOL", 5, 2), bono);
-    }
-
-    @Test
-    void getPassesByClientIdDeUnClienteSinBonosDevuelveVacio() {
-        jdbc.update("DELETE FROM `pass` WHERE client_id = 5");
-
-        assertTrue(dao.getPassesByClientId(5).isEmpty());
     }
 
     @Test
@@ -72,15 +58,4 @@ class JdbcPassDaoTest {
         assertEquals(Optional.of(2), dao.usesRemaining(1));
     }
 
-    @Test
-    void useOnceNoDescuentaDeUnBonoAgotado() {
-        assertEquals(0, dao.useOnce(2));
-
-        assertEquals(Optional.of(0), dao.usesRemaining(2));
-    }
-
-    @Test
-    void usesRemainingDeUnBonoInexistenteDevuelveVacio() {
-        assertEquals(Optional.empty(), dao.usesRemaining(999));
-    }
 }

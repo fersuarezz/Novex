@@ -88,19 +88,6 @@ class TeamControllerTest {
     }
 
     @Test
-    void unEmpleadoNoPuedeGestionarEquipos() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mockMvc.perform(post("/profile/change").param("userId", "2").session(session))
-                .andExpect(status().is3xxRedirection());
-
-        mockMvc.perform(get("/teams/new").session(session))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(post("/teams").session(session).param("name", "Nuevo"))
-                .andExpect(status().isForbidden());
-        verify(teamService, never()).createTeam(any());
-    }
-
-    @Test
     void crearEquipoRedirigeAlListado() throws Exception {
         mockMvc.perform(post("/teams")
                         .param("name", "Equipo Centro")

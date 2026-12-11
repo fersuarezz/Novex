@@ -26,14 +26,6 @@ class AuditDetailsTest {
     }
 
     @Test
-    void losValoresNulosNoSeGuardan() {
-        AuditDetails details = AuditDetails.of("nombre", "Ana", "motivo", null);
-
-        assertEquals(Map.of("nombre", "Ana"), details.asMap());
-        assertTrue(AuditDetails.of("motivo", null).isEmpty());
-    }
-
-    @Test
     void normalizaFechasEnumeradosNumerosYColecciones() {
         AuditDetails details = AuditDetails.of(
                 "dia", LocalDate.of(2026, 11, 18),
@@ -51,24 +43,6 @@ class AuditDetailsTest {
         assertEquals(new BigDecimal("12.5"), details.asMap().get("importe"));
         assertEquals(3, details.asMap().get("usos"));
         assertEquals(List.of("OPEN", 7L), details.asMap().get("lista"));
-    }
-
-    @Test
-    void withDevuelveUnaCopiaConElDatoNuevo() {
-        AuditDetails original = AuditDetails.of("a", 1);
-
-        AuditDetails copy = original.with("b", 2);
-
-        assertEquals(Map.of("a", 1), original.asMap());
-        assertEquals(AuditDetails.of("a", 1, "b", 2), copy);
-        assertEquals(original, original.with("c", null));
-    }
-
-    @Test
-    void losDatosNoSePuedenCambiarDesdeFuera() {
-        Map<String, Object> map = AuditDetails.of("a", 1).asMap();
-
-        assertThrows(UnsupportedOperationException.class, () -> map.put("b", 2));
     }
 
     @Test

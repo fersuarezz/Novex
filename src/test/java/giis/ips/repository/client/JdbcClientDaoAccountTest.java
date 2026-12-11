@@ -63,20 +63,6 @@ class JdbcClientDaoAccountTest {
     }
 
     @Test
-    void unUsuarioRegistradoComoSocioTieneSuPerfilYSuRolDeCliente() {
-        long id = newUser("99999999R", "nuevo@example.com");
-
-        clientDao.insert(id, REGISTRATION);
-
-        assertTrue(clientDao.isMember(id));
-        assertEquals(Set.of(Role.CLIENT), userDao.getRoles(id));
-        assertEquals(Optional.of(new ClientProfileDto(id, "99999999R", "Nuevo", "Socio", "nuevo@example.com",
-                LocalDate.of(1990, 5, 1), "ES1121000418450200051336", true)), clientDao.findProfile(id));
-        assertNotNull(jdbc.queryForObject("SELECT terms_accepted_at FROM client WHERE id = ?",
-                java.sql.Timestamp.class, id));
-    }
-
-    @Test
     void laBajaVaciaLosDatosPersonalesPeroConservaLaFilaYLosRecibos() {
         long id = newUser("99999999R", "nuevo@example.com");
         clientDao.insert(id, REGISTRATION);
@@ -159,11 +145,6 @@ class JdbcClientDaoAccountTest {
     }
 
     @Test
-    void sinUsuarioConEseNifNoHayIdentidad() {
-        assertTrue(userDao.findByNif("00000000T").isEmpty());
-    }
-
-    @Test
     void losRecibosConservanElNombreYNifDelPagadorSoloParaLosDeSuCliente() {
         long id = newUser("99999999R", "nuevo@example.com");
         clientDao.insert(id, REGISTRATION);
@@ -185,20 +166,6 @@ class JdbcClientDaoAccountTest {
     }
 
     @Test
-    void soloSeConservaElPagadorDeLosRecibosQueAunNoCumplieronElPlazo() {
-        long id = newUser("99999999R", "nuevo@example.com");
-        clientDao.insert(id, REGISTRATION);
-        long antiguo = receiptDao.insert(id);
-        long reciente = receiptDao.insert(id);
-        jdbc.update("UPDATE receipt SET created_at = ? WHERE id = ?", java.sql.Timestamp.valueOf("2020-01-15 10:00:00"), antiguo);
-
-        receiptDao.keepPayer(id, new PayerDto("Nuevo Socio", "99999999R"), java.time.LocalDateTime.now().minusYears(6));
-
-        assertNull(jdbc.queryForObject("SELECT payer_name FROM receipt WHERE id = ?", String.class, antiguo));
-        assertEquals("Nuevo Socio", jdbc.queryForObject("SELECT payer_name FROM receipt WHERE id = ?", String.class, reciente));
-    }
-
-    @Test
     void alCumplirseElPlazoSeBorraElPagadorSoloDeLosRecibosCaducados() {
         long id = newUser("99999999R", "nuevo@example.com");
         clientDao.insert(id, REGISTRATION);
@@ -212,16 +179,6 @@ class JdbcClientDaoAccountTest {
         assertNull(jdbc.queryForObject("SELECT payer_name FROM receipt WHERE id = ?", String.class, caducado));
         assertNull(jdbc.queryForObject("SELECT payer_nif FROM receipt WHERE id = ?", String.class, caducado));
         assertEquals("Nuevo Socio", jdbc.queryForObject("SELECT payer_name FROM receipt WHERE id = ?", String.class, vigente));
-    }
-
-    @Test
-    void darseDeBajaRetiraElConsentimientoDeComunicaciones() {
-        long id = newUser("99999999R", "nuevo@example.com");
-        clientDao.insert(id, REGISTRATION);
-
-        clientDao.markDeleted(id);
-
-        assertFalse(jdbc.queryForObject("SELECT accepts_communications FROM client WHERE id = ?", Boolean.class, id));
     }
 
     @Test

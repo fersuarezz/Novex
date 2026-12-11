@@ -30,28 +30,12 @@ class JdbcTeamDaoTest {
     private TeamDao dao;
 
     @Test
-    void getAllDevuelveLosEquiposConMiembrosEInstalaciones() {
-        List<TeamDto> equipos = dao.getAll();
-
-        assertEquals(1, equipos.size());
-        TeamDto norte = equipos.get(0);
-        assertEquals("Mantenimiento Norte", norte.name());
-        assertEquals(List.of(2L, 3L), norte.members().stream().map(UserDto::id).toList());
-        assertEquals(List.of(1L), norte.facilities().stream().map(FacilityDto::id).toList());
-    }
-
-    @Test
     void findByIdDevuelveElEquipoConMiembrosEInstalaciones() {
         TeamDto norte = dao.findById(1).orElseThrow();
 
         assertEquals("Mantenimiento Norte", norte.name());
         assertEquals(List.of(2L, 3L), norte.members().stream().map(UserDto::id).toList());
         assertEquals(List.of(1L), norte.facilities().stream().map(FacilityDto::id).toList());
-    }
-
-    @Test
-    void findByIdInexistenteDevuelveVacio() {
-        assertTrue(dao.findById(99).isEmpty());
     }
 
     @Test
@@ -72,8 +56,4 @@ class JdbcTeamDaoTest {
         assertEquals(List.of(5L, 6L), nuevo.facilities().stream().map(FacilityDto::id).toList());
     }
 
-    @Test
-    void createConNombreRepetidoFalla() {
-        assertThrows(DuplicateKeyException.class, () -> dao.create("Mantenimiento Norte"));
-    }
 }

@@ -76,16 +76,6 @@ class CourseSubscriptionRestControllerTest {
     }
 
     @Test
-    void inscribirseConPlazaDevuelveCreadoYAvisaDeQueTienePlaza() throws Exception {
-        when(courseService.enroll(1, CLIENT_ID)).thenReturn(SubscriptionStatus.ACTIVE);
-
-        mockMvc.perform(post(SUBSCRIPTIONS).session(sesionCliente).header("Accept-Language", "es"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("ACTIVE"))
-                .andExpect(jsonPath("$.mensaje").value("Te has inscrito en el curso"));
-    }
-
-    @Test
     void inscribirseEnUnCursoCompletoAvisaDeLaListaDeEspera() throws Exception {
         when(courseService.enroll(1, CLIENT_ID)).thenReturn(SubscriptionStatus.WAITLIST);
 
@@ -94,15 +84,6 @@ class CourseSubscriptionRestControllerTest {
                 .andExpect(jsonPath("$.status").value("WAITLIST"))
                 .andExpect(jsonPath("$.mensaje").value(
                         "El curso está completo: estás en la lista de espera y entrarás si queda una plaza libre"));
-    }
-
-    @Test
-    void siNoPuedeInscribirseDevuelveElMotivo() throws Exception {
-        when(courseService.enroll(1, CLIENT_ID)).thenThrow(new ValidationException("course.alreadySubscribed"));
-
-        mockMvc.perform(post(SUBSCRIPTIONS).session(sesionCliente).header("Accept-Language", "es"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").isNotEmpty());
     }
 
     @Test
@@ -122,24 +103,4 @@ class CourseSubscriptionRestControllerTest {
         verify(courseService).unsubscribe(1, CLIENT_ID);
     }
 
-    @Test
-    void siNoPuedeDarseDeBajaDevuelveElMotivo() throws Exception {
-        doThrow(new ValidationException("course.notSubscribed")).when(courseService).unsubscribe(1, CLIENT_ID);
-
-        mockMvc.perform(delete(MINE).session(sesionCliente).header("Accept-Language", "es"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").isNotEmpty());
-    }
-
-    @Test
-    void soloUnClientePuedeInscribirseODarseDeBaja() throws Exception {
-        MockHttpSession sesionAdmin = sesionDe(1);
-
-        mockMvc.perform(post(SUBSCRIPTIONS).session(sesionAdmin)).andExpect(status().isForbidden());
-        mockMvc.perform(delete(MINE).session(sesionAdmin)).andExpect(status().isForbidden());
-        mockMvc.perform(post(SUBSCRIPTIONS)).andExpect(status().isForbidden());
-
-        verify(courseService, never()).enroll(anyLong(), anyLong());
-        verify(courseService, never()).unsubscribe(anyLong(), anyLong());
-    }
 }

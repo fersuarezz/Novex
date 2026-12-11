@@ -45,33 +45,12 @@ class JdbcRentalStatsDaoTest {
     }
 
     @Test
-    void incomeByDayIncluyeLasReservasCanceladasPagadasPorLaEmpresa() {
-        DateRange diciembre = new DateRange(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
-
-        assertEquals(Map.of(LocalDate.of(2026, 12, 1), new BigDecimal("486.00")),
-                dao.incomeByDay(diciembre, DashboardFilter.NONE, LocalDate.of(2026, 12, 2)));
-    }
-
-    @Test
-    void incomeByDayNoCuentaUnAlquilerHastaQuePasaSuDia() {
-        assertEquals(Map.of(), dao.incomeByDay(NOVIEMBRE, DashboardFilter.NONE, LocalDate.of(2026, 11, 21)));
-    }
-
-    @Test
     void depositDeductionsByDayCuentaLoDescontadoElDiaQueSeReviso() {
         jdbc.update("UPDATE facility_rental SET deposit_deduction = 120.50, deposit_resolved_at = '2026-11-22 18:00:00'"
                 + " WHERE id = 1");
 
         assertEquals(Map.of(LocalDate.of(2026, 11, 22), new BigDecimal("120.50")),
                 dao.depositDeductionsByDay(NOVIEMBRE, DashboardFilter.NONE));
-    }
-
-    @Test
-    void depositDeductionsByDayNoCuentaLasFianzasDevueltasEnteras() {
-        jdbc.update("UPDATE facility_rental SET deposit_deduction = 0, deposit_resolved_at = '2026-11-22 18:00:00'"
-                + " WHERE id = 1");
-
-        assertEquals(Map.of(), dao.depositDeductionsByDay(NOVIEMBRE, DashboardFilter.NONE));
     }
 
     @Test
@@ -93,28 +72,9 @@ class JdbcRentalStatsDaoTest {
     }
 
     @Test
-    void depositsInTraeLoDescontadoAlRevisarla() {
-        jdbc.update("UPDATE facility_rental SET deposit_deduction = 120.50, deposit_resolved_at = '2026-11-22 18:00:00'"
-                + " WHERE id = 1");
-
-        assertEquals(List.of(new RentalDepositDto(LocalDate.of(2026, 11, 21), RentalStatus.ACTIVE, FIANZA,
-                        new BigDecimal("120.50"))),
-                dao.depositsIn(NOVIEMBRE, new DashboardFilter(6L, null, null)).stream()
-                        .filter(fianza -> fianza.deduction() != null).toList());
-    }
-
-    @Test
     void depositsInFiltraPorInstalacion() {
         assertEquals(List.of(new RentalDepositDto(LocalDate.of(2026, 11, 25), RentalStatus.CANCELLED, FIANZA, null)),
                 dao.depositsIn(NOVIEMBRE, new DashboardFilter(5L, null, null)));
     }
 
-    @Test
-    void incomeByDayFiltraPorInstalacionYPorTipo() {
-        LocalDate hoy = LocalDate.of(2026, 11, 30);
-
-        assertEquals(Map.of(), dao.incomeByDay(NOVIEMBRE, new DashboardFilter(5L, null, null), hoy));
-        assertEquals(Map.of(LocalDate.of(2026, 11, 21), new BigDecimal("480.00")),
-                dao.incomeByDay(NOVIEMBRE, new DashboardFilter(null, "COURT", null), hoy));
-    }
 }

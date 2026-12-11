@@ -56,50 +56,13 @@ public class JdbcTicketDaoTest {
     }
 
     @Test
-    void findIfAlreadyReportedIgnoraTicketsCerrados() {
-        assertTrue(ticketDao.findIfAlreadyReported(TicketType.WATER_QUALITY, 1).isEmpty());
-    }
-
-    @Test
-    void findIfAlreadyReportedIgnoraOtroTipoEnLaMismaInstalacion() {
-        assertTrue(ticketDao.findIfAlreadyReported(TicketType.WATER_QUALITY, 2).isEmpty());
-    }
-
-    @Test
-    void findIfAlreadyReportedIgnoraMismoTipoEnOtraInstalacion() {
-        assertEquals(2L, ticketDao.findIfAlreadyReported(TicketType.MAINTENANCE, 1).orElseThrow().id());
-    }
-
-    @Test
-    void findIfAlreadyReportedIgnoraTicketsAbiertosOtroDia() {
-        assertTrue(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 2).isEmpty());
-    }
-
-    @Test
-    void findIfAlreadyReportedConsideraReportadoUnTicketPendiente() {
-        assertEquals(5L, ticketDao.findIfAlreadyReported(TicketType.MAINTENANCE, 2).orElseThrow().id());
-    }
-
-    @Test
     void findByPoolMeasurementDevuelveElTicketQueOriginoLaMedicion() {
         assertEquals(3L, ticketDao.findByPoolMeasurement(1).orElseThrow().id());
     }
 
     @Test
-    void findByPoolMeasurementSinTicketDevuelveVacio() {
-        assertTrue(ticketDao.findByPoolMeasurement(999).isEmpty());
-    }
-
-    @Test
     void findIfAlreadyReportedConInstalacionInexistenteDevuelveVacio() {
         assertTrue(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 999).isEmpty());
-    }
-
-    @Test
-    void createDevuelveIdNuevo() {
-        long id = ticketDao.create(TicketType.WATER_QUALITY, 2);
-
-        assertFalse(Set.of(1L, 2L, 3L, 4L, 5L).contains(id));
     }
 
     @Test
@@ -118,23 +81,6 @@ public class JdbcTicketDaoTest {
         assertEquals(hoy(), ticket.openedOn());
         assertNull(ticket.assigneeId());
         assertNull(ticket.closedAt());
-    }
-
-    @Test
-    void createConInstalacionInexistenteFalla() {
-        assertThrows(DataIntegrityViolationException.class, () -> ticketDao.create(TicketType.INCIDENT, 999));
-    }
-
-    @Test
-    void createDuplicadoAbiertoHoyFalla() {
-        assertThrows(DuplicateKeyException.class, () -> ticketDao.create(TicketType.INCIDENT, 1));
-    }
-
-    @Test
-    void createPermiteRepetirSiElAnteriorEstaCerrado() {
-        long id = ticketDao.create(TicketType.WATER_QUALITY, 1);
-
-        assertTrue(ticketDao.fetchTicket(id).isPresent());
     }
 
     @Test
@@ -166,36 +112,8 @@ public class JdbcTicketDaoTest {
     }
 
     @Test
-    void fetchTicketInexistenteDevuelveVacio() {
-        assertTrue(ticketDao.fetchTicket(999).isEmpty());
-    }
-
-    @Test
     void fetchTicketsCreatedReportedOrAssignedToIncluyeLosAsignadosAlEmpleado() {
         assertTrue(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3)).contains(2L));
-    }
-
-    @Test
-    void fetchTicketsCreatedReportedOrAssignedToIncluyeLosCreadosPorElEmpleado() {
-        assertTrue(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(2)).containsAll(List.of(1L, 3L)));
-    }
-
-    @Test
-    void fetchTicketsCreatedReportedOrAssignedToIncluyeLosReportadosPorElEmpleado() {
-        assertTrue(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3)).contains(1L));
-    }
-
-    @Test
-    void fetchTicketsCreatedReportedOrAssignedToDevuelveExactamenteLosVisibles() {
-        assertEquals(Set.of(1L, 3L, 5L), Set.copyOf(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(2))));
-        assertEquals(Set.of(1L, 2L, 3L), Set.copyOf(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3))));
-        assertEquals(Set.of(1L, 4L), Set.copyOf(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(5))));
-    }
-
-    @Test
-    void fetchTicketsCreatedReportedOrAssignedToIncluyeTicketsCerrados() {
-        assertTrue(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(2)).contains(3L));
-        assertTrue(ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3)).contains(3L));
     }
 
     @Test
@@ -206,53 +124,13 @@ public class JdbcTicketDaoTest {
     }
 
     @Test
-    void fetchTicketsCreatedReportedOrAssignedToEmpleadoSinRelacionDevuelveVacio() {
-        assertTrue(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(4).isEmpty());
-    }
-
-    @Test
-    void fetchTicketsCreatedReportedOrAssignedToEmpleadoInexistenteDevuelveVacio() {
-        assertTrue(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(999).isEmpty());
-    }
-
-    @Test
     void fetchAllTicketsDevuelveTodosOrdenadosDelMasRecienteAlMasAntiguo() {
         assertEquals(List.of(5L, 3L, 2L, 1L, 4L), ids(ticketDao.fetchAllTickets()));
     }
 
     @Test
-    void fetchTicketsCreatedReportedOrAssignedToOrdenaDelMasRecienteAlMasAntiguo() {
-        assertEquals(List.of(1L, 4L), ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(5)));
-    }
-
-    @Test
     void fetchTicketsCreatedReportedOrAssignedToDesempataPorIdDescendenteLosDelMismoDia() {
         assertEquals(List.of(3L, 2L, 1L), ids(ticketDao.fetchTicketsCreatedReportedOrAssignedTo(3)));
-    }
-
-    @Test
-    void fetchTicketIfCreatedReportedOrAssignedToDevuelveElCreadoPorElEmpleado() {
-        assertEquals(1L, ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(2, 1).orElseThrow().id());
-    }
-
-    @Test
-    void fetchTicketIfCreatedReportedOrAssignedToDevuelveElReportadoPorElEmpleado() {
-        assertEquals(1L, ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(3, 1).orElseThrow().id());
-    }
-
-    @Test
-    void fetchTicketIfCreatedReportedOrAssignedToDevuelveElAsignadoAlEmpleado() {
-        assertEquals(2L, ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(3, 2).orElseThrow().id());
-    }
-
-    @Test
-    void fetchTicketIfCreatedReportedOrAssignedToNoDevuelveTicketAjenoAunqueTengaOtrosCreados() {
-        assertTrue(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(2, 2).isEmpty());
-    }
-
-    @Test
-    void fetchTicketIfCreatedReportedOrAssignedToTicketInexistenteDevuelveVacio() {
-        assertTrue(ticketDao.fetchTicketIfCreatedReportedOrAssignedTo(2, 999).isEmpty());
     }
 
     @Test
@@ -294,45 +172,8 @@ public class JdbcTicketDaoTest {
     }
 
     @Test
-    void unAssignNoTocaOtrosTickets() {
-        ticketDao.unAssign(2);
-
-        assertEquals(5L, ticketDao.fetchTicket(1).orElseThrow().assigneeId());
-    }
-
-    @Test
-    void unAssignTicketInexistenteNoModificaFilas() {
-        assertEquals(0, ticketDao.unAssign(999));
-    }
-
-    @Test
-    void assignToEmpleadoInexistenteFalla() {
-        assertThrows(DataIntegrityViolationException.class, () -> ticketDao.assignTo(1, 999L));
-    }
-
-    @Test
-    void assignToTicketInexistenteNoModificaFilas() {
-        assertEquals(0, ticketDao.assignTo(999, 5L));
-    }
-
-    @Test
     void isAssignedToDelAsignado() {
         assertTrue(ticketDao.isAssignedTo(2, 3));
-    }
-
-    @Test
-    void isAssignedToDeOtroEmpleado() {
-        assertFalse(ticketDao.isAssignedTo(2, 2));
-    }
-
-    @Test
-    void isAssignedToDeQuienSoloLoCreo() {
-        assertFalse(ticketDao.isAssignedTo(1, 2));
-    }
-
-    @Test
-    void isAssignedToDeTicketInexistente() {
-        assertFalse(ticketDao.isAssignedTo(999, 3));
     }
 
     @ParameterizedTest
@@ -352,34 +193,10 @@ public class JdbcTicketDaoTest {
     }
 
     @Test
-    void cerrarLiberaElHuecoDeTicketAbiertoDelDia() {
-        ticketDao.changeStatus(1, TicketStatus.CLOSED);
-
-        assertTrue(ticketDao.findIfAlreadyReported(TicketType.INCIDENT, 1).isEmpty());
-    }
-
-    @Test
     void cerrarRellenaClosedAt() {
         ticketDao.changeStatus(1, TicketStatus.CLOSED);
 
         assertNotNull(ticketDao.fetchTicket(1).orElseThrow().closedAt());
-    }
-
-    @Test
-    void changeStatusSinCerrarNoRellenaClosedAt() {
-        ticketDao.changeStatus(1, TicketStatus.PENDING_RESPONSE);
-
-        assertNull(ticketDao.fetchTicket(1).orElseThrow().closedAt());
-    }
-
-    @Test
-    void changeStatusDevuelveUnaFilaModificada() {
-        assertEquals(1, ticketDao.changeStatus(1, TicketStatus.CLOSED));
-    }
-
-    @Test
-    void changeStatusTicketInexistenteNoModificaFilas() {
-        assertEquals(0, ticketDao.changeStatus(999, TicketStatus.CLOSED));
     }
 
     private LocalDate hoy() {

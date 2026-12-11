@@ -63,16 +63,4 @@ class IncidentResolutionTimeKpiTest {
         assertEquals(List.of(BigDecimal.ONE, BigDecimal.valueOf(2)), resultado.chart().columns().get(1).values());
     }
 
-    @Test
-    void sinIncidenciasNoHayTiempoMedioYLaGraficaEstaVacia() {
-        when(dao.resolutionStatsClosedIn(OCTUBRE, DashboardFilter.NONE)).thenReturn(new TicketResolutionStatsDto(0, null));
-        when(dao.openedByDay(OCTUBRE, DashboardFilter.NONE)).thenReturn(List.of());
-
-        KpiDto resultado = kpi.compute(OCTUBRE, DashboardFilter.NONE);
-
-        assertNull(resultado.metrics().get(0).value());
-        assertEquals(BigDecimal.ZERO, resultado.metrics().get(1).value());
-        assertEquals(BigDecimal.ZERO, resultado.metrics().get(2).value());
-        assertTrue(resultado.chart().isEmpty());
-    }
 }

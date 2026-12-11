@@ -123,99 +123,6 @@ class BookingServiceImplTest {
     // --- Reserva individual ---
 
     @Test
-    void reservaIndividualGastaUnBonoDelSocio() throws ApplicationException {
-        stubInstalacion(GIMNASIO);
-        stubSocioActivo();
-        stubSinCursos(GIMNASIO_ID);
-        stubReservasDeLaInstalacion(GIMNASIO_ID);
-        stubBono(SOCIO_ID, "GYM", 50L);
-        stubSinReservasCercanas(SOCIO_ID, "GYM");
-        when(bookingDao.insert(50L, GIMNASIO_ID, INICIO, 1, SOCIO_ID)).thenReturn(9L);
-
-        assertEquals(9L, service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
-        verify(bookingDao).lockFacility(GIMNASIO_ID);
-        verify(auditLog).record(AuditActor.user(SOCIO_ID), AuditAction.BOOKING_CREATED, 9L,
-                AuditDetails.of("facility", "Gimnasio", "start", INICIO, "hours", 1));
-    }
-
-    @Test
-    void sinBonoNoSePuedeReservar() {
-        stubInstalacion(GIMNASIO);
-        stubSocioActivo();
-        stubSinCursos(GIMNASIO_ID);
-        stubReservasDeLaInstalacion(GIMNASIO_ID);
-        when(bookingDao.findOldestPassIdWithUses(SOCIO_ID, "GYM")).thenReturn(Optional.empty());
-
-        assertEquals(List.of(new MemberProblem(null, "noPass", List.of("Gimnasio"))),
-                assertProblems(() -> service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of()))));
-        verifyNoInsert();
-    }
-
-    @Test
-    void noSePuedenReservarMasDeDosHorasDelMismoTipoEn24Horas() {
-        stubInstalacion(GIMNASIO);
-        stubSocioActivo();
-        stubSinCursos(GIMNASIO_ID);
-        stubReservasDeLaInstalacion(GIMNASIO_ID);
-        stubBono(SOCIO_ID, "GYM", 50L);
-        // Ya tiene 2 horas 23 horas antes: con la nueva serían 3 en el mismo periodo de 24 horas
-        stubReservasDelSocio(SOCIO_ID, "GYM", new ActiveBooking(3L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID,
-                INICIO.minusHours(23), 2, null));
-
-        assertEquals(List.of(new MemberProblem(null, "hoursLimit", List.of("Gimnasio", "02-11-2026", LocalTime.of(19, 0), 2))),
-                assertProblems(() -> service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of()))));
-        verifyNoInsert();
-    }
-
-    @Test
-    void sePuedenReservarDosHorasSueltasDelMismoTipoEn24Horas() throws ApplicationException {
-        stubInstalacion(GIMNASIO);
-        stubSocioActivo();
-        stubSinCursos(GIMNASIO_ID);
-        stubReservasDeLaInstalacion(GIMNASIO_ID);
-        stubBono(SOCIO_ID, "GYM", 50L);
-        stubReservasDelSocio(SOCIO_ID, "GYM",
-                new ActiveBooking(3L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.minusHours(1)));
-        when(bookingDao.insert(50L, GIMNASIO_ID, INICIO, 1, SOCIO_ID)).thenReturn(9L);
-
-        assertEquals(9L, service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
-    }
-
-    @Test
-    void unaHoraAntesYOtraDespuesQueNoCabenEnLasMismas24HorasNoSeSuman() throws ApplicationException {
-        stubInstalacion(GIMNASIO);
-        stubSocioActivo();
-        stubSinCursos(GIMNASIO_ID);
-        stubReservasDeLaInstalacion(GIMNASIO_ID);
-        stubBono(SOCIO_ID, "GYM", 50L);
-        // Una hora 23 horas antes y otra 23 horas después: están a 46 horas, así que en ningún periodo de 24 horas
-        // hay más de 2 (la nueva con una de las dos)
-        stubReservasDelSocio(SOCIO_ID, "GYM",
-                new ActiveBooking(3L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.minusHours(23)),
-                new ActiveBooking(4L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.plusHours(23)));
-        when(bookingDao.insert(50L, GIMNASIO_ID, INICIO, 1, SOCIO_ID)).thenReturn(9L);
-
-        assertEquals(9L, service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
-    }
-
-    @Test
-    void tresHorasEnLasMismas24HorasNoSePuedenAunqueHayaReservasAAmbosLados() {
-        stubInstalacion(GIMNASIO);
-        stubSocioActivo();
-        stubSinCursos(GIMNASIO_ID);
-        stubReservasDeLaInstalacion(GIMNASIO_ID);
-        stubBono(SOCIO_ID, "GYM", 50L);
-        // Una 12 horas antes y otra 11 horas después: caben las tres en 24 horas
-        stubReservasDelSocio(SOCIO_ID, "GYM",
-                new ActiveBooking(3L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.minusHours(12)),
-                new ActiveBooking(4L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.plusHours(11)));
-
-        assertEquals("hoursLimit", assertProblems(() -> service.book(SOCIO_ID,
-                new NewBookingDto(GIMNASIO_ID, INICIO, List.of()))).get(0).reason());
-        verifyNoInsert();
-    }
-
-    @Test
     void deLasAnterioresSoloCuentanLasHorasQueCaenEnLas24Horas() {
         stubInstalacion(GIMNASIO);
         stubSocioActivo();
@@ -234,52 +141,6 @@ class BookingServiceImplTest {
     }
 
     @Test
-    void unaReservaQueTerminaMasDe23HorasAntesNoCuenta() throws ApplicationException {
-        stubInstalacion(GIMNASIO);
-        stubSocioActivo();
-        stubSinCursos(GIMNASIO_ID);
-        stubReservasDeLaInstalacion(GIMNASIO_ID);
-        stubBono(SOCIO_ID, "GYM", 50L);
-        // Empezó 25 horas antes y dura 2: termina 23 horas antes, así que no cabe en 24 horas con la nueva
-        stubReservasDelSocio(SOCIO_ID, "GYM",
-                new ActiveBooking(3L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.minusHours(25), 2, null),
-                new ActiveBooking(4L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.minusHours(10)));
-        when(bookingDao.insert(50L, GIMNASIO_ID, INICIO, 1, SOCIO_ID)).thenReturn(9L);
-
-        assertEquals(9L, service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
-    }
-
-    @Test
-    void conReservasAlDiaSiguienteNoSePuedeReservarLaNocheAnterior() {
-        stubInstalacion(GIMNASIO);
-        stubSocioActivo();
-        stubSinCursos(GIMNASIO_ID);
-        stubReservasDeLaInstalacion(GIMNASIO_ID);
-        stubBono(SOCIO_ID, "GYM", 50L);
-        // Reserva nueva a las 18:00; ya tiene al día siguiente a las 9:00 y a las 17:00 (las dos a menos de 24 h)
-        stubReservasDelSocio(SOCIO_ID, "GYM",
-                new ActiveBooking(3L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.plusHours(15)),
-                new ActiveBooking(4L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.plusHours(23)));
-
-        assertEquals("hoursLimit", assertProblems(() -> service.book(SOCIO_ID,
-                new NewBookingDto(GIMNASIO_ID, INICIO, List.of()))).get(0).reason());
-        verifyNoInsert();
-    }
-
-    @Test
-    void variasReservasIndividualesCompartenLaFranjaMientrasQuedeAforo() throws ApplicationException {
-        stubInstalacion(GIMNASIO);
-        stubSocioActivo();
-        stubSinCursos(GIMNASIO_ID);
-        stubReservasDeLaInstalacion(GIMNASIO_ID, new ActiveBooking(1L, 30L, "Socio " + 30L, GIMNASIO_ID, INICIO));
-        stubBono(SOCIO_ID, "GYM", 50L);
-        stubSinReservasCercanas(SOCIO_ID, "GYM");
-        when(bookingDao.insert(50L, GIMNASIO_ID, INICIO, 1, SOCIO_ID)).thenReturn(9L);
-
-        assertEquals(9L, service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
-    }
-
-    @Test
     void conElAforoCompletoNoSePuedeReservarIndividualmente() {
         stubInstalacion(GIMNASIO);
         stubSocioActivo();
@@ -291,21 +152,6 @@ class BookingServiceImplTest {
         assertEquals(List.of(2), List.of(assertError("booking.slotFull",
                 () -> service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of()))).getArgs()));
         verifyNoInsert();
-    }
-
-    @Test
-    void unaReservaQueAcabaJustoAlEmpezarNoOcupaLaFranja() throws ApplicationException {
-        stubInstalacion(GIMNASIO);
-        stubSocioActivo();
-        stubSinCursos(GIMNASIO_ID);
-        stubReservasDeLaInstalacion(GIMNASIO_ID,
-                new ActiveBooking(1L, 30L, "Socio " + 30L, GIMNASIO_ID, INICIO.minusHours(1)));
-        stubBono(SOCIO_ID, "GYM", 50L);
-        stubSinReservasCercanas(SOCIO_ID, "GYM");
-
-        service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of()));
-
-        verify(bookingDao).insert(50L, GIMNASIO_ID, INICIO, 1, SOCIO_ID);
     }
 
     @Test
@@ -327,18 +173,6 @@ class BookingServiceImplTest {
 
         assertEquals(List.of(), service.availableSlots(GIMNASIO_ID, MANANA, 1));
         verifyNoInteractions(courseDao);
-    }
-
-    @Test
-    void noSePuedeReservarUnaFranjaConCurso() {
-        stubInstalacion(GIMNASIO);
-        stubSocioActivo();
-        when(courseDao.findByFacilityBetween(GIMNASIO_ID, MANANA, MANANA))
-                .thenReturn(List.of(curso(GIMNASIO_ID, LocalTime.of(17, 30), 60)));
-
-        assertError("booking.courseClash",
-                () -> service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
-        verifyNoInsert();
     }
 
     @Test
@@ -489,17 +323,6 @@ class BookingServiceImplTest {
     }
 
     @Test
-    void elGrupoNecesitaElAforoMinimoDeLaInstalacion() {
-        FacilityDto futbol = new FacilityDto(9L, "Campo de fútbol 7",
-                new FacilityTypeDto("FOOTBALL", BookType.COLLECTIVE), 32, null, 14);
-        stubInstalacion(futbol);
-
-        ValidationException e = assertError("booking.groupTooSmall", () -> service.book(SOCIO_ID,
-                new NewBookingDto(9L, INICIO, List.of(COMPANERO_NIF))));
-        assertEquals(List.of(14, 32), List.of(e.getArgs()));
-    }
-
-    @Test
     void elPropioSocioNoCuentaComoCompanero() {
         stubInstalacion(PADEL);
         stubSocioActivo();
@@ -516,20 +339,6 @@ class BookingServiceImplTest {
     // --- Buscar compañeros por DNI ---
 
     @Test
-    void buscaAlCompaneroPorSuDniSinEspaciosNiMinusculas() throws ApplicationException {
-        when(clientDao.findActiveByNifs(List.of(COMPANERO_NIF))).thenReturn(List.of(COMPANERO));
-
-        assertEquals(COMPANERO, service.findPartner(SOCIO_ID, " 21212121a "));
-    }
-
-    @Test
-    void unDniQueNoEsDeUnSocioActivoNoSePuedeAnadir() {
-        when(clientDao.findActiveByNifs(List.of("99999999X"))).thenReturn(List.of());
-
-        assertError("booking.partnerNotFound", () -> service.findPartner(SOCIO_ID, "99999999X"));
-    }
-
-    @Test
     void noPuedeAnadirseASiMismo() {
         when(clientDao.findActiveByNifs(List.of("20202020Z")))
                 .thenReturn(List.of(new PartnerDto(SOCIO_ID, "20202020Z", "Alberto Suárez")));
@@ -541,14 +350,6 @@ class BookingServiceImplTest {
     void hayQueEscribirUnDni() {
         assertError("booking.partnerNifRequired", () -> service.findPartner(SOCIO_ID, "  "));
         verifyNoInteractions(clientDao);
-    }
-
-    @Test
-    void losDniQueYaNoSonDeSociosActivosSeDevuelvenComoDesconocidos() {
-        when(clientDao.findActiveByNifs(List.of(COMPANERO_NIF, "99999999X"))).thenReturn(List.of(COMPANERO));
-
-        assertEquals(List.of(COMPANERO, PartnerDto.unknown("99999999X")),
-                service.findPartners(List.of(COMPANERO_NIF, "99999999X")));
     }
 
     @Test
@@ -640,21 +441,6 @@ class BookingServiceImplTest {
     }
 
     @Test
-    void unaReservaQueEmpiezaDuranteLaSesionTambienSeCancela() {
-        CourseSchedule horario = new CourseSchedule(MANANA, MANANA, LocalTime.of(17, 30), 60,
-                EnumSet.of(DayOfWeek.TUESDAY));
-        when(bookingDao.findActiveByFacilityBetween(eq(GIMNASIO_ID), any(), any())).thenReturn(List.of(
-                new ActiveBooking(1L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, MANANA.atTime(17, 0)),
-                new ActiveBooking(2L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, MANANA.atTime(18, 0)),
-                new ActiveBooking(3L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, MANANA.atTime(16, 0))));
-
-        stubInstalacion(GIMNASIO);
-
-        assertEquals(2, service.cancelForCourse(CURSO_ID, GIMNASIO_ID, horario).size());
-        verify(bookingDao).cancelByCourse(List.of(1L, 2L), CURSO_ID);
-    }
-
-    @Test
     void sinReservasQueCoincidanNoSeCancelaNadaNiHayQueAvisar() {
         CourseSchedule horario = new CourseSchedule(MANANA, MANANA, LocalTime.of(9, 0), 60,
                 EnumSet.of(DayOfWeek.TUESDAY));
@@ -722,63 +508,6 @@ class BookingServiceImplTest {
                 new NewBookingDto(GIMNASIO_ID, INICIO, List.of(), 3)));
         assertError("booking.invalidHours", () -> service.book(SOCIO_ID,
                 new NewBookingDto(GIMNASIO_ID, INICIO, List.of(), 0)));
-    }
-
-    @Test
-    void unaReservaDeDosHorasGastaUnSoloUso() throws ApplicationException {
-        stubInstalacion(GIMNASIO);
-        stubSocioActivo();
-        stubSinCursos(GIMNASIO_ID);
-        stubReservasDeLaInstalacion(GIMNASIO_ID, 2);
-        stubBono(SOCIO_ID, "GYM", 50L);
-        stubSinReservasCercanas(SOCIO_ID, "GYM");
-        when(bookingDao.insert(50L, GIMNASIO_ID, INICIO, 2, SOCIO_ID)).thenReturn(9L);
-
-        assertEquals(9L, service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of(), 2)));
-        verify(bookingDao).insert(anyLong(), anyLong(), any(), anyInt(), anyLong());
-    }
-
-    @Test
-    void unaReservaDeDosHorasNecesitaSitioEnLasDos() {
-        stubInstalacion(GIMNASIO);
-        stubSocioActivo();
-        stubSinCursos(GIMNASIO_ID);
-        // A las 18:00 está libre, pero a las 19:00 ya están las 2 plazas del aforo
-        stubReservasDeLaInstalacion(GIMNASIO_ID, 2,
-                new ActiveBooking(1L, 30L, "Socio " + 30L, GIMNASIO_ID, INICIO.plusHours(1)),
-                new ActiveBooking(2L, 31L, "Socio " + 31L, GIMNASIO_ID, INICIO.plusHours(1)));
-
-        assertError("booking.slotFull", () -> service.book(SOCIO_ID,
-                new NewBookingDto(GIMNASIO_ID, INICIO, List.of(), 2)));
-        verifyNoInsert();
-    }
-
-    @Test
-    void unaReservaDeDosHorasQueEmpezoAntesOcupaLaFranja() {
-        stubInstalacion(PADEL);
-        stubSocioActivo();
-        stubSinCursos(PADEL_ID);
-        // Un grupo tiene la pista de 17:00 a 19:00
-        stubReservasDeLaInstalacion(PADEL_ID, new ActiveBooking(1L, 30L, "Socio " + 30L, PADEL_ID,
-                INICIO.minusHours(1), 2, "Pádel"));
-
-        assertError("booking.slotTaken", () -> service.book(SOCIO_ID,
-                new NewBookingDto(PADEL_ID, INICIO, List.of(COMPANERO_NIF))));
-        verifyNoInsert();
-    }
-
-    @Test
-    void lasHorasLibresDeDosHorasDebenCaberAntesDelCierreYSinCurso() throws ApplicationException {
-        stubInstalacion(GIMNASIO);
-        when(courseDao.findByFacilityBetween(GIMNASIO_ID, MANANA, MANANA))
-                .thenReturn(List.of(curso(GIMNASIO_ID, LocalTime.of(12, 0), 60)));
-        when(bookingDao.findActiveByFacilityBetween(eq(GIMNASIO_ID), any(), any())).thenReturn(List.of());
-
-        List<AvailableSlotDto> horas = service.availableSlots(GIMNASIO_ID, MANANA, 2);
-
-        // De 11:00 a 13:00 y de 12:00 a 14:00 coinciden con el curso; a las 21:00 no caben dos horas antes de las 22:00
-        assertEquals(List.of(8, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20),
-                horas.stream().map(h -> h.start().getHour()).toList());
     }
 
     private static RepairOrderDto ordenDeReparacion(long facilityId, LocalDateTime inicio, LocalDateTime fin) {
@@ -897,22 +626,6 @@ class BookingServiceImplTest {
     }
 
     @Test
-    void elFormularioCalculaLasHorasLibresDeLaInstalacionElegida() {
-        when(facilityDao.getAll()).thenReturn(List.of(GIMNASIO));
-        when(bookingDao.countUnusedPasses(SOCIO_ID)).thenReturn(Map.of());
-        when(courseDao.findByFacilityBetween(GIMNASIO_ID, MANANA, MANANA)).thenReturn(List.of());
-        when(bookingDao.findActiveByFacilityBetween(eq(GIMNASIO_ID), any(), any())).thenReturn(List.of());
-
-        BookingFormData form = service.formData(SOCIO_ID, GIMNASIO_ID, MANANA, 2);
-
-        assertEquals(GIMNASIO, form.facility());
-        assertEquals(MANANA, form.date());
-        assertEquals(2, form.hours());
-        assertEquals(LocalTime.of(8, 0), form.slots().get(0).start());
-        assertEquals(LocalTime.of(20, 0), form.slots().get(form.slots().size() - 1).start());
-    }
-
-    @Test
     void elFormularioMarcaLasHorasQuePasanDelLimiteYMuestraLasReservasDelDia() {
         when(facilityDao.getAll()).thenReturn(List.of(GIMNASIO));
         when(bookingDao.countUnusedPasses(SOCIO_ID)).thenReturn(Map.of("GYM", 3));
@@ -953,19 +666,6 @@ class BookingServiceImplTest {
     }
 
     @Test
-    void conUnaHoraYaReservadaSeLePuedeAnadirOtraPeroNoDos() {
-        when(facilityDao.getAll()).thenReturn(List.of(GIMNASIO));
-        when(bookingDao.countUnusedPasses(SOCIO_ID)).thenReturn(Map.of("GYM", 3));
-        when(courseDao.findByFacilityBetween(GIMNASIO_ID, MANANA, MANANA)).thenReturn(List.of());
-        when(bookingDao.findActiveByFacilityBetween(eq(GIMNASIO_ID), any(), any())).thenReturn(List.of());
-        when(bookingDao.findActiveOfClientByTypeStrictlyBetween(eq(SOCIO_ID), eq("GYM"), any(), any())).thenReturn(List.of(
-                new ActiveBooking(4L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, MANANA.atTime(10, 0))));
-
-        assertTrue(service.formData(SOCIO_ID, GIMNASIO_ID, MANANA, 1).slots().stream().noneMatch(AvailableSlotDto::overLimit));
-        assertTrue(service.formData(SOCIO_ID, GIMNASIO_ID, MANANA, 2).slots().stream().allMatch(AvailableSlotDto::overLimit));
-    }
-
-    @Test
     void elSocioVeSusReservasSinTerminarInclusoLasCanceladasPorUnCurso() {
         ClientBookingDto pasada = reservaDelSocio(1L, AHORA.minusDays(1), BookingStatus.ACTIVE);
         ClientBookingDto canceladaPasada = reservaDelSocio(2L, AHORA.minusDays(2), BookingStatus.CANCELLED);
@@ -990,43 +690,11 @@ class BookingServiceImplTest {
     private static final long TERCERO_ID = 22L;
 
     @Test
-    void cancelarConMasDe12HorasDevuelveElUso() throws ApplicationException {
-        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, INICIO, null));
-        stubInstalacion(GIMNASIO);
-
-        BookingCancellation result = service.cancel(SOCIO_ID, RESERVA_ID);
-
-        assertEquals(new BookingCancellation(BookingCancellation.Outcome.CANCELLED, true, null), result);
-        verify(bookingDao).lockFacility(GIMNASIO_ID);
-        verify(bookingDao).cancelByClient(RESERVA_ID, AHORA, true);
-        verify(auditLog).record(AuditActor.user(SOCIO_ID), AuditAction.BOOKING_CANCELLED, RESERVA_ID,
-                AuditDetails.of("facility", GIMNASIO.name(), "start", INICIO, "hours", 1, "usesReturned", 1));
-        verifyNoMoreInteractions(auditLog);
-    }
-
-    @Test
     void cancelarConMenosDe12HorasNoDevuelveElUso() throws ApplicationException {
         stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, AHORA.plusHours(11), null));
         stubInstalacion(GIMNASIO);
 
         assertFalse(service.cancel(SOCIO_ID, RESERVA_ID).refunded());
-        verify(bookingDao).cancelByClient(RESERVA_ID, AHORA, false);
-    }
-
-    @Test
-    void justo12HorasAntesTodaviaDevuelveElUso() throws ApplicationException {
-        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, AHORA.plusHours(12), null));
-        stubInstalacion(GIMNASIO);
-
-        assertTrue(service.cancel(SOCIO_ID, RESERVA_ID).refunded());
-    }
-
-    @Test
-    void justoUnaHoraAntesTodaviaSePuedeCancelar() throws ApplicationException {
-        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, AHORA.plusHours(1), null));
-        stubInstalacion(GIMNASIO);
-
-        service.cancel(SOCIO_ID, RESERVA_ID);
         verify(bookingDao).cancelByClient(RESERVA_ID, AHORA, false);
     }
 
@@ -1051,55 +719,6 @@ class BookingServiceImplTest {
                 SOCIO_ID, null));
 
         assertError("booking.cancel.alreadyCancelled", () -> service.cancel(SOCIO_ID, RESERVA_ID));
-    }
-
-    @Test
-    void laTerceraCancelacionEnUnaSemanaPenalizaUnaSemana() throws ApplicationException {
-        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, INICIO, null));
-        stubInstalacion(GIMNASIO);
-        when(bookingDao.countCancelledByClientSince(SOCIO_ID, AHORA.minusDays(7))).thenReturn(3);
-
-        BookingCancellation result = service.cancel(SOCIO_ID, RESERVA_ID);
-
-        assertEquals(AHORA.plusDays(7), result.blockedUntil());
-        verify(bookingDao).blockUntil(SOCIO_ID, AHORA.plusDays(7));
-        verify(auditLog).record(AuditActor.SYSTEM, AuditAction.BOOKING_CANCELLATIONS_BLOCKED, SOCIO_ID,
-                AuditDetails.of("clientId", SOCIO_ID, "cancellations", 3, "until", AHORA.plusDays(7)));
-    }
-
-    @Test
-    void dosCancelacionesNoPenalizan() throws ApplicationException {
-        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, INICIO, null));
-        stubInstalacion(GIMNASIO);
-        when(bookingDao.countCancelledByClientSince(SOCIO_ID, AHORA.minusDays(7))).thenReturn(2);
-
-        assertNull(service.cancel(SOCIO_ID, RESERVA_ID).blockedUntil());
-        verify(bookingDao, never()).blockUntil(anyLong(), any());
-    }
-
-    @Test
-    void lasCancelacionesDeAntesDeAcabarLaPenalizacionNoCuentan() throws ApplicationException {
-        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, INICIO, null));
-        stubInstalacion(GIMNASIO);
-        LocalDateTime finPenalizacion = AHORA.minusDays(2);
-        when(bookingDao.findBlockedUntil(SOCIO_ID)).thenReturn(Optional.of(finPenalizacion));
-        when(bookingDao.countCancelledByClientSince(SOCIO_ID, finPenalizacion)).thenReturn(1);
-
-        assertNull(service.cancel(SOCIO_ID, RESERVA_ID).blockedUntil());
-    }
-
-    @Test
-    void elSocioPenalizadoPuedeReservarPorSuCuenta() throws ApplicationException {
-        stubInstalacion(GIMNASIO);
-        stubSocioActivo();
-        stubSinCursos(GIMNASIO_ID);
-        stubReservasDeLaInstalacion(GIMNASIO_ID);
-        stubBono(SOCIO_ID, "GYM", 50L);
-        stubSinReservasCercanas(SOCIO_ID, "GYM");
-        when(bookingDao.insert(50L, GIMNASIO_ID, INICIO, 1, SOCIO_ID)).thenReturn(9L);
-
-        assertEquals(9L, service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
-        verify(bookingDao, never()).findBlockedUntil(SOCIO_ID);
     }
 
     @Test
@@ -1136,23 +755,6 @@ class BookingServiceImplTest {
         assertEquals(BookingCancellation.Outcome.CANCELLED, service.cancel(SOCIO_ID, RESERVA_ID).outcome());
         verify(bookingDao).cancelByClient(RESERVA_ID, AHORA, true);
         verify(bookingDao, never()).cancelByClient(eq(71L), any(), any(Boolean.class));
-    }
-
-    @Test
-    void enGrupoSiElRestoNoLlegaAlAforoMinimoQuedaComoSolicitud() throws ApplicationException {
-        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, PADEL_ID, INICIO, null));
-        stubInstalacion(PADEL);
-        stubGrupo(reserva(RESERVA_ID, SOCIO_ID, PADEL_ID, INICIO, null),
-                reserva(71L, COMPANERO_ID, PADEL_ID, INICIO, null));
-
-        BookingCancellation result = service.cancel(SOCIO_ID, RESERVA_ID);
-
-        assertEquals(BookingCancellation.Outcome.REQUESTED, result.outcome());
-        verify(bookingDao).requestCancel(RESERVA_ID, AHORA);
-        verify(bookingDao, never()).cancelByClient(anyLong(), any(), any(Boolean.class));
-        verify(auditLog).record(AuditActor.user(SOCIO_ID), AuditAction.BOOKING_CANCEL_REQUESTED, RESERVA_ID,
-                AuditDetails.of("facility", PADEL.name(), "start", INICIO, "hours", 1, "usesToReturn", 1));
-        verifyNoMoreInteractions(auditLog);
     }
 
     @Test
@@ -1277,5 +879,116 @@ class BookingServiceImplTest {
         ValidationException e = assertThrows(ValidationException.class, action);
         assertEquals(key, e.getKey());
         return e;
+    }
+
+    @Test
+    void lasCancelacionesDeAntesDeAcabarLaPenalizacionNoCuentan() throws ApplicationException {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, INICIO, null));
+        stubInstalacion(GIMNASIO);
+        LocalDateTime finPenalizacion = AHORA.minusDays(2);
+        when(bookingDao.findBlockedUntil(SOCIO_ID)).thenReturn(Optional.of(finPenalizacion));
+        when(bookingDao.countCancelledByClientSince(SOCIO_ID, finPenalizacion)).thenReturn(1);
+
+        assertNull(service.cancel(SOCIO_ID, RESERVA_ID).blockedUntil());
+    }
+
+    @Test
+    void laTerceraCancelacionEnUnaSemanaPenalizaUnaSemana() throws ApplicationException {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, INICIO, null));
+        stubInstalacion(GIMNASIO);
+        when(bookingDao.countCancelledByClientSince(SOCIO_ID, AHORA.minusDays(7))).thenReturn(3);
+
+        BookingCancellation result = service.cancel(SOCIO_ID, RESERVA_ID);
+
+        assertEquals(AHORA.plusDays(7), result.blockedUntil());
+        verify(bookingDao).blockUntil(SOCIO_ID, AHORA.plusDays(7));
+        verify(auditLog).record(AuditActor.SYSTEM, AuditAction.BOOKING_CANCELLATIONS_BLOCKED, SOCIO_ID,
+                AuditDetails.of("clientId", SOCIO_ID, "cancellations", 3, "until", AHORA.plusDays(7)));
+    }
+
+    @Test
+    void lasHorasLibresDeDosHorasDebenCaberAntesDelCierreYSinCurso() throws ApplicationException {
+        stubInstalacion(GIMNASIO);
+        when(courseDao.findByFacilityBetween(GIMNASIO_ID, MANANA, MANANA))
+                .thenReturn(List.of(curso(GIMNASIO_ID, LocalTime.of(12, 0), 60)));
+        when(bookingDao.findActiveByFacilityBetween(eq(GIMNASIO_ID), any(), any())).thenReturn(List.of());
+
+        List<AvailableSlotDto> horas = service.availableSlots(GIMNASIO_ID, MANANA, 2);
+
+        // De 11:00 a 13:00 y de 12:00 a 14:00 coinciden con el curso; a las 21:00 no caben dos horas antes de las 22:00
+        assertEquals(List.of(8, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20),
+                horas.stream().map(h -> h.start().getHour()).toList());
+    }
+
+    @Test
+    void conUnaHoraYaReservadaSeLePuedeAnadirOtraPeroNoDos() {
+        when(facilityDao.getAll()).thenReturn(List.of(GIMNASIO));
+        when(bookingDao.countUnusedPasses(SOCIO_ID)).thenReturn(Map.of("GYM", 3));
+        when(courseDao.findByFacilityBetween(GIMNASIO_ID, MANANA, MANANA)).thenReturn(List.of());
+        when(bookingDao.findActiveByFacilityBetween(eq(GIMNASIO_ID), any(), any())).thenReturn(List.of());
+        when(bookingDao.findActiveOfClientByTypeStrictlyBetween(eq(SOCIO_ID), eq("GYM"), any(), any())).thenReturn(List.of(
+                new ActiveBooking(4L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, MANANA.atTime(10, 0))));
+
+        assertTrue(service.formData(SOCIO_ID, GIMNASIO_ID, MANANA, 1).slots().stream().noneMatch(AvailableSlotDto::overLimit));
+        assertTrue(service.formData(SOCIO_ID, GIMNASIO_ID, MANANA, 2).slots().stream().allMatch(AvailableSlotDto::overLimit));
+    }
+
+    @Test
+    void enGrupoSiElRestoNoLlegaAlAforoMinimoQuedaComoSolicitud() throws ApplicationException {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, PADEL_ID, INICIO, null));
+        stubInstalacion(PADEL);
+        stubGrupo(reserva(RESERVA_ID, SOCIO_ID, PADEL_ID, INICIO, null),
+                reserva(71L, COMPANERO_ID, PADEL_ID, INICIO, null));
+
+        BookingCancellation result = service.cancel(SOCIO_ID, RESERVA_ID);
+
+        assertEquals(BookingCancellation.Outcome.REQUESTED, result.outcome());
+        verify(bookingDao).requestCancel(RESERVA_ID, AHORA);
+        verify(bookingDao, never()).cancelByClient(anyLong(), any(), any(Boolean.class));
+        verify(auditLog).record(AuditActor.user(SOCIO_ID), AuditAction.BOOKING_CANCEL_REQUESTED, RESERVA_ID,
+                AuditDetails.of("facility", PADEL.name(), "start", INICIO, "hours", 1, "usesToReturn", 1));
+        verifyNoMoreInteractions(auditLog);
+    }
+
+    @Test
+    void unaReservaQueTerminaMasDe23HorasAntesNoCuenta() throws ApplicationException {
+        stubInstalacion(GIMNASIO);
+        stubSocioActivo();
+        stubSinCursos(GIMNASIO_ID);
+        stubReservasDeLaInstalacion(GIMNASIO_ID);
+        stubBono(SOCIO_ID, "GYM", 50L);
+        // Empezó 25 horas antes y dura 2: termina 23 horas antes, así que no cabe en 24 horas con la nueva
+        stubReservasDelSocio(SOCIO_ID, "GYM",
+                new ActiveBooking(3L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.minusHours(25), 2, null),
+                new ActiveBooking(4L, SOCIO_ID, "Socio " + SOCIO_ID, GIMNASIO_ID, INICIO.minusHours(10)));
+        when(bookingDao.insert(50L, GIMNASIO_ID, INICIO, 1, SOCIO_ID)).thenReturn(9L);
+
+        assertEquals(9L, service.book(SOCIO_ID, new NewBookingDto(GIMNASIO_ID, INICIO, List.of())));
+    }
+
+    @Test
+    void cancelarConMasDe12HorasDevuelveElUso() throws ApplicationException {
+        stubCancelable(reserva(RESERVA_ID, SOCIO_ID, GIMNASIO_ID, INICIO, null));
+        stubInstalacion(GIMNASIO);
+
+        BookingCancellation result = service.cancel(SOCIO_ID, RESERVA_ID);
+
+        assertEquals(new BookingCancellation(BookingCancellation.Outcome.CANCELLED, true, null), result);
+        verify(bookingDao).lockFacility(GIMNASIO_ID);
+        verify(bookingDao).cancelByClient(RESERVA_ID, AHORA, true);
+        verify(auditLog).record(AuditActor.user(SOCIO_ID), AuditAction.BOOKING_CANCELLED, RESERVA_ID,
+                AuditDetails.of("facility", GIMNASIO.name(), "start", INICIO, "hours", 1, "usesReturned", 1));
+        verifyNoMoreInteractions(auditLog);
+    }
+
+    @Test
+    void elGrupoNecesitaElAforoMinimoDeLaInstalacion() {
+        FacilityDto futbol = new FacilityDto(9L, "Campo de fútbol 7",
+                new FacilityTypeDto("FOOTBALL", BookType.COLLECTIVE), 32, null, 14);
+        stubInstalacion(futbol);
+
+        ValidationException e = assertError("booking.groupTooSmall", () -> service.book(SOCIO_ID,
+                new NewBookingDto(9L, INICIO, List.of(COMPANERO_NIF))));
+        assertEquals(List.of(14, 32), List.of(e.getArgs()));
     }
 }

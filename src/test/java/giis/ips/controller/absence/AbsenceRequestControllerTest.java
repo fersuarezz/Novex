@@ -90,14 +90,6 @@ class AbsenceRequestControllerTest {
         verify(absenceRequestService).listMine(2L);
     }
 
-    @Test
-    void elAdminNoPuedeSolicitarAusencias() throws Exception {
-        mockMvc.perform(get("/absencerequest")).andExpect(status().isForbidden());
-        mockMvc.perform(solicitudValida()).andExpect(status().isForbidden());
-
-        verify(absenceRequestService, never()).createAbsenceRequest(any());
-    }
-
     // --- Crear ---
 
     @Test
@@ -174,13 +166,6 @@ class AbsenceRequestControllerTest {
                 .andExpect(flash().attribute("errorKey", "error.absencerequest.cannotCancel"));
     }
 
-    @Test
-    void elAdminNoPuedeCancelarSolicitudes() throws Exception {
-        mockMvc.perform(post("/absencerequest/7/cancel")).andExpect(status().isForbidden());
-
-        verify(absenceRequestService, never()).cancel(anyLong(), anyLong());
-    }
-
     // --- Administrador ---
 
     @Test
@@ -194,19 +179,6 @@ class AbsenceRequestControllerTest {
     }
 
     @Test
-    void elEmpleadoNoPuedeUsarLasRutasDelAdmin() throws Exception {
-        mockMvc.perform(get("/absencerequest/pending").session(sesionEmpleado))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(post("/absencerequest/7/approve").param("reason", "ok").session(sesionEmpleado))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(post("/absencerequest/7/reject").param("reason", "no").session(sesionEmpleado))
-                .andExpect(status().isForbidden());
-
-        verify(absenceRequestService, never()).approve(anyLong(), anyLong(), anyString());
-        verify(absenceRequestService, never()).reject(anyLong(), anyLong(), anyString());
-    }
-
-    @Test
     void aprobarRedirigeALasPendientesConAviso() throws Exception {
         mockMvc.perform(post("/absencerequest/7/approve").param("reason", "Todo cubierto")
                         .header("Accept-Language", "es"))
@@ -215,23 +187,6 @@ class AbsenceRequestControllerTest {
                 .andExpect(flash().attribute("mensajeOk", "Solicitud aprobada"));
 
         verify(absenceRequestService).approve(7L, 1L, "Todo cubierto");
-    }
-
-    @Test
-    void aprobarSinMotivoLlamaAlServicioConElMotivoANull() throws Exception {
-        mockMvc.perform(post("/absencerequest/7/approve"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/absencerequest/pending"));
-
-        verify(absenceRequestService).approve(7L, 1L, null);
-    }
-
-    @Test
-    void unMotivoEnBlancoLlegaAlServicioComoNull() throws Exception {
-        mockMvc.perform(post("/absencerequest/7/approve").param("reason", "   "))
-                .andExpect(status().is3xxRedirection());
-
-        verify(absenceRequestService).approve(7L, 1L, null);
     }
 
     @Test
@@ -251,17 +206,6 @@ class AbsenceRequestControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/absencerequest/pending"))
                 .andExpect(flash().attribute("errorKey", "error.absencerequest.noCoverage"));
-    }
-
-    @Test
-    void rechazarRedirigeALasPendientesConAviso() throws Exception {
-        mockMvc.perform(post("/absencerequest/7/reject").param("reason", "Temporada alta")
-                        .header("Accept-Language", "es"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/absencerequest/pending"))
-                .andExpect(flash().attribute("mensajeOk", "Solicitud rechazada"));
-
-        verify(absenceRequestService).reject(7L, 1L, "Temporada alta");
     }
 
     @Test

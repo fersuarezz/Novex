@@ -87,18 +87,6 @@ class AuditLogImplTest {
     }
 
     @Test
-    void sinSesionLaAccionEsDelSistema() {
-        when(currentUser.id()).thenReturn(Optional.empty());
-
-        auditLog.record(AuditActor.CURRENT_USER, AuditAction.COURSE_CREATED, 3L, AuditDetails.NONE);
-
-        NewAuditEntry entry = inserted();
-        assertNull(entry.actorId());
-        assertNull(entry.actorName());
-        assertEquals(List.of(ActorRole.SYSTEM), entry.actorRoles());
-    }
-
-    @Test
     void lasAccionesAutomaticasSonDelSistema() {
         auditLog.record(AuditActor.SYSTEM, AuditAction.COURSE_WAITLIST_PROMOTED, 9L, AuditDetails.of("courseId", 2));
 

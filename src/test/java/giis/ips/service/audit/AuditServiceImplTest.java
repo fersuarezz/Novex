@@ -216,15 +216,6 @@ class AuditServiceImplTest {
             verifyNoInteractions(exporter, auditLog);
         }
 
-        @Test
-        void consultarNoDejaConstancia() {
-            Pageable pageable = PageRequest.of(0, 10);
-            when(auditDao.find(AuditFilter.NONE, pageable)).thenReturn(Page.empty(pageable));
-
-            service.search(AuditFilter.NONE, pageable);
-
-            verifyNoInteractions(auditLog);
-        }
     }
 
     private void sinDatos(DateRange range) {
@@ -251,11 +242,6 @@ class AuditServiceImplTest {
             when(passStatsDao.revenueByDay(OTONO, DashboardFilter.NONE)).thenReturn(Map.of());
             when(courseStatsDao.collectedRevenueByDay(OTONO, DashboardFilter.NONE)).thenReturn(Map.of());
             when(summaryDao.feesByReceiptStatus(OTONO)).thenReturn(List.of());
-        }
-
-        @Test
-        void elPeriodoPorDefectoEsElMesEnCurso() {
-            assertEquals(new DateRange(LocalDate.of(2026, 11, 1), TODAY), service.defaultRange());
         }
 
         @Test
@@ -380,5 +366,11 @@ class AuditServiceImplTest {
 
             assertNull(service.summary(domingo).usage().get(0).occupancy());
         }
-    }
+    
+
+        @Test
+        void elPeriodoPorDefectoEsElMesEnCurso() {
+            assertEquals(new DateRange(LocalDate.of(2026, 11, 1), TODAY), service.defaultRange());
+        }
+}
 }

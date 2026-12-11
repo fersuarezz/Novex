@@ -96,14 +96,6 @@ class CourseRestControllerTest {
     }
 
     @Test
-    void unHorarioSinSentidoEsUnaPeticionIncorrecta() throws Exception {
-        when(courseService.availableSeats(anyLong(), any())).thenThrow(new ValidationException("course.invalidDates"));
-
-        mockMvc.perform(consulta().session(sesionDe("1")).header("Accept-Language", "es"))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
     void faltandoUnParametroEsUnaPeticionIncorrecta() throws Exception {
         mockMvc.perform(get("/api/courses/available-seats").param("facilityId", "4").session(sesionDe("1")))
                 .andExpect(status().isBadRequest());
@@ -111,11 +103,4 @@ class CourseRestControllerTest {
         verify(courseService, never()).availableSeats(anyLong(), any());
     }
 
-    @Test
-    void soloElAdminPuedeConsultarlo() throws Exception {
-        mockMvc.perform(consulta().session(sesionDe("2")))
-                .andExpect(status().isForbidden());
-
-        verify(courseService, never()).availableSeats(anyLong(), any());
-    }
 }

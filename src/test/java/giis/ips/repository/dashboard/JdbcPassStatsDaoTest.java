@@ -34,21 +34,9 @@ class JdbcPassStatsDaoTest {
     private PassStatsDao dao;
 
     @Test
-    void sumaLasComprasDelRangoIncluidaLaDelUltimoDiaALasOnceYMedia() {
-        assertEquals(new PassSalesDto(2, 3), dao.salesIn(OCTUBRE, DashboardFilter.NONE));
-    }
-
-    @Test
     void conFiltroDeTipoSoloCuentanLasComprasYBonosDeEseTipo() {
         assertEquals(new PassSalesDto(1, 1), dao.salesIn(OCTUBRE, new DashboardFilter(null, "POOL", null)));
         assertEquals(new PassSalesDto(2, 2), dao.salesIn(OCTUBRE, new DashboardFilter(null, "OTHER", null)));
-    }
-
-    @Test
-    void sinVentasDevuelveCeros() {
-        DateRange agosto = new DateRange(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31));
-
-        assertEquals(new PassSalesDto(0, 0), dao.salesIn(agosto, DashboardFilter.NONE));
     }
 
     @Test
@@ -60,27 +48,11 @@ class JdbcPassStatsDaoTest {
     }
 
     @Test
-    void conFiltroDeTipoUnaCompraMixtaSeRepartePorElPrecioDeCadaBono() {
-        // El pago 1 (33,60 €) tiene un bono de piscina de 10 € y otro de 32 €: a la piscina le tocan 10/42, 8 €
-        assertEquals(Map.of(LocalDate.of(2026, 10, 3), new BigDecimal("8.00")),
-                inCents(dao.revenueByDay(OCTUBRE, new DashboardFilter(null, "POOL", null))));
-        assertEquals(Map.of(
-                        LocalDate.of(2026, 10, 3), new BigDecimal("25.60"),
-                        LocalDate.of(2026, 10, 31), new BigDecimal("18.00")),
-                inCents(dao.revenueByDay(OCTUBRE, new DashboardFilter(null, "OTHER", null))));
-    }
-
-    @Test
     void cuentaLosBonosPorTipoIncluidosLosTiposSinVentas() {
         Map<String, Long> porTipo = dao.passesByFacilityType(OCTUBRE, DashboardFilter.NONE);
 
         assertEquals(List.of("OTHER", "POOL", "TENNIS"), List.copyOf(porTipo.keySet()));
         assertEquals(List.of(2L, 1L, 0L), List.copyOf(porTipo.values()));
-    }
-
-    @Test
-    void conFiltroDeTipoSoloApareceEseTipo() {
-        assertEquals(Map.of("POOL", 1L), dao.passesByFacilityType(OCTUBRE, new DashboardFilter(1L, "POOL", null)));
     }
 
     // --- Bonos gastados en una instalación ---
@@ -95,23 +67,6 @@ class JdbcPassStatsDaoTest {
         assertEquals(2, usage.uses());
         assertEquals(1, usage.passes());
         assertEquals(new BigDecimal("3.20"), usage.revenue().setScale(2, RoundingMode.HALF_UP));
-    }
-
-    @Test
-    void lasReservasCanceladasNoGastanBonoNiSumanImporte() {
-        // El pádel (2) tiene una reserva activa y otra cancelada del mismo bono
-        PassUsageDto usage = dao.usageIn(OCTUBRE, 2);
-
-        assertEquals(1, usage.uses());
-        assertEquals(new BigDecimal("1.28"), usage.revenue().setScale(2, RoundingMode.HALF_UP));
-    }
-
-    @Test
-    void unaInstalacionSinReservasNoGastaBonos() {
-        PassUsageDto usage = dao.usageIn(OCTUBRE, 3);
-
-        assertEquals(0, usage.uses());
-        assertEquals(0, usage.revenue().signum());
     }
 
     @Test

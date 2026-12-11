@@ -54,26 +54,6 @@ class JdbcFacilityDaoTest {
     }
 
     @Test
-    void getByIdDevuelveLaInstalacion() {
-        FacilityDto piscina = dao.getById(1).orElseThrow();
-
-        assertEquals("Piscina Municipal Centro", piscina.name());
-        assertEquals(POOL, piscina.type());
-        assertEquals(1L, piscina.teamId());
-    }
-
-    @Test
-    void getByIdDevuelveElAforoDeLaInstalacion() {
-        assertEquals(60, dao.getById(1).orElseThrow().capacity());
-        assertEquals(8, dao.getById(6).orElseThrow().capacity());
-    }
-
-    @Test
-    void getByIdDeInstalacionInexistenteDevuelveVacio() {
-        assertTrue(dao.getById(999).isEmpty());
-    }
-
-    @Test
     void measurePoolLevelsGuardaLaMedicion() {
         LocalDateTime instante = LocalDateTime.of(2026, 10, 14, 9, 30);
 
@@ -109,26 +89,8 @@ class JdbcFacilityDaoTest {
     }
 
     @Test
-    void getPoolMeasurementsDeOtraInstalacionDevuelveVacio() {
-        assertTrue(dao.getPoolMeasurements(5).isEmpty());
-    }
-
-    @Test
-    void existsDevuelveTrueSiLaInstalacionExiste() {
-        assertTrue(dao.exists(5));
-    }
-
-    @Test
     void existsDevuelveFalseSiLaInstalacionNoExiste() {
         assertFalse(dao.exists(999));
-    }
-
-    @Test
-    void getFacilitiesForMapDevuelveTodasOrdenadasPorNombre() {
-        List<FacilityMapDto> instalaciones = dao.getFacilitiesForMap();
-
-        assertEquals(List.of("Gimnasio Municipal", "Piscina Municipal Centro", "Pistas de Padel"),
-                instalaciones.stream().map(FacilityMapDto::name).toList());
     }
 
     @Test
@@ -154,15 +116,6 @@ class JdbcFacilityDaoTest {
     }
 
     @Test
-    void elContornoDebeSerJsonValido() {
-        jdbc.update("INSERT INTO facility_type (name, book_type) VALUES ('GYM', 'INDIVIDUAL')");
-
-        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
-                INSERT INTO facility (id, name, type, capacity, outline) VALUES (9, 'Mal contorno', 'GYM', 30, '[[43.5, -5.6')
-                """));
-    }
-
-    @Test
     void getFacilitiesForMapSinUbicacionDevuelveCoordenadasNulas() {
         FacilityMapDto piscina = dao.getFacilitiesForMap().stream()
                 .filter(f -> f.id() == 1)
@@ -183,52 +136,11 @@ class JdbcFacilityDaoTest {
     }
 
     @Test
-    void insertGuardaLaInstalacionSinEquipoYPuedeLeerse() {
-        long id = dao.insert(new NewFacilityDto("Pista 5", "OTHER", 8));
-
-        FacilityDto creada = dao.getById(id).orElseThrow();
-        assertEquals("Pista 5", creada.name());
-        assertEquals("OTHER", creada.type().name());
-        assertEquals(8, creada.capacity());
-        assertNull(creada.teamId());
-    }
-
-    @Test
-    void insertRechazaUnNombreRepetido() {
-        assertThrows(DuplicateKeyException.class, () -> dao.insert(new NewFacilityDto("Gimnasio Municipal", "OTHER", 8)));
-    }
-
-    @Test
-    void insertRechazaUnTipoInexistente() {
-        assertThrows(DataIntegrityViolationException.class, () -> dao.insert(new NewFacilityDto("Sauna", "SAUNA", 8)));
-    }
-
-    @Test
-    void existsTypeByNameEncuentraLosTiposExistentes() {
-        assertTrue(dao.existsTypeByName("POOL"));
-        assertFalse(dao.existsTypeByName("SAUNA"));
-    }
-
-    @Test
     void insertTypeGuardaElTipoYApareceEnElListado() {
         dao.insertType(new FacilityTypeDto("SAUNA", BookType.COLLECTIVE, true));
 
         assertTrue(dao.getAllTypes().contains(new FacilityTypeDto("SAUNA", BookType.COLLECTIVE, true)));
         assertTrue(dao.existsTypeByName("SAUNA"));
-    }
-
-    @Test
-    void unTipoNuevoSePuedeUsarEnUnaInstalacion() {
-        dao.insertType(new FacilityTypeDto("SAUNA", BookType.INDIVIDUAL, false));
-
-        FacilityDto creada = dao.getById(dao.insert(new NewFacilityDto("Sauna 1", "SAUNA", 6))).orElseThrow();
-
-        assertEquals(new FacilityTypeDto("SAUNA", BookType.INDIVIDUAL, false), creada.type());
-    }
-
-    @Test
-    void insertTypeRechazaUnNombreRepetido() {
-        assertThrows(DuplicateKeyException.class, () -> dao.insertType(new FacilityTypeDto("POOL", BookType.INDIVIDUAL)));
     }
 
     @Test

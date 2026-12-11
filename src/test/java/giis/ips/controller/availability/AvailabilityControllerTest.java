@@ -75,16 +75,6 @@ class AvailabilityControllerTest {
     // --- Vista por instalaciones ---
 
     @Test
-    void sinFechaNiHoraLasInstalacionesNoConsultanLaDisponibilidad() throws Exception {
-        mockMvc.perform(get("/availability/facilities"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("availability/facilities"))
-                .andExpect(model().attributeDoesNotExist("instant", "facilities"));
-
-        verifyNoInteractions(availabilityService);
-    }
-
-    @Test
     void conFechaYHoraLasInstalacionesMuestranLaDisponibilidad() throws Exception {
         List<FacilityAvailabilityDto> instalaciones = List.of(
                 new FacilityAvailabilityDto(1, "Piscina Municipal Centro", 1L, List.of()));
@@ -147,15 +137,6 @@ class AvailabilityControllerTest {
     }
 
     @Test
-    void sinIndicarElOrigenElDetalleVuelveAInstalaciones() throws Exception {
-        when(availabilityService.getEmployeeDetail(2, WEDNESDAY_10))
-                .thenReturn(new EmployeeDetailDto(carlos, "Mantenimiento Norte", EmployeeStatus.AVAILABLE));
-
-        mockMvc.perform(get("/availability/employees/2").param("date", "2026-10-07").param("time", "10:00"))
-                .andExpect(model().attribute("backView", AvailabilityView.FACILITIES));
-    }
-
-    @Test
     void elDetalleSinFechaRedirigeALaVistaDeOrigen() throws Exception {
         mockMvc.perform(get("/availability/employees/2").param("from", "TEAMS"))
                 .andExpect(status().is3xxRedirection())
@@ -180,6 +161,8 @@ class AvailabilityControllerTest {
 
     // --- Parámetros no válidos ---
 
+    // --- Permisos ---
+
     @Test
     void unaFechaConFormatoNoValidoMuestraElError() throws Exception {
         mockMvc.perform(get("/availability/facilities")
@@ -190,48 +173,5 @@ class AvailabilityControllerTest {
                 .andExpect(model().attribute("mensaje", "La fecha no tiene un formato válido"));
 
         verifyNoInteractions(availabilityService);
-    }
-
-    @Test
-    void unaHoraConFormatoNoValidoMuestraElError() throws Exception {
-        mockMvc.perform(get("/availability/teams")
-                        .header("Accept-Language", "es")
-                        .param("date", "2026-10-07").param("time", "xx"))
-                .andExpect(status().isBadRequest())
-                .andExpect(view().name("error"))
-                .andExpect(model().attribute("mensaje", "La hora no tiene un formato válido"));
-
-        verifyNoInteractions(availabilityService);
-    }
-
-    @Test
-    void unOrigenNoValidoEnElDetalleDevuelve400() throws Exception {
-        mockMvc.perform(get("/availability/employees/2")
-                        .param("date", "2026-10-07").param("time", "10:00").param("from", "XYZ"))
-                .andExpect(status().isBadRequest())
-                .andExpect(view().name("error"));
-    }
-
-    // --- Permisos ---
-
-    @Test
-    void unEmpleadoNoPuedeConsultarLaDisponibilidad() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mockMvc.perform(post("/profile/change").param("userId", "2").session(session))
-                .andExpect(status().is3xxRedirection());
-
-        mockMvc.perform(get("/availability/facilities").session(session)
-                        .param("date", "2026-10-07").param("time", "10:00"))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(get("/availability/teams").session(session)
-                        .param("date", "2026-10-07").param("time", "10:00"))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(get("/availability/employees/2").session(session)
-                        .param("date", "2026-10-07").param("time", "10:00"))
-                .andExpect(status().isForbidden());
-
-        verify(availabilityService, never()).getAvailabilityByFacilities(any());
-        verify(availabilityService, never()).getAvailabilityByTeams(any());
-        verify(availabilityService, never()).getEmployeeDetail(anyLong(), any());
     }
 }

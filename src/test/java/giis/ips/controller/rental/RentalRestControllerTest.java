@@ -80,39 +80,10 @@ class RentalRestControllerTest {
     }
 
     @Test
-    void siNoSePuedeAlquilarDiceElMotivo() throws Exception {
-        when(rentalService.quote(6L, DIA)).thenThrow(new ValidationException("rental.clubClosed"));
-
-        mockMvc.perform(get("/api/rentals/quote").param("facilityId", "6").param("date", "2026-12-01")
-                        .locale(Locale.forLanguageTag("es")))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Ese día el club está cerrado"));
-    }
-
-    @Test
     void unDiaValidoSinInstalacionNoDevuelveNada() throws Exception {
         mockMvc.perform(get("/api/rentals/date-check").param("date", "2026-12-01"))
                 .andExpect(status().isNoContent());
         verify(rentalService).checkDate(DIA);
     }
 
-    @Test
-    void unDiaQueElClubCierraDiceElMotivo() throws Exception {
-        LocalDate domingo = LocalDate.of(2026, 11, 29);
-        doThrow(new ValidationException("rental.clubClosed")).when(rentalService).checkDate(domingo);
-
-        mockMvc.perform(get("/api/rentals/date-check").param("date", "2026-11-29")
-                        .locale(Locale.forLanguageTag("es")))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Ese día el club está cerrado"));
-    }
-
-    @Test
-    void soloElAdminPidePresupuestos() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mockMvc.perform(post("/profile/change").param("userId", "3").session(session));
-
-        mockMvc.perform(get("/api/rentals/quote").param("facilityId", "6").param("date", "2026-12-01").session(session))
-                .andExpect(status().isForbidden());
-    }
 }

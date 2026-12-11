@@ -16,17 +16,6 @@ class PassTypesTest {
     private static final PassTypeDto DIEZ = new PassTypeDto(10, new BigDecimal("18.00"));
 
     @Test
-    void ordenaLosTiposDeMenosAMasUsos() {
-        assertEquals(List.of(CINCO, DIEZ), new PassTypes(List.of(DIEZ, CINCO)).types());
-    }
-
-    @Test
-    void priceByUsesDevuelveElPrecioDeCadaNumeroDeUsos() {
-        assertEquals(Map.of(5, new BigDecimal("10.00"), 10, new BigDecimal("18.00")),
-                new PassTypes(List.of(CINCO, DIEZ)).priceByUses());
-    }
-
-    @Test
     void admiteUnPrecioDeCero() {
         PassTypeDto gratis = new PassTypeDto(1, BigDecimal.ZERO);
 

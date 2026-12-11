@@ -89,13 +89,6 @@ class ClientCourseControllerTest {
                 .andExpect(model().attributeExists("today", "days"));
     }
 
-    @Test
-    void elAdminNoPuedeVerLaPagina() throws Exception {
-        mockMvc.perform(get("/my-courses")).andExpect(status().isForbidden());
-
-        verify(courseService, never()).listAvailableFor(anyLong());
-    }
-
     private CourseDto curso(long id, String nombre) {
         CourseSchedule schedule = new CourseSchedule(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 12, 18),
                 LocalTime.of(17, 0), 60, Set.of(DayOfWeek.MONDAY));

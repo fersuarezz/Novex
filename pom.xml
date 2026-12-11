@@ -234,6 +234,42 @@
 				</executions>
 			</plugin>
 
+			<!-- Mutation testing (PIT): solo en local, no se ejecuta en el build ni en CI. Se lanza a mano con:
+			     mvn test-compile org.pitest:pitest-maven:mutationCoverage
+			     Informe en target/pit-reports/index.html -->
+			<plugin>
+				<groupId>org.pitest</groupId>
+				<artifactId>pitest-maven</artifactId>
+				<version>1.30.2</version>
+				<dependencies>
+					<dependency>
+						<groupId>org.pitest</groupId>
+						<artifactId>pitest-junit5-plugin</artifactId>
+						<version>1.2.3</version>
+					</dependency>
+				</dependencies>
+				<configuration>
+					<targetClasses>
+						<param>giis.ips.service.*</param>
+						<param>giis.ips.domain.*</param>
+						<param>giis.ips.util.*</param>
+						<param>giis.ips.security.*</param>
+					</targetClasses>
+					<targetTests>
+						<param>giis.ips.service.*</param>
+						<param>giis.ips.domain.*</param>
+						<param>giis.ips.util.*</param>
+						<param>giis.ips.security.*</param>
+					</targetTests>
+					<outputFormats>
+						<param>HTML</param>
+						<param>XML</param>
+					</outputFormats>
+					<timestampedReports>false</timestampedReports>
+					<threads>4</threads>
+				</configuration>
+			</plugin>
+
 			<!-- reports test estandar de maven -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
@@ -311,4 +347,46 @@
 			</plugin>
 		</plugins>
 	</build>
+	<profiles>
+		<!-- Mutation testing de los controladores (WebMvcTest): mvn test-compile org.pitest:pitest-maven:mutationCoverage -Ppit-controllers -->
+		<profile>
+			<id>pit-controllers</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.pitest</groupId>
+						<artifactId>pitest-maven</artifactId>
+						<configuration>
+							<targetClasses combine.self="override">
+								<param>giis.ips.controller.*</param>
+							</targetClasses>
+							<targetTests combine.self="override">
+								<param>giis.ips.controller.*</param>
+							</targetTests>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+		<!-- Mutation testing de los repositorios (Testcontainers; necesita Docker): mvn test-compile org.pitest:pitest-maven:mutationCoverage -Ppit-repositories -->
+		<profile>
+			<id>pit-repositories</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.pitest</groupId>
+						<artifactId>pitest-maven</artifactId>
+						<configuration>
+							<targetClasses combine.self="override">
+								<param>giis.ips.repository.*</param>
+							</targetClasses>
+							<targetTests combine.self="override">
+								<param>giis.ips.repository.*</param>
+							</targetTests>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>

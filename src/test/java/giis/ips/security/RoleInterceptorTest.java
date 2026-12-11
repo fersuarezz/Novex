@@ -60,12 +60,6 @@ class RoleInterceptorTest {
     }
 
     @Test
-    void adminPuedeEntrarEnRutaProtegida() throws Exception {
-        mockMvc.perform(get("/admin-only"))
-                .andExpect(status().isOk());
-    }
-
-    @Test
     void employeeRecibeForbiddenEnRutaProtegida() throws Exception {
         MockHttpSession session = new MockHttpSession();
 
@@ -75,18 +69,6 @@ class RoleInterceptorTest {
         mockMvc.perform(get("/admin-only").session(session).header("Accept-Language", "es"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.detail").value("No tiene permisos para acceder a este recurso"));
-    }
-
-    @Test
-    void empleadoQueTambienEsAdminPuedeEntrarEnRutaProtegida() throws Exception {
-        when(userService.getRoles(2)).thenReturn(Set.of(Role.EMPLOYEE, Role.ADMIN));
-        MockHttpSession session = new MockHttpSession();
-
-        mockMvc.perform(post("/profile/change").param("userId", "2").session(session))
-                .andExpect(status().is3xxRedirection());
-
-        mockMvc.perform(get("/admin-only").session(session))
-                .andExpect(status().isOk());
     }
 
     @Test

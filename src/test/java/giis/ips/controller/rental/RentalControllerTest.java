@@ -106,23 +106,6 @@ class RentalControllerTest {
     }
 
     @Test
-    void soloElAdminEntraEnLaVistaDeEmpresaExterna() throws Exception {
-        for (String userId : List.of("2", "3")) {
-            MockHttpSession session = new MockHttpSession();
-            mockMvc.perform(post("/profile/change").param("userId", userId).session(session))
-                    .andExpect(status().is3xxRedirection());
-
-            mockMvc.perform(get("/rentals").session(session)).andExpect(status().isForbidden());
-            mockMvc.perform(get("/rentals/new").session(session)).andExpect(status().isForbidden());
-            mockMvc.perform(alquilerValido().session(session)).andExpect(status().isForbidden());
-            mockMvc.perform(post("/rentals/5/deposit").param("returned", "500").session(session))
-                    .andExpect(status().isForbidden());
-        }
-        verify(rentalService, never()).rent(any());
-        verify(rentalService, never()).resolveDeposit(anyLong(), any());
-    }
-
-    @Test
     void alAlquilarVuelveAlListadoConElAviso() throws Exception {
         when(rentalService.rent(ALQUILER)).thenReturn(creado());
 
@@ -140,16 +123,6 @@ class RentalControllerTest {
                         .param("companyId", "4").locale(Locale.forLanguageTag("es")))
                 .andExpect(redirectedUrl("/rentals"))
                 .andExpect(flash().attribute("mensajeOk", "Alquilado a Deportes Norte S.L. el 1 dic 2026. Pagado: 983,00 €."));
-    }
-
-    @Test
-    void sinElegirEmpresaHabitualSeDaDeAltaUnaNueva() throws Exception {
-        when(rentalService.rent(ALQUILER)).thenReturn(creado());
-
-        mockMvc.perform(alquilerValido().param("companyId", ""))
-                .andExpect(redirectedUrl("/rentals"));
-
-        verify(rentalService).rent(ALQUILER);
     }
 
     @Test

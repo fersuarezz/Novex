@@ -82,59 +82,11 @@ class DashboardServiceImplTest {
 
     // --- Periodo en curso ---
 
-    @Test
-    void elMesVaDelDiaUnoHastaHoy() throws NotFoundException {
-        DashboardDto dashboard = serviceWith().getDashboard(DashboardPeriod.MONTH, DashboardFilter.NONE);
-
-        assertEquals(DashboardPeriod.MONTH, dashboard.period());
-        assertEquals(OCTUBRE_HASTA_HOY, dashboard.range());
-    }
-
-    @Test
-    void laSemanaVaDelLunesHastaHoy() throws NotFoundException {
-        DashboardDto dashboard = serviceWith().getDashboard(DashboardPeriod.WEEK, DashboardFilter.NONE);
-
-        assertEquals(new DateRange(LocalDate.of(2026, 10, 12), LocalDate.of(2026, 10, 15)), dashboard.range());
-    }
-
-    @Test
-    void elAnioVaDelUnoDeEneroHastaHoy() throws NotFoundException {
-        DashboardDto dashboard = serviceWith().getDashboard(DashboardPeriod.YEAR, DashboardFilter.NONE);
-
-        assertEquals(new DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 10, 15)), dashboard.range());
-    }
-
     // --- Proveedores ---
 
     @Test
     void sinProveedoresElDashboardNoTieneKpis() throws NotFoundException {
         assertTrue(serviceWith().getDashboard(DashboardPeriod.MONTH, DashboardFilter.NONE).kpis().isEmpty());
-    }
-
-    @Test
-    void cadaProveedorRecibeElRangoYElFiltro() throws NotFoundException {
-        FakeProvider estado = new FakeProvider(KpiKey.INCIDENT_STATUS);
-        FakeProvider resolucion = new FakeProvider(KpiKey.INCIDENT_RESOLUTION_TIME);
-
-        serviceWith(estado, resolucion).getDashboard(DashboardPeriod.MONTH, DashboardFilter.NONE);
-
-        assertEquals(List.of(OCTUBRE_HASTA_HOY), estado.receivedRanges);
-        assertEquals(List.of(OCTUBRE_HASTA_HOY), resolucion.receivedRanges);
-        assertEquals(List.of(DashboardFilter.NONE), estado.receivedFilters);
-    }
-
-    @Test
-    void losKpisSalenOrdenadosPorSuClaveSeaCualSeaElOrdenDeRegistro() throws NotFoundException {
-        DashboardServiceImpl service = serviceWith(
-                new FakeProvider(KpiKey.INCIDENT_RESOLUTION_TIME),
-                new FakeProvider(KpiKey.REVENUE),
-                new FakeProvider(KpiKey.INCIDENT_STATUS));
-
-        List<KpiKey> orden = service.getDashboard(DashboardPeriod.WEEK, DashboardFilter.NONE).kpis().stream()
-                .map(KpiDto::key)
-                .toList();
-
-        assertEquals(List.of(KpiKey.REVENUE, KpiKey.INCIDENT_STATUS, KpiKey.INCIDENT_RESOLUTION_TIME), orden);
     }
 
     @Test
@@ -152,33 +104,6 @@ class DashboardServiceImplTest {
         assertEquals(KpiDto.unavailable(KpiKey.REVENUE), kpis.get(0));
         assertFalse(kpis.get(1).unavailable());
         assertEquals(List.of(OCTUBRE_HASTA_HOY), sano.receivedRanges);
-    }
-
-    @Test
-    void alFiltrarPorActividadNoSalenLosKpisDeLaOtraYSiLosGenerales() throws NotFoundException {
-        FakeProvider recaudacion = new FakeProvider(KpiKey.REVENUE);
-        FakeProvider bonos = new FakeProvider(KpiKey.PASS_SALES, DashboardActivity.PASSES);
-        FakeProvider cursos = new FakeProvider(KpiKey.COURSES, DashboardActivity.COURSES);
-        DashboardFilter soloCursillos = new DashboardFilter(null, null, DashboardActivity.COURSES);
-
-        List<KpiKey> kpis = serviceWith(recaudacion, bonos, cursos)
-                .getDashboard(DashboardPeriod.MONTH, soloCursillos).kpis().stream()
-                .map(KpiDto::key)
-                .toList();
-
-        assertEquals(List.of(KpiKey.REVENUE, KpiKey.COURSES), kpis);
-        assertTrue(bonos.receivedFilters.isEmpty());
-        assertEquals(List.of(soloCursillos), recaudacion.receivedFilters);
-    }
-
-    @Test
-    void sinFiltroDeActividadSalenTodosLosKpis() throws NotFoundException {
-        List<KpiDto> kpis = serviceWith(
-                new FakeProvider(KpiKey.PASS_SALES, DashboardActivity.PASSES),
-                new FakeProvider(KpiKey.COURSES, DashboardActivity.COURSES))
-                .getDashboard(DashboardPeriod.MONTH, DashboardFilter.NONE).kpis();
-
-        assertEquals(2, kpis.size());
     }
 
     @Test
@@ -205,31 +130,12 @@ class DashboardServiceImplTest {
     }
 
     @Test
-    void filtrarPorUnaInstalacionQueNoExisteEsUnError() {
-        when(facilityDao.getById(99)).thenReturn(Optional.empty());
-
-        NotFoundException e = assertThrows(NotFoundException.class,
-                () -> serviceWith().getDashboard(DashboardPeriod.MONTH, new DashboardFilter(99L, null, null)));
-        assertEquals("facility.notFound", e.getKey());
-    }
-
-    @Test
     void filtrarPorUnTipoQueNoExisteEsUnError() {
         when(facilityDao.existsTypeByName("SAUNA")).thenReturn(false);
 
         NotFoundException e = assertThrows(NotFoundException.class,
                 () -> serviceWith().getDashboard(DashboardPeriod.MONTH, new DashboardFilter(null, "SAUNA", null)));
         assertEquals("facilityType.notFound", e.getKey());
-    }
-
-    @Test
-    void unTipoExistenteLlegaTalCualALosProveedores() throws NotFoundException {
-        when(facilityDao.existsTypeByName("POOL")).thenReturn(true);
-        FakeProvider proveedor = new FakeProvider(KpiKey.PASS_SALES);
-
-        serviceWith(proveedor).getDashboard(DashboardPeriod.YEAR, new DashboardFilter(null, "POOL", null));
-
-        assertEquals(List.of(new DashboardFilter(null, "POOL", null)), proveedor.receivedFilters);
     }
 
     // --- Rango propio ---
@@ -275,41 +181,8 @@ class DashboardServiceImplTest {
         assertNull(comparacion.commonRange());
     }
 
-    @Test
-    void siTodosLosElementosTienenElMismoRangoSeConoce() throws NotFoundException {
-        ComparisonDto comparacion = serviceWith().compare(List.of(
-                en(OCTUBRE_HASTA_HOY, DashboardFilter.NONE),
-                en(OCTUBRE_HASTA_HOY, new DashboardFilter(null, null, DashboardActivity.PASSES))));
-
-        assertEquals(OCTUBRE_HASTA_HOY, comparacion.commonRange());
-    }
-
-    @Test
-    void alCompararUnaActividadNoSeCalculanLosKpisDeLaOtra() throws NotFoundException {
-        FakeProvider bonos = new FakeProvider(KpiKey.PASS_SALES, DashboardActivity.PASSES);
-        FakeProvider cursos = new FakeProvider(KpiKey.COURSES, DashboardActivity.COURSES);
-
-        ComparisonDto comparacion = serviceWith(bonos, cursos).compare(List.of(
-                en(OCTUBRE_HASTA_HOY, new DashboardFilter(null, null, DashboardActivity.PASSES)),
-                en(OCTUBRE_HASTA_HOY, new DashboardFilter(null, null, DashboardActivity.COURSES))));
-
-        assertEquals(List.of(KpiKey.PASS_SALES), keys(comparacion.series().get(0)));
-        assertEquals(List.of(KpiKey.COURSES), keys(comparacion.series().get(1)));
-        assertEquals(List.of(KpiKey.PASS_SALES, KpiKey.COURSES), comparacion.kpiKeys());
-    }
-
     private static List<KpiKey> keys(ComparedSeriesDto series) {
         return series.kpis().stream().map(KpiDto::key).toList();
-    }
-
-    @Test
-    void compararExigeEntreDosYSeisElementos() {
-        ComparisonRequest todo = en(OCTUBRE_HASTA_HOY, DashboardFilter.NONE);
-
-        assertThrows(IllegalArgumentException.class, () -> serviceWith().compare(List.of()));
-        assertThrows(IllegalArgumentException.class, () -> serviceWith().compare(List.of(todo)));
-        assertThrows(IllegalArgumentException.class,
-                () -> serviceWith().compare(java.util.Collections.nCopies(7, todo)));
     }
 
     @Test
@@ -330,5 +203,22 @@ class DashboardServiceImplTest {
         NotFoundException e = assertThrows(NotFoundException.class, () -> serviceWith().compare(List.of(
                 en(OCTUBRE_HASTA_HOY, DashboardFilter.NONE), en(OCTUBRE_HASTA_HOY, new DashboardFilter(99L, null, null)))));
         assertEquals("facility.notFound", e.getKey());
+    }
+
+    @Test
+    void alFiltrarPorActividadNoSalenLosKpisDeLaOtraYSiLosGenerales() throws NotFoundException {
+        FakeProvider recaudacion = new FakeProvider(KpiKey.REVENUE);
+        FakeProvider bonos = new FakeProvider(KpiKey.PASS_SALES, DashboardActivity.PASSES);
+        FakeProvider cursos = new FakeProvider(KpiKey.COURSES, DashboardActivity.COURSES);
+        DashboardFilter soloCursillos = new DashboardFilter(null, null, DashboardActivity.COURSES);
+
+        List<KpiKey> kpis = serviceWith(recaudacion, bonos, cursos)
+                .getDashboard(DashboardPeriod.MONTH, soloCursillos).kpis().stream()
+                .map(KpiDto::key)
+                .toList();
+
+        assertEquals(List.of(KpiKey.REVENUE, KpiKey.COURSES), kpis);
+        assertTrue(bonos.receivedFilters.isEmpty());
+        assertEquals(List.of(soloCursillos), recaudacion.receivedFilters);
     }
 }

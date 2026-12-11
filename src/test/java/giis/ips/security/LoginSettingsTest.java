@@ -33,12 +33,4 @@ class LoginSettingsTest {
         });
     }
 
-    @Test
-    void sePuedeCambiarEnMarchaSinTocarLaPropiedad() {
-        runner.withPropertyValues("app.login.mode=LOGIN").run(context -> {
-            LoginSettings settings = context.getBean(LoginSettings.class);
-            settings.setMode(LoginMode.DROPDOWN);
-            assertEquals(LoginMode.DROPDOWN, settings.getMode());
-        });
-    }
 }

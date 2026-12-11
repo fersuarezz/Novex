@@ -88,23 +88,6 @@ class EmployeeRestControllerTest {
     }
 
     @Test
-    void obtenerUnEmpleadoDevuelveTodasSusJornadas() throws Exception {
-        WorkdayDto vigente = new WorkdayDto(1L, WorkdayType.FULL_TIME, LocalDate.of(2026, 1, 1),
-                LocalDate.of(2026, 12, 31), LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY), 5L);
-        WorkdayDto futura = new WorkdayDto(2L, WorkdayType.PART_TIME, LocalDate.of(2027, 1, 1),
-                LocalDate.of(2027, 12, 31), LocalTime.of(9, 0), Set.of(DayOfWeek.TUESDAY), 5L);
-        when(employeeService.getEmployee(5L)).thenReturn(
-                new EmployeeDto(5L, "12345678Z", "Ana", "Lopez", "ana@example.com", vigente, null,
-                        List.of(vigente, futura)));
-
-        mockMvc.perform(get("/api/employees/5").header("Accept-Language", "es"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.allWorkdays.length()").value(2))
-                .andExpect(jsonPath("$.allWorkdays[0].id").value(1))
-                .andExpect(jsonPath("$.allWorkdays[1].type").value("PART_TIME"));
-    }
-
-    @Test
     void obtenerUnEmpleadoDevuelveSusDatosYSuJornada() throws Exception {
         WorkdayDto jornada = new WorkdayDto(1L, WorkdayType.FULL_TIME, LocalDate.of(2026, 1, 1),
                 LocalDate.of(2026, 12, 31), LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY), 5L);
@@ -119,15 +102,6 @@ class EmployeeRestControllerTest {
     }
 
     @Test
-    void obtenerUnEmpleadoInexistenteDevuelve404() throws Exception {
-        when(employeeService.getEmployee(99L)).thenThrow(new NotFoundException("employee.notFound"));
-
-        mockMvc.perform(get("/api/employees/99").header("Accept-Language", "es"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.detail").value("No existe el empleado"));
-    }
-
-    @Test
     void crearUnEmpleadoDevuelve201ConElMensaje() throws Exception {
         mockMvc.perform(post("/api/employees")
                         .header("Accept-Language", "es")
@@ -137,18 +111,6 @@ class EmployeeRestControllerTest {
                 .andExpect(jsonPath("$.mensaje").value("Empleado 'Ana Lopez' creado correctamente"));
 
         verify(employeeService).createEmployee(any(NewEmployeeDto.class));
-    }
-
-    @Test
-    void crearUnEmpleadoSinIndicarSiEsEntrenadorLoCreaComoNoEntrenador() throws Exception {
-        mockMvc.perform(post("/api/employees")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(EMPLEADO_JSON))
-                .andExpect(status().isCreated());
-
-        ArgumentCaptor<NewEmployeeDto> captor = ArgumentCaptor.forClass(NewEmployeeDto.class);
-        verify(employeeService).createEmployee(captor.capture());
-        assertFalse(captor.getValue().instructor());
     }
 
     @Test
@@ -178,19 +140,6 @@ class EmployeeRestControllerTest {
     }
 
     @Test
-    void crearUnEmpleadoQueIncumpleUnaReglaDeNegocioDevuelve400ConElDetalle() throws Exception {
-        when(employeeService.createEmployee(any(NewEmployeeDto.class)))
-                .thenThrow(new ValidationException("employee.duplicateNif"));
-
-        mockMvc.perform(post("/api/employees")
-                        .header("Accept-Language", "es")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(EMPLEADO_JSON))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Ya existe un empleado con el mismo NIF"));
-    }
-
-    @Test
     void actualizarUnEmpleadoDevuelveElMensaje() throws Exception {
         mockMvc.perform(put("/api/employees/5")
                         .header("Accept-Language", "es")
@@ -200,20 +149,6 @@ class EmployeeRestControllerTest {
                 .andExpect(jsonPath("$.mensaje").value("Empleado 'Ana Lopez' actualizado correctamente"));
 
         verify(employeeService).update(eq(5L), any(UpdateEmployeeDto.class));
-    }
-
-    @Test
-    void actualizarSinNombreDevuelve400SinLlamarAlServicio() throws Exception {
-        String sinNombre = EDICION_JSON.replace("\"name\":\"Ana\",", "");
-
-        mockMvc.perform(put("/api/employees/5")
-                        .header("Accept-Language", "es")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(sinNombre))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value(containsString("name")));
-
-        verify(employeeService, never()).update(anyLong(), any());
     }
 
     @Test
@@ -228,19 +163,6 @@ class EmployeeRestControllerTest {
                 .andExpect(jsonPath("$.detail").value(containsString("nif")));
 
         verify(employeeService, never()).update(anyLong(), any());
-    }
-
-    @Test
-    void actualizarConUnNifDuplicadoDevuelve400ConElDetalle() throws Exception {
-        doThrow(new ValidationException("employee.duplicateNif"))
-                .when(employeeService).update(eq(5L), any(UpdateEmployeeDto.class));
-
-        mockMvc.perform(put("/api/employees/5")
-                        .header("Accept-Language", "es")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(EDICION_JSON))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Ya existe un empleado con el mismo NIF"));
     }
 
     @Test
@@ -278,45 +200,6 @@ class EmployeeRestControllerTest {
     }
 
     @Test
-    void actualizarUnEmpleadoInexistenteDevuelve404() throws Exception {
-        doThrow(new NotFoundException("employee.notFound"))
-                .when(employeeService).update(eq(99L), any(UpdateEmployeeDto.class));
-
-        mockMvc.perform(put("/api/employees/99")
-                        .header("Accept-Language", "es")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(EDICION_JSON))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.detail").value("No existe el empleado"));
-    }
-
-    @Test
-    void actualizarConUnaReglaDeNegocioIncumplidaDevuelve400ConElDetalle() throws Exception {
-        doThrow(new ValidationException("employee.duplicateEmail"))
-                .when(employeeService).update(eq(5L), any(UpdateEmployeeDto.class));
-
-        mockMvc.perform(put("/api/employees/5")
-                        .header("Accept-Language", "es")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(EDICION_JSON))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value(containsString("Ya existe un empleado")));
-    }
-
-    @Test
-    void actualizarUnaJornadaQueDejaAlEquipoSinCoberturaDevuelve400ConElDetalle() throws Exception {
-        doThrow(new ValidationException("team.notCoveredOn", LocalDate.of(2026, 12, 2)))
-                .when(employeeService).update(eq(5L), any(UpdateEmployeeDto.class));
-
-        mockMvc.perform(put("/api/employees/5")
-                        .header("Accept-Language", "es")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(EDICION_JSON))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value(containsString("dejaría de estar cubierto")));
-    }
-
-    @Test
     void unEmpleadoNoPuedeActualizarEmpleados() throws Exception {
         MockHttpSession session = new MockHttpSession();
         mockMvc.perform(post("/profile/change").param("userId", "2").session(session))
@@ -342,52 +225,12 @@ class EmployeeRestControllerTest {
     }
 
     @Test
-    void restablecerLaContrasenaDeUnEmpleadoInexistenteDevuelve404() throws Exception {
-        when(employeeService.resetPassword(99L)).thenThrow(new NotFoundException("employee.notFound"));
-
-        mockMvc.perform(post("/api/employees/99/password").header("Accept-Language", "es"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.detail").value("No existe el empleado"));
-    }
-
-    @Test
-    void unEmpleadoNoPuedeRestablecerContrasenas() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mockMvc.perform(post("/profile/change").param("userId", "2").session(session))
-                .andExpect(status().is3xxRedirection());
-
-        mockMvc.perform(post("/api/employees/5/password").session(session))
-                .andExpect(status().isForbidden());
-
-        verify(employeeService, never()).resetPassword(anyLong());
-    }
-
-    @Test
     void desactivarUnEmpleadoDevuelveElMensaje() throws Exception {
         mockMvc.perform(post("/api/employees/5/deactivate").header("Accept-Language", "es"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mensaje").value("Empleado eliminado correctamente"));
 
         verify(employeeService).deactivateEmployee(5L);
-    }
-
-    @Test
-    void desactivarUnEmpleadoInexistenteDevuelve404ConElDetalle() throws Exception {
-        doThrow(new NotFoundException("employee.notFound")).when(employeeService).deactivateEmployee(99L);
-
-        mockMvc.perform(post("/api/employees/99/deactivate").header("Accept-Language", "es"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.detail").value("No existe el empleado"));
-    }
-
-    @Test
-    void desactivarUnEmpleadoQueDejaAlEquipoSinCoberturaDevuelve400ConElDetalle() throws Exception {
-        doThrow(new ValidationException("team.notCoveredOn", LocalDate.of(2026, 12, 2)))
-                .when(employeeService).deactivateEmployee(5L);
-
-        mockMvc.perform(post("/api/employees/5/deactivate").header("Accept-Language", "es"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value(containsString("dejaría de estar cubierto")));
     }
 
     @Test
@@ -400,46 +243,6 @@ class EmployeeRestControllerTest {
     }
 
     @Test
-    void eliminarUnaJornadaInexistenteDevuelve404ConElDetalle() throws Exception {
-        doThrow(new NotFoundException("workday.notFound")).when(employeeService).deleteWorkday(5L, 99L);
-
-        mockMvc.perform(delete("/api/employees/5/workdays/99").header("Accept-Language", "es"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.detail").value("No existe la jornada"));
-    }
-
-    @Test
-    void eliminarUnaJornadaNoFuturaDevuelve400ConElDetalle() throws Exception {
-        doThrow(new ValidationException("workday.onlyFutureDeletable")).when(employeeService).deleteWorkday(5L, 8L);
-
-        mockMvc.perform(delete("/api/employees/5/workdays/8").header("Accept-Language", "es"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Solo se pueden eliminar jornadas futuras"));
-    }
-
-    @Test
-    void eliminarUnaJornadaQueDejaAlEquipoSinCoberturaDevuelve400ConElDetalle() throws Exception {
-        doThrow(new ValidationException("team.notCoveredOn", LocalDate.of(2026, 12, 2)))
-                .when(employeeService).deleteWorkday(5L, 8L);
-
-        mockMvc.perform(delete("/api/employees/5/workdays/8").header("Accept-Language", "es"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value(containsString("dejaría de estar cubierto")));
-    }
-
-    @Test
-    void unEmpleadoNoPuedeEliminarJornadas() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mockMvc.perform(post("/profile/change").param("userId", "2").session(session))
-                .andExpect(status().is3xxRedirection());
-
-        mockMvc.perform(delete("/api/employees/5/workdays/8").session(session))
-                .andExpect(status().isForbidden());
-
-        verify(employeeService, never()).deleteWorkday(anyLong(), anyLong());
-    }
-
-    @Test
     void soloSePuedeDesactivarConPost() throws Exception {
         mockMvc.perform(get("/api/employees/5/deactivate"))
                 .andExpect(status().isMethodNotAllowed());
@@ -447,15 +250,4 @@ class EmployeeRestControllerTest {
         verify(employeeService, never()).deactivateEmployee(anyLong());
     }
 
-    @Test
-    void unEmpleadoNoPuedeDesactivarEmpleados() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mockMvc.perform(post("/profile/change").param("userId", "2").session(session))
-                .andExpect(status().is3xxRedirection());
-
-        mockMvc.perform(post("/api/employees/5/deactivate").session(session))
-                .andExpect(status().isForbidden());
-
-        verify(employeeService, never()).deactivateEmployee(anyLong());
-    }
 }

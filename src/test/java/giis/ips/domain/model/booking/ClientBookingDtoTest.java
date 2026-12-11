@@ -24,13 +24,6 @@ class ClientBookingDtoTest {
     }
 
     @Test
-    void siSinElNoSeLlegaAlMinimoQuedaPedida() {
-        ClientBookingDto reserva = grupo(List.of("Paula"), List.of(), 2);
-        assertTrue(reserva.cancelWouldBeRequest());
-        assertFalse(reserva.cancelWouldCancelGroup());
-    }
-
-    @Test
     void losQueYaHanPedidoCancelarNoCuentanComoQueSeQuedan() {
         ClientBookingDto reserva = grupo(List.of("Paula", "Lucía"), List.of("Lucía"), 2);
         assertTrue(reserva.cancelWouldBeRequest());

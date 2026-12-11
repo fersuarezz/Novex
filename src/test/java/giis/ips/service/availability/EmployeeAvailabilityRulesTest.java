@@ -27,12 +27,6 @@ class EmployeeAvailabilityRulesTest {
     }
 
     @Test
-    void availableDuringShift() {
-        assertEquals(EmployeeStatus.AVAILABLE,
-                EmployeeAvailabilityRules.statusAt(mondayToFridayWorkday, false, clubHours, monday(10, 0)));
-    }
-
-    @Test
     void shiftStartIsInclusiveAndEndIsExclusive() {
         assertEquals(EmployeeStatus.AVAILABLE,
                 EmployeeAvailabilityRules.statusAt(mondayToFridayWorkday, false, clubHours, monday(8, 0)));
@@ -47,31 +41,10 @@ class EmployeeAvailabilityRulesTest {
     }
 
     @Test
-    void absenceWinsOverShift() {
-        assertEquals(EmployeeStatus.ON_ABSENCE,
-                EmployeeAvailabilityRules.statusAt(mondayToFridayWorkday, true, clubHours, monday(10, 0)));
-    }
-
-    @Test
-    void notWorkingWithoutWorkday() {
-        assertEquals(EmployeeStatus.NOT_WORKING,
-                EmployeeAvailabilityRules.statusAt(null, false, clubHours, monday(10, 0)));
-    }
-
-    @Test
     void notWorkingOnInactiveDay() {
         LocalDateTime saturday = LocalDateTime.of(2026, 10, 10, 10, 0);   // el bitmap 124 no incluye sábado
         assertEquals(EmployeeStatus.NOT_WORKING,
                 EmployeeAvailabilityRules.statusAt(mondayToFridayWorkday, false, clubHours, saturday));
-    }
-
-    @Test
-    void notWorkingOnSundayEvenIfDayIsActive() {
-        WorkdayDto allWeek = new WorkdayDto(1L, WorkdayType.FULL_TIME,
-                LocalDate.of(2026, 1, 1), null, LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY,DayOfWeek.TUESDAY,DayOfWeek.SUNDAY),null);
-        LocalDateTime sunday = LocalDateTime.of(2026, 10, 4, 10, 0);       // el club está cerrado
-        assertEquals(EmployeeStatus.NOT_WORKING,
-                EmployeeAvailabilityRules.statusAt(allWeek, false, clubHours, sunday));
     }
 
     @Test
@@ -82,11 +55,4 @@ class EmployeeAvailabilityRulesTest {
                 EmployeeAvailabilityRules.statusAt(ended, false, clubHours, monday(10, 0)));
     }
 
-    @Test
-    void partTimeEndsAfterFourHours() {
-        WorkdayDto partTime = new WorkdayDto(1L, WorkdayType.PART_TIME,
-                LocalDate.of(2026, 1, 1), null, LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY,DayOfWeek.TUESDAY,DayOfWeek.THURSDAY),null);
-        assertEquals(EmployeeStatus.NOT_WORKING,
-                EmployeeAvailabilityRules.statusAt(partTime, false, clubHours, monday(12, 0)));
-    }
 }

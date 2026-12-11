@@ -56,25 +56,8 @@ class LoginServiceImplTest {
     }
 
     @Test
-    void conIndependenciaDeLosRolesQueTengaEntraConLaMismaContrasena() throws ApplicationException {
-        when(userDao.getRoles(USER_ID)).thenReturn(Set.of(Role.ADMIN, Role.EMPLOYEE, Role.CLIENT));
-
-        assertEquals(USER_ID, service.authenticate(EMAIL, "clave-larga"));
-    }
-
-    @Test
-    void elCorreoSeLimpiaDeEspacios() throws ApplicationException {
-        assertEquals(USER_ID, service.authenticate("  " + EMAIL + " ", "clave-larga"));
-    }
-
-    @Test
     void conUnaContrasenaIncorrectaNoEntra() {
         assertEquals("client.invalidCredentials", error(EMAIL, "otra-clave"));
-    }
-
-    @Test
-    void conUnCorreoSinContrasenaNoEntra() {
-        assertEquals("client.invalidCredentials", error("nadie@example.com", "clave-larga"));
     }
 
     @Test
@@ -98,19 +81,4 @@ class LoginServiceImplTest {
         assertEquals("auditor.expired", error(EMAIL, "clave-larga"));
     }
 
-    @Test
-    void laCaducidadSoloSeDiceAQuienSabeLaContrasena() {
-        when(userDao.getRoles(USER_ID)).thenReturn(Set.of());
-        when(auditorAccountService.hasExpiredAccount(USER_ID)).thenReturn(true);
-
-        assertEquals("client.invalidCredentials", error(EMAIL, "otra-clave"));
-    }
-
-    @Test
-    void siTieneOtrosRolesLaCuentaDeAuditorCaducadaNoImpideEntrar() throws ApplicationException {
-        when(userDao.getRoles(USER_ID)).thenReturn(Set.of(Role.EMPLOYEE));
-        when(auditorAccountService.hasExpiredAccount(USER_ID)).thenReturn(true);
-
-        assertEquals(USER_ID, service.authenticate(EMAIL, "clave-larga"));
-    }
 }

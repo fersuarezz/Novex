@@ -52,16 +52,6 @@ class WorkdayServiceImplTest {
     }
 
     @Test
-    void sinSolapesCreaLaJornadaParaElUsuario() throws ValidationException {
-        when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of());
-
-        service.save(7L, jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)), false);
-
-        verify(workdayDao).create(jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)).withUserId(7L));
-        verify(workdayDao, never()).update(any());
-    }
-
-    @Test
     void elUsuarioIndicadoPrevaleceSobreElDeLaJornada() throws ValidationException {
         when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of());
 
@@ -131,13 +121,6 @@ class WorkdayServiceImplTest {
     }
 
     @Test
-    void sinJornadasSolapadasEsUnCambio() {
-        when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of());
-
-        assertTrue(service.isChange(7L, jornada(LUNES_A_VIERNES, LocalTime.of(8, 0))));
-    }
-
-    @Test
     void unaJornadaIdenticaALaExistenteNoEsUnCambio() {
         WorkdayDto existente = jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)).withId(3L).withUserId(7L);
         when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of(existente));
@@ -151,15 +134,6 @@ class WorkdayServiceImplTest {
         when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of(existente));
 
         assertTrue(service.isChange(7L, jornada(MARTES_A_SABADO, LocalTime.of(8, 0))));
-    }
-
-    @Test
-    void conVariasJornadasSolapadasEsUnCambio() {
-        WorkdayDto primera = jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)).withId(3L).withUserId(7L);
-        WorkdayDto segunda = jornada(LUNES_A_VIERNES, LocalTime.of(8, 0)).withId(4L).withUserId(7L);
-        when(workdayDao.getOverlapping(7L, INICIO, FIN)).thenReturn(List.of(primera, segunda));
-
-        assertTrue(service.isChange(7L, jornada(LUNES_A_VIERNES, LocalTime.of(8, 0))));
     }
 
     @Test

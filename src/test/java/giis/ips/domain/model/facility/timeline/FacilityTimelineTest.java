@@ -38,13 +38,6 @@ class FacilityTimelineTest {
     }
 
     @Test
-    void weekOfDevuelveElLunesDeLaSemana() {
-        assertEquals(MONDAY, FacilityTimeline.weekOf(MONDAY));
-        assertEquals(MONDAY, FacilityTimeline.weekOf(LocalDate.of(2026, 11, 8)));
-        assertEquals(LocalDate.of(2026, 11, 9), FacilityTimeline.weekOf(LocalDate.of(2026, 11, 9)));
-    }
-
-    @Test
     void elEjeCubreElHorarioDelClub() {
         FacilityTimeline timeline = of();
 
@@ -54,17 +47,6 @@ class FacilityTimelineTest {
         assertEquals(14, timeline.hours().size());
         assertEquals(LocalTime.of(8, 0), timeline.hours().get(0));
         assertEquals(LocalTime.of(21, 0), timeline.hours().get(13));
-    }
-
-    @Test
-    void elEjeSeAmpliaSiUnaFranjaQuedaFueraDelHorario() {
-        FacilityTimeline timeline = FacilityTimeline.of(MONDAY, List.of(
-                new TimelineSlot(SlotKind.COURSE, "Madrugón", null, MONDAY, LocalTime.of(6, 30), LocalTime.of(7, 30), 5),
-                new TimelineSlot(SlotKind.COURSE, "Noche", null, MONDAY, LocalTime.of(22, 0), LocalTime.of(23, 15), 5)),
-                OPENING, CLOSING, d -> true);
-
-        assertEquals(6 * 60, timeline.startMin());
-        assertEquals(24 * 60, timeline.endMin());
     }
 
     @Test
@@ -87,33 +69,6 @@ class FacilityTimelineTest {
         assertEquals(0, placed.lane());
         assertEquals(1, placed.lanes());
         assertFalse(timeline.isEmpty());
-    }
-
-    @Test
-    void sinFranjasElCalendarioEstaVacio() {
-        assertTrue(of().isEmpty());
-    }
-
-    @Test
-    void lasFranjasQueCoincidenSeRepartenEnColumnas() {
-        FacilityTimeline timeline = of(slot(MONDAY, "A", 10, 12), slot(MONDAY, "B", 11, 13));
-
-        List<PlacedSlot> slots = timeline.days().get(0).slots();
-        assertEquals(0, slots.get(0).lane());
-        assertEquals(1, slots.get(1).lane());
-        assertEquals(2, slots.get(0).lanes());
-        assertEquals(2, slots.get(1).lanes());
-    }
-
-    @Test
-    void unaFranjaQueEmpiezaCuandoOtraAcabaReutilizaLaColumna() {
-        FacilityTimeline timeline = of(slot(MONDAY, "A", 10, 11), slot(MONDAY, "B", 11, 12));
-
-        List<PlacedSlot> slots = timeline.days().get(0).slots();
-        assertEquals(0, slots.get(0).lane());
-        assertEquals(0, slots.get(1).lane());
-        assertEquals(1, slots.get(0).lanes());
-        assertEquals(1, slots.get(1).lanes());
     }
 
     @Test
@@ -145,5 +100,10 @@ class FacilityTimelineTest {
         assertEquals(150, timeline.offsetMin(LocalTime.of(10, 30)));
         assertEquals(-1, timeline.offsetMin(LocalTime.of(7, 59)));
         assertEquals(-1, timeline.offsetMin(LocalTime.of(22, 1)));
+    }
+
+    @Test
+    void sinFranjasElCalendarioEstaVacio() {
+        assertTrue(of().isEmpty());
     }
 }

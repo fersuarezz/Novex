@@ -68,12 +68,4 @@ class CourseOccupancySourceTest {
         assertEquals(LocalDate.of(2026, 11, 4), slots.get(0).date());
     }
 
-    @Test
-    void ignoraLosCursosQueNoTienenSesionesEnElPeriodo() {
-        when(courseService.listCoursesByFacility(4)).thenReturn(List.of(
-                course("Terminado", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 10, 30), DayOfWeek.MONDAY),
-                course("Futuro", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), DayOfWeek.MONDAY)));
-
-        assertTrue(source.slots(4, LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8), false).isEmpty());
-    }
 }

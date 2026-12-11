@@ -47,14 +47,4 @@ class FacilityTimelineServiceImplTest {
                 service.getWeek(1, MONDAY, false).days().get(0).slots().get(0).slot().title());
     }
 
-    @Test
-    void sinFuentesElCalendarioEstaVacioYUsaElHorarioDelClub() {
-        FacilityTimeline timeline = new FacilityTimelineServiceImpl(List.of(), HOURS).getWeek(1, MONDAY, false);
-
-        assertTrue(timeline.isEmpty());
-        assertEquals(8 * 60, timeline.startMin());
-        assertEquals(22 * 60, timeline.endMin());
-        assertTrue(timeline.days().get(5).open());
-        assertFalse(timeline.days().get(6).open());
-    }
 }

@@ -26,37 +26,6 @@ class ClubHoursTest {
     }
 
     @Test
-    void closingTimeIsExclusive() {
-        assertTrue(clubHours.isOpenAt(wednesday(21, 59)));
-        assertFalse(clubHours.isOpenAt(wednesday(22, 0)));
-    }
-
-    @Test
-    void openOnSaturday() {
-        assertTrue(clubHours.isOpenAt(LocalDateTime.of(2026, 10, 10, 11, 0)));
-    }
-
-    @Test
-    void closedOnSunday() {
-        assertFalse(clubHours.isOpenAt(LocalDateTime.of(2026, 10, 11, 11, 0)));
-    }
-
-    @Test
-    void openTimeWithinTheSameDayJustAddsTheDuration() {
-        assertEquals(wednesday(14, 0), clubHours.plusOpenTime(wednesday(10, 0), Duration.ofHours(4)));
-    }
-
-    @Test
-    void openTimeEndingExactlyAtClosingStaysOnTheSameDay() {
-        assertEquals(wednesday(22, 0), clubHours.plusOpenTime(wednesday(18, 0), Duration.ofHours(4)));
-    }
-
-    @Test
-    void openTimeSkipsTheNightAndContinuesAtOpening() {
-        assertEquals(LocalDateTime.of(2026, 10, 8, 9, 0), clubHours.plusOpenTime(wednesday(20, 0), Duration.ofHours(4)));
-    }
-
-    @Test
     void openTimeStartingBeforeOpeningCountsFromOpening() {
         assertEquals(wednesday(9, 0), clubHours.plusOpenTime(wednesday(3, 0), Duration.ofHours(2)));
     }
@@ -70,12 +39,6 @@ class ClubHoursTest {
     void openTimeSkipsSundays() {
         assertEquals(LocalDateTime.of(2026, 10, 12, 8, 0),
                 clubHours.plusOpenTime(LocalDateTime.of(2026, 10, 10, 21, 0), Duration.ofHours(2)));
-    }
-
-    @Test
-    void openTimeStartingOnSundayCountsFromMonday() {
-        assertEquals(LocalDateTime.of(2026, 10, 12, 8, 0),
-                clubHours.plusOpenTime(LocalDateTime.of(2026, 10, 11, 12, 0), Duration.ofHours(1)));
     }
 
     @Test

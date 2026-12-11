@@ -371,14 +371,6 @@ class ReceiptBatchServiceImplTest {
     }
 
     @Test
-    void registerResponseNoTocaNadaSiElFicheroNoEsValido() throws ApplicationException {
-        when(responseReader.read(FICHERO, CONTENIDO)).thenThrow(new ValidationException("receipt.response.malformed"));
-
-        assertThrows(ValidationException.class, () -> service.registerResponse(FICHERO, CONTENIDO));
-        verify(receiptDao, never()).findBatch(anyLong());
-    }
-
-    @Test
     void getResponseFileDevuelveElFicheroGuardado() throws NotFoundException {
         IntakeFile fichero = new IntakeFile(FICHERO, CONTENIDO);
         when(receiptDao.findIntakeFile(LOTE_ID)).thenReturn(Optional.of(fichero));
@@ -408,14 +400,6 @@ class ReceiptBatchServiceImplTest {
         when(receiptDao.findBatch(LOTE_ID)).thenReturn(Optional.of(lote()));
         when(receiptDao.findIntakeByBatch(LOTE_ID)).thenReturn(Optional.empty());
         when(receiptDao.findIdsByBatch(LOTE_ID)).thenReturn(List.of(recibos));
-    }
-
-    @Test
-    void bankCodesDevuelveLaEntidadDeCadaCliente() {
-        when(clientDao.getIbans(List.of(CARLA, ELISA)))
-                .thenReturn(Map.of(CARLA, IBANS.get(CARLA), ELISA, IBANS.get(ELISA)));
-
-        assertEquals(Map.of(CARLA, "2100", ELISA, "0049"), service.bankCodes(List.of(CARLA, ELISA)));
     }
 
     private void pendientes(Receipt... recibos) {

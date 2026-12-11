@@ -78,15 +78,6 @@ class AccountControllerTest {
     }
 
     @Test
-    void elFormularioDeRegistroSePuedePedir() throws Exception {
-        mockMvc.perform(get("/register"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("account/register"))
-                .andExpect(model().attributeExists("today"))
-                .andExpect(model().attribute("invoiceRetentionYears", 6));
-    }
-
-    @Test
     void registrarseCreaLaCuentaEntraYLlevaAlPerfil() throws Exception {
         when(clientService.register(any())).thenReturn(ANA);
         MockHttpSession session = new MockHttpSession();
@@ -117,20 +108,6 @@ class AccountControllerTest {
     }
 
     @Test
-    void siElRegistroFallaSeVuelveAlFormularioConLoEscritoMenosLasContrasenas() throws Exception {
-        when(clientService.register(any())).thenThrow(new ValidationException("client.duplicateEmail"));
-
-        mockMvc.perform(registro(new MockHttpSession()))
-                .andExpect(status().isOk())
-                .andExpect(view().name("account/register"))
-                .andExpect(model().attribute("error", "Ya existe un usuario con el mismo correo electrónico"))
-                .andExpect(model().attribute("name", "Ana"))
-                .andExpect(model().attribute("email", "ana@example.com"))
-                .andExpect(model().attribute("birthDate", LocalDate.of(1990, 5, 1)))
-                .andExpect(model().attributeDoesNotExist("password", "passwordConfirmation"));
-    }
-
-    @Test
     void laCasillaDeComunicacionesEsOpcionalYSoloSeGuardaSiSeMarca() throws Exception {
         when(clientService.register(any())).thenReturn(ANA);
 
@@ -142,11 +119,15 @@ class AccountControllerTest {
     }
 
     @Test
-    void entrarConCorreoYContrasenaLlevaAlInicio() throws Exception {
-        when(loginService.authenticate("ana@example.com", "secreta123")).thenReturn(7L);
+    void conLaCuentaDeAuditorCaducadaSeAvisaYNoSeEntra() throws Exception {
+        when(loginService.authenticate("elisa@auditores.es", "clave"))
+                .thenThrow(new ValidationException("auditor.expired"));
 
-        mockMvc.perform(post("/login").param("email", "ana@example.com").param("password", "secreta123"))
-                .andExpect(redirectedUrl("/home"));
+        mockMvc.perform(post("/login").header("Accept-Language", "es")
+                        .param("email", "elisa@auditores.es").param("password", "clave"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/login"))
+                .andExpect(model().attribute("error", "La cuenta ha caducado. Pide una nueva al club"));
     }
 
     @Test
@@ -161,14 +142,11 @@ class AccountControllerTest {
     }
 
     @Test
-    void conLaCuentaDeAuditorCaducadaSeAvisaYNoSeEntra() throws Exception {
-        when(loginService.authenticate("elisa@auditores.es", "clave"))
-                .thenThrow(new ValidationException("auditor.expired"));
-
-        mockMvc.perform(post("/login").header("Accept-Language", "es")
-                        .param("email", "elisa@auditores.es").param("password", "clave"))
+    void elFormularioDeRegistroSePuedePedir() throws Exception {
+        mockMvc.perform(get("/register"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("account/login"))
-                .andExpect(model().attribute("error", "La cuenta ha caducado. Pide una nueva al club"));
+                .andExpect(view().name("account/register"))
+                .andExpect(model().attributeExists("today"))
+                .andExpect(model().attribute("invoiceRetentionYears", 6));
     }
 }

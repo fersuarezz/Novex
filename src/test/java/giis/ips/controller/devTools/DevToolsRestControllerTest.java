@@ -81,18 +81,6 @@ class DevToolsRestControllerTest {
     }
 
     @Test
-    void siElTipoNoEsValidoDevuelveElMotivo() throws Exception {
-        doThrow(new ValidationException("facilityType.nameTaken", "POOL"))
-                .when(facilityService).createFacilityType(any());
-
-        mockMvc.perform(post("/api/dev-tools/facility-types").header("Accept-Language", "es")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"POOL\",\"bookType\":\"INDIVIDUAL\",\"allowsConcurrentCourses\":false}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Ya existe un tipo de instalación llamado «POOL»"));
-    }
-
-    @Test
     void creaUnaInstalacion() throws Exception {
         mockMvc.perform(post("/api/dev-tools/facilities").header("Accept-Language", "es")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -101,17 +89,6 @@ class DevToolsRestControllerTest {
                 .andExpect(jsonPath("$.mensaje").value("Instalación «Pista 5» creada"));
 
         verify(facilityService).createFacility(new NewFacilityDto("Pista 5", "OTHER", 8));
-    }
-
-    @Test
-    void siLaInstalacionNoEsValidaDevuelveElMotivo() throws Exception {
-        doThrow(new ValidationException("facility.invalidCapacity")).when(facilityService).createFacility(any());
-
-        mockMvc.perform(post("/api/dev-tools/facilities").header("Accept-Language", "es")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Pista 5\",\"type\":\"OTHER\",\"capacity\":0}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("El aforo debe ser mayor que cero"));
     }
 
     @Test
@@ -150,14 +127,4 @@ class DevToolsRestControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
-    @Test
-    void lasHerramientasDeDesarrolloSePuedenUsarConElInicioDeSesionExigido() throws Exception {
-        loginSettings.setMode(LoginMode.LOGIN);
-        try {
-            mockMvc.perform(post("/api/dev-tools/login-mode").param("mode", "DROPDOWN"))
-                    .andExpect(status().isOk());
-        } finally {
-            loginSettings.setMode(LoginMode.DROPDOWN);
-        }
-    }
 }

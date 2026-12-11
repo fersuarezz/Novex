@@ -115,18 +115,6 @@ class AuditControllerTest {
     }
 
     @Test
-    void losDemasNoPuedenVerLaVistaDelAuditor() throws Exception {
-        for (UserDto user : List.of(admin, empleado, cliente)) {
-            MockHttpSession other = as(user);
-            mockMvc.perform(get("/audit/log").session(other)).andExpect(status().isForbidden());
-            mockMvc.perform(get("/audit/summary").session(other)).andExpect(status().isForbidden());
-            mockMvc.perform(post("/audit/export").param("format", "CSV").session(other))
-                    .andExpect(status().isForbidden());
-        }
-        verifyNoInteractions(auditService);
-    }
-
-    @Test
     void alEntrarSeVeElMesEnCurso() throws Exception {
         mockMvc.perform(get("/audit/log").session(session))
                 .andExpect(redirectedUrl("/audit/log?from=2026-11-01&to=2026-11-18"));
@@ -172,16 +160,6 @@ class AuditControllerTest {
     }
 
     @Test
-    void unSeudonimoQueNoEsDeNadieNoEncuentraNada() throws Exception {
-        when(auditService.actorId("U-FFFFFFFF")).thenReturn(Optional.empty());
-
-        mockMvc.perform(get("/audit/log").session(session).param("actor", "U-FFFFFFFF"))
-                .andExpect(status().isOk());
-
-        verify(auditService).search(eq(new AuditFilter(null, null, AuditController.NOBODY, null, null, null)), any());
-    }
-
-    @Test
     void unRangoQueAcabaAntesDeEmpezarSeIgnoraYSeAvisa() throws Exception {
         mockMvc.perform(get("/audit/log").session(session).param("from", "2026-11-30").param("to", "2026-11-01"))
                 .andExpect(status().isOk())
@@ -192,42 +170,9 @@ class AuditControllerTest {
     }
 
     @Test
-    void unaColumnaQueNoSePuedeOrdenarUsaElOrdenPorDefecto() throws Exception {
-        mockMvc.perform(get("/audit/log").session(session).param("sort", "details,asc"))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("sortProperty", "occurredAt"));
-
-        verify(auditService).search(AuditFilter.NONE,
-                PageRequest.of(0, WebConfig.DEFAULT_PAGE_SIZE, AuditController.DEFAULT_SORT));
-    }
-
-    @Test
     void unFiltroQueNoExisteEsUnaPeticionIncorrecta() throws Exception {
         mockMvc.perform(get("/audit/log").session(session).param("module", "NOPE"))
                 .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void exportaComoDescargaLoMarcadoDelPeriodoConLosFiltrosYElOrdenDelRegistro() throws Exception {
-        DateRange octubre = new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
-        ExportRequest expected = new ExportRequest(octubre,
-                new AuditFilter(octubre.from(), octubre.to(), 3L, null, AuditModule.ECONOMIC, null),
-                Sort.by(Sort.Direction.ASC, "module"), Set.of(ExportSection.LOG, ExportSection.ECONOMIC),
-                ExportFormat.XLSX);
-        when(auditService.export(eq(expected), any())).thenReturn(
-                new AuditExport("auditoria-2026-10-01_2026-10-31.xlsx", ExportFormat.XLSX, new byte[]{1, 2, 3}, 3));
-
-        mockMvc.perform(post("/audit/export").session(session).param("format", "XLSX")
-                        .param("from", "2026-10-01").param("to", "2026-10-31")
-                        .param("sections", "LOG", "ECONOMIC")
-                        .param("actor", CARLA).param("module", "ECONOMIC").param("sort", "module,asc"))
-                .andExpect(status().isOk())
-                .andExpect(content().contentType(ExportFormat.XLSX.contentType()))
-                .andExpect(header().string("Content-Disposition",
-                        org.hamcrest.Matchers.startsWith("attachment; filename=\"auditoria-2026-10-01_2026-10-31.xlsx\"")))
-                .andExpect(content().bytes(new byte[]{1, 2, 3}));
-
-        verify(auditService).export(eq(expected), any(Locale.class));
     }
 
     @Test

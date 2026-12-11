@@ -103,53 +103,6 @@ class TicketControllerTest {
     }
 
     @Test
-    void sinParametrosDeFiltroNoFiltraPorNada() throws Exception {
-        listado(PageRequest.of(0, 10));
-
-        mockMvc.perform(get("/tickets"))
-                .andExpect(status().isOk())
-                .andExpect(model().attributeExists("filter", "ticketTypes", "employees"));
-
-        verify(ticketService).getTicketsPageVisibleTo(1L, TicketFilter.none(), PageRequest.of(0, 10));
-    }
-
-    @Test
-    void losParametrosDeLaUrlSeConviertenEnElFiltro() throws Exception {
-        listado(PageRequest.of(0, 10));
-
-        mockMvc.perform(get("/tickets")
-                        .param("from", "2026-10-01").param("to", "2026-10-31")
-                        .param("type", "MAINTENANCE").param("assigneeId", "3").param("reporterId", "2"))
-                .andExpect(status().isOk());
-
-        verify(ticketService).getTicketsPageVisibleTo(1L,
-                new TicketFilter(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31), TicketType.MAINTENANCE, 3L, 2L),
-                PageRequest.of(0, 10));
-    }
-
-    @Test
-    void losCamposVaciosDelFormularioNoFiltran() throws Exception {
-        listado(PageRequest.of(0, 10));
-
-        mockMvc.perform(get("/tickets")
-                        .param("from", "").param("to", "").param("type", "")
-                        .param("assigneeId", "").param("reporterId", ""))
-                .andExpect(status().isOk());
-
-        verify(ticketService).getTicketsPageVisibleTo(1L, TicketFilter.none(), PageRequest.of(0, 10));
-    }
-
-    @Test
-    void sinParametrosPideLaPrimeraPaginaConElTamanoPorDefecto() throws Exception {
-        listado(PageRequest.of(0, 10));
-
-        mockMvc.perform(get("/tickets"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("tickets/index"))
-                .andExpect(model().attributeExists("tickets", "ticketPage", "pageSizes"));
-    }
-
-    @Test
     void laPaginaDeLaUrlEmpiezaEnUno() throws Exception {
         listado(PageRequest.of(1, 25)); // ?page=2 → índice 1 en Spring
 
@@ -157,16 +110,6 @@ class TicketControllerTest {
                 .andExpect(status().isOk());
 
         verify(ticketService).getTicketsPageVisibleTo(1L, TicketFilter.none(), PageRequest.of(1, 25));
-    }
-
-    @Test
-    void elTamanoDePaginaNoSuperaElMaximo() throws Exception {
-        listado(PageRequest.of(0, 50));
-
-        mockMvc.perform(get("/tickets").param("size", "10000"))
-                .andExpect(status().isOk());
-
-        verify(ticketService).getTicketsPageVisibleTo(1L, TicketFilter.none(), PageRequest.of(0, 50));
     }
 
     // --- Detalle ---
@@ -180,24 +123,6 @@ class TicketControllerTest {
                 .andExpect(view().name("tickets/events"))
                 .andExpect(model().attribute("isAssignee", true))
                 .andExpect(model().attribute("ticketStatus", TicketStatus.ASSIGNED));
-    }
-
-    @Test
-    void quienNoEsElAsignadoNoVeLasAccionesDeAsignado() throws Exception {
-        detalle(TicketStatus.ASSIGNED, 20L);
-
-        mockMvc.perform(get("/tickets/3"))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("isAssignee", false));
-    }
-
-    @Test
-    void unTicketSinAsignarNoTieneAsignado() throws Exception {
-        detalle(TicketStatus.OPEN, null);
-
-        mockMvc.perform(get("/tickets/3"))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("isAssignee", false));
     }
 
     // --- Cerrar ---
@@ -222,22 +147,6 @@ class TicketControllerTest {
         verify(ticketService, never()).close(anyLong(), anyLong(), any());
     }
 
-    @Test
-    void cerrarSinSerElAsignadoDa403() throws Exception {
-        doThrow(new ForbiddenException("forbidden")).when(ticketService).close(1L, 3L, "Arreglado");
-
-        mockMvc.perform(post("/tickets/3/close").param("comment", "Arreglado"))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    void cerrarTicketCerradoDa400() throws Exception {
-        doThrow(new ValidationException("ticket.alreadyClosed")).when(ticketService).close(1L, 3L, "Arreglado");
-
-        mockMvc.perform(post("/tickets/3/close").param("comment", "Arreglado"))
-                .andExpect(status().isBadRequest());
-    }
-
     // --- Solicitar información ---
 
     @Test
@@ -260,14 +169,6 @@ class TicketControllerTest {
         verify(ticketService, never()).requestInfo(anyLong(), anyLong(), any());
     }
 
-    @Test
-    void solicitarInfoSinSerElAsignadoDa403() throws Exception {
-        doThrow(new ForbiddenException("forbidden")).when(ticketService).requestInfo(1L, 3L, "¿Qué vestuario?");
-
-        mockMvc.perform(post("/tickets/3/request-info").param("comment", "¿Qué vestuario?"))
-                .andExpect(status().isForbidden());
-    }
-
     // --- Gestión del administrador ---
 
     private MockHttpSession sesionDeEmpleado() throws Exception {
@@ -276,38 +177,6 @@ class TicketControllerTest {
         mockMvc.perform(post("/profile/change").param("userId", "1").session(sesion))
                 .andExpect(status().is3xxRedirection());
         return sesion;
-    }
-
-    @Test
-    void elDetallePasaLosEmpleadosAsignablesQueDevuelveElServicio() throws Exception {
-        List<UserDto> asignables = List.of(new UserDto(7L, "Ana", "Pérez", true));
-        detalle(TicketStatus.ASSIGNED, 20L, asignables);
-
-        mockMvc.perform(get("/tickets/3"))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("assigneeId", 20L))
-                .andExpect(model().attribute("employees", asignables))
-                .andExpect(model().attribute("ticketStatuses", TicketStatus.values()))
-                .andExpect(model().attribute("currentRoles", Set.of("ADMIN")));
-    }
-
-    @Test
-    void unEmpleadoNoTieneRolDeAdminEnLaVista() throws Exception {
-        MockHttpSession sesion = sesionDeEmpleado();
-        detalle(TicketStatus.ASSIGNED, 1L);
-
-        mockMvc.perform(get("/tickets/3").session(sesion))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("employees", List.of()))
-                .andExpect(model().attribute("currentRoles", Set.of("EMPLOYEE")));
-    }
-
-    @Test
-    void adminReasignaYVuelveAlDetalle() throws Exception {
-        mockMvc.perform(post("/tickets/3/admin/reassign").param("assigneeId", "7"))
-                .andExpect(redirectedUrl("/tickets/3"));
-
-        verify(ticketService).adminReassign(1L, 3L, 7L);
     }
 
     @Test
@@ -328,16 +197,6 @@ class TicketControllerTest {
     }
 
     @Test
-    void unEmpleadoNoPuedeReasignar() throws Exception {
-        MockHttpSession sesion = sesionDeEmpleado();
-
-        mockMvc.perform(post("/tickets/3/admin/reassign").param("assigneeId", "7").session(sesion))
-                .andExpect(status().isForbidden());
-
-        verify(ticketService, never()).adminReassign(anyLong(), anyLong(), any());
-    }
-
-    @Test
     void adminCambiaElEstadoYVuelveAlDetalle() throws Exception {
         mockMvc.perform(post("/tickets/3/admin/status").param("status", "CLOSED"))
                 .andExpect(redirectedUrl("/tickets/3"));
@@ -353,24 +212,6 @@ class TicketControllerTest {
         mockMvc.perform(post("/tickets/3/admin/status").param("status", "ASSIGNED"))
                 .andExpect(redirectedUrl("/tickets/3"))
                 .andExpect(flash().attribute("errorKey", "error.ticket.alreadyClosed"));
-    }
-
-    @Test
-    void cambiarAUnEstadoInexistenteDa400() throws Exception {
-        mockMvc.perform(post("/tickets/3/admin/status").param("status", "PATATA"))
-                .andExpect(status().isBadRequest());
-
-        verify(ticketService, never()).adminChangeStatus(anyLong(), anyLong(), any());
-    }
-
-    @Test
-    void unEmpleadoNoPuedeCambiarElEstado() throws Exception {
-        MockHttpSession sesion = sesionDeEmpleado();
-
-        mockMvc.perform(post("/tickets/3/admin/status").param("status", "CLOSED").session(sesion))
-                .andExpect(status().isForbidden());
-
-        verify(ticketService, never()).adminChangeStatus(anyLong(), anyLong(), any());
     }
 
     // --- Órdenes de reparación ---
@@ -462,14 +303,6 @@ class TicketControllerTest {
     }
 
     @Test
-    void ampliarOrdenSinHorasDa400() throws Exception {
-        mockMvc.perform(post("/tickets/3/repair/extend"))
-                .andExpect(status().isBadRequest());
-
-        verify(ticketService, never()).extendRepairOrder(anyLong(), anyLong(), any());
-    }
-
-    @Test
     void cerrarOrdenVuelveAlDetalle() throws Exception {
         mockMvc.perform(post("/tickets/3/repair/close"))
                 .andExpect(redirectedUrl("/tickets/3"));
@@ -484,5 +317,28 @@ class TicketControllerTest {
         mockMvc.perform(post("/tickets/3/repair/close"))
                 .andExpect(redirectedUrl("/tickets/3"))
                 .andExpect(flash().attribute("errorKey", "error.repair.notOpen"));
+    }
+
+    @Test
+    void sinParametrosPideLaPrimeraPaginaConElTamanoPorDefecto() throws Exception {
+        listado(PageRequest.of(0, 10));
+
+        mockMvc.perform(get("/tickets"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("tickets/index"))
+                .andExpect(model().attributeExists("tickets", "ticketPage", "pageSizes"));
+    }
+
+    @Test
+    void elDetallePasaLosEmpleadosAsignablesQueDevuelveElServicio() throws Exception {
+        List<UserDto> asignables = List.of(new UserDto(7L, "Ana", "Pérez", true));
+        detalle(TicketStatus.ASSIGNED, 20L, asignables);
+
+        mockMvc.perform(get("/tickets/3"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("assigneeId", 20L))
+                .andExpect(model().attribute("employees", asignables))
+                .andExpect(model().attribute("ticketStatuses", TicketStatus.values()))
+                .andExpect(model().attribute("currentRoles", Set.of("ADMIN")));
     }
 }

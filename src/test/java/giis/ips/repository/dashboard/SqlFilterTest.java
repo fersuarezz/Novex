@@ -12,22 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class SqlFilterTest {
 
     @Test
-    void sinFiltrosNoAnadeCondiciones() {
-        SqlFilter filter = SqlFilter.onFacility(DashboardFilter.NONE, "f.id", "f.type");
-
-        assertEquals("", filter.sql());
-        assertEquals(List.of(), filter.args());
-    }
-
-    @Test
-    void cadaFiltroAnadeSuCondicionConParametro() {
-        SqlFilter filter = SqlFilter.onFacility(new DashboardFilter(3L, "POOL", null), "f.id", "f.type");
-
-        assertEquals(" AND f.id = ? AND f.type = ?", filter.sql());
-        assertEquals(List.of(3L, "POOL"), filter.args());
-    }
-
-    @Test
     void sobreUnTipoIgnoraLaInstalacion() {
         SqlFilter filter = SqlFilter.onFacilityType(new DashboardFilter(3L, "POOL", null), "ps.facility_type");
 

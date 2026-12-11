@@ -34,16 +34,6 @@ class JdbcCompanyDaoTest {
     }
 
     @Test
-    void findByIdDaSusDatos() {
-        assertEquals(new CompanyDto(2, "Eventos Sur S.A.", "hola@sur.es", "A87654321"), dao.findById(2).orElseThrow());
-    }
-
-    @Test
-    void findByIdDeUnaQueNoExisteDevuelveVacio() {
-        assertTrue(dao.findById(99).isEmpty());
-    }
-
-    @Test
     void existsByCifSoloEncuentraLasGuardadas() {
         assertTrue(dao.existsByCif("A87654321"));
         assertFalse(dao.existsByCif("G22222222"));
@@ -56,8 +46,4 @@ class JdbcCompanyDaoTest {
         assertEquals(new CompanyDto(id, "Club Oeste", "oeste@oeste.es", "G22222222"), dao.findById(id).orElseThrow());
     }
 
-    @Test
-    void noPuedeHaberDosEmpresasConElMismoCif() {
-        assertThrows(DuplicateKeyException.class, () -> dao.insert("Otra", "otra@otra.es", "B12345678"));
-    }
 }

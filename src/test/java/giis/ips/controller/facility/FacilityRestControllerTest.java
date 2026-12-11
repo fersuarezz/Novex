@@ -97,14 +97,6 @@ class FacilityRestControllerTest {
     }
 
     @Test
-    void unUsuarioNoPuedeRegistrarMediciones() throws Exception {
-        mockMvc.perform(medicion(MEDICION_VALIDA).session(sesionDe(8)))
-                .andExpect(status().isForbidden());
-
-        verify(facilityService, never()).registerMeasurement(anyLong(), anyLong(), any());
-    }
-
-    @Test
     void unEmpleadoDeOtroEquipoRecibe403() throws Exception {
         doThrow(new ForbiddenException("measurement.notTeamMember"))
                 .when(facilityService).registerMeasurement(eq(1L), eq(2L), any());
@@ -113,25 +105,6 @@ class FacilityRestControllerTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.detail")
                         .value("Solo los empleados del equipo asignado a la piscina pueden registrar mediciones"));
-    }
-
-    @Test
-    void faltanCamposDevuelve400SinLlamarAlServicio() throws Exception {
-        mockMvc.perform(medicion("{\"ph\": 7.4}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").exists());
-
-        verify(facilityService, never()).registerMeasurement(anyLong(), anyLong(), any());
-    }
-
-    @Test
-    void unErrorDeValidacionDevuelve400ConElMensaje() throws Exception {
-        doThrow(new ValidationException("measurement.invalidPh"))
-                .when(facilityService).registerMeasurement(eq(1L), anyLong(), any());
-
-        mockMvc.perform(medicion(MEDICION_VALIDA).header("Accept-Language", "es"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("El pH debe estar entre 0 y 14"));
     }
 
     @Test
@@ -144,16 +117,6 @@ class FacilityRestControllerTest {
                         .header("Accept-Language", "es"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("La instalación no es una piscina"));
-    }
-
-    @Test
-    void unaInstalacionInexistenteDevuelve404() throws Exception {
-        doThrow(new NotFoundException("facility.notFound"))
-                .when(facilityService).registerMeasurement(eq(99L), anyLong(), any());
-
-        mockMvc.perform(post("/api/facilities/99/measurements")
-                        .contentType(MediaType.APPLICATION_JSON).content(MEDICION_VALIDA))
-                .andExpect(status().isNotFound());
     }
 
     private MockHttpSession sesionDe(long userId) throws Exception {

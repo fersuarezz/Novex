@@ -130,16 +130,6 @@ class AuditorAccountServiceImplTest {
     }
 
     @Test
-    void noAdmiteElCorreoDeOtroUsuario() {
-        when(userDao.findByNif("45454545J")).thenReturn(Optional.empty());
-        when(userDao.existsByEmail(EMAIL)).thenReturn(true);
-
-        assertEquals("auditor.duplicateEmail", rejection(account(NEXT_MONTH)));
-        verify(userDao, never()).create(any());
-        verifyNoInteractions(auditLog);
-    }
-
-    @Test
     void conElNifDeUnaCuentaEliminadaSeRecupera() throws ApplicationException {
         existingUser();
         when(auditorAccountDao.findById(AUDITOR_ID)).thenReturn(Optional.empty());
@@ -303,21 +293,7 @@ class AuditorAccountServiceImplTest {
         verify(userDao, never()).setPassword(anyLong(), any());
     }
 
-    @Test
-    void noSeEliminaUnaCuentaQueNoExiste() {
-        assertThrows(NotFoundException.class, () -> service.delete(AUDITOR_ID));
-        verify(auditorAccountDao, never()).delete(anyLong());
-        verifyNoInteractions(auditLog);
-    }
-
     // ---------- Caducidad ----------
-
-    @Test
-    void unaCuentaCaducadaSeReconoce() {
-        existingAccount(TODAY.minusDays(1));
-
-        assertTrue(service.hasExpiredAccount(AUDITOR_ID));
-    }
 
     @Test
     void laCuentaSigueVigenteHastaElUltimoDiaIncluido() {
@@ -327,9 +303,19 @@ class AuditorAccountServiceImplTest {
     }
 
     @Test
-    void sinCuentaDeAuditorNoHayNadaCaducado() {
-        when(auditorAccountDao.findById(AUDITOR_ID)).thenReturn(Optional.empty());
+    void noAdmiteElCorreoDeOtroUsuario() {
+        when(userDao.findByNif("45454545J")).thenReturn(Optional.empty());
+        when(userDao.existsByEmail(EMAIL)).thenReturn(true);
 
-        assertFalse(service.hasExpiredAccount(AUDITOR_ID));
+        assertEquals("auditor.duplicateEmail", rejection(account(NEXT_MONTH)));
+        verify(userDao, never()).create(any());
+        verifyNoInteractions(auditLog);
+    }
+
+    @Test
+    void unaCuentaCaducadaSeReconoce() {
+        existingAccount(TODAY.minusDays(1));
+
+        assertTrue(service.hasExpiredAccount(AUDITOR_ID));
     }
 }

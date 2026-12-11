@@ -59,19 +59,18 @@ class RentalKpiTest {
     }
 
     @Test
-    void lasCifrasSonAlquileresIngresosFianzasCobradasYLasQueFaltanPorRevisar() {
-        stubAlquileres();
-        when(dao.incomeByDay(NOVIEMBRE, DashboardFilter.NONE, HOY)).thenReturn(Map.of(
-                LocalDate.of(2026, 11, 18), new BigDecimal("480.00"),
-                LocalDate.of(2026, 11, 21), new BigDecimal("486.00")));
+    void soloSaleSinFiltroDeActividad() {
+        assertTrue(kpi.appliesTo(DashboardFilter.NONE));
+        assertTrue(kpi.appliesTo(new DashboardFilter(6L, "COURT", null)));
+        assertFalse(kpi.appliesTo(new DashboardFilter(null, null, DashboardActivity.PASSES)));
+    }
 
-        List<KpiMetricDto> cifras = kpi.compute(NOVIEMBRE, DashboardFilter.NONE).metrics();
-
-        assertEquals(List.of(
-                KpiMetricDto.count("dashboard.metric.rentalsConfirmed", 3),
-                KpiMetricDto.euros("dashboard.metric.rentalIncome", new BigDecimal("966.00")),
-                KpiMetricDto.euros("dashboard.metric.depositsCollected", new BigDecimal("1500.00")),
-                KpiMetricDto.euros("dashboard.metric.depositsUnreviewed", new BigDecimal("1000.00"))), cifras);
+    private void stubAlquileres() {
+        when(dao.depositsIn(NOVIEMBRE, DashboardFilter.NONE)).thenReturn(List.of(
+                new RentalDepositDto(HOY.plusDays(1), RentalStatus.ACTIVE, FIANZA, null),
+                new RentalDepositDto(HOY.minusDays(2), RentalStatus.ACTIVE, FIANZA, null),
+                new RentalDepositDto(HOY.minusDays(5), RentalStatus.ACTIVE, FIANZA, new BigDecimal("120.50")),
+                new RentalDepositDto(HOY.plusDays(3), RentalStatus.CANCELLED, FIANZA, null)));
     }
 
     @Test
@@ -86,17 +85,18 @@ class RentalKpiTest {
     }
 
     @Test
-    void soloSaleSinFiltroDeActividad() {
-        assertTrue(kpi.appliesTo(DashboardFilter.NONE));
-        assertTrue(kpi.appliesTo(new DashboardFilter(6L, "COURT", null)));
-        assertFalse(kpi.appliesTo(new DashboardFilter(null, null, DashboardActivity.PASSES)));
-    }
+    void lasCifrasSonAlquileresIngresosFianzasCobradasYLasQueFaltanPorRevisar() {
+        stubAlquileres();
+        when(dao.incomeByDay(NOVIEMBRE, DashboardFilter.NONE, HOY)).thenReturn(Map.of(
+                LocalDate.of(2026, 11, 18), new BigDecimal("480.00"),
+                LocalDate.of(2026, 11, 21), new BigDecimal("486.00")));
 
-    private void stubAlquileres() {
-        when(dao.depositsIn(NOVIEMBRE, DashboardFilter.NONE)).thenReturn(List.of(
-                new RentalDepositDto(HOY.plusDays(1), RentalStatus.ACTIVE, FIANZA, null),
-                new RentalDepositDto(HOY.minusDays(2), RentalStatus.ACTIVE, FIANZA, null),
-                new RentalDepositDto(HOY.minusDays(5), RentalStatus.ACTIVE, FIANZA, new BigDecimal("120.50")),
-                new RentalDepositDto(HOY.plusDays(3), RentalStatus.CANCELLED, FIANZA, null)));
+        List<KpiMetricDto> cifras = kpi.compute(NOVIEMBRE, DashboardFilter.NONE).metrics();
+
+        assertEquals(List.of(
+                KpiMetricDto.count("dashboard.metric.rentalsConfirmed", 3),
+                KpiMetricDto.euros("dashboard.metric.rentalIncome", new BigDecimal("966.00")),
+                KpiMetricDto.euros("dashboard.metric.depositsCollected", new BigDecimal("1500.00")),
+                KpiMetricDto.euros("dashboard.metric.depositsUnreviewed", new BigDecimal("1000.00"))), cifras);
     }
 }

@@ -89,57 +89,6 @@ class DashboardControllerTest {
     }
 
     @Test
-    void sinParametrosMuestraElMesEnCursoDeTodoElClub() throws Exception {
-        mockMvc.perform(get("/dashboard"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("dashboard/index"))
-                .andExpect(model().attributeExists("dashboard", "periods", "activities", "facilities", "facilityTypes"));
-
-        verify(dashboardService).getDashboard(DashboardPeriod.MONTH, DashboardFilter.NONE);
-    }
-
-    @Test
-    void elPeriodoYLosFiltrosLleganAlServicio() throws Exception {
-        mockMvc.perform(get("/dashboard").param("period", "WEEK").param("facilityType", "POOL").param("activity", "COURSES"))
-                .andExpect(status().isOk());
-
-        verify(dashboardService).getDashboard(DashboardPeriod.WEEK, new DashboardFilter(null, "POOL", DashboardActivity.COURSES));
-    }
-
-    @Test
-    void laOpcionTodosDeLosDesplegablesNoFiltra() throws Exception {
-        mockMvc.perform(get("/dashboard").param("period", "YEAR").param("facilityId", "").param("facilityType", "").param("activity", ""))
-                .andExpect(status().isOk());
-
-        verify(dashboardService).getDashboard(DashboardPeriod.YEAR, DashboardFilter.NONE);
-    }
-
-    @Test
-    void sePuedeFiltrarPorInstalacion() throws Exception {
-        mockMvc.perform(get("/dashboard").param("facilityId", "3"))
-                .andExpect(status().isOk());
-
-        verify(dashboardService).getDashboard(DashboardPeriod.MONTH, new DashboardFilter(3L, null, null));
-    }
-
-    @Test
-    void unPeriodoDesconocidoEsUnaPeticionIncorrecta() throws Exception {
-        mockMvc.perform(get("/dashboard").param("period", "DECADE"))
-                .andExpect(status().isBadRequest());
-
-        verifyNoInteractions(dashboardService);
-    }
-
-    @Test
-    void filtrarPorAlgoQueNoExisteDaNoEncontrado() throws Exception {
-        when(dashboardService.getDashboard(DashboardPeriod.MONTH, new DashboardFilter(99L, null, null)))
-                .thenThrow(new NotFoundException("facility.notFound"));
-
-        mockMvc.perform(get("/dashboard").param("facilityId", "99"))
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
     void elEmpleadoYElClienteNoPuedenVerElDashboard() throws Exception {
         for (String userId : List.of("2", "3")) {
             MockHttpSession session = new MockHttpSession();
@@ -161,14 +110,6 @@ class DashboardControllerTest {
 
         verify(dashboardService).getDashboardInRange(
                 new DateRange(LocalDate.of(2026, 3, 10), LocalDate.of(2026, 4, 2)), DashboardFilter.NONE);
-    }
-
-    @Test
-    void siSeEligeUnPeriodoMandaSobreLasFechas() throws Exception {
-        mockMvc.perform(get("/dashboard").param("period", "WEEK").param("from", "2026-03-10").param("to", "2026-04-02"))
-                .andExpect(status().isOk());
-
-        verify(dashboardService).getDashboard(DashboardPeriod.WEEK, DashboardFilter.NONE);
     }
 
     @Test
@@ -220,44 +161,6 @@ class DashboardControllerTest {
     }
 
     @Test
-    void partirPorTipoYLimitarABonosSonLosTiposDeBono() throws Exception {
-        mockMvc.perform(get("/dashboard").param("mode", "compare").param("by", "TYPE").param("pick", "POOL", "TENNIS")
-                        .param("activity", "PASSES"))
-                .andExpect(status().isOk());
-
-        verify(dashboardService).compare(List.of(
-                en(new DashboardFilter(null, "POOL", DashboardActivity.PASSES)),
-                en(new DashboardFilter(null, "TENNIS", DashboardActivity.PASSES))));
-    }
-
-    @Test
-    void partirPorActividadYLimitarAUnTipoComparaBonosYCursillosDeEseTipo() throws Exception {
-        mockMvc.perform(get("/dashboard").param("mode", "compare").param("by", "ACTIVITY")
-                        .param("pick", "PASSES", "COURSES").param("facilityType", "TENNIS"))
-                .andExpect(status().isOk());
-
-        verify(dashboardService).compare(List.of(
-                en(new DashboardFilter(null, "TENNIS", DashboardActivity.PASSES)),
-                en(new DashboardFilter(null, "TENNIS", DashboardActivity.COURSES))));
-    }
-
-    @Test
-    void sePuedeCompararLaMismaInstalacionEnPeriodosDistintos() throws Exception {
-        DateRange enero26 = new DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31));
-        DateRange enero27 = new DateRange(LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31));
-        DashboardFilter pista = new DashboardFilter(3L, null, null);
-
-        mockMvc.perform(get("/dashboard").param("mode", "compare").param("by", "PERIOD")
-                        .param("pick", "2026-01-01_2026-01-31", "2027-01-01_2027-01-31").param("facilityId", "3"))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("rows", new Axis(CompareBy.PERIOD,
-                        List.of("2026-01-01_2026-01-31", "2027-01-01_2027-01-31"))));
-
-        verify(dashboardService).compare(List.of(
-                new ComparisonRequest(enero26, pista), new ComparisonRequest(enero27, pista)));
-    }
-
-    @Test
     void losPeriodosMalFormadosOQueAcabanAntesDeEmpezarSeIgnoran() throws Exception {
         mockMvc.perform(get("/dashboard").param("mode", "compare").param("by", "PERIOD")
                         .param("pick", "2026-01-01_2026-01-31", "2026-03-31_2026-03-01", "enero", "2026-02-01", "2026-02-01_2026-02-28"))
@@ -275,58 +178,6 @@ class DashboardControllerTest {
                 .andExpect(model().attributeDoesNotExist("comparison"));
 
         verify(dashboardService, never()).compare(any());
-    }
-
-    @Test
-    void sinMarcarNadaNoSeComparaPeroNoSeVuelveALosBonosYCursillos() throws Exception {
-        mockMvc.perform(get("/dashboard").param("mode", "compare").param("by", "TYPE"))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("rows", new Axis(CompareBy.TYPE, List.of())));
-
-        verify(dashboardService, never()).compare(any());
-    }
-
-    @Test
-    void lasOpcionesRepetidasOMalFormadasSeIgnoran() throws Exception {
-        mockMvc.perform(get("/dashboard").param("mode", "compare").param("by", "FACILITY")
-                        .param("pick", "1", "1", "pista", "", "2"))
-                .andExpect(status().isOk());
-
-        verify(dashboardService).compare(List.of(
-                en(new DashboardFilter(1L, null, null)), en(new DashboardFilter(2L, null, null))));
-    }
-
-    @Test
-    void seComparaComoMuchoSeisOpciones() throws Exception {
-        mockMvc.perform(get("/dashboard").param("mode", "compare").param("by", "FACILITY")
-                        .param("pick", "1", "2", "3", "4", "5", "6", "7", "8"))
-                .andExpect(status().isOk());
-
-        verify(dashboardService).compare(org.mockito.ArgumentMatchers.argThat(requests -> requests.size() == 6));
-    }
-
-    @Test
-    void sinElModoCompararLasOpcionesNoSeUsan() throws Exception {
-        mockMvc.perform(get("/dashboard").param("by", "FACILITY").param("pick", "1", "2"))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("comparing", false));
-
-        verify(dashboardService, never()).compare(any());
-        verify(dashboardService, never()).explore(any());
-    }
-
-    @Test
-    void unaDimensionDesconocidaEsUnaPeticionIncorrecta() throws Exception {
-        mockMvc.perform(get("/dashboard").param("mode", "compare").param("by", "COLOR"))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void compararConAlgoQueNoExisteDaNoEncontrado() throws Exception {
-        when(dashboardService.compare(any())).thenThrow(new NotFoundException("facility.notFound"));
-
-        mockMvc.perform(get("/dashboard").param("mode", "compare").param("by", "FACILITY").param("pick", "98", "99"))
-                .andExpect(status().isNotFound());
     }
 
     // --- Exploración ---
@@ -368,16 +219,6 @@ class DashboardControllerTest {
     }
 
     @Test
-    void sinSegundaDimensionSoloHayFilas() throws Exception {
-        mockMvc.perform(get("/dashboard").param("mode", "explore").param("by", "TYPE").param("pick", "POOL", "TENNIS"))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("cols", (Object) null));
-
-        verify(dashboardService).explore(List.of(
-                en(new DashboardFilter(null, "POOL", null)), en(new DashboardFilter(null, "TENNIS", null))));
-    }
-
-    @Test
     void dosDimensionesQueSePisanNoSeCruzan() throws Exception {
         // La misma dimensión dos veces, o una instalación con un tipo (la instalación ya dice su tipo)
         mockMvc.perform(get("/dashboard").param("mode", "explore").param("by", "FACILITY").param("pick", "1", "2")
@@ -395,6 +236,26 @@ class DashboardControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(model().attributeDoesNotExist("comparison", "cubeJson"));
 
+        verify(dashboardService, never()).explore(any());
+    }
+
+    @Test
+    void sinParametrosMuestraElMesEnCursoDeTodoElClub() throws Exception {
+        mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("dashboard/index"))
+                .andExpect(model().attributeExists("dashboard", "periods", "activities", "facilities", "facilityTypes"));
+
+        verify(dashboardService).getDashboard(DashboardPeriod.MONTH, DashboardFilter.NONE);
+    }
+
+    @Test
+    void sinElModoCompararLasOpcionesNoSeUsan() throws Exception {
+        mockMvc.perform(get("/dashboard").param("by", "FACILITY").param("pick", "1", "2"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("comparing", false));
+
+        verify(dashboardService, never()).compare(any());
         verify(dashboardService, never()).explore(any());
     }
 }

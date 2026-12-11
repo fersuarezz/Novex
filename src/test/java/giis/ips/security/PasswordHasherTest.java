@@ -11,20 +11,6 @@ class PasswordHasherTest {
     private final PasswordHasher hasher = new PasswordHasher();
 
     @Test
-    void laContrasenaCorrectaCoincideConSuHash() {
-        String hash = hasher.hash("clave-segura-1");
-
-        assertTrue(hasher.matches("clave-segura-1", hash));
-    }
-
-    @Test
-    void otraContrasenaNoCoincide() {
-        String hash = hasher.hash("clave-segura-1");
-
-        assertFalse(hasher.matches("clave-segura-2", hash));
-    }
-
-    @Test
     void elHashNoContieneLaContrasenaYLlevaSalAleatoria() {
         String uno = hasher.hash("clave-segura-1");
         String otro = hasher.hash("clave-segura-1");

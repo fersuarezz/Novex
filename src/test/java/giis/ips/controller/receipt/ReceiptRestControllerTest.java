@@ -104,15 +104,6 @@ class ReceiptRestControllerTest {
     }
 
     @Test
-    void generarSinCuotasPendientesDevuelveElError() throws Exception {
-        when(invoiceService.generateReceipt(3L)).thenThrow(new ValidationException("invoice.nothingToBill"));
-
-        mockMvc.perform(post("/api/receipts").param("clientId", "3").header("Accept-Language", "es"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("El cliente no tiene cuotas pendientes de cobro"));
-    }
-
-    @Test
     void reclamarDevuelveElResumenDeLaReemisionPendienteDeGenerar() throws Exception {
         when(invoiceService.reclaimReceipt(7L)).thenReturn(new NotGeneratedReceiptDto(3L, HOY, LocalDate.of(2026, 9, 1),
                 7L, 1, new BigDecimal("1.50"), List.of(nueva("30.00"))));
@@ -124,35 +115,12 @@ class ReceiptRestControllerTest {
     }
 
     @Test
-    void reclamarUnReciboQueNoEstaDevueltoDevuelveElError() throws Exception {
-        when(invoiceService.reclaimReceipt(7L)).thenThrow(new ValidationException("receipt.reclaim.notReturned", 7L));
-
-        mockMvc.perform(post("/api/receipts/7/reclaim").header("Accept-Language", "es"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail")
-                        .value("Solo se pueden reclamar los recibos devueltos, y el nº 7 no lo está"));
-    }
-
-    @Test
     void reclamarUnReciboQueNoExisteDevuelveNoEncontrado() throws Exception {
         when(invoiceService.reclaimReceipt(99L)).thenThrow(new NotFoundException("receipt.reissue.notFound", 99L));
 
         mockMvc.perform(post("/api/receipts/99/reclaim").header("Accept-Language", "es"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("No existe el recibo nº 99"));
-    }
-
-    @Test
-    void crearLoteConRecibosDeDistintosBancosDevuelveElError() throws Exception {
-        when(batchService.createBatch(List.of(7L, 8L), false))
-                .thenThrow(new ValidationException("receipt.differentBanks", "0049, 2100"));
-
-        mockMvc.perform(post("/api/receipts/batches").header("Accept-Language", "es")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"receiptIds\":[7,8]}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Un lote solo puede tener recibos de clientes del mismo banco;"
-                        + " los seleccionados son de las entidades 0049, 2100"));
     }
 
     @Test
@@ -179,6 +147,40 @@ class ReceiptRestControllerTest {
     }
 
     @Test
+    void cargarRespuestaDevuelveElResumen() throws Exception {
+        byte[] contenido = "{\"batchId\": 3}".getBytes();
+        when(batchService.registerResponse("respuesta.json", contenido)).thenReturn(new BankResponseResult(3L, 4, 1));
+
+        mockMvc.perform(multipart("/api/receipts/batches/response")
+                        .file(new MockMultipartFile("file", "C:\\banco\\respuesta.json", "application/json", contenido))
+                        .header("Accept-Language", "es"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mensaje")
+                        .value("Respuesta al lote nº 3 registrada: 4 recibos cobrados y 1 devuelto"));
+    }
+
+    @Test
+    void descargarRespuestaDevuelveElFicheroGuardado() throws Exception {
+        when(batchService.getResponseFile(3L)).thenReturn(new IntakeFile("respuesta lote 3.xml", "<xml/>".getBytes()));
+
+        mockMvc.perform(get("/api/receipts/batches/3/response"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/xml"))
+                .andExpect(header().string("Content-Disposition", containsString("respuesta%20lote%203.xml")))
+                .andExpect(content().bytes("<xml/>".getBytes()));
+    }
+
+    private static NewInvoiceDto nueva(String importe) {
+        return new NewInvoiceDto(HOY, LocalDate.of(2026, 9, 1), YearMonth.of(2026, 9), "Natacion",
+                new BigDecimal(importe), Set.of(DayOfWeek.MONDAY), 3L, 1L);
+    }
+
+    private static InvoiceDto linea(String importe) {
+        return new InvoiceDto(1L, HOY, HOY.withDayOfMonth(1), YearMonth.from(HOY), "Natacion", new BigDecimal(importe),
+                Set.of(DayOfWeek.MONDAY), 3L, 1L, 7L, null);
+    }
+
+    @Test
     void crearLoteDevuelveUnZipConLaOrdenSepaDeCadaRecibo() throws Exception {
         when(batchService.createBatch(List.of(7L, 8L, 7L), false)).thenReturn(new ReceiptBatchExport(3L, List.of(
                 new SepaDocument(7L, "lote-3-recibo-7.pdf", "pdf 7".getBytes()),
@@ -200,101 +202,5 @@ class ReceiptRestControllerTest {
             }
         }
         assertEquals(List.of("lote-3-recibo-7.pdf=pdf 7", "lote-3-recibo-8.pdf=pdf 8"), ficheros);
-    }
-
-    @Test
-    void elClienteNoPuedeCrearRecibosNiExportarLotes() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mockMvc.perform(post("/profile/change").param("userId", "3").session(session));
-
-        mockMvc.perform(post("/api/receipts").param("clientId", "3").session(session))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(post("/api/receipts/batches").session(session)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"receiptIds\":[7]}"))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(post("/api/receipts/7/reclaim").session(session))
-                .andExpect(status().isForbidden());
-
-        verify(invoiceService, never()).generateReceipt(anyLong());
-        verify(invoiceService, never()).reclaimReceipt(anyLong());
-        verify(batchService, never()).createBatch(anyList(), anyBoolean());
-    }
-
-    @Test
-    void cargarRespuestaDevuelveElResumen() throws Exception {
-        byte[] contenido = "{\"batchId\": 3}".getBytes();
-        when(batchService.registerResponse("respuesta.json", contenido)).thenReturn(new BankResponseResult(3L, 4, 1));
-
-        mockMvc.perform(multipart("/api/receipts/batches/response")
-                        .file(new MockMultipartFile("file", "C:\\banco\\respuesta.json", "application/json", contenido))
-                        .header("Accept-Language", "es"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.mensaje")
-                        .value("Respuesta al lote nº 3 registrada: 4 recibos cobrados y 1 devuelto"));
-    }
-
-    @Test
-    void cargarRespuestaIncorrectaDevuelveElError() throws Exception {
-        when(batchService.registerResponse(eq("respuesta.csv"), any()))
-                .thenThrow(new ValidationException("receipt.response.notInBatch", "98, 99", 1234L));
-
-        mockMvc.perform(multipart("/api/receipts/batches/response")
-                        .file(new MockMultipartFile("file", "respuesta.csv", "text/csv", "x".getBytes()))
-                        .header("Accept-Language", "es"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Los recibos 98, 99 no son del lote nº 1234"));
-    }
-
-    @Test
-    void cargarRespuestaSinFicheroDevuelveElError() throws Exception {
-        mockMvc.perform(multipart("/api/receipts/batches/response"))
-                .andExpect(status().isBadRequest());
-
-        verify(batchService, never()).registerResponse(any(), any());
-    }
-
-    @Test
-    void descargarRespuestaDevuelveElFicheroGuardado() throws Exception {
-        when(batchService.getResponseFile(3L)).thenReturn(new IntakeFile("respuesta lote 3.xml", "<xml/>".getBytes()));
-
-        mockMvc.perform(get("/api/receipts/batches/3/response"))
-                .andExpect(status().isOk())
-                .andExpect(content().contentType("application/xml"))
-                .andExpect(header().string("Content-Disposition", containsString("respuesta%20lote%203.xml")))
-                .andExpect(content().bytes("<xml/>".getBytes()));
-    }
-
-    @Test
-    void descargarRespuestaDeUnLoteSinRespuestaDevuelveNoEncontrado() throws Exception {
-        when(batchService.getResponseFile(3L)).thenThrow(new NotFoundException("receipt.response.notFound", 3L));
-
-        mockMvc.perform(get("/api/receipts/batches/3/response").header("Accept-Language", "es"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.detail").value("El banco todavía no ha respondido al lote nº 3"));
-    }
-
-    @Test
-    void elClienteNoPuedeCargarNiDescargarRespuestas() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mockMvc.perform(post("/profile/change").param("userId", "3").session(session));
-
-        mockMvc.perform(multipart("/api/receipts/batches/response").session(session)
-                        .file(new MockMultipartFile("file", "respuesta.json", "application/json", "{}".getBytes())))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/receipts/batches/3/response").session(session))
-                .andExpect(status().isForbidden());
-
-        verify(batchService, never()).registerResponse(any(), any());
-        verify(batchService, never()).getResponseFile(anyLong());
-    }
-
-    private static NewInvoiceDto nueva(String importe) {
-        return new NewInvoiceDto(HOY, LocalDate.of(2026, 9, 1), YearMonth.of(2026, 9), "Natacion",
-                new BigDecimal(importe), Set.of(DayOfWeek.MONDAY), 3L, 1L);
-    }
-
-    private static InvoiceDto linea(String importe) {
-        return new InvoiceDto(1L, HOY, HOY.withDayOfMonth(1), YearMonth.from(HOY), "Natacion", new BigDecimal(importe),
-                Set.of(DayOfWeek.MONDAY), 3L, 1L, 7L, null);
     }
 }

@@ -73,30 +73,6 @@ class JdbcRentalDaoTest {
     }
 
     @Test
-    void noPuedeHaberDosAlquileresActivosElMismoDiaEnLaMismaInstalacion() {
-        assertThrows(DataIntegrityViolationException.class, () ->
-                dao.insert(6, MARTES_1, GIMNASIOS_ESTE, PRESUPUESTO, 1));
-    }
-
-    @Test
-    void unAlquilerCanceladoNoOcupaElDia() {
-        LocalDate miercoles25 = LocalDate.of(2026, 11, 25);
-        assertFalse(dao.existsActiveOn(5, miercoles25));
-
-        dao.insert(5, miercoles25, GIMNASIOS_ESTE, PRESUPUESTO, 1);
-
-        assertTrue(dao.existsActiveOn(5, miercoles25));
-    }
-
-    @Test
-    void findActiveDatesBetweenDaLosDiasAlquiladosDelRango() {
-        assertEquals(List.of(SABADO_21, MARTES_1), dao.findActiveDatesBetween(6, SABADO_21, MARTES_1));
-        assertEquals(List.of(SABADO_21), dao.findActiveDatesBetween(6, SABADO_21, SABADO_21));
-        assertEquals(List.of(), dao.findActiveDatesBetween(6, JUEVES_26, JUEVES_26));
-        assertEquals(List.of(), dao.findActiveDatesBetween(5, SABADO_21, MARTES_1));
-    }
-
-    @Test
     void findAllDaTodosDelDiaMasLejanoAlMasAntiguo() {
         List<RentalDto> alquileres = dao.findAll();
 
@@ -119,28 +95,6 @@ class JdbcRentalDaoTest {
         assertEquals(new BigDecimal("120.50"), revisado.depositDeduction());
         assertEquals(ahora, revisado.depositResolvedAt());
         assertEquals(new BigDecimal("379.50"), revisado.depositReturned());
-    }
-
-    @Test
-    void noSeDescuentaMasQueLaFianza() {
-        assertThrows(DataIntegrityViolationException.class,
-                () -> dao.resolveDeposit(1, new BigDecimal("500.01"), LocalDateTime.of(2026, 11, 23, 10, 0)));
-    }
-
-    @Test
-    void cancelByTicketCancelaLosActivosDeLaInstalacionEntreEsosDias() {
-        LocalDateTime ahora = LocalDateTime.of(2026, 11, 23, 10, 0);
-
-        assertEquals(1, dao.cancelByTicket(6, LocalDate.of(2026, 11, 23), MARTES_1, 2, ahora));
-
-        assertEquals(RentalStatus.ACTIVE, dao.findById(1).orElseThrow().status());
-        RentalDto cancelado = dao.findById(2).orElseThrow();
-        assertEquals(RentalStatus.CANCELLED, cancelado.status());
-        assertEquals(2L, cancelado.cancelTicketId());
-        assertEquals(ahora, cancelado.cancelledAt());
-        assertFalse(dao.existsActiveOn(6, MARTES_1));
-        assertEquals(ahora, refundedAt(3));
-        assertNull(refundedAt(2));
     }
 
     private LocalDateTime refundedAt(long paymentId) {

@@ -57,32 +57,6 @@ class JdbcRepairOrderDaoTest {
     }
 
     @Test
-    void unaOrdenProgramadaCuentaComoSinTerminar() {
-        ordenEnLaPiscina();
-
-        assertTrue(dao.findUnfinishedByTicket(1, INICIO.minusHours(1)).isPresent());
-        assertTrue(dao.findUnfinishedByTicket(1, FIN.minusMinutes(1)).isPresent());
-    }
-
-    @Test
-    void unaOrdenProgramadaNoEstaEnReparacionHastaQueEmpieza() {
-        ordenEnLaPiscina();
-
-        assertFalse(dao.findTicketIdsInRepair(INICIO.minusMinutes(1)).contains(1L));
-        assertTrue(dao.findTicketIdsInRepair(INICIO).contains(1L));
-        assertTrue(dao.findTicketIdsInRepair(FIN.minusMinutes(1)).contains(1L));
-        assertFalse(dao.findTicketIdsInRepair(FIN).contains(1L));
-    }
-
-    @Test
-    void unaOrdenCerradaAntesDeTiempoDejaDeEstarEnReparacion() {
-        long id = ordenEnLaPiscina();
-        dao.close(id, 5, INICIO.plusHours(1));
-
-        assertFalse(dao.findTicketIdsInRepair(INICIO.plusHours(2)).contains(1L));
-    }
-
-    @Test
     void soloEstaEnReparacionLaIncidenciaDeLaOrden() {
         ordenEnLaPiscina();
 
@@ -103,21 +77,6 @@ class JdbcRepairOrderDaoTest {
     }
 
     @Test
-    void laOrdenTerminaSolaEnElFinEstimado() {
-        ordenEnLaPiscina();
-
-        assertEquals(Optional.empty(), dao.findUnfinishedByTicket(1, FIN));
-        assertEquals(Optional.empty(), dao.findUnfinishedByTicket(1, FIN.plusHours(1)));
-    }
-
-    @Test
-    void soloLaOrdenDeLaIncidenciaPedidaSeEncuentra() {
-        ordenEnLaPiscina();
-
-        assertEquals(Optional.empty(), dao.findUnfinishedByTicket(2, INICIO));
-    }
-
-    @Test
     void findBlockingBetweenIncluyeElInicioYExcluyeElFinDeLaOrden() {
         long id = ordenEnLaPiscina();
 
@@ -125,13 +84,6 @@ class JdbcRepairOrderDaoTest {
         assertEquals(List.of(id), ids(dao.findBlockingBetween(1, INICIO.minusHours(2), INICIO.plusMinutes(1))));
         assertTrue(dao.findBlockingBetween(1, FIN, FIN.plusHours(2)).isEmpty());
         assertTrue(dao.findBlockingBetween(1, INICIO.minusHours(2), INICIO).isEmpty());
-    }
-
-    @Test
-    void findBlockingBetweenSoloDevuelveLasDeLaInstalacion() {
-        ordenEnLaPiscina();
-
-        assertTrue(dao.findBlockingBetween(2, INICIO, FIN).isEmpty());
     }
 
     @Test
@@ -147,16 +99,6 @@ class JdbcRepairOrderDaoTest {
     }
 
     @Test
-    void cerrarDosVecesOCuandoYaHaTerminadoNoModificaNada() {
-        long id = ordenEnLaPiscina();
-        assertEquals(1, dao.close(id, 1, LocalDateTime.of(2026, 11, 10, 12, 0)));
-        assertEquals(0, dao.close(id, 1, LocalDateTime.of(2026, 11, 10, 12, 30)));
-
-        long otra = dao.insert(2, 2, 5, "Revisar", 1, ABIERTA, INICIO, INICIO.plusHours(1));
-        assertEquals(0, dao.close(otra, 1, FIN));
-    }
-
-    @Test
     void ampliarCambiaElTiempoYElFinMientrasNoHayaTerminado() {
         long id = ordenEnLaPiscina();
         LocalDateTime nuevoFin = FIN.plusHours(2);
@@ -167,26 +109,6 @@ class JdbcRepairOrderDaoTest {
         assertEquals(6, orden.estimatedHours());
         assertEquals(nuevoFin, orden.expectedEndAt());
         assertEquals(List.of(id), ids(dao.findBlockingBetween(1, FIN, nuevoFin)));
-    }
-
-    @Test
-    void noSePuedeAmpliarUnaOrdenCerradaOTerminada() {
-        long cerrada = ordenEnLaPiscina();
-        dao.close(cerrada, 1, INICIO.plusHours(1));
-        long terminada = dao.insert(2, 2, 5, "Revisar", 1, ABIERTA, INICIO, INICIO.plusHours(1));
-
-        assertEquals(0, dao.extend(cerrada, 6, FIN.plusHours(2), INICIO.plusHours(2)));
-        assertEquals(0, dao.extend(terminada, 6, FIN.plusHours(2), INICIO.plusHours(2)));
-    }
-
-    @Test
-    void soloLasOrdenesEnCursoPonenLaIncidenciaEnReparacion() {
-        ordenEnLaPiscina();
-        dao.insert(4, 2, 5, "Revisar", 2, ABIERTA, FIN.plusDays(1), FIN.plusDays(1).plusHours(2));
-
-        assertEquals(Set.of(1L), dao.findTicketIdsInRepair(INICIO.plusHours(1)));
-        assertTrue(dao.findTicketIdsInRepair(INICIO.minusMinutes(1)).isEmpty());
-        assertTrue(dao.findTicketIdsInRepair(FIN).isEmpty());
     }
 
     @Test

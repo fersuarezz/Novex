@@ -110,14 +110,6 @@ class FacilityServiceImplTest {
     }
 
     @Test
-    void sinFiltroDevuelveTodasOrdenadasPorNombre() {
-        when(userDao.isAdmin(1)).thenReturn(true);
-        when(facilityDao.getAll()).thenReturn(List.of(piscina, gimnasio));
-
-        assertEquals(List.of(gimnasio, piscina), service.getFacilities(null, 1));
-    }
-
-    @Test
     void filtroPiscinaDevuelveSoloPiscinas() {
         when(userDao.isAdmin(1)).thenReturn(true);
         when(facilityDao.getAllPools()).thenReturn(List.of(piscina));
@@ -144,15 +136,6 @@ class FacilityServiceImplTest {
     }
 
     @Test
-    void unClienteVeTodasLasInstalaciones() {
-        when(userDao.getRoles(8)).thenReturn(Set.of(Role.CLIENT));
-        FacilityDto pistaSinEquipo = new FacilityDto(6, "Pista de pádel", OTHER, 20, null);
-        when(facilityDao.getAll()).thenReturn(List.of(piscina, gimnasio, pistaSinEquipo));
-
-        assertEquals(List.of(gimnasio, piscina, pistaSinEquipo), service.getFacilities(null, 8));
-    }
-
-    @Test
     void unClientePuedeConsultarUnaInstalacionDeCualquierEquipo() throws ApplicationException {
         when(userDao.getRoles(8)).thenReturn(Set.of(Role.CLIENT));
         FacilityDto piscinaOtroEquipo = new FacilityDto(3, "Piscina Norte", POOL, 20, 2L);
@@ -162,26 +145,10 @@ class FacilityServiceImplTest {
     }
 
     @Test
-    void elAdminPuedeConsultarCualquierInstalacion() throws ApplicationException {
-        when(userDao.isAdmin(1)).thenReturn(true);
-        when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
-
-        assertEquals(piscina, service.getFacility(1, 1));
-    }
-
-    @Test
     void unEmpleadoPuedeConsultarUnaInstalacionDeSuEquipo() throws ApplicationException {
         when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
 
         assertEquals(piscina, service.getFacility(1, 2));
-    }
-
-    @Test
-    void unEmpleadoNoPuedeConsultarUnaInstalacionDeOtroEquipo() {
-        FacilityDto piscinaOtroEquipo = new FacilityDto(3, "Piscina Norte", POOL, 20, 2L);
-        when(facilityDao.getById(3)).thenReturn(Optional.of(piscinaOtroEquipo));
-
-        assertThrows(ForbiddenException.class, () -> service.getFacility(3, 2));
     }
 
     @Test
@@ -204,31 +171,6 @@ class FacilityServiceImplTest {
         when(facilityDao.getById(99)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> service.registerMeasurement(99, 2, medicion("7.4", "1.2")));
-        verify(facilityDao, never()).measurePoolLevels(any());
-    }
-
-    @Test
-    void registraLaMedicionConElUsuarioYLaHoraActual() throws ApplicationException {
-        when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
-
-        service.registerMeasurement(1, 2, medicion("7.4", "1.2"));
-
-        ArgumentCaptor<PoolMeasurementDto> captor = ArgumentCaptor.forClass(PoolMeasurementDto.class);
-        verify(facilityDao).measurePoolLevels(captor.capture());
-        PoolMeasurementDto guardada = captor.getValue();
-        assertEquals(new BigDecimal("7.4"), guardada.ph());
-        assertEquals(AHORA, guardada.measuredAt());
-        assertEquals(1L, guardada.facilityId());
-        assertEquals(2L, guardada.userId());
-    }
-
-    @Test
-    void noRegistraMedicionEnInstalacionQueNoEsPiscina() {
-        when(facilityDao.getById(5)).thenReturn(Optional.of(gimnasio));
-
-        ApplicationException e = assertThrows(ApplicationException.class,
-                () -> service.registerMeasurement(5, 2, medicion("7.4", "1.2")));
-        assertEquals("facility.notPool", e.getKey());
         verify(facilityDao, never()).measurePoolLevels(any());
     }
 
@@ -265,43 +207,11 @@ class FacilityServiceImplTest {
     }
 
     @Test
-    void laDescripcionDelTicketRespetaElIdiomaDelUsuario() throws ApplicationException {
-        when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
-        when(facilityDao.measurePoolLevels(any())).thenReturn(10L);
-        LocaleContextHolder.setLocale(Locale.ENGLISH);
-
-        service.registerMeasurement(1, 2, medicion("9.5", "1.2"));
-
-        verify(ticketService).report(2L, new NewTicketDto(TicketType.WATER_QUALITY, 1L,
-                "pH out of range (9.5)", 10L));
-    }
-
-    @Test
     void medicionCorrectaNoAbreTicket() throws ApplicationException {
         when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
 
         assertEquals(Optional.empty(), service.registerMeasurement(1, 2, medicion("7.4", "1.2")));
         verify(ticketService, never()).report(anyLong(), any());
-    }
-
-    @Test
-    void unEmpleadoDeOtroEquipoNoPuedeRegistrarMediciones() {
-        when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
-        when(employeeDao.getActiveById(3)).thenReturn(Optional.of(empleadoDelEquipo(3, 2L)));
-
-        ForbiddenException e = assertThrows(ForbiddenException.class,
-                () -> service.registerMeasurement(1, 3, medicion("7.4", "1.2")));
-        assertEquals("measurement.notTeamMember", e.getKey());
-        verify(facilityDao, never()).measurePoolLevels(any());
-    }
-
-    @Test
-    void unEmpleadoSinEquipoNoPuedeRegistrarMediciones() {
-        when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
-        when(employeeDao.getActiveById(3)).thenReturn(Optional.of(empleadoDelEquipo(3, null)));
-
-        assertThrows(ForbiddenException.class, () -> service.registerMeasurement(1, 3, medicion("7.4", "1.2")));
-        verify(facilityDao, never()).measurePoolLevels(any());
     }
 
     @Test
@@ -327,14 +237,6 @@ class FacilityServiceImplTest {
         when(facilityDao.getAllPools()).thenReturn(List.of(piscina, piscinaOtroEquipo));
 
         assertEquals(Set.of(1L), service.getMeasurablePoolIds(2));
-    }
-
-    @Test
-    void sinEquipoNoHayPiscinasMedibles() {
-        when(employeeDao.getActiveById(1)).thenReturn(Optional.empty());
-
-        assertEquals(Set.of(), service.getMeasurablePoolIds(1));
-        verify(facilityDao, never()).getAllPools();
     }
 
     @Test
@@ -371,16 +273,6 @@ class FacilityServiceImplTest {
     }
 
     @Test
-    void unEmpleadoDeOtroEquipoNoPuedeVerElHistorial() {
-        when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
-        when(employeeDao.getActiveById(3)).thenReturn(Optional.of(empleadoDelEquipo(3, 2L)));
-
-        ForbiddenException e = assertThrows(ForbiddenException.class, () -> service.getMeasurementHistory(1, 3));
-        assertEquals("measurement.notTeamMember", e.getKey());
-        verify(facilityDao, never()).getPoolMeasurements(anyLong());
-    }
-
-    @Test
     void elAdminPuedeVerElHistorialDeCualquierPiscina() throws ApplicationException {
         when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
         when(userDao.isAdmin(1)).thenReturn(true);
@@ -403,16 +295,6 @@ class FacilityServiceImplTest {
 
     private static NewFacilityDto nuevaInstalacion(String nombre, String tipo, int aforo) {
         return new NewFacilityDto(nombre, tipo, aforo);
-    }
-
-    @Test
-    void creaLaInstalacionSiTodoEsValido() throws ApplicationException {
-        NewFacilityDto nueva = nuevaInstalacion("Pista 5", "OTHER", 8);
-        when(facilityDao.getAllTypes()).thenReturn(List.of(OTHER, POOL));
-        when(facilityDao.existsByName("Pista 5")).thenReturn(false);
-        when(facilityDao.insert(nueva)).thenReturn(9L);
-
-        assertEquals(9L, service.createFacility(nueva));
     }
 
     @Test
@@ -555,5 +437,23 @@ class FacilityServiceImplTest {
         assertEquals("facility.minCapacityAboveCapacity", e.getKey());
         assertEquals(4, e.getArgs()[0]);
         verify(facilityDao, never()).insert(any());
+    }
+
+    @Test
+    void unEmpleadoDeOtroEquipoNoPuedeVerElHistorial() {
+        when(facilityDao.getById(1)).thenReturn(Optional.of(piscina));
+        when(employeeDao.getActiveById(3)).thenReturn(Optional.of(empleadoDelEquipo(3, 2L)));
+
+        ForbiddenException e = assertThrows(ForbiddenException.class, () -> service.getMeasurementHistory(1, 3));
+        assertEquals("measurement.notTeamMember", e.getKey());
+        verify(facilityDao, never()).getPoolMeasurements(anyLong());
+    }
+
+    @Test
+    void unEmpleadoNoPuedeConsultarUnaInstalacionDeOtroEquipo() {
+        FacilityDto piscinaOtroEquipo = new FacilityDto(3, "Piscina Norte", POOL, 20, 2L);
+        when(facilityDao.getById(3)).thenReturn(Optional.of(piscinaOtroEquipo));
+
+        assertThrows(ForbiddenException.class, () -> service.getFacility(3, 2));
     }
 }

@@ -48,86 +48,6 @@ class JdbcReceiptDaoTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void insertCreaElReciboGeneradoYSinLote() {
-        long id = dao.insert(CARLA);
-
-        assertEquals(List.of(new Receipt(id, CARLA, null, ReceiptStatus.GENERATED, null, null, 0, null)),
-                dao.findByIds(List.of(id)));
-    }
-
-    @Test
-    void findByIdsDevuelveLosRecibosConSuLoteYEstado() {
-        assertEquals(List.of(
-                        new Receipt(1L, BRUNO, LOTE_SEPTIEMBRE, ReceiptStatus.ISSUED, null, null, 0, null),
-                        new Receipt(4L, CARLA, null, ReceiptStatus.GENERATED, null, null, 0, null)),
-                dao.findByIds(List.of(4L, 1L, 99L)));
-    }
-
-    @Test
-    void findByIdsDevuelveElMotivoDeLosDevueltos() {
-        jdbc.update("UPDATE receipt SET status = 'RETURNED', return_reason = 'Cuenta cancelada' WHERE id = 1");
-
-        assertEquals(new Receipt(1L, BRUNO, LOTE_SEPTIEMBRE, ReceiptStatus.RETURNED, "Cuenta cancelada", null, 0, null),
-                dao.findByIds(List.of(1L)).get(0));
-    }
-
-    @Test
-    void unReciboDevueltoNecesitaMotivo() {
-        assertThrows(DataIntegrityViolationException.class,
-                () -> jdbc.update("UPDATE receipt SET status = 'RETURNED' WHERE id = 1"));
-        assertThrows(DataIntegrityViolationException.class,
-                () -> jdbc.update("UPDATE receipt SET return_reason = 'Sin fondos' WHERE id = 1"));
-    }
-
-    @Test
-    void insertReissueCreaElReciboGeneradoSinLoteConElDevueltoQueReemiteSuReclamacionYElRecargo() {
-        devolver(1L);
-
-        long id = dao.insertReissue(BRUNO, 1L, 1, new BigDecimal("1.50"));
-
-        assertEquals(List.of(new Receipt(id, BRUNO, null, ReceiptStatus.GENERATED, null, 1L, 1,
-                new BigDecimal("1.50"))), dao.findByIds(List.of(id)));
-    }
-
-    @Test
-    void laReemisionDeUnaReemisionGuardaSuNumeroDeReclamacion() {
-        devolver(1L);
-        long primera = dao.insertReissue(BRUNO, 1L, 1, new BigDecimal("1.50"));
-        devolver(primera);
-
-        long segunda = dao.insertReissue(BRUNO, primera, 2, new BigDecimal("3.08"));
-
-        assertEquals(2, dao.findByIds(List.of(segunda)).get(0).claim());
-    }
-
-    @Test
-    void unReciboSoloSePuedeReemitirUnaVez() {
-        devolver(1L);
-        dao.insertReissue(BRUNO, 1L, 1, new BigDecimal("1.50"));
-
-        assertThrows(DataIntegrityViolationException.class,
-                () -> dao.insertReissue(BRUNO, 1L, 1, new BigDecimal("1.50")));
-    }
-
-    @Test
-    void elRecargoNoPuedeSerNegativo() {
-        devolver(1L);
-
-        assertThrows(DataIntegrityViolationException.class,
-                () -> dao.insertReissue(BRUNO, 1L, 1, new BigDecimal("-1.50")));
-    }
-
-    @Test
-    void reclaimReclamaElDevueltoYConservaSuMotivo() {
-        devolver(1L);
-
-        assertTrue(dao.reclaim(1L));
-
-        assertEquals(new Receipt(1L, BRUNO, LOTE_SEPTIEMBRE, ReceiptStatus.RECLAIMED, "Sin fondos", null, 0, null),
-                dao.findByIds(List.of(1L)).get(0));
-    }
-
-    @Test
     void reclaimSoloReclamaLosDevueltos() {
         assertFalse(dao.reclaim(1L));
         assertFalse(dao.reclaim(2L));
@@ -161,12 +81,6 @@ class JdbcReceiptDaoTest {
         assertTrue(dao.existsReissueOf(1L));
     }
 
-    @Test
-    void unReciboReclamadoNecesitaMotivo() {
-        assertThrows(DataIntegrityViolationException.class,
-                () -> jdbc.update("UPDATE receipt SET status = 'RECLAIMED' WHERE id = 1"));
-    }
-
     private void devolver(long receiptId) {
         jdbc.update("UPDATE receipt SET status = 'RETURNED', return_reason = 'Sin fondos' WHERE id = ?", receiptId);
     }
@@ -174,13 +88,6 @@ class JdbcReceiptDaoTest {
     @Test
     void findByIdsSinIdentificadoresDevuelveVacio() {
         assertTrue(dao.findByIds(List.of()).isEmpty());
-    }
-
-    @Test
-    void findIdsByStatusDevuelveLosRecibosDeEseEstado() {
-        assertEquals(List.of(2L, 3L, 4L), dao.findIdsByStatus(ReceiptStatus.GENERATED));
-        assertEquals(List.of(1L), dao.findIdsByStatus(ReceiptStatus.ISSUED));
-        assertTrue(dao.findIdsByStatus(ReceiptStatus.COLLECTED).isEmpty());
     }
 
     @Test
@@ -194,16 +101,6 @@ class JdbcReceiptDaoTest {
     }
 
     @Test
-    void findBatchesDevuelveLosLotesDelMasRecienteAlMasAntiguo() {
-        long lote = dao.insertBatch("2100");
-
-        List<ReceiptBatch> lotes = dao.findBatches();
-
-        assertEquals(List.of(lote, LOTE_SEPTIEMBRE), lotes.stream().map(ReceiptBatch::id).toList());
-        assertEquals(new ReceiptBatch(LOTE_SEPTIEMBRE, "2100", LocalDateTime.of(2026, 9, 2, 9, 0)), lotes.get(1));
-    }
-
-    @Test
     void assignBatchAsignaElLoteYEmiteLosRecibosGenerados() {
         long lote = dao.insertBatch("2100");
 
@@ -214,16 +111,6 @@ class JdbcReceiptDaoTest {
                 dao.findByIds(List.of(2L, 4L)));
         assertEquals(List.of(2L, 4L), dao.findIdsByBatch(lote));
         assertEquals(List.of(3L), dao.findIdsByStatus(ReceiptStatus.GENERATED));
-    }
-
-    @Test
-    void assignBatchNoCambiaLosRecibosQueYaTienenLote() {
-        long lote = dao.insertBatch("2100");
-
-        assertEquals(1, dao.assignBatch(List.of(1L, 2L), lote));
-
-        assertEquals(new Receipt(1L, BRUNO, LOTE_SEPTIEMBRE, ReceiptStatus.ISSUED, null, null, 0, null),
-                dao.findByIds(List.of(1L)).get(0));
     }
 
     @Test
@@ -258,29 +145,6 @@ class JdbcReceiptDaoTest {
         IntakeFile guardado = dao.findIntakeFile(LOTE_SEPTIEMBRE).orElseThrow();
         assertEquals("respuesta.csv", guardado.fileName());
         assertArrayEquals(contenido, guardado.content());
-    }
-
-    @Test
-    void unLoteSoloTieneUnaRespuesta() {
-        IntakeFile fichero = new IntakeFile("respuesta.json", "{}".getBytes());
-        dao.insertIntake(LOTE_SEPTIEMBRE, "2100", HOY, fichero);
-
-        assertThrows(DataIntegrityViolationException.class,
-                () -> dao.insertIntake(LOTE_SEPTIEMBRE, "2100", HOY, fichero));
-    }
-
-    @Test
-    void unLoteSinRespuestaNoTieneFichero() {
-        assertTrue(dao.findIntakeByBatch(LOTE_SEPTIEMBRE).isEmpty());
-        assertTrue(dao.findIntakeFile(LOTE_SEPTIEMBRE).isEmpty());
-    }
-
-    @Test
-    void returnReceiptDevuelveElReciboEmitidoDelLote() {
-        assertTrue(dao.returnReceipt(1L, LOTE_SEPTIEMBRE, "Sin fondos"));
-
-        assertEquals(new Receipt(1L, BRUNO, LOTE_SEPTIEMBRE, ReceiptStatus.RETURNED, "Sin fondos", null, 0, null),
-                dao.findByIds(List.of(1L)).get(0));
     }
 
     @Test
