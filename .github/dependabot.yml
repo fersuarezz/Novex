@@ -24,7 +24,7 @@ updates:
       - dependencies
       - docker
     ignore:
-      # El proyecto compila para Java 17 (pom.xml): no se salta de version mayor del JDK/JRE
+      # El proyecto compila para Java 25 (LTS, pom.xml): no se salta de version mayor del JDK/JRE
       - dependency-name: eclipse-temurin
         update-types: ["version-update:semver-major"]
 

@@ -42,7 +42,7 @@ jobs:
         uses: actions/setup-java@v6.3.0
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '25'
           cache: 'maven'
 
       - name: Build and run all tests
@@ -94,6 +94,24 @@ jobs:
             target/site/
             target/surefire-reports/
             target/reports/surefire.html
+
+  # En las PR comprueba que la imagen Docker compila (sin publicarla)
+  docker-build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout GitHub repo
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Build image (sin publicar)
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
 
   # Tras los tests: construye la imagen Docker y la publica en el registro de GitHub (ghcr.io).
   #   - push a dev        -> ghcr.io/<owner>/<repo>:dev  y  :dev-<sha corto> (esa compilacion en concreto)
