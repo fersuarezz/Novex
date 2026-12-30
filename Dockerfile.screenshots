@@ -1,7 +1,7 @@
 # Imagen solo para sacar las capturas del README: igual que el Dockerfile normal, pero la aplicación cree que es
 # otro día (FAKE_NOW) gracias a libfaketime. Solo afecta al proceso Java de este contenedor; ni el reloj del
 # equipo ni el de otros contenedores cambian. Se usa con docker-compose.screenshots.yml.
-FROM maven:3.10.0-eclipse-temurin-25 AS build
+FROM maven:3.10.0-eclipse-temurin-27 AS build
 WORKDIR /app
 COPY pom.xml .
 RUN mvn -B -q dependency:go-offline
